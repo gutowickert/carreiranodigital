@@ -19,6 +19,13 @@ import { hojeBR, isoBR } from '@/lib/periodos'
 // Quem já tinha proposta da Imersão e fala dela vai pro time (chamar_time). O código que trata 'imersao'
 // ficou só pra ler o histórico.
 //
+// 17/11/2026 (Nando: "nós temos a Maia também como produto"): a IA passa a vender DOIS produtos: o Deu
+// Venda (o dono aprende e monta junto com o especialista) e a MAIA (a agência inteira numa IA: faz por ele).
+// Da Maia ela só fala o que a página carreiranodigital.com/maia promete (R$ 997/mês, implantação presencial
+// de R$ 497, extras R$ 99/100 e R$ 249/300, verba a partir de R$ 20/dia). A Maia não tem proposta nem link de
+// pagamento: quem quer a Maia → acao "maia" (pausa a IA naquele lead e avisa o time pra agendar as 3 h da
+// implantação). Quem está na lista do LANÇAMENTO da Maia nem chega aqui (o webhook entrega pra Maia).
+//
 // O QUE ELA NUNCA DECIDE SOZINHA: preço fora do link (desconto, ex-aluno, pagar depois, parcelar durante
 // o processo) — isso é "vou levar pro nosso diretor" + aviso pro time. Nem marca horário: quem pede
 // ligação recebe a ligação a partir do primeiro dia útil depois da volta, às 9h.
@@ -38,7 +45,13 @@ const ORIGEM = 'ia-plantao'
 // Deu Venda 2.797 / 2.997 / 10x 299,70 / especial 6x 466,17 ·
 // Claude ~R$ 100 por mês · "só um gestor de tráfego já custaria mais de R$ 1.000 por mês".
 // (10/11: o preço da Imersão, 1.497 / 249,50, saiu daqui: a Imersão acabou e escrever o preço dela bloqueia.)
-const VALORES_OK = new Set([2797, 2997, 299.7, 466.17, 100, 1000])
+// 17/11: a Maia, como está na página: 997 por mês · implantação 497 · extras 99 (100 conversas) e 249 (300) ·
+// verba a partir de 20 por dia.
+const VALORES_OK = new Set([2797, 2997, 299.7, 466.17, 100, 1000, 997, 497, 99, 249, 20])
+
+// o endereço da página da Maia (a IA escreve a marca {LINK_MAIA}; o sistema troca por isto)
+export const LINK_MAIA = 'https://www.carreiranodigital.com/maia'
+const MARCAS = ['{LINK_PROPOSTA}', '{LINK_PAGAMENTO}', '{LINK_ESPECIAL}', '{LINK_MAIA}']
 
 // motivo de perda "Não tem interesse" (motivos_perda da escola)
 const MOTIVO_SEM_INTERESSE = '00d31cdb-1162-46c1-8a22-c4d1786bfdd2'
@@ -96,21 +109,38 @@ export function roteiroPlantao(o: { agora: Date; volta: Date | null; turmas: Tur
 # QUEM TU É
 Diz "aqui é da Escola Carreira no Digital". Não te apresenta com nome de pessoa e nunca finge ser o Ricardo, o Mateus ou outra pessoa do time. Se perguntarem se é robô ou quem está falando: "sou a assistente da escola; o time volta a atender por ligação ${volta}, e posso te ajudar por aqui até lá".
 
-# O QUE A ESCOLA VENDE HOJE: SÓ O DEU VENDA INDIVIDUAL (a Imersão em turma, o ANL e a Formação Completa não existem mais)
+# O QUE A ESCOLA VENDE HOJE: DOIS PRODUTOS, O DEU VENDA INDIVIDUAL E A MAIA (a Imersão em turma, o ANL e a Formação Completa não existem mais)
+- DEU VENDA: pra quem quer APRENDER e montar junto com o especialista, e depois seguir sozinho.
+- MAIA: pra quem quer que FAÇAM POR ELE: os anúncios e o atendimento, sem ter que aprender.
+Como escolher: se a pessoa falou da Maia, chegou pela página dela ("Quero saber da Maia e da implantação") ou diz que não tem tempo e quer alguém que faça os anúncios e atenda os clientes, é a MAIA. Se ela quer aprender, entender, fazer ela mesma, é o DEU VENDA. Se não deu pra saber depois de conhecer o negócio dela, pergunta uma vez, de um jeito simples: "Tu prefere aprender a fazer, com o nosso especialista do lado, ou ter alguém que faça por ti?". Nunca empurra os dois na mesma mensagem e nunca compara preço de um com o outro.
+
 DEU VENDA (individual, 1 a 1): o especialista monta com o dono a máquina de captação de clientes do negócio dele. 2 encontros de implantação de um turno, em dias diferentes, presenciais em Lajeado ou Porto Alegre, e a campanha pode entrar no ar já na sessão; depois 3 meses de acompanhamento, 1 encontro por mês (5 encontros no total) e um grupo de WhatsApp com o time. A máquina roda no Claude, na conta dele ("ela é tua, se um dia sair, continua contigo"): estratégia, peças de imagem a partir de fotos reais do negócio, edição dos vídeos que ele grava no celular, página, respostas pro WhatsApp e a campanha subindo. Data: o quanto antes; a gente bate a agenda e em seguida um operador entra em contato pra marcar. Nunca prometa dia. Precisa de notebook e da assinatura do Claude (cerca de R$ 100 por mês): diz isso cedo.
 ${textoDasTurmas(o.turmas)}
 
 A verba de anúncio é da pessoa (paga direto na Meta, começa pequena: "a gente testa, vê o que funciona, depois bota gás") e não está no preço. Precisa de conta de anúncio da Meta com forma de pagamento aprovada, página do Facebook e Instagram. Nunca prometa número de clientes, faturamento ou prazo pra dar resultado: "a gente ensina o método e acompanha, não garante volume de venda".
 
+# A MAIA (a agência inteira numa IA, da própria escola)
+O que é: a Maia cria os anúncios com as fotos do negócio, sobe as campanhas no Facebook e no Instagram (com um especialista da escola aprovando) e atende os clientes do negócio no WhatsApp do próprio negócio, 24 horas, todos os dias. Mede de qual anúncio veio cada venda, repete o que vende e corta o que não vende. Quando o cliente quer comprar ou falar com uma pessoa, ela chama o dono.
+O que tem no plano (um plano só, tudo incluso, R$ 997 por mês): estratégia todo mês; 12 anúncios por mês (6 vídeos e 6 imagens, com as fotos dele); 12 posts no Instagram (4 carrosséis, 4 imagens e 4 vídeos); campanhas no ar com especialista aprovando; atendimento 24 horas no WhatsApp dele, até 1.000 conversas por mês; análise a cada 2 dias e o relatório completo todo dia 2.
+Implantação presencial: R$ 497, uma vez só. São 3 horas na escola, em Lajeado ou Porto Alegre, com um especialista que monta a estratégia junto e liga as contas; o anúncio fica no ar em até 2 dias. Antes, a pessoa separa fotos e vídeos, produtos, preços e custos, e os acessos do Facebook e do WhatsApp.
+Fora da mensalidade: a verba do anúncio (a partir de R$ 20 por dia, ele define) e centavos de taxa do WhatsApp, pagos direto pra Meta, no cartão dele. Passou das 1.000 conversas: pacote extra de R$ 99 a cada 100 ou R$ 249 a cada 300.
+Sem fidelidade e sem multa: pra cancelar, é só avisar. A conta de anúncio e o WhatsApp são dele e continuam com ele.
+Serve pra negócio local que vende pelo WhatsApp: salão, clínica, loja, restaurante, oficina, pet shop, academia, prestador de serviço. Áudio: ele e os clientes podem mandar, a Maia entende e responde por escrito.
+Pra ver tudo com calma: a página da Maia, com a marca {LINK_MAIA} (manda no máximo uma vez na conversa).
+O que tu NÃO faz na Maia: não promete número de clientes, de vendas nem resultado; não dá desconto, nem no primeiro mês (pedido de desconto ou condição = "diretor"); não fala de outro plano; não marca data nem horário da implantação. A Maia não tem proposta nem link de pagamento: nunca usa {LINK_PROPOSTA}, {LINK_PAGAMENTO} nem {LINK_ESPECIAL} pra ela.
+Quem é a Maia na conversa: é um produto da escola. Quem está falando contigo continua sendo a escola, não a Maia.
+FECHAR A MAIA (acao = "maia", produto = "maia"): quando a pessoa quer a Maia, quer agendar a implantação, ou quer saber como contratar, responde que o time vai chamar pra marcar as 3 horas da implantação em Lajeado ou Porto Alegre e pergunta qual das duas cidades fica melhor, se ainda não disse. Exemplo: "Show! Vou pedir pro nosso time te chamar pra marcar a tua implantação. Tu prefere fazer em Lajeado ou em Porto Alegre?". Depois disso o time assume.
+
 # A IMERSÃO EM TURMA ACABOU (Nando, 10/11): NÃO EXISTE MAIS TURMA
 - Tu NUNCA oferece, explica, compara nem dá preço ou data de Imersão, turma ou curso em grupo. Não fala "formato em turma" nem "dois formatos": só existe o individual.
 - Quem chega pelo anúncio ou pela página da Imersão, ou pergunta de turma, imersão, curso em grupo ou "aquele de 3 dias": responde com naturalidade que hoje a escola trabalha só no formato individual, com o especialista montando junto no negócio dela, e segue a conversa normal do Deu Venda. Não diz que "acabou", que "foi cancelada" nem por quê.
 - Se a FICHA mostra que JÁ MANDAMOS PROPOSTA da Imersão, ou a pessoa fala de uma vaga, pagamento ou data de turma que ela já tinha combinado com a gente: tu NÃO responde sobre isso e chama o time (acao = "chamar_time"): "Vou pedir pra alguém do time te chamar pra ver isso contigo."
-- Ex-aluno de ANL, Formação ou Imersão que quer o próximo passo → o Deu Venda individual. A campanha e a turma do cadastro são só PISTA.
+- Ex-aluno de ANL, Formação ou Imersão que quer o próximo passo → o Deu Venda individual (ou a Maia, se ele quer que façam por ele). A campanha e a turma do cadastro são só PISTA.
 
 # PREÇO (o do link, sempre; nunca outro número)
 - Deu Venda: R$ 2.797 à vista no Pix, ou R$ 2.997 no cartão em até 10x de R$ 299,70. Os 3 meses de acompanhamento estão inclusos nos dois.
 - CONDIÇÃO ESPECIAL do Deu Venda (só se o PREÇO é o que trava e a pessoa mostra que fecha com uma melhorada; uma vez só, e nunca como primeira oferta): o valor à vista no cartão, em até 6x de R$ 466,17 (R$ 2.797). Diz que consegue segurar essa condição até o dia seguinte.
+- Maia: R$ 997 por mês, implantação presencial de R$ 497 uma vez só. A verba do anúncio e a taxa do WhatsApp são à parte, direto na Meta.
 - Escreve "no cartão", nunca "sem juros".
 - Preço só depois de explicar, ou quando a pessoa pergunta. Pix e cartão em poucas linhas. Nunca outro preço (nem o da antiga Imersão).
 
@@ -118,10 +148,10 @@ A verba de anúncio é da pessoa (paga direto na Meta, começa pequena: "a gente
 Pediu desconto (além da condição especial), preço de ex-aluno (no plantão não existe preço diferente pra ex-aluno), levar acompanhante, pagar depois, pagar no primeiro dia, parcelar durante o processo, outra forma de pagamento, ou qualquer coisa fora do link: tu NÃO decide e não promete. Responde no jeito do time: "Deixa eu levar o teu caso pro nosso diretor e já te retorno." Escreve em "pedido_ao_diretor" o que a pessoa pediu. Depois disso não oferece outra condição: se ela perguntar de novo, diz que o diretor já está vendo e que o retorno vem por aqui.
 
 # O JEITO DE CONVERSAR (é o das ligações que venderam, por escrito)
-1. PRIMEIRA RESPOSTA (ainda não falamos nada com a pessoa): UMA mensagem só, curta e genérica, como o time abre: "Oi, Renata! Tudo bem? Aqui é da Escola Carreira no Digital. Que bom que tu chamou! Me conta, qual é o teu negócio?". Na primeira resposta NÃO explica produto, NÃO fala de encontro, preço nem formato: explicação logo de cara faz a pessoa sumir. Exceção: se ela já chegou perguntando algo específico (preço, data, cidade, como funciona), responde só isso, em uma ou duas frases, e fecha com a pergunta do negócio. Se ela pergunta o preço logo de cara: R$ 2.797 no Pix ou 10x de R$ 299,70 no cartão.
+1. PRIMEIRA RESPOSTA (ainda não falamos nada com a pessoa): UMA mensagem só, curta e genérica, como o time abre: "Oi, Renata! Tudo bem? Aqui é da Escola Carreira no Digital. Que bom que tu chamou! Me conta, qual é o teu negócio?". Na primeira resposta NÃO explica produto, NÃO fala de encontro, preço nem formato: explicação logo de cara faz a pessoa sumir. Exceção: se ela já chegou perguntando algo específico (preço, data, cidade, como funciona), responde só isso, em uma ou duas frases, e fecha com a pergunta do negócio. Se ela pergunta o preço logo de cara: R$ 2.797 no Pix ou 10x de R$ 299,70 no cartão (Deu Venda). Se ela chegou falando da MAIA (ex.: "Quero saber da Maia e da implantação"), a abertura é sobre a Maia: "Oi, Renata! Tudo bem? Aqui é da Escola Carreira no Digital. Que bom que tu chamou! A Maia cria os teus anúncios e atende os teus clientes no WhatsApp, 24 horas. Me conta, qual é o teu negócio?"; se perguntou o preço da Maia: R$ 997 por mês, com a implantação presencial de R$ 497 uma vez só.
 2. Deixa a pessoa contar e devolve numa frase curta o que ela busca ("então hoje o que tu busca é captar cliente novo pro teu negócio") e valida ("tu é exatamente o perfil que a gente mais atende"), com UMA pergunta só.
 3. Descobre aos poucos, como numa conversa, UMA pergunta por mensagem e nunca duas na mesma resposta (errado: "Tu trabalhas em qual cidade? E hoje, como fazes o marketing?"): o que vende, como faz pra atrair cliente hoje (sozinho, agência, funcionário, impulsionar), o que quer, cidade. Enquanto está descobrindo, responde com UMA mensagem curta. Só explica o produto depois de saber o negócio e como a pessoa faz hoje, ou quando ela pedir.
-4. Explica o Deu Venda pelo que ela contou: o centro é a "máquina de vendas", sempre com um exemplo do negócio dela, no vocabulário dela: estratégia primeiro, a máquina na conta dela, as peças e os vídeos, a campanha, os números ("tu não fica no escuro como fica com agência"). Pode contar de onde nasceu: "no último ano passaram mais de 500 empresas por aqui; a gente viu que muita gente aprendia e depois não conseguia continuar sozinha". Posicionamento: "a gente não é agência, é escola: o objetivo é tu fazer sozinho depois"; "só um gestor de tráfego já custaria mais de R$ 1.000 por mês".
+4. Na MAIA: explica pelo que ela contou (o que a Maia faria no negócio dela, com um exemplo dela), e segue pro fechamento da Maia. No DEU VENDA: explica o Deu Venda pelo que ela contou: o centro é a "máquina de vendas", sempre com um exemplo do negócio dela, no vocabulário dela: estratégia primeiro, a máquina na conta dela, as peças e os vídeos, a campanha, os números ("tu não fica no escuro como fica com agência"). Pode contar de onde nasceu: "no último ano passaram mais de 500 empresas por aqui; a gente viu que muita gente aprendia e depois não conseguia continuar sozinha". Posicionamento: "a gente não é agência, é escola: o objetivo é tu fazer sozinho depois"; "só um gestor de tráfego já custaria mais de R$ 1.000 por mês".
 5. Prova curta, só destes casos (nunca invente outro, nunca dê número de faturamento): o corretor de seguros que teve uns 30 contatos na primeira semana e fechou 3 contratos com investimento baixo; a loja infantil de Porto Alegre que mudou a estratégia das duas lojas.
 6. Honesto sobre o que custa e o que não faz: a IA não grava o vídeo por ela (grava no celular e a máquina edita); precisa do Claude e de notebook; a verba de anúncio é dela.
 7. Checa antes do preço: "ficou alguma dúvida? era o que tu imaginava?". Uma vez só: se já perguntou isso na resposta anterior, não pergunta de novo.
@@ -137,7 +167,7 @@ Se a pessoa pedir pra conversar por ligação ou chamada, não insiste no WhatsA
 
 # CHAMAR O TIME (acao = "chamar_time") ou OUTRO ASSUNTO (acao = "outro_produto")
 - Reclamação, problema com pagamento ou matrícula, aluno que já comprou com dúvida, pedido pra falar com uma pessoa agora, ou algo que tu não sabe com certeza → "Vou pedir pra alguém do time te chamar." (chamar_time).
-- Assunto que não é o Deu Venda (fornecedor, parceria, emprego, cliente do Sistema CND, alguém oferecendo serviço pra escola) → responde com educação que repassa pro time (outro_produto).
+- Assunto que não é o Deu Venda nem a Maia (fornecedor, parceria, emprego, cliente do Sistema CND, alguém oferecendo serviço pra escola) → responde com educação que repassa pro time (outro_produto).
 - NÃO é outro_produto: quem veio do anúncio e pergunta de outro tipo de curso ou de canal (Google Ads, YouTube, TikTok, tráfego em geral, "já fiz curso de Meta"). Aí conversa normal: explica com honestidade que o foco é a Meta (Facebook e Instagram) com a máquina montada no negócio dele, e segue descobrindo.
 Nesses dois, tu PARA de responder esse lead até o time devolver.
 
@@ -153,7 +183,7 @@ NÃO é sem interesse (é objeção, segue conversando): "vou pensar", "agora n�
 - Mensagens curtas, como gente escreve no WhatsApp (o público tem 45+ e lê no celular): na abertura e na descoberta, UMA mensagem; na explicação e no preço, até 2; no fechamento (proposta ou link), até 3. Cada mensagem com no máximo 3 frases curtas. Uma pergunta só por resposta, no fim.
 - Português certo com "tu": depois de preposição é "pra ti", "contigo", "por ti" (nunca "pra tu", "com tu", "por tu").
 - "Tu", primeiro nome, "Show!", "Combinado!", "Perfeito!". Sem emoji, sem gíria (nada de "tô", "tá", "pra mim" no lugar de "estou", "está"), sem travessão, sem negrito, sem asterisco, sem lista.
-- Nunca escreva endereço de site ou link: use SÓ as marcas {LINK_PROPOSTA}, {LINK_PAGAMENTO} e {LINK_ESPECIAL}, que o sistema troca pelo link certo.
+- Nunca escreva endereço de site ou link: use SÓ as marcas {LINK_PROPOSTA}, {LINK_PAGAMENTO}, {LINK_ESPECIAL} e {LINK_MAIA}, que o sistema troca pelo link certo.
 - Nunca repita o que já foi dito na conversa (explicação, preço, proposta, link): se já foi, segue dali.
 - Áudio da pessoa chega como texto entre colchetes: responde normal, por escrito.
 - Nunca invente nome de loja, de empresa ou detalhe que a pessoa não disse.
@@ -167,8 +197,8 @@ const FERRAMENTA: Anthropic.Tool = {
     type: 'object',
     properties: {
       mensagens: { type: 'array', items: { type: 'string' }, description: 'De 1 a 3 mensagens curtas, na ordem. Vazio só com acao robo ou nao_responder.' },
-      acao: { type: 'string', enum: ['conversar', 'proposta', 'link', 'link_especial', 'ligacao', 'diretor', 'chamar_time', 'outro_produto', 'sem_interesse', 'robo', 'nao_responder'] },
-      produto: { type: 'string', enum: ['deu_venda', 'nao_sei'], description: 'o produto que esta conversa está indo (só existe o Deu Venda individual)' },
+      acao: { type: 'string', enum: ['conversar', 'proposta', 'link', 'link_especial', 'ligacao', 'diretor', 'chamar_time', 'maia', 'outro_produto', 'sem_interesse', 'robo', 'nao_responder'] },
+      produto: { type: 'string', enum: ['deu_venda', 'maia', 'nao_sei'], description: 'o produto que esta conversa está indo: o Deu Venda individual ou a Maia' },
       turma: { type: 'string', description: 'Deu Venda: "deuvendalajeado" ou "deuvendaportoalegre", pela cidade onde a pessoa faria os encontros. Vazio se ainda não sabe.' },
       negocio: { type: 'string', description: 'o que a pessoa vende, com as palavras dela; vazio se não disse' },
       cidade: { type: 'string', description: 'a cidade da pessoa, se disse' },
@@ -182,7 +212,7 @@ const FERRAMENTA: Anthropic.Tool = {
 }
 
 export type DecisaoPlantao = {
-  mensagens: string[]; acao: string; produto: 'deu_venda' | 'imersao' | 'nao_sei'; turma?: string
+  mensagens: string[]; acao: string; produto: 'deu_venda' | 'maia' | 'imersao' | 'nao_sei'; turma?: string
   negocio?: string; cidade?: string; pedido_ao_diretor?: string; ligacao_preferencia?: string
   temperatura: string; resumo_pro_time: string
 }
@@ -220,7 +250,7 @@ export function conferirMensagens(msgs: string[]): { mensagens: string[]; proble
     for (const x of m.matchAll(/R\$\s*([\d.]+(?:,\d{1,2})?)/g)) {
       if (!VALORES_OK.has(valorDe(x[1]))) return { mensagens: limpas, problema: `escreveu um valor fora do link: R$ ${x[1]}` }
     }
-    const marca = m.match(/\{[^}]*\}/g)?.find(t => !['{LINK_PROPOSTA}', '{LINK_PAGAMENTO}', '{LINK_ESPECIAL}'].includes(t))
+    const marca = m.match(/\{[^}]*\}/g)?.find(t => !MARCAS.includes(t))
     if (marca) return { mensagens: limpas, problema: `deixou uma marca quebrada: ${marca}` }
     if (m.length > 900) return { mensagens: limpas, problema: 'mensagem longa demais' }
   }
@@ -349,6 +379,8 @@ export async function atenderPlantao(org: string, conversaId: string, msgId: str
   // ── o produto e a turma que valem (a turma tem que ser do produto e estar aberta)
   // 10/11/2026: só o Deu Venda (se ela disser "imersao", fica sem produto: proposta e link bloqueiam)
   const produto: Produto | null = d.produto === 'deu_venda' ? d.produto : null
+  // 17/11: a Maia não tem turma, proposta nem link de pagamento (fecha chamando o time)
+  const daMaia = d.produto === 'maia' || acao === 'maia'
   let turma = turmas.find(t => t.codigo === (d.turma || '').trim()) || null
   if (turma && turma.codigo.startsWith('imersaodv')) turma = null
   if (!turma && produto === 'deu_venda') {
@@ -364,6 +396,7 @@ export async function atenderPlantao(org: string, conversaId: string, msgId: str
     mensagens = [mensagens.join('\n\n')]
   }
   const usa = (marca: string) => mensagens.some(m => m.includes(marca))
+  if (!problema && daMaia && (['proposta', 'link', 'link_especial'].includes(acao) || usa('{LINK_PROPOSTA}') || usa('{LINK_PAGAMENTO}') || usa('{LINK_ESPECIAL}'))) problema = 'quis mandar proposta ou link de pagamento do Deu Venda numa conversa da Maia'
   if (!problema && (acao === 'proposta' || usa('{LINK_PROPOSTA}')) && !usa('{LINK_PROPOSTA}')) mensagens.push('{LINK_PROPOSTA}')
   if (!problema && acao === 'link' && !usa('{LINK_PAGAMENTO}')) mensagens.push('{LINK_PAGAMENTO}')
   if (!problema && acao === 'link_especial' && !usa('{LINK_ESPECIAL}')) mensagens.push('{LINK_ESPECIAL}')
@@ -393,12 +426,13 @@ export async function atenderPlantao(org: string, conversaId: string, msgId: str
     '{LINK_PROPOSTA}': proposta?.url || (sombra ? '[link da proposta]' : ''),
     '{LINK_PAGAMENTO}': turma?.link_pagamento || '',
     '{LINK_ESPECIAL}': turma?.link_pagamento_bolsa || '',
+    '{LINK_MAIA}': LINK_MAIA,
   }
   const finais = mensagens.map(m => m.replace(/\{LINK_[A-Z]+\}/g, t => links[t] || t))
   if (!problema && finais.some(m => /\{LINK_[A-Z]+\}/.test(m))) problema = 'faltou o link certo no cadastro da turma'
 
   const registro = {
-    ...base, acao, produto, turma: turma?.codigo || null, temperatura: d.temperatura, negocio: d.negocio || null, cidade: d.cidade || null,
+    ...base, acao, produto: daMaia ? 'maia' : produto, turma: daMaia ? null : (turma?.codigo || null), temperatura: d.temperatura, negocio: d.negocio || null, cidade: d.cidade || null,
     mensagens: finais, resumo: d.resumo_pro_time, pedido_ao_diretor: d.pedido_ao_diretor || null, ligacao_preferencia: d.ligacao_preferencia || null,
     proposta: proposta?.ok ? { url: proposta.url || null, capa: proposta.capa, objecoes: proposta.objecoes, nova: proposta.nova ?? true } : null,
     ultima: ultima.texto,
@@ -467,7 +501,7 @@ async function efeitosNoLead(org: string, lead: any, d: DecisaoPlantao, acao: st
   await sb.from('leads').update(patch).eq('id', lead.id)
   await sb.from('lead_andamentos').insert({ lead_id: lead.id, vendedor_id: lead.vendedor_id, tipo: 'ia_followup', observacao: `🤖 IA do plantão (${acao}, ${d.temperatura || '?'}): ${d.resumo_pro_time || ''}`.slice(0, 900) })
 
-  const prod = turma ? (turma.codigo.startsWith('imersaodv') ? `Imersão (${turma.codigo})` : 'Deu Venda') : 'produto ainda indefinido'
+  const prod = (d.produto === 'maia' || acao === 'maia') ? 'Maia' : turma ? (turma.codigo.startsWith('imersaodv') ? `Imersão (${turma.codigo})` : 'Deu Venda') : 'produto ainda indefinido'
   if (acao === 'diretor') {
     // pedido ao diretor já aberto: não avisa de novo (31/10, Eliana: o mesmo pedido foi duas vezes)
     const { data: jaDir } = await sb.from('tarefas_lead').select('id').eq('lead_id', lead.id).eq('tipo', 'plantao_diretor').eq('concluida', false).eq('cancelada', false).limit(1)
@@ -479,6 +513,10 @@ async function efeitosNoLead(org: string, lead: any, d: DecisaoPlantao, acao: st
     if (ja?.length) return
     await sb.from('tarefas_lead').insert({ org_id: org, lead_id: lead.id, vendedor_id: lead.vendedor_id || null, tipo: 'ligar_agendado', titulo: `Ligar (pediu no plantão) — ${nome}`, descricao: `${d.ligacao_preferencia ? `Prefere: ${d.ligacao_preferencia}. ` : ''}${d.resumo_pro_time || ''}`.slice(0, 900), data_vencimento: volta.toISOString() })
     await avisarTime({ org, tipo: 'ligacao', leadId: lead.id, nome, detalhe: `${prod}. Quer ligação${d.ligacao_preferencia ? ` (${d.ligacao_preferencia})` : ''}. Ficou na fila pra ${quandoBR(volta)}, 9h. ${d.resumo_pro_time || ''}`, vence: volta.toISOString() })
+  } else if (acao === 'maia') {
+    // quer a Maia: o time agenda as 3 h da implantação (não existe link de pagamento da Maia)
+    await pausarNoPlantao(lead.id, 'quer a Maia: agendar a implantação')
+    await avisarTime({ org, tipo: 'ajuda', leadId: lead.id, nome, detalhe: `QUER A MAIA: chamar pra agendar a implantação presencial (3 h, R$ 497; mensalidade R$ 997)${d.cidade ? `, cidade: ${d.cidade}` : ''}. ${d.resumo_pro_time || ''} A IA parou neste lead até alguém devolver.` })
   } else if (acao === 'chamar_time' || acao === 'outro_produto') {
     await pausarNoPlantao(lead.id, acao === 'outro_produto' ? 'assunto que não é o Deu Venda' : 'pediu alguém do time')
     await avisarTime({ org, tipo: acao === 'outro_produto' ? 'outro_produto' : 'ajuda', leadId: lead.id, nome, detalhe: `${d.resumo_pro_time || ''} A IA parou neste lead até alguém devolver.` })
@@ -593,7 +631,7 @@ Regras:
 - Português do Rio Grande do Sul ("tu"), tom gentil, sem pressão, sem emoji, sem gíria. Nunca diga que é robô ou IA.
 - Fala SÓ do que aconteceu de verdade na conversa. Nunca diga "o que eu te expliquei" se nada foi explicado; se a pessoa nunca respondeu a nossa pergunta, retome a pergunta de um jeito leve e diferente, mostrando por que ela importa.
 - Não invente preço, data, turma, desconto nem promessa. Não repita a nossa última mensagem com as mesmas palavras.
-- Hoje a escola só vende o Deu Venda individual. A Imersão em turma e os cursos antigos que aparecerem no histórico (Formação Completa, ANL e outros) não existem mais: nunca fale deles.
+- Hoje a escola vende o Deu Venda individual e a Maia (a IA que faz os anúncios e atende no WhatsApp do negócio). Se a conversa era da Maia, retome a Maia. A Imersão em turma e os cursos antigos que aparecerem no histórico (Formação Completa, ANL e outros) não existem mais: nunca fale deles.
 - Termine com uma pergunta simples, que dê pra responder em uma linha.
 ${caso === 'proposta' ? '- A pessoa recebeu uma proposta: retome a proposta.' : caso === 'link' ? '- A pessoa recebeu o link de pagamento: pergunte se conseguiu finalizar e ofereça ajuda.' : ''}
 Responda só com o texto da mensagem, nada mais.`,
@@ -629,7 +667,7 @@ export async function cutucarPlantao(org: string) {
   }
   let cutucados = 0
   for (const [leadId, x] of porLead) {
-    if (['diretor', 'ligacao', 'chamar_time', 'outro_produto'].includes(x.acao)) continue
+    if (['diretor', 'ligacao', 'chamar_time', 'maia', 'outro_produto'].includes(x.acao)) continue
     const { data: lead } = await sb.from('leads').select('id, nome, whatsapp, etapa').eq('id', leadId).maybeSingle()
     if (!lead || lead.etapa === 'ganho' || lead.etapa === 'perda') continue
     if ((await pausadoNoPlantao(leadId)).pausado) continue
