@@ -4,7 +4,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { recadoDb as db } from '@/lib/recado/db'
 import { recadoConfig as cfg, precoDe } from '@/lib/recado/config'
-import { lerMeta, produtoDe, sincronizaGastos } from '@/lib/recado/meta-gasto'
+import { lerMeta, produtoDe, sincronizaGastos, PAINEL_ZERO, PRODUTO_PAINEL } from '@/lib/recado/meta-gasto'
 import { hojeBR, isoBR } from '@/lib/periodos'
 import { economia } from '@/lib/recado/economia'
 
@@ -15,7 +15,8 @@ const U = () => process.env.NEXT_PUBLIC_SUPABASE_URL as string, K = () => proces
 export async function GET(req: NextRequest) {
   if (!process.env.RECADO_PAINEL_SENHA || req.headers.get('x-senha') !== process.env.RECADO_PAINEL_SENHA) return NextResponse.json({ erro: 'senha' }, { status: 401 })
   try {
-    const INICIO = process.env.RECADO_PAINEL_INICIO || '2026-10-11T03:00:00.000Z'
+    // 28/11: o painel foi zerado pro teste novo; nada antes do ponto zero, e só as campanhas do vídeo do Noel
+    const INICIO = PAINEL_ZERO
     // 27/10 (painel novo): também ?desde=AAAA-MM-DD&ate=AAAA-MM-DD (o seletor de período do painel: hoje, 7d, 30d, este mês, datas)
     const q = req.nextUrl.searchParams, ehDia = (v: string | null): v is string => !!v && /^\d{4}-\d{2}-\d{2}$/.test(v)
     const p = q.get('p') || 'hoje', hoje = hojeBR(), qa = q.get('ate'), qd = q.get('desde')
@@ -32,6 +33,7 @@ export async function GET(req: NextRequest) {
     ])
     sincronizaGastos(Math.min(dias, 30)).catch(() => null)   // mantém o financeiro em dia sem atrasar a tela
     if (!meta.ok) return NextResponse.json({ erro: meta.erro }, { status: 502 })
+    meta.linhas = meta.linhas.filter(l => produtoDe(l) === PRODUTO_PAINEL)
 
     const preco = (prod: string | null) => { if (!prod) return 0; const [a, b] = prod.split('/'); return precoDe(a, b) || 0 }
     const nomeProd = (prod: string | null) => { if (!prod) return '(sem produto)'; const [a, b] = prod.split('/'); return (a === 'noel' ? 'Papai Noel · ' : '') + ((cfg.pacotes as any)[a]?.[b]?.nome || prod) }
