@@ -15,7 +15,10 @@ const adaptadores: Record<string, { cria: (p: Pedido) => Promise<{ gateway_id: s
       const corpo: any = { name: p.descricao.slice(0, 100), description: 'Recado Encantado · pedido ' + p.codigo, billingType: 'UNDEFINED', chargeType: 'DETACHED', value: p.preco,
         dueDateLimitDays: 1, maxInstallmentCount: 1, notificationEnabled: false, externalReference: p.codigo }
       if (process.env.RECADO_ASAAS_VOLTA === '1') corpo.callback = { successUrl: url(`/obrigado.html?c=${p.codigo}`), autoRedirect: true }
-      const l = await (await fetch('https://api.asaas.com/v3/paymentLinks', { method: 'POST', headers: A, body: JSON.stringify(corpo) })).json()
+      const pede = async () => (await fetch('https://api.asaas.com/v3/paymentLinks', { method: 'POST', headers: A, body: JSON.stringify(corpo) })).json()
+      let l = await pede()
+      // 28/11: o Asaas recusa a volta automática se o site não for o cadastrado na conta; aí cria o link sem a volta (o pagamento nunca pode travar)
+      if (!l.url && corpo.callback) { console.error('recado asaas: volta recusada, link sem volta', JSON.stringify(l).slice(0, 200)); delete corpo.callback; l = await pede() }
       if (!l.url) throw new Error('Asaas link: ' + JSON.stringify(l).slice(0, 300))
       return { gateway_id: l.id, checkout_url: l.url }
     },
