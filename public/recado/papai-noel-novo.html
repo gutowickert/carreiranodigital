@@ -1,0 +1,350 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Vídeo do Papai Noel · Recado Encantado</title>
+<meta name="description" content="Um vídeo do Papai Noel só pra criança: ele chama pelo nome, mostra a foto no Livro dos Bonzinhos e conta o que ela fez de bom no ano. Vem com certificado. Fica pronto na página da família.">
+<meta property="og:title" content="O Papai Noel vai chamar a criança pelo nome">
+<meta property="og:description" content="Vídeo personalizado com o nome, a foto e o que a criança fez de bom no ano. Com certificado da Lista dos Bonzinhos.">
+<meta property="og:image" content="/recado/midia/demo-noel.jpg">
+<meta name="theme-color" content="#1a1240">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Dancing+Script:wght@700&display=swap">
+<!-- 28/11/2026 (Guto): versão nova da página do vídeo do Papai Noel. Mais limpa e visual: o vídeo logo no começo,
+     quadros do vídeo no lugar dos parágrafos, certificado e preço em destaque. Prévia em /recado/papai-noel-novo.html;
+     a /papai-noel continua na página antiga (papai-noel.html) até o Guto aprovar.
+     Preço: R$ 49,90 até 10/12 23h59 (Brasília) e R$ 79,90 a partir de 11/12. A tela calcula pela data e confirma em /api/recado/preco;
+     quem cobra é o /api/recado/pedido, que calcula de novo no servidor. -->
+<style>
+:root{--noite:#2a1f6b;--noite2:#1a1240;--noite3:#120c30;--ouro:#f5c451;--rosa:#e0569a;--rosa2:#ef64aa;--lilas:#b9a3ff;--creme:#fff8ec;--creme2:#f8edd8;--linha:#eadfc8;--tinta:#2b2140;--suave:#5f5578;--verde:#1f7a4f;--gut:16px}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{background:var(--creme);color:var(--tinta);font-family:Fredoka,system-ui,sans-serif;font-size:17px;line-height:1.5;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+img,video{display:block;max-width:100%}
+a{color:inherit}
+svg{flex:none}
+h1,h2,h3{font-weight:700;line-height:1.08;letter-spacing:-.015em;text-wrap:balance}
+.script{font-family:'Dancing Script',cursive;font-weight:700;letter-spacing:0}
+.ct{max-width:1080px;margin:0 auto;padding:0 var(--gut)}
+section{padding:64px 0;position:relative}
+h2{font-size:clamp(30px,6.4vw,46px);margin-bottom:10px}
+.sub{font-size:18px;color:var(--suave)}
+.centro{text-align:center}
+.pilula{display:inline-flex;align-items:center;gap:8px;padding:6px 14px;border-radius:999px;font-size:13px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;background:#fde7f1;color:#b8327a;margin-bottom:14px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:58px;padding:0 30px;border-radius:999px;font-family:inherit;font-weight:700;font-size:18px;text-decoration:none;border:0;cursor:pointer;transition:transform .15s,filter .15s;text-align:center;line-height:1.2}
+.btn:hover{transform:translateY(-2px);filter:brightness(1.06)}
+.btn:focus-visible{outline:3px solid var(--ouro);outline-offset:3px}
+.btn-rosa{background:linear-gradient(180deg,var(--rosa2),#d4428a);color:#fff;text-shadow:0 1px 2px rgba(120,20,70,.35);box-shadow:0 14px 32px rgba(224,86,154,.38)}
+.btn svg{width:20px;height:20px}
+
+/* topo */
+.topo{position:absolute;top:0;left:0;right:0;z-index:40}
+.topo .ct{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:64px}
+.topo img{height:34px;width:auto;filter:brightness(0) invert(1)}
+.topo .btn{min-height:44px;padding:0 20px;font-size:16px}
+
+/* abertura */
+.abre{background:radial-gradient(120% 70% at 50% 0,#4b3aa8 0,var(--noite) 45%,var(--noite2) 80%,var(--noite3) 100%);color:#fff;overflow:hidden;padding:76px 0 56px;text-align:center}
+.estrelas{position:absolute;inset:0;background-image:radial-gradient(2px 2px at 8% 18%,#fff9,transparent),radial-gradient(2px 2px at 26% 62%,#fff6,transparent),radial-gradient(1.5px 1.5px at 62% 24%,#fffa,transparent),radial-gradient(2px 2px at 88% 52%,#fff8,transparent),radial-gradient(1.5px 1.5px at 44% 88%,#fff6,transparent),radial-gradient(2px 2px at 93% 12%,#fff9,transparent),radial-gradient(1.5px 1.5px at 15% 80%,#fff7,transparent),radial-gradient(1.5px 1.5px at 75% 78%,#fff6,transparent);pointer-events:none}
+.abre .ct{position:relative;display:grid;gap:22px;justify-items:center}
+.abre .pilula{background:rgba(245,196,81,.14);color:var(--ouro);margin:0}
+.abre h1{font-size:clamp(34px,9vw,64px);max-width:13ch}
+.abre h1 .script{color:var(--ouro);font-size:1.15em;display:inline-block}
+.cel-wrap{position:relative}
+.cel{position:relative;width:min(236px,62vw);aspect-ratio:9/16;border-radius:34px;padding:8px;background:#0c0820;box-shadow:0 30px 70px rgba(0,0,0,.55),0 0 0 5px rgba(245,196,81,.28),0 0 90px rgba(185,163,255,.25)}
+.cel video{width:100%;height:100%;object-fit:cover;border-radius:27px;background:#000}
+.som{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);display:inline-flex;align-items:center;gap:8px;background:rgba(255,255,255,.95);color:var(--noite);border:0;border-radius:999px;padding:9px 16px;font:600 15px Fredoka,system-ui,sans-serif;cursor:pointer;white-space:nowrap;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+.som svg{width:18px;height:18px}
+.ia{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:#b9b0e0}
+.ia svg{width:14px;height:14px}
+.chip{position:absolute;display:none;align-items:center;gap:10px;background:#fff;color:var(--tinta);border-radius:16px;padding:10px 14px;font-size:15px;font-weight:600;box-shadow:0 14px 34px rgba(0,0,0,.3);white-space:nowrap;text-align:left}
+.chip i{width:34px;height:34px;border-radius:11px;display:flex;align-items:center;justify-content:center;font-style:normal}
+.chip svg{width:19px;height:19px}
+.chip small{display:block;font-size:12px;font-weight:500;color:var(--suave)}
+.acao{display:grid;gap:10px;justify-items:center;width:100%;position:relative;z-index:2}
+.acao .btn{width:min(100%,360px)}
+.preco-mini{font-size:15px;color:#d9d2f5}
+.preco-mini b{color:#fff;font-size:17px}
+
+/* quadros do vídeo */
+.quadros{display:grid;grid-auto-flow:column;grid-auto-columns:68%;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding:6px var(--gut) 18px;margin:28px calc(-1*var(--gut)) 0;scrollbar-width:none;list-style:none}
+.quadros::-webkit-scrollbar{display:none}
+.quadros li{scroll-snap-align:center}
+.quadros figure{position:relative;border-radius:22px;overflow:hidden;aspect-ratio:4/5;background:#2a1a14;box-shadow:0 16px 36px rgba(42,31,107,.18)}
+.quadros img{width:100%;height:100%;object-fit:cover}
+.quadros .n{position:absolute;top:12px;left:12px;width:34px;height:34px;border-radius:50%;background:var(--ouro);color:var(--noite);font-weight:700;display:flex;align-items:center;justify-content:center}
+.quadros h3{font-size:19px;margin-top:12px;text-align:left}
+.quadros p{font-size:15px;color:var(--suave);text-align:left}
+.arraste{display:flex;justify-content:center;gap:6px;margin-top:4px}
+.arraste span{width:7px;height:7px;border-radius:50%;background:#dccfb2;transition:background .2s,width .2s}
+.arraste span.on{background:var(--rosa);width:20px;border-radius:99px}
+
+/* certificado */
+.cert-sec{background:var(--creme2)}
+.cert{display:grid;gap:28px;align-items:center}
+.cert-img{position:relative;max-width:340px;margin:0 auto;transform:rotate(-3deg)}
+.cert-img img{width:100%;border-radius:10px;box-shadow:0 24px 50px rgba(42,31,107,.25)}
+.cert-img .selo{position:absolute;right:-14px;top:-14px;width:76px;height:76px;border-radius:50%;background:var(--ouro);color:var(--noite);display:flex;align-items:center;justify-content:center;text-align:center;font-weight:700;font-size:13px;line-height:1.05;transform:rotate(10deg);box-shadow:0 10px 24px rgba(0,0,0,.2)}
+.marcas{list-style:none;display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.marcas li{display:inline-flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--linha);border-radius:999px;padding:8px 14px;font-size:15px;font-weight:500}
+.marcas svg{width:18px;height:18px;color:var(--verde)}
+
+/* reação */
+.reacao{display:grid;gap:26px;align-items:center}
+.fotos{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.fotos img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:22px;box-shadow:0 16px 36px rgba(42,31,107,.16)}
+.fotos img:last-child{margin-top:34px}
+
+/* passos */
+.passos-sec{background:#fff;border-top:1px solid var(--linha);border-bottom:1px solid var(--linha)}
+.passos{list-style:none;display:grid;gap:0;margin:30px auto 0;max-width:420px;position:relative}
+.passos li{display:grid;grid-template-columns:60px 1fr;gap:16px;align-items:center;padding:12px 0;position:relative}
+.passos li:not(:last-child)::after{content:'';position:absolute;left:29px;top:72px;bottom:-12px;width:2px;background:repeating-linear-gradient(var(--lilas) 0 6px,transparent 6px 12px)}
+.passos i{width:60px;height:60px;border-radius:20px;background:var(--noite);color:var(--ouro);display:flex;align-items:center;justify-content:center;font-style:normal}
+.passos svg{width:28px;height:28px}
+.passos b{display:block;font-size:19px;line-height:1.2}
+.passos span{font-size:15px;color:var(--suave)}
+
+/* preço */
+.oferta{max-width:460px;margin:30px auto 0;border-radius:30px;overflow:hidden;background:#fff;box-shadow:0 26px 60px rgba(42,31,107,.18);border:1px solid var(--linha)}
+.oferta-topo{background:radial-gradient(120% 120% at 50% 0,#4b3aa8,var(--noite) 60%,var(--noite2));color:#fff;text-align:center;padding:26px 22px 24px;position:relative}
+.oferta-topo .tag{display:inline-block;background:var(--ouro);color:var(--noite);font-weight:700;font-size:13px;letter-spacing:.06em;text-transform:uppercase;border-radius:999px;padding:5px 12px;margin-bottom:10px}
+.oferta-topo h3{font-size:19px;font-weight:600;color:#d9d2f5}
+.valor{font-size:64px;font-weight:700;line-height:1;margin:10px 0 6px;letter-spacing:-.02em}
+.valor small{font-size:.45em;vertical-align:.7em;margin-right:4px;font-weight:600}
+.oferta-topo p{font-size:15px;color:#d9d2f5}
+.oferta-topo p b{color:var(--ouro)}
+.inclui{list-style:none;display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:22px}
+.inclui li{background:var(--creme);border-radius:16px;padding:14px 12px;font-size:14.5px;line-height:1.25;font-weight:500;display:flex;flex-direction:column;gap:8px}
+.inclui svg{width:24px;height:24px;color:var(--rosa)}
+.oferta-pe{padding:0 22px 24px;display:grid;gap:12px;text-align:center}
+.oferta-pe .btn{width:100%}
+.pagto{font-size:14px;color:var(--suave)}
+.garantia{display:flex;gap:14px;align-items:center;max-width:460px;margin:18px auto 0;background:#fff;border:2px dashed var(--ouro);border-radius:22px;padding:16px 18px;text-align:left}
+.garantia i{width:50px;height:50px;border-radius:50%;background:var(--ouro);color:var(--noite);display:flex;align-items:center;justify-content:center;flex:none}
+.garantia svg{width:26px;height:26px}
+.garantia b{display:block;font-size:17px;line-height:1.2}
+.garantia span{font-size:14.5px;color:var(--suave)}
+
+/* dúvidas */
+.faq{max-width:720px;margin:26px auto 0;display:grid;gap:10px}
+.faq details{background:#fff;border:1px solid var(--linha);border-radius:18px;padding:0 20px}
+.faq summary{font-weight:600;cursor:pointer;font-size:17px;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:58px}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary::after{content:'+';flex:none;width:28px;height:28px;border-radius:50%;background:var(--creme2);color:var(--noite);display:flex;align-items:center;justify-content:center;font-size:20px;line-height:1;transition:transform .2s}
+.faq details[open] summary::after{transform:rotate(45deg)}
+.faq p{color:var(--suave);font-size:16px;padding-bottom:18px}
+
+/* fim */
+.fim{background:radial-gradient(120% 90% at 50% 0,#4b3aa8,var(--noite) 55%,var(--noite2));color:#fff;text-align:center;overflow:hidden}
+.fim .noel{width:132px;height:132px;border-radius:50%;object-fit:cover;margin:0 auto 20px;border:4px solid var(--ouro);box-shadow:0 0 60px rgba(245,196,81,.35)}
+.fim h2 .script{color:var(--ouro);font-size:1.12em}
+.fim .ia{margin-top:14px}
+.fim .btn{margin-top:22px;width:min(100%,360px)}
+footer{background:var(--noite3);color:#a99fcf;font-size:14px;padding:26px 0 110px}
+footer .ct{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px}
+
+/* botão fixo: só aparece depois que a pessoa passa da primeira tela, e some na hora do preço */
+.fixo{position:fixed;left:0;right:0;bottom:0;z-index:45;padding:14px var(--gut) calc(12px + env(safe-area-inset-bottom));background:linear-gradient(rgba(255,248,236,0),rgba(255,248,236,.96) 40%);transform:translateY(110%);transition:transform .3s ease;display:none}
+.fixo.on{transform:none}
+.fixo .btn{width:100%}
+
+.rv{opacity:0;transform:translateY(14px);transition:opacity .6s,transform .6s}.rv.vis{opacity:1;transform:none}
+
+@media (max-width:759px){
+  .fixo{display:block}
+  .topo .btn{display:none}
+}
+@media (min-width:760px){
+  section{padding:88px 0}
+  .abre{padding:110px 0 90px;text-align:left}
+  .abre .ct{grid-template-columns:1.1fr .9fr;align-items:center;justify-items:start;gap:30px 48px}
+  .abre .ct>*{grid-column:1}
+  .abre .pilula{align-self:end}
+  .abre .acao{align-self:start}
+  .abre .cel-wrap{grid-row:1/4;grid-column:2;justify-self:center}
+  .cel{width:280px}
+  .chip{display:flex}
+  .chip.c1{left:-120px;top:22%}
+  .chip.c2{right:-110px;top:52%}
+  .acao{justify-items:start}
+  .quadros{grid-auto-flow:row;grid-template-columns:repeat(4,1fr);overflow:visible;margin:36px 0 0;padding:0}
+  .arraste{display:none}
+  .cert{grid-template-columns:1fr 1fr;gap:56px}
+  .reacao{grid-template-columns:1fr 1fr;gap:56px}
+  .reacao .txt{order:2}
+  .passos{grid-template-columns:repeat(3,1fr);max-width:none;gap:24px}
+  .passos li{grid-template-columns:1fr;justify-items:center;text-align:center;gap:12px}
+  .passos li:not(:last-child)::after{left:calc(50% + 46px);right:calc(-50% + 46px);top:42px;bottom:auto;width:auto;height:2px;background:repeating-linear-gradient(90deg,var(--lilas) 0 6px,transparent 6px 12px)}
+  .passos i{width:72px;height:72px;border-radius:24px}
+  .inclui li{font-size:15px}
+  footer{padding-bottom:28px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}.rv{opacity:1;transform:none}}
+</style>
+</head>
+<body>
+<header class="topo"><div class="ct"><a href="/" aria-label="Recado Encantado"><img src="/recado/midia/logo.png" alt="Recado Encantado"></a><a class="btn btn-rosa" href="#preco">Quero o vídeo</a></div></header>
+<main>
+
+<section class="abre" id="topo">
+  <div class="estrelas"></div>
+  <div class="ct">
+    <div class="txt" style="display:contents">
+      <span class="pilula">Vídeo personalizado do Papai Noel</span>
+      <h1>O Papai Noel chama a criança <span class="script">pelo nome.</span></h1>
+    </div>
+    <div class="cel-wrap">
+      <div class="cel"><video id="demo" src="/recado/midia/demo-noel.mp4" poster="/recado/midia/demo-noel.jpg" autoplay muted loop playsinline preload="metadata" aria-label="Exemplo de vídeo do Papai Noel personalizado"></video>
+        <button class="som" id="som" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/><path d="M19 6a8.5 8.5 0 0 1 0 12"/></svg><span>Ouvir com som</span></button></div>
+      <div class="chip c1"><i style="background:#fde7f1;color:var(--rosa)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></i><span>Nome e foto<small>no Livro dos Bonzinhos</small></span></div>
+      <div class="chip c2"><i style="background:#fff3d3;color:#b7860b"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></i><span>Pronto em até 4 h<small>na página da família</small></span></div>
+    </div>
+    <div class="txt" style="display:contents">
+      <div class="acao" id="cta-topo">
+        <a class="btn btn-rosa" href="#preco">Quero o vídeo</a>
+        <span class="preco-mini"><b id="preco-chip">R$ 49,90</b> <span id="preco-chip-nota">até 10/12</span> · com certificado</span>
+        <span class="ia"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/></svg>Exemplo pronto. Imagem e voz do Noel geradas por IA.</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="video">
+  <div class="ct">
+    <div class="centro"><span class="pilula rv">No vídeo</span><h2 class="rv">Feito só pra ela.</h2><p class="sub rv">Tudo sai do que vocês contam no pedido.</p></div>
+    <ol class="quadros" id="quadros">
+      <li class="rv"><figure><img src="/recado/midia/noel-novo/livro.jpg" alt="O Papai Noel mostra a foto da criança no Livro dos Bonzinhos" loading="lazy" width="540" height="675"><span class="n">1</span></figure><h3>Chama pelo nome</h3><p>E mostra a foto no Livro dos Bonzinhos.</p></li>
+      <li class="rv"><figure><img src="/recado/midia/noel-novo/conquistas.jpg" alt="O Papai Noel conta as conquistas da criança no ano" loading="lazy" width="540" height="675"><span class="n">2</span></figure><h3>Conta o que ela fez de bom</h3><p>As conquistas do ano.</p></li>
+      <li class="rv"><figure><img src="/recado/midia/noel-novo/adora.jpg" alt="O Papai Noel fala do que a criança mais gosta" loading="lazy" width="540" height="675"><span class="n">3</span></figure><h3>Fala do que ela adora</h3><p>O bicho, a vó, o desenho preferido.</p></li>
+      <li class="rv"><figure><img src="/recado/midia/noel-novo/combinado.jpg" alt="O Papai Noel combina com carinho uma coisinha pra melhorar" loading="lazy" width="540" height="675"><span class="n">4</span></figure><h3>Um combinado com carinho</h3><p>Sem bronca. Só se vocês quiserem.</p></li>
+    </ol>
+    <div class="arraste" id="pontos" aria-hidden="true"><span class="on"></span><span></span><span></span><span></span></div>
+  </div>
+</section>
+
+<section class="cert-sec">
+  <div class="ct cert">
+    <div class="cert-img rv"><img src="/recado/midia/certificado.png" alt="Exemplo do certificado da Lista dos Bonzinhos com a foto e o nome da criança" loading="lazy"><span class="selo">Vem<br>junto</span></div>
+    <div class="rv">
+      <span class="pilula">De presente</span>
+      <h2>Certificado da Lista dos Bonzinhos</h2>
+      <p class="sub">Com a foto e o nome dela. Pra imprimir e pendurar na geladeira.</p>
+      <ul class="marcas">
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Foto e nome</li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Assinado pelo Noel</li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Pronto pra imprimir</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="ct reacao">
+    <div class="txt rv">
+      <span class="pilula">A reação</span>
+      <h2>Aperta o play. <span class="script" style="color:var(--rosa)">Filma a reação.</span></h2>
+      <p class="sub">“Como ele sabe o meu nome?” Esse momento fica guardado pra sempre.</p>
+    </div>
+    <div class="fotos rv"><img src="/recado/midia/menina.jpg" alt="Menina e a mãe assistindo ao vídeo no celular (imagem ilustrativa)" loading="lazy"><img src="/recado/midia/menino.jpg" alt="Menino e o pai assistindo ao vídeo no tablet (imagem ilustrativa)" loading="lazy"></div>
+  </div>
+</section>
+
+<section class="passos-sec" id="como">
+  <div class="ct">
+    <div class="centro"><span class="pilula rv">Como funciona</span><h2 class="rv">3 minutos de vocês.<br>O resto é com o Noel.</h2></div>
+    <ol class="passos">
+      <li class="rv"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></i><div><b>Conta sobre a criança</b><span>Nome, foto e o que ela fez de bom</span></div></li>
+      <li class="rv"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 10.5h18"/><path d="M7 15h3"/></svg></i><div><b>Paga no Pix ou cartão</b><span>Em página segura</span></div></li>
+      <li class="rv"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9.5v5l4.5-2.5z"/></svg></i><div><b>Recebe em até 4 horas</b><span>Na página da família e no e-mail</span></div></li>
+    </ol>
+  </div>
+</section>
+
+<section id="preco">
+  <div class="ct">
+    <div class="centro"><h2 class="rv">Um vídeo só pra criança</h2></div>
+    <div class="oferta rv">
+      <div class="oferta-topo">
+        <span class="tag" id="preco-tag">Preço de lançamento</span>
+        <h3>Vídeo do Papai Noel + certificado</h3>
+        <div class="valor" id="preco-valor">R$ 49,90</div>
+        <p id="preco-nota">até 10/12, às 23h59</p>
+        <p id="preco-depois" style="margin-top:4px">Depois, <b>R$ 79,90</b></p>
+      </div>
+      <ul class="inclui">
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>Nome e foto no Livro dos Bonzinhos</li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6-5.3-3-5.3 3 1.2-6L3.4 9.3l6-.7z"/></svg>O que ela fez de bom no ano</li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>Certificado pra imprimir</li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Pronto em até 4 h, pra assistir e baixar</li>
+      </ul>
+      <div class="oferta-pe">
+        <a class="btn btn-rosa" id="pedir" href="/recado/pedido.html?p=noel&amp;pac=encanto&amp;so=1">Pedir o vídeo<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+        <p class="pagto">Pix ou cartão · um vídeo por criança</p>
+      </div>
+    </div>
+    <div class="garantia rv"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg></i><div><b>Não ficou mágico? A gente refaz ou devolve.</b><span>Saiu algo errado no pedido? Refazemos sem custo.</span></div></div>
+  </div>
+</section>
+
+<section style="padding-top:0">
+  <div class="ct">
+    <div class="centro"><h2 class="rv">Dúvidas rápidas</h2></div>
+    <div class="faq">
+      <details class="rv"><summary>Em quanto tempo fica pronto?</summary><p>Em até 4 horas depois que o pagamento confirma. Avisamos por e-mail quando ficar pronto.</p></details>
+      <details class="rv"><summary>Como eu recebo?</summary><p>Na página da família, pra assistir e baixar, junto com o certificado. O link também chega no teu e-mail.</p></details>
+      <details class="rv"><summary>E o presente?</summary><p>Vocês escolhem: o Noel deixa como surpresa ou fala do que a criança pediu, sem prometer (“vou ver o que posso fazer”). Ele nunca promete presente e nunca faz ameaça.</p></details>
+      <details class="rv"><summary>Avó, tia ou madrinha pode pedir?</summary><p>Pode. O Papai Noel conta pra criança quem mandou o recado.</p></details>
+      <details class="rv"><summary>Posso pedir pra irmãos?</summary><p>Pode. Cada criança ganha o seu vídeo, com nome e foto dela. É um pedido pra cada uma.</p></details>
+      <details class="rv"><summary>Pra que idade?</summary><p>De 2 a 10 anos.</p></details>
+      <details class="rv"><summary>É seguro mandar a foto?</summary><p>A foto só é usada pro vídeo e o certificado, e é apagada depois do Natal. Nunca usamos em propaganda.</p></details>
+    </div>
+  </div>
+</section>
+
+<section class="fim">
+  <div class="estrelas"></div>
+  <div class="ct" style="position:relative">
+    <img class="noel rv" src="/recado/midia/noel-perfil.jpg" alt="Papai Noel" loading="lazy">
+    <h2 class="rv">Este ano, o Papai Noel <span class="script">sabe o nome dela.</span></h2>
+    <a class="btn btn-rosa rv" href="#preco">Quero o vídeo</a>
+    <div><span class="ia"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/></svg>Imagem e voz do Noel geradas por IA.</span></div>
+  </div>
+</section>
+</main>
+<footer><div class="ct"><span>Recado Encantado · recadoencantando.com.br</span><span>Dúvidas ou ajuda com o pedido: <a href="mailto:contato@recadoencantando.com.br" style="color:inherit;text-decoration:underline">contato@recadoencantando.com.br</a></span></div></footer>
+<div class="fixo" id="fixo"><a class="btn btn-rosa" href="#preco">Quero o vídeo</a></div>
+<script>
+(function(){
+  var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add('vis');io.unobserve(e.target)}})},{threshold:.12});
+  [].forEach.call(document.querySelectorAll('.rv'),function(el){io.observe(el)});
+  var v=document.getElementById('demo'),s=document.getElementById('som'),st=s.querySelector('span');
+  s.addEventListener('click',function(){v.muted=!v.muted;if(!v.muted){v.currentTime=0;v.play()}st.textContent=v.muted?'Ouvir com som':'Sem som'});
+  // botão fixo (celular): aparece só depois que o botão da primeira tela sai de vista, e some quando o preço ou o final estão na tela
+  var fx=document.getElementById('fixo'),foraTopo=false,noPreco=false;
+  function fixo(){fx.classList.toggle('on',foraTopo&&!noPreco)}
+  new IntersectionObserver(function(es){foraTopo=!es[0].isIntersecting&&es[0].boundingClientRect.top<0;fixo()}).observe(document.getElementById('cta-topo'));
+  var vis={};var io2=new IntersectionObserver(function(es){es.forEach(function(e){vis[e.target.id||'fim']=e.isIntersecting});noPreco=vis.preco||vis.fim;fixo()},{threshold:.15});io2.observe(document.getElementById('preco'));io2.observe(document.querySelector('.fim'));
+  // bolinhas do carrossel de quadros
+  var qd=document.getElementById('quadros'),pts=document.querySelectorAll('#pontos span');
+  qd.addEventListener('scroll',function(){var w=qd.firstElementChild.offsetWidth+14,i=Math.round(qd.scrollLeft/w);[].forEach.call(pts,function(p,k){p.classList.toggle('on',k===Math.min(i,pts.length-1))})},{passive:true});
+  // preço pela data: até 10/12 23h59 (Brasília) R$ 49,90; a partir de 11/12 R$ 79,90. Primeiro pela hora do aparelho, depois pela do servidor.
+  var R=function(n){return 'R$ '+(+n).toFixed(2).replace('.',',')};
+  function mostra(promocao,preco,depois){
+    document.getElementById('preco-valor').textContent=R(preco);
+    document.getElementById('preco-chip').textContent=R(preco);
+    document.getElementById('preco-chip-nota').textContent=promocao?'até 10/12':'por criança';
+    document.getElementById('preco-nota').textContent=promocao?'até 10/12, às 23h59':'por criança';
+    document.getElementById('preco-tag').style.display=promocao?'':'none';
+    var d=document.getElementById('preco-depois');d.style.display=promocao?'':'none';d.innerHTML='Depois, <b>'+R(depois)+'</b>';
+  }
+  var antes=Date.now()<Date.parse('2026-12-11T00:00:00-03:00');mostra(antes,antes?49.9:79.9,79.9);
+  fetch('/api/recado/preco',{cache:'no-store'}).then(function(r){return r.json()}).then(function(j){if(j&&j.natal)mostra(j.natal.promocao,j.natal.preco,j.natal.depois)}).catch(function(){});
+  // leva a campanha (utm) junto pro formulário
+  var q=location.search.replace(/^\?/,'');if(q){var a=document.getElementById('pedir');a.href+='&'+q}
+})();
+</script>
+<script src="/recado/rastro.js"></script>
+</body>
+</html>
