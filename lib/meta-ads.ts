@@ -167,6 +167,7 @@ export type AnuncioDia = {
   ad_id: string; ad_name: string
   objective: string
   gasto: number; impressoes: number; alcance: number; cliques: number
+  cliques_link: number   // 29/11 (Recado): só os cliques no link (link_click), não todo clique no anúncio
   conversas: number; leads: number; compras: number
   // infoproduto: quem chegou na página, quem abriu o checkout e quanto as compras somaram (action_values)
   visitas: number; checkouts: number; valor_compras: number
@@ -176,6 +177,7 @@ const LEAD = ['lead', 'onsite_conversion.lead_grouped', 'leadgen_grouped', 'lead
 const COMPRA = ['purchase', 'offsite_conversion.fb_pixel_purchase', 'omni_purchase']
 const CHECKOUT = ['initiate_checkout', 'offsite_conversion.fb_pixel_initiate_checkout', 'omni_initiated_checkout']
 const VISITA = ['landing_page_view', 'omni_landing_page_view']
+const LINK = ['link_click']
 
 // 16/10 (Oito Posts, painel zerado no meio do dia): um dia só, somando a partir de uma hora (no fuso da conta de anúncios).
 // A Meta entrega por hora com o breakdown hourly_stats_aggregated_by_advertiser_time_zone; o alcance não vem por hora (fica 0).
@@ -195,8 +197,8 @@ export async function getAnunciosDiaDesdeHora(conta: string, dia: string, hora: 
         const h = parseInt(String(r.hourly_stats_aggregated_by_advertiser_time_zone || '').slice(0, 2), 10)
         if (!r.ad_id || !(h >= hora)) continue
         const a = porAnuncio.get(r.ad_id) || { data: dia, campaign_id: r.campaign_id || '', campaign_name: r.campaign_name || '(sem campanha)', adset_id: r.adset_id || '', adset_name: r.adset_name || '(sem conjunto)',
-          ad_id: r.ad_id, ad_name: r.ad_name || '(sem anúncio)', objective: r.objective || '', gasto: 0, impressoes: 0, alcance: 0, cliques: 0, conversas: 0, leads: 0, compras: 0, visitas: 0, checkouts: 0, valor_compras: 0 }
-        a.gasto += parseFloat(r.spend || '0'); a.impressoes += parseInt(r.impressions || '0', 10); a.cliques += parseInt(r.clicks || '0', 10)
+          ad_id: r.ad_id, ad_name: r.ad_name || '(sem anúncio)', objective: r.objective || '', gasto: 0, impressoes: 0, alcance: 0, cliques: 0, cliques_link: 0, conversas: 0, leads: 0, compras: 0, visitas: 0, checkouts: 0, valor_compras: 0 }
+        a.gasto += parseFloat(r.spend || '0'); a.impressoes += parseInt(r.impressions || '0', 10); a.cliques += parseInt(r.clicks || '0', 10); a.cliques_link += somaAcao(r.actions, LINK)
         a.conversas += somaAcao(r.actions, CONVERSA); a.leads += somaAcao(r.actions, LEAD); a.compras += somaAcao(r.actions, COMPRA)
         a.visitas += somaAcao(r.actions, VISITA); a.checkouts += somaAcao(r.actions, CHECKOUT); a.valor_compras += somaAcao(r.action_values, COMPRA)
         porAnuncio.set(r.ad_id, a)
@@ -233,6 +235,7 @@ export async function getAnunciosDia(conta: string, since: string, until: string
           impressoes: parseInt(r.impressions || '0', 10),
           alcance: parseInt(r.reach || '0', 10),
           cliques: parseInt(r.clicks || '0', 10),
+          cliques_link: somaAcao(r.actions, LINK),
           conversas: somaAcao(r.actions, CONVERSA),
           leads: somaAcao(r.actions, LEAD),
           compras: somaAcao(r.actions, COMPRA),

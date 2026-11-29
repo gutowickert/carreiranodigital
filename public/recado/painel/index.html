@@ -310,6 +310,11 @@ function numeros(desde, ate) {
 }
 // o gasto ao vivo da Meta (quando leu) ou o último gravado no banco, o que for maior
 function gastoDe(chave, gravado) { var c = CP[chave]; return c && c.total && !c.erro ? Math.max(+c.total.gasto || 0, gravado) : gravado }
+// cliques no link (link_click) das campanhas do vídeo: a Meta ao vivo no período do filtro; sem leitura, o que está gravado
+function cliquesLink(desde) {
+  var c = CP[per]; if (c && c.total && !c.erro) return +c.total.cliquesLink || 0
+  return D.gastos.filter(function (g) { return g.canal === 'meta_api' && g.dia >= desde }).reduce(function (s, g) { return s + (+g.cliques || 0) }, 0)
+}
 function funil(desde) {
   var vis = {}, comecou = {}, abriu = {}
   D.ev.forEach(function (e) {
@@ -320,7 +325,7 @@ function funil(desde) {
   })
   var peds = D.pedidos.filter(function (p) { return !teste(p) && noPer(p.criado_em, desde) })
   return {
-    visitas: Object.keys(vis).length, abriu: Object.keys(abriu).length, comecou: Object.keys(comecou).length,
+    cliques: cliquesLink(desde), visitas: Object.keys(vis).length, abriu: Object.keys(abriu).length, comecou: Object.keys(comecou).length,
     pagamento: peds.length, pagou: peds.filter(pago).length, entregue: peds.filter(function (p) { return pago(p) && p.status === 'entregue' }).length
   }
 }
@@ -403,18 +408,19 @@ function caixaMaquina() {
     + '</div></section>'
 }
 function caixaFunil(desde) {
-  var f = funil(desde), topo = Math.max(f.visitas, f.comecou, f.pagamento, 1)
+  var f = funil(desde), topo = Math.max(f.cliques, f.visitas, f.comecou, f.pagamento, 1)
   var et = [
-    ['Visitas na página', 'pessoas que abriram /papai-noel', f.visitas, null],
+    ['Cliques no link', 'nos anúncios do vídeo, na Meta', f.cliques, null],
+    ['Visitas na página', 'pessoas que abriram /papai-noel', f.visitas, f.cliques],
     ['Começou o pedido', 'mexeu no formulário', f.comecou, f.visitas],
     ['Foi pro pagamento', 'enviou o pedido e abriu o Asaas', f.pagamento, f.comecou],
     ['Pagou', 'pagamento confirmado', f.pagou, f.pagamento],
     ['Vídeo entregue', 'chegou pra família', f.entregue, f.pagou]
   ]
   var h = '<section class="box"><h2>Funil do vídeo do Noel <small>pessoas diferentes em cada etapa</small></h2><div class="funil">'
-  et.forEach(function (e) {
+  et.forEach(function (e, i) {
     h += '<div class="fe"><div class="nm">' + e[0] + '<small>' + e[1] + '</small></div><div class="tr"><i style="width:' + (e[2] ? Math.max(2, e[2] / topo * 100) : 0) + '%"></i></div>'
-      + '<div class="q"><b>' + N(e[2]) + '</b><em>' + (e[3] == null ? '&nbsp;' : P(e[2], e[3]) + ' da anterior') + '</em></div></div>'
+      + '<div class="q"><b>' + N(e[2]) + '</b><em>' + (e[3] == null ? '&nbsp;' : P(e[2], e[3]) + (i === 1 ? ' dos cliques' : ' da anterior')) + '</em></div></div>'
   })
   h += '</div>'
   h += f.visitas

@@ -53,6 +53,7 @@ export async function lerMeta(desde: string, ate: string) {
 }
 
 // grava o gasto dos últimos N dias em recado_gastos (canal meta_api, refeito a cada leitura; lançamentos à mão não são tocados)
+// 29/11: nas linhas da Meta a coluna `cliques` guarda os CLIQUES NO LINK (link_click), que é a 1ª etapa do funil do painel
 export async function sincronizaGastos(dias: number) {
   const zeroDia = isoBR(new Date(PAINEL_ZERO))
   const ate = hojeBR(), desde = [isoBR(new Date(Date.now() - (dias - 1) * 86400e3)), zeroDia].sort().pop() as string   // nunca antes do ponto zero
@@ -62,9 +63,9 @@ export async function sincronizaGastos(dias: number) {
   for (const l of r.linhas) {
     const k = l.data + '|' + l.campaign_name + '|' + l.adset_name
     const s = soma.get(k) || { dia: l.data, canal: 'meta_api', campanha: l.campaign_name.slice(0, 120), produto: produtoDe(l), valor: 0, impressoes: 0, cliques: 0, obs: ('Meta · ' + l.adset_name).slice(0, 200) }
-    s.valor += l.gasto; s.impressoes += l.impressoes; s.cliques += l.cliques; soma.set(k, s)
+    s.valor += l.gasto; s.impressoes += l.impressoes; s.cliques += l.cliques_link; soma.set(k, s)
   }
-  const linhas = [...soma.values()].filter(s => s.valor > 0).map(s => ({ ...s, valor: +s.valor.toFixed(2) }))
+  const linhas = [...soma.values()].filter(s => s.valor > 0 || s.impressoes > 0 || s.cliques > 0).map(s => ({ ...s, valor: +s.valor.toFixed(2) }))
   const del = await fetch(`${U()}/rest/v1/recado_gastos?canal=eq.meta_api&dia=gte.${desde}&dia=lte.${ate}`, { method: 'DELETE', headers: H() })
   if (!del.ok) return { ok: false, erro: 'banco ' + del.status }
   if (linhas.length) {
