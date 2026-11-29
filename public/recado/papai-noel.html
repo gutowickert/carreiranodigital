@@ -14,7 +14,7 @@
 <!-- 28/11/2026 (Guto): versão nova da página do vídeo do Papai Noel. Mais limpa e visual: o vídeo logo no começo,
      quadros do vídeo no lugar dos parágrafos, certificado e preço em destaque. Aprovada em 28/11: é a /papai-noel e a página inicial do domínio;
      a página antiga ficou guardada em papai-noel-antiga.html.
-     28/11 (Guto): preço de lançamento R$ 39,90 até 10/12 23h59 (Brasília), mostrado como "de R$ 79,90 por R$ 39,90"; a partir de 11/12, R$ 49,90. A tela calcula pela data e confirma em /api/recado/preco;
+     28/11 (Guto): preço de lançamento R$ 39,90 até 10/12 23h59 (Brasília), mostrado como "de R$ 79,90 por R$ 39,90"; a partir de 11/12, R$ 49,90 (29/11: o 49,90 não aparece mais na tela, só "de 79,90 por 39,90 até 10/12"). A tela calcula pela data e confirma em /api/recado/preco;
      quem cobra é o /api/recado/pedido, que calcula de novo no servidor. -->
 <style>
 :root{--noite:#2a1f6b;--noite2:#1a1240;--noite3:#120c30;--ouro:#f5c451;--rosa:#e0569a;--rosa2:#ef64aa;--lilas:#b9a3ff;--creme:#fff8ec;--creme2:#f8edd8;--linha:#eadfc8;--tinta:#2b2140;--suave:#5f5578;--verde:#1f7a4f;--gut:16px}
@@ -275,7 +275,6 @@ footer .ct{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px}
         <p class="ancora" id="preco-ancora">de <s>R$ 79,90</s> por</p>
         <div class="valor" id="preco-valor">R$ 39,90</div>
         <p id="preco-nota">até 10/12, às 23h59</p>
-        <p id="preco-depois" style="margin-top:4px">Depois de 10/12, <b>R$ 49,90</b></p>
       </div>
       <ul class="inclui">
         <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>Nome e foto no Livro dos Bonzinhos</li>
@@ -342,7 +341,6 @@ footer .ct{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px}
     document.getElementById('preco-nota').textContent=promocao?'até 10/12, às 23h59':'por criança';
     document.getElementById('preco-tag').style.display=promocao?'':'none';
     document.getElementById('preco-ancora').style.display=promocao?'':'none';document.getElementById('preco-chip-de').style.display=promocao?'':'none';
-    var d=document.getElementById('preco-depois');d.style.display=promocao?'':'none';d.innerHTML='Depois de 10/12, <b>'+R(depois)+'</b>';
   }
   var antes=Date.now()<Date.parse('2026-12-11T00:00:00-03:00');mostra(antes,antes?39.9:49.9,49.9);
   fetch('/api/recado/preco',{cache:'no-store'}).then(function(r){return r.json()}).then(function(j){if(j&&j.natal)mostra(j.natal.promocao,j.natal.preco,j.natal.depois)}).catch(function(){});
