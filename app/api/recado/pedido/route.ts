@@ -66,7 +66,7 @@ export async function POST(req: NextRequest) {
       if ((b.pacote === 'coragem' || b.pacote === 'chupeta') && !missao.data) return NextResponse.json({ erro: 'faltou a data' }, { status: 400 })
     }
     const irmaos = 0   // 24/11: sem adicional de irmão; cada criança é um pedido (o vídeo dela, com o nome e a foto dela)
-    // o preço sai do servidor pela data de agora (vídeo de Natal: 49,90 até 10/12 23h59, 79,90 depois); a tela não manda preço
+    // o preço sai do servidor pela data de agora (vídeo de Natal: 39,90 até 10/12 23h59, 49,90 depois); a tela não manda preço
     let preco = +((precoDe(b.personagem, b.pacote) ?? pac.preco) + irmaos * (pac.irmao ?? cfg.irmao)).toFixed(2)
     // cupom (Guto 10/10): grátis entra direto na produção, sem pagamento; % dá desconto e segue pro Asaas
     const codCupom = limpa(b.cupom, 30).toUpperCase().replace(/[^A-Z0-9-]/g, '')

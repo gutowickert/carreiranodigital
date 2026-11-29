@@ -111,9 +111,9 @@ button{width:100%;min-height:60px;border:0;border-radius:999px;background:var(--
 <style>.pacs{display:grid;gap:10px}.pacs label{display:flex;justify-content:space-between;align-items:center;gap:12px;border:2px solid var(--creme2);border-radius:14px;padding:12px 16px;cursor:pointer;font-weight:600}.pacs label:has(input:checked){border-color:var(--rosa);background:#fff5f8}.pacs small{display:block;font-weight:400;color:var(--suave)}</style>
 <script>
 // Envia o pedido pra API (salva foto e dados, cria a cobrança) e leva pro pagamento.
-// 24/11: o vídeo de Natal muda de preço pela data (49,90 até 10/12 23h59 de Brasília, 79,90 depois). A conta daqui é só pra tela;
+// 24/11: o vídeo de Natal muda de preço pela data (28/11: 39,90 até 10/12 23h59 de Brasília, 49,90 depois). A conta daqui é só pra tela;
 // logo abaixo a página pergunta o preço de agora pro servidor (/api/recado/preco), e quem cobra é o servidor.
-var NATAL=Date.now()<Date.parse('2026-12-11T00:00:00-03:00')?49.90:79.90
+var NATAL=Date.now()<Date.parse('2026-12-11T00:00:00-03:00')?39.90:49.90
 var PAC={noel:[['encanto','Vídeo de Natal','Vídeo do Papai Noel com o nome e a foto + certificado',NATAL]]}   // 24/11: só o vídeo do Papai Noel está à venda
 var f=document.getElementById('f'),foto=null,q=new URLSearchParams(location.search)
 // ?so=1 (vem da página /papai-noel): mostra só o pacote do ?pac=, sem outras opções

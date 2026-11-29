@@ -17,7 +17,7 @@
   var p = location.pathname, produto = (/papai-noel|pedido/.test(p) || p === "/") ? "noel/encanto" : null
   // Pixel da Meta (10/10): PageView em todas, ViewContent na página do produto, InitiateCheckout no envio do formulário,
   // AddPaymentInfo no "Pagar agora" e Purchase na página do pedido quando o pagamento confirma (recadoRastro.compra, 1 vez por pedido).
-  var PIXEL = '1739805330556259', PRECO = { 'noel/encanto': (Date.now() < Date.parse('2026-12-11T00:00:00-03:00') ? 49.9 : 79.9) }
+  var PIXEL = '1739805330556259', PRECO = { 'noel/encanto': (Date.now() < Date.parse('2026-12-11T00:00:00-03:00') ? 39.9 : 49.9) }
   !function (f, b, e, v, n, t, s) { if (f.fbq) return; n = f.fbq = function () { n.callMethod ? n.callMethod.apply(n, arguments) : n.queue.push(arguments) }; if (!f._fbq) f._fbq = n; n.push = n; n.loaded = !0; n.version = '2.0'; n.queue = []; t = b.createElement(e); t.async = !0; t.src = v; s = b.getElementsByTagName(e)[0]; s.parentNode.insertBefore(t, s) }(window, document, 'script', 'https://connect.facebook.net/en_US/fbevents.js')
   fbq('init', PIXEL); fbq('track', 'PageView')
   var conteudo = function () { return produto ? { content_ids: [produto], content_type: 'product', value: PRECO[produto] || 0, currency: 'BRL' } : {} }
