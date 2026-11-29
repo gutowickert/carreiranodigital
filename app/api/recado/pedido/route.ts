@@ -1,11 +1,12 @@
 // Recado Encantado: o formulário manda os dados; salva o pedido e a foto, cria a cobrança e devolve o link de pagamento.
-import { NextRequest, NextResponse } from 'next/server'
+import { NextRequest, NextResponse, after } from 'next/server'
 import { randomBytes } from 'crypto'
 import { recadoDb as db } from '@/lib/recado/db'
 import { recadoGateway as gateway, cpfValido, ehCobrancaPix } from '@/lib/recado/gateway'
 import { recadoConfig as cfg, precoDe, vendavel } from '@/lib/recado/config'
 import { enviaEmail, moldura, linkFamilia } from '@/lib/recado/email'
 import { avisaDono, nomeProduto, reais } from '@/lib/recado/avisa-dono'
+import { enviaMeta, rastroMeta } from '@/lib/recado/capi'
 import { ehAcordo, DESAFIOS, vendaAberta } from '@/lib/recado/acordo'
 
 export const maxDuration = 30
@@ -80,7 +81,9 @@ export async function POST(req: NextRequest) {
     // a Meta manda {{campaign.name}}/{{ad.name}} codificado duas vezes: decodifica pra bater com o nome na Meta
     const dec = (v: any) => { if (v == null) return v; let x = String(v); for (let i = 0; i < 2 && /%[0-9A-F]{2}|\+/i.test(x); i++) { try { x = decodeURIComponent(x.replace(/\+/g, ' ')) } catch { break } } return x.slice(0, 200) }
     if (b.origem) for (const k of ['utm_campaign', 'utm_content']) if (b.origem[k]) b.origem[k] = dec(b.origem[k])
-    const origem = { ...(b.origem || {}), ...(cupom ? { cupom: cupom.codigo } : {}), ...(gratis ? { cortesia: true } : {}) }
+    // 29/11: o que a Meta precisa pra casar o evento do servidor com a pessoa (fbp/fbc do navegador, ip e navegador); vai limpo em origem.meta
+    const { fbp: _fbp, fbc: _fbc, ic_id: _ic, url: _url, meta: _m, ...orig } = b.origem || {}
+    const origem: any = { ...orig, meta: rastroMeta(req, b.origem || {}), ...(cupom ? { cupom: cupom.codigo } : {}), ...(gratis ? { cortesia: true } : {}) }
     const p: any = { codigo: codigo(b.personagem, b.pacote), personagem: b.personagem, pacote: b.pacote, preco: gratis ? 0 : preco, crianca, missao, contato: { responsavel: limpa(ct.responsavel, 60), whatsapp: wa, email: limpa(ct.email, 120) }, origem, visitante: limpa(b.origem?.visitante, 40) || null }
     if (gratis) { p.status = 'pago'; p.pago_em = new Date().toISOString(); p.forma_pagamento = 'cupom' }
     if (b.foto && /^data:image\/(jpeg|png|webp);base64,/.test(b.foto)) {
@@ -123,6 +126,9 @@ export async function POST(req: NextRequest) {
     const em = await enviaEmail(p.contato.email, `Teu pedido do Recado Encantado (${crianca.nome})`,
       moldura('Recebemos o pedido!', `Assim que o pagamento confirmar, a gente começa a preparar tudo pra ${crianca.nome}. Na página da família tu acompanha o andamento, paga se ainda não pagou, e é lá que o vídeo aparece.`, 'Abrir a página da família', linkFamilia(p.codigo)))
     await db.evento(salvo.id, 'email_pedido', em).catch(() => {})
+    // 29/11: checkout e cobrança gerada vão pra Meta pelo servidor DEPOIS da resposta (nunca atrasa nem quebra o pedido)
+    const pm = { id: salvo.id, codigo: p.codigo, personagem: p.personagem, pacote: p.pacote, preco: p.preco, contato: p.contato, origem }
+    after(async () => { await enviaMeta('InitiateCheckout', pm); await enviaMeta('AddPaymentInfo', pm) })
     await avisa('📝 Novo pedido', `${reais(p.preco)} · foi pro pagamento${cupom ? ' (cupom ' + cupom.codigo + ')' : ''}`)
     return NextResponse.json({ codigo: p.codigo, checkout_url: cob.checkout_url, pix: cob.pix || null })
   } catch (e: any) {

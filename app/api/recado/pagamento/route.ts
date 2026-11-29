@@ -1,10 +1,11 @@
 // Recado Encantado: aviso da empresa de pagamento (Asaas manda o token no cabeçalho asaas-access-token).
-import { NextRequest, NextResponse } from 'next/server'
+import { NextRequest, NextResponse, after } from 'next/server'
 import { recadoDb as db } from '@/lib/recado/db'
 import { recadoGateway as gateway } from '@/lib/recado/gateway'
 import { avisaDono, nomeProduto, reais } from '@/lib/recado/avisa-dono'
 import { enviaEmail, moldura, linkFamilia } from '@/lib/recado/email'
 import { recadoConfig as cfg } from '@/lib/recado/config'
+import { enviaMeta } from '@/lib/recado/capi'
 
 const QUEM: Record<string, string> = { noel: 'o Papai Noel', fada: 'a Fada do Dente', grandao: 'o Capitão Grandão', guardiao: 'o Guardião da Noite', coragem: 'a Capitã Coragem' }
 function emailConfirmado(v: any) {
@@ -41,7 +42,9 @@ export async function POST(req: NextRequest) {
       const [cp] = await db.busca('pedidos', `id=eq.${p.id}&select=codigo,pacote`).catch(() => [])
       if (cp && /^acordo/.test(cp.pacote)) await db.atualiza('pedidos', `origem->>irmao_de=eq.${encodeURIComponent(cp.codigo)}&status=eq.aguardando_pagamento`, { status: 'pago', pago_em: new Date().toISOString(), forma_pagamento: a.forma || null }).catch(() => null)
       // aviso de VENDA no celular do Guto (pedido de teste não avisa)
-      const [v] = await db.busca('pedidos', `id=eq.${p.id}&select=codigo,personagem,pacote,preco,origem,contato,nome:crianca->>nome`).catch(() => [])
+      const [v] = await db.busca('pedidos', `id=eq.${p.id}&select=id,codigo,personagem,pacote,preco,origem,contato,nome:crianca->>nome`).catch(() => [])
+      // 29/11: a compra vai pra Meta pelo servidor (event_id = código do pedido, o mesmo do Pixel), depois da resposta ao Asaas
+      if (v && +v.preco > 0) after(() => enviaMeta('Purchase', v))
       // 11/10: a família recebe na hora o "pagamento confirmado" dizendo exatamente como e quando chega
       if (v?.contato?.email) await enviaEmail(v.contato.email, `Pagamento confirmado: o recado de ${v.nome} está a caminho`, emailConfirmado(v)).catch(() => null)
       if (v && !v.origem?.teste) await avisaDono('💰 VENDA!', `${nomeProduto(v.personagem, v.pacote)} · ${reais(v.preco)}${a.forma ? ' (' + a.forma + ')' : ''}\nCriança: ${v.nome}\nCampanha: ${v.origem?.utm_campaign || '(direto/orgânico)'}\nPedido ${v.codigo}`, 'moneybag').catch(() => null)

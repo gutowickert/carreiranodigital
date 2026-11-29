@@ -22,9 +22,14 @@
   fbq('init', PIXEL); fbq('track', 'PageView')
   var conteudo = function () { return produto ? { content_ids: [produto], content_type: 'product', value: PRECO[produto] || 0, currency: 'BRL' } : {} }
   if (produto && !/obrigado/.test(p)) fbq('track', 'ViewContent', conteudo())
-  var PX = { form_envio: 'InitiateCheckout', pagar_clique: 'AddPaymentInfo' }
+  // 29/11: o servidor manda os mesmos eventos pela API de Conversões; o eventID igual faz a Meta contar uma vez só.
+  // InitiateCheckout: id novo a cada envio do formulário (vai junto no pedido em origem().ic_id); AddPaymentInfo: 'api-' + código do pedido
+  var PX = { form_envio: 'InitiateCheckout', pagar_clique: 'AddPaymentInfo', pix_copiado: 'AddPaymentInfo', cartao_clique: 'AddPaymentInfo' }, icId = null
+  var cookie = function (k) { var m = document.cookie.match(new RegExp('(?:^|; )' + k + '=([^;]*)')); return m ? decodeURIComponent(m[1]) : null }
   function envia(evento, extra) {
-    if (PX[evento]) try { fbq('track', PX[evento], conteudo()) } catch (e) {}
+    if (evento === 'form_envio') icId = 'ic-' + vis + '-' + Date.now().toString(36)
+    var eid = evento === 'form_envio' ? icId : (extra && extra.pedido ? 'api-' + extra.pedido : null)
+    if (PX[evento]) try { if (eid) fbq('track', PX[evento], conteudo(), { eventID: eid }); else fbq('track', PX[evento], conteudo()) } catch (e) {}
     var d = JSON.stringify(Object.assign({ evento: evento, visitante: vis, pagina: p + location.search.replace(/[?&](fbclid)=[^&]*/, ''), produto: produto, utm: utm, referrer: document.referrer || null }, extra || {}))
     try { if (navigator.sendBeacon) { navigator.sendBeacon('/api/recado/evento', new Blob([d], { type: 'text/plain' })); return } } catch (e) {}
     fetch('/api/recado/evento', { method: 'POST', body: d, keepalive: true }).catch(function () {})
@@ -34,7 +39,7 @@
     if (!codigo || ls('recado_px_' + codigo)) return; ls('recado_px_' + codigo, '1')
     try { fbq('track', 'Purchase', { content_ids: [prod || produto], content_type: 'product', value: +valor || 0, currency: 'BRL' }, { eventID: codigo }) } catch (e) {}
   }
-  window.recadoRastro = { visitante: vis, utm: utm, envia: envia, compra: compra, origem: function () { return Object.assign({ visitante: vis }, utm) } }
+  window.recadoRastro = { visitante: vis, utm: utm, envia: envia, compra: compra, origem: function () { return Object.assign({ visitante: vis }, utm, { fbp: cookie('_fbp'), fbc: cookie('_fbc'), ic_id: icId, url: location.origin + location.pathname }) } }
   // robôs fora do funil (13/10): navegador automatizado (revisão de anúncio da Meta) não manda evento nenhum, e a VISITA
   // só conta com a página visível de verdade por 1,5 s (o Instagram e o Facebook pré-carregam a página escondida antes do clique)
   if (navigator.webdriver || /bot|crawl|spider|facebookexternalhit|facebot|meta-externalagent|headlesschrome|lighthouse/i.test(navigator.userAgent || '')) { window.recadoRastro.envia = function () {}; return }
