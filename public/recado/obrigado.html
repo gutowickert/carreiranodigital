@@ -26,6 +26,22 @@ video{width:100%;border-radius:18px;background:#000}
 .caixa .bt{border:0;cursor:pointer;font-family:Fredoka;width:100%}.caixa .bt:disabled{opacity:.6}.caixa .bt.claro{border:2px solid var(--rosa)}.caixa .nota{font-size:14px;color:var(--suave)}
 .arq{display:block;text-align:center;padding:12px;border-radius:999px;border:2px solid var(--rosa);color:var(--rosa);font-weight:700;font-size:17px;cursor:pointer}.arq input{display:none}
 small{display:block;text-align:center;color:var(--creme2);font-size:14px}
+/* 29/11: Pix dentro da nossa página (sem sair pro checkout do Asaas). Celular primeiro: o botão de copiar vem antes do QR Code */
+.pix{display:grid;gap:14px}
+.pix .resumo{background:#fff;border-radius:16px;padding:14px 16px;border:2px solid var(--creme2);display:grid;gap:4px}
+.pix .resumo b{font-size:17px;color:var(--noite)}.pix .resumo span{font-size:15px;color:var(--suave);line-height:1.4}
+.pix .valor{text-align:center;font-size:15px;color:var(--suave)}.pix .valor b{display:block;font-size:34px;color:var(--noite);line-height:1.1}
+.pix .bt{border:0;cursor:pointer;font-family:Fredoka;width:100%;min-height:56px}
+.pix .bt.ok{background:#2fbf71}
+.pix .codigo{width:100%;font:14px/1.35 ui-monospace,Menlo,monospace;padding:10px 12px;border-radius:12px;border:2px dashed var(--creme2);background:#fff;color:var(--texto);resize:none;word-break:break-all}
+.pix ol{margin:0;padding:0 0 0 22px;display:grid;gap:6px;font-size:16px;line-height:1.4}
+.pix .qr{display:grid;justify-items:center;gap:6px;background:#fff;border-radius:16px;padding:14px}
+.pix .qr img{width:200px;height:200px;image-rendering:pixelated}.pix .qr span{font-size:14px;color:var(--suave);text-align:center}
+.pix .quem{font-size:14px;line-height:1.45;background:#fff8e1;border-left:4px solid var(--ouro);border-radius:10px;padding:10px 12px}
+.pix .espera{display:flex;align-items:center;justify-content:center;gap:8px;font-size:15px;font-weight:600;color:var(--noite)}
+.pix .espera i{width:10px;height:10px;border-radius:50%;background:var(--ouro);animation:pisca 1.2s infinite}
+.pix .cartao{text-align:center;font-size:15px;color:var(--suave)}.pix .cartao a{color:var(--suave)}
+.confirmado{background:#eaf8f0;border:2px solid #2fbf71;border-radius:16px;padding:14px 16px;text-align:center;font-size:17px;line-height:1.45;font-weight:600;color:#1f6b45}
 /* acordo de Natal (24/10): a página da família ganha o clima da oficina do Noel (só nos pedidos do acordo) */
 body.acordo{background:linear-gradient(180deg,rgba(20,10,36,.35) 0,rgba(20,10,36,.75) 260px,#140a24 520px),url(/recado/midia/acordo/noel-bracos.jpg) 50% 0/min(100%,720px) auto no-repeat,#140a24;padding-top:200px}
 @media (min-width:721px){body.acordo{background-size:720px auto}}
@@ -164,6 +180,7 @@ function acordo(s){
 function desenha(s){
   if(s.etapas)return /^acordo/.test(s.pacote)?acordo(s):missao(s)
   var quem=s.pacote==='recado'?'a Fada do Dente':QUEM[s.personagem]||'o Papai Noel'
+  if(s.status==='aguardando_pagamento'&&s.pix){telaPix(s,quem);return false}
   if(s.status==='aguardando_pagamento'&&s.pagar){
     document.getElementById('tit').textContent='Falta só o pagamento'
     document.getElementById('sub').textContent='Pix ou cartão, na página segura do Asaas. Assim que confirmar, '+quem+' começa a preparar tudo pra '+s.nome+'. Pode deixar esta página aberta: ela atualiza sozinha.'
@@ -179,11 +196,59 @@ function desenha(s){
   document.getElementById('tit').textContent=s.status==='aguardando_pagamento'?'Quase lá!':'Tudo certo!'
   document.getElementById('sub').textContent=s.status==='aguardando_pagamento'?'Assim que o pagamento confirmar, '+quem+' começa a gravar o recado pra '+s.nome+'.':(s.etapa||'')+'. Em até 4 horas aparece aqui nesta página, e a gente avisa no teu e-mail.'
   document.getElementById('passos').innerHTML=ordem.map(function(o,k){return '<div class="passo '+(k<i||(k===i&&o==='entregue')?'feito':k===i?'agora':'')+'"><i>'+(k<i?'✓':k+1)+'</i>'+(o==='pago'&&s.personagem==='noel'?'Na fila dos duendes':NOMES[o])+'</div>'}).join('')
+  // 29/11: a pessoa estava na tela do Pix e o pagamento caiu: confirma ali mesmo, sem recarregar
+  if(window.__pixTela&&s.status!=='aguardando_pagamento'){document.getElementById('tit').textContent='Pagamento confirmado!'
+    document.getElementById('passos').insertAdjacentHTML('afterbegin','<div class="confirmado">Recebemos o teu pagamento. '+quem.charAt(0).toUpperCase()+quem.slice(1)+' já vai começar a gravar o vídeo de '+esc(s.nome)+'. Em até 4 horas ele aparece aqui nesta página, e a gente avisa no teu e-mail.</div>')
+    if(!window.__pixAvisou){window.__pixAvisou=true;try{sessionStorage.removeItem('recado_pix_'+c)}catch(e){}try{window.scrollTo({top:0,behavior:'smooth'})}catch(e){}}}
   return false }
+// ===== 29/11: Pix dentro da nossa página (cobrança direta do Asaas), sem sair pro checkout que mostra os dados da escola.
+function esc(t){return String(t==null?'':t).replace(/[&<>"]/g,function(x){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[x]})}
+function reais(v){return 'R$ '+(+v||0).toFixed(2).replace('.',',')}
+function telaPix(s,quem){
+  if(window.__pixTela)return   // já está na tela: não redesenha a cada consulta (não apaga o "copiado" nem o QR Code)
+  window.__pixTela=true
+  var Q=quem.charAt(0).toUpperCase()+quem.slice(1),nome=esc(s.nome)
+  document.getElementById('tit').textContent='Falta só o Pix'
+  document.getElementById('sub').textContent='Assim que o Pix cair, '+quem+' começa a gravar o vídeo de '+s.nome+'.'
+  document.getElementById('passos').innerHTML='<div class="pix">'+
+    '<div class="resumo"><b>O que '+nome+' vai receber</b><span>'+(s.personagem==='noel'?'Um vídeo do Papai Noel falando com '+nome+' pelo nome, com a foto, e o certificado.':Q+' grava um vídeo especial pra '+nome+'.')+'</span><span>Chega aqui nesta página e no teu e-mail em até 4 horas depois do pagamento.</span></div>'+
+    '<div class="valor">Valor<b>'+reais(s.preco)+'</b></div>'+
+    '<div id="pix-corpo"><div class="espera"><i></i>Gerando o teu código Pix...</div></div></div>'
+  var guardado=null;try{guardado=JSON.parse(sessionStorage.getItem('recado_pix_'+c)||'null')}catch(e){}
+  if(guardado&&guardado.payload){montaPix(guardado,s.pagar);return}
+  carregaPix(s.pagar,0)}
+function carregaPix(cartao,tentativa){
+  fetch('/api/recado/pix?c='+encodeURIComponent(c),{cache:'no-store'}).then(function(r){return r.json()}).then(function(j){
+    if(j.payload){try{sessionStorage.setItem('recado_pix_'+c,JSON.stringify({imagem:j.imagem,payload:j.payload,expira:j.expira}))}catch(e){}montaPix(j,j.cartao||cartao);return}
+    if(j.status&&j.status!=='aguardando_pagamento')return   // já pagou: a consulta do status mostra a confirmação
+    if(tentativa<2){setTimeout(function(){carregaPix(cartao,tentativa+1)},2500);return}
+    semPix(j.cartao||cartao)})
+  .catch(function(){if(tentativa<2)setTimeout(function(){carregaPix(cartao,tentativa+1)},2500);else semPix(cartao)})}
+// sem o código Pix (o Asaas não respondeu): mostra o botão da fatura, pra ninguém ficar sem como pagar
+function semPix(cartao){var b=document.getElementById('pix-corpo');if(!b)return
+  b.innerHTML='<p style="font-size:16px">O código Pix não carregou agora. Dá pra pagar por Pix ou cartão pelo botão abaixo.</p>'+(cartao?'<a class="bt" href="'+esc(cartao)+'" target="_blank" rel="noopener">Pagar agora</a>':'<p style="font-size:16px">Recarrega a página em instantes.</p>')}
+function montaPix(j,cartao){var b=document.getElementById('pix-corpo');if(!b)return
+  b.innerHTML='<div class="pix">'+
+    '<button type="button" class="bt" id="pix-copia">Copiar código Pix</button>'+
+    '<textarea class="codigo" id="pix-codigo" rows="3" readonly aria-label="Código Pix copia e cola">'+esc(j.payload)+'</textarea>'+
+    '<ol><li>Toca em <b>Copiar código Pix</b>.</li><li>Abre o app do teu banco, entra no Pix e escolhe <b>Pix copia e cola</b>.</li><li>Cola o código e confirma. Esta página avisa sozinha quando o pagamento cair.</li></ol>'+
+    '<div class="quem">No app do banco vai aparecer <b>Carreira no Digital</b>: é a empresa responsável pelo Recado Encantado. Pode pagar com tranquilidade.</div>'+
+    (j.imagem?'<div class="qr"><img alt="QR Code do Pix" src="data:image/png;base64,'+esc(j.imagem)+'"><span>Vai pagar por outro celular ou pelo computador? Aponta a câmera do app do banco aqui.</span></div>':'')+
+    '<div class="espera"><i></i>Esperando o pagamento</div>'+
+    (cartao?'<p class="cartao"><a href="'+esc(cartao)+'" target="_blank" rel="noopener" onclick="window.recadoRastro&&recadoRastro.envia(\'cartao_clique\',{pedido:c})">Prefiro pagar no cartão</a></p>':'')+
+    '</div>'
+  var bt=document.getElementById('pix-copia'),tx=document.getElementById('pix-codigo')
+  function feito(){bt.textContent='Código copiado! Agora abre o app do banco';bt.className='bt ok';if(window.recadoRastro&&recadoRastro.envia)recadoRastro.envia('pix_copiado',{pedido:c})}
+  function seleciona(){tx.focus();tx.select();try{tx.setSelectionRange(0,tx.value.length)}catch(e){}}
+  // a cópia acontece dentro do toque (o iPhone só deixa assim); se não der, seleciona o texto pra a pessoa copiar na mão
+  bt.onclick=function(){
+    var reserva=function(){seleciona();var ok=false;try{ok=document.execCommand('copy')}catch(e){}if(ok)feito();else bt.textContent='Segura o dedo no código abaixo e toca em Copiar'}
+    if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(j.payload).then(feito,reserva);else reserva()}
+  tx.onclick=seleciona}
 // guia simples pra quem ajuda (mãe, pai, vó): uma página por herói
 var GUIA={chupeta:['chupeta','Capitão Grandão'],dormir:['dormir','Guardião da Noite'],coragem:['coragem','Capitã Coragem'],recado:['fada','Fada do Dente'],encanto:['noel','Papai Noel'],magico:['noel','Papai Noel']}
 function guia(s){var g=GUIA[s.pacote],a=document.getElementById('guia');if(!g||a.style.display==='block'||['aguardando_pagamento','cancelado','reembolsado'].indexOf(s.status)>=0)return;a.href='/api/recado/guia?c='+encodeURIComponent(c);a.target='_blank';a.textContent='Guia: como ajudar junto com '+(g[0]==='fada'||g[0]==='coragem'?'a ':'o ')+g[1];a.style.display='block'}
-function busca(){fetch('/api/recado/status?c='+encodeURIComponent(c)).then(function(r){return r.json()}).then(function(s){if(s.erro){document.getElementById('sub').textContent='Não encontramos esse pedido. Confere o link que chegou no teu e-mail.';return}guia(s);if(['aguardando_pagamento','cancelado','reembolsado'].indexOf(s.status)<0&&s.preco>0&&window.recadoRastro)recadoRastro.compra(c,s.preco,s.personagem+'/'+s.pacote);if(!desenha(s))setTimeout(busca,15000)}).catch(function(){setTimeout(busca,20000)})}
+function busca(){fetch('/api/recado/status?c='+encodeURIComponent(c)).then(function(r){return r.json()}).then(function(s){if(s.erro){document.getElementById('sub').textContent='Não encontramos esse pedido. Confere o link que chegou no teu e-mail.';return}guia(s);if(['aguardando_pagamento','cancelado','reembolsado'].indexOf(s.status)<0&&s.preco>0&&window.recadoRastro)recadoRastro.compra(c,s.preco,s.personagem+'/'+s.pacote);if(!desenha(s))setTimeout(busca,s.pix?5000:15000)}).catch(function(){setTimeout(busca,20000)})}
 busca()
 </script><script src="/recado/rastro.js"></script>
 </body></html>

@@ -2,7 +2,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { randomBytes } from 'crypto'
 import { recadoDb as db } from '@/lib/recado/db'
-import { recadoGateway as gateway } from '@/lib/recado/gateway'
+import { recadoGateway as gateway, cpfValido, ehCobrancaPix } from '@/lib/recado/gateway'
 import { recadoConfig as cfg, precoDe, vendavel } from '@/lib/recado/config'
 import { enviaEmail, moldura, linkFamilia } from '@/lib/recado/email'
 import { avisaDono, nomeProduto, reais } from '@/lib/recado/avisa-dono'
@@ -114,15 +114,17 @@ export async function POST(req: NextRequest) {
       await avisa('🎁 Pedido com cupom (cortesia)', `Cupom ${cupom.codigo}: já entrou na produção`)
       return NextResponse.json({ codigo: p.codigo, gratis: true })
     }
-    const cob = await gateway.cria({ ...p, descricao: `${cfg.marca}: ${pac.nome} (${crianca.nome})` })
+    // 29/11: o CPF de quem paga só vai pro Asaas (cobrança Pix na nossa página); não fica guardado no pedido
+    const cpf = cpfValido(ct.cpf) ? String(ct.cpf).replace(/\D/g, '') : undefined
+    const cob = await gateway.cria({ ...p, cpf, descricao: `${cfg.marca}: ${pac.nome} (${crianca.nome})` })
     await db.atualiza('pedidos', `id=eq.${salvo.id}`, { gateway: gateway.nome(), gateway_id: cob.gateway_id, checkout_url: cob.checkout_url })
-    await db.evento(salvo.id, 'cobranca', { gateway: gateway.nome() })
+    await db.evento(salvo.id, 'cobranca', { gateway: gateway.nome(), pix: ehCobrancaPix(cob.gateway_id) })
     // e-mail com o link da página da família (é lá que tudo chega); se falhar, o pedido segue
     const em = await enviaEmail(p.contato.email, `Teu pedido do Recado Encantado (${crianca.nome})`,
       moldura('Recebemos o pedido!', `Assim que o pagamento confirmar, a gente começa a preparar tudo pra ${crianca.nome}. Na página da família tu acompanha o andamento, paga se ainda não pagou, e é lá que o vídeo aparece.`, 'Abrir a página da família', linkFamilia(p.codigo)))
     await db.evento(salvo.id, 'email_pedido', em).catch(() => {})
     await avisa('📝 Novo pedido', `${reais(p.preco)} · foi pro pagamento${cupom ? ' (cupom ' + cupom.codigo + ')' : ''}`)
-    return NextResponse.json({ codigo: p.codigo, checkout_url: cob.checkout_url })
+    return NextResponse.json({ codigo: p.codigo, checkout_url: cob.checkout_url, pix: cob.pix || null })
   } catch (e: any) {
     console.error('recado/pedido', e)
     return NextResponse.json({ erro: 'não deu pra criar o pedido agora, tenta de novo em instantes' }, { status: 500 })
