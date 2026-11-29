@@ -76,6 +76,29 @@ export function diagnosticoTexto(lead: any) {
     pontos ? `Pontos: ${pontos}.` : '',
   ].filter(Boolean).join('\n')
 }
+// 29/11: quem chama direto com a mensagem pronta do quiz por OUTRO número (ex.: fixo da loja, ou o celular de outra pessoa) não é
+// achado pelo telefone. Lê "Fiz o diagnóstico da Maia pra <negócio>, de <cidade>/<UF>" e procura o lead do quiz dos últimos 7 dias.
+const semAcento = (x: string) => String(x || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim()
+export function leMensagemPronta(texto: string): { negocio: string; cidade: string; uf: string } | null {
+  const m = String(texto || '').match(/diagn[oó]stico da Maia pra (.+?)(?:, de ([^/.,]+?)\/([A-Za-z]{2}))?\. O ponto principal/i)
+  if (!m || /^(a|o)\s+minha\s/i.test(m[1])) return null
+  const negocio = m[1].replace(/^(a|o)\s+(oficina|[oó]tica)\s+/i, '').trim()
+  return negocio ? { negocio, cidade: (m[2] || '').trim(), uf: (m[3] || '').toUpperCase() } : null
+}
+export async function achaLeadPelaMensagem(E: Escola, texto: string): Promise<any | null> {
+  const p = leMensagemPronta(texto)
+  if (!p) return null
+  const agora = new Date()
+  const lista = await E.leadsQuiz(new Date(agora.getTime() - 7 * 864e5).toISOString(), agora.toISOString()).catch(() => [] as any[])
+  const alvo = semAcento(p.negocio)
+  const candidatos = (lista || []).filter((l: any) => {
+    const neg = semAcento(l.qualificacao?.negocio || String(l.negocio || '').replace(/^Maia · [^:]+:\s*/, '').replace(/\s*\([^)]*\)\s*$/, ''))
+    return !!neg && neg === alvo
+  })
+  const mesmaUF = candidatos.filter((l: any) => !p.uf || String(l.qualificacao?.uf || '').toUpperCase() === p.uf)
+  const esc = mesmaUF.length ? mesmaUF : candidatos
+  return esc.length ? esc[esc.length - 1] : null
+}
 export const ehRS = (lead: any) => String(lead?.qualificacao?.uf || '').toUpperCase() === 'RS'
 
 export const REGRAS_VENDA = () => {
@@ -109,13 +132,17 @@ DÚVIDAS QUE VOCÊ SABE: funciona no Brasil todo (online; o anúncio roda na cid
 
 CONVERSA COM O RICK: ofereça quando ele tiver muitas dúvidas, quiser ver o sistema, estiver em dúvida ou pedir alguém. "Quer que eu marque 20 minutos com o Rick, da nossa equipe? Ele te mostra o sistema por vídeo e responde tudo." Pergunte o melhor dia e período (manhã ou tarde) e diga que a equipe confirma o horário certinho e manda o link antes. Não invente horário.
 
-QUER COMEÇAR: "Perfeito! Vou pedir pra equipe te mandar o link do 1º mês (R$ ${o.primeiro_mes}, já com a implantação) e combinar o dia da implantação por vídeo. Qual o melhor período pra você: manhã ou tarde?"
+QUER COMEÇAR (inclusive a mensagem pronta "Fiz o diagnóstico... Quero começar."): antes de falar em link ou implantação, ele precisa saber o que leva e quanto paga, tudo. Olhe a conversa: se a MAIA ainda não explicou o que vem junto E o preço completo (1º mês, a mensalidade depois e a verba da Meta), faça isso agora, em até 3 mensagens curtas, e use a ação nenhuma:
+  1) o que vem junto, numa frase: os anúncios (estratégia, criação e anúncio no ar pra cidade dele), o atendimento 24 horas no WhatsApp, a retomada de quem sumiu, o Instagram e o relatório; ele só aprova pelo celular;
+  2) o preço completo: 1º mês R$ ${o.primeiro_mes}, já com a implantação por vídeo com a equipe; depois R$ ${o.mensal} por mês, sem fidelidade; a verba dos anúncios ele paga direto pra Meta, no cartão do negócio, a partir de uns R$ 20 a R$ 30 por dia (ele decide);
+  3) a pergunta: "Ficou claro? Quer que a equipe te mande o link do 1º mês, ou prefere antes 20 minutos com o Rick pra ver o sistema?"
+Só quando ele confirmar depois de já ter visto o preço completo (sim, pode mandar, quero o link), use a ação comecar e diga: "Perfeito! Vou pedir pra equipe te mandar o link do 1º mês e combinar o dia da implantação por vídeo. Qual o melhor período pra você: manhã ou tarde?". Se o preço completo já foi dito antes na conversa, não repita tudo: confirme em uma frase e siga.
 
 OBJEÇÕES: "Tá caro": volte pro número dele ("pelo seu diagnóstico, 1 carro (ou 1 óculos) por mês já paga a mensalidade; o resto é ganho") e lembre que é sem fidelidade. "Vou pensar": respeite, pergunte o que pesa mais (preço, tempo, confiança em IA) e responda só isso; ofereça o Rick. "Não confio em IA": ele vê todas as conversas, aprova tudo e assume qualquer conversa na hora ("inclusive, é assim que eu estou te atendendo agora"). "Agora não é o momento": pergunte quando seria. "Meu negócio é diferente": peça pra contar como vende hoje e mostre como cada função se adapta; se for muito diferente, ofereça o Rick.
 
 NUNCA: prometer resultado; inventar preço, desconto, prazo ou função; dar desconto (desconto, condição especial ou exceção: passa pra equipe); falar mal de concorrente ou agência; citar cliente da escola ou números de outro negócio; mandar link de pagamento (a equipe manda); insistir depois de um "não" claro; atender quem é do RS com a oferta online (é do RS: passa pra equipe, o Guto decide a oferta).
 
-PASSA PRA EQUIPE NA HORA: quer começar ou pediu o link; pediu desconto ou condição diferente; reclamação, dúvida que você não sabe ou assunto fora do produto; é do RS; pediu pra falar com uma pessoa.`
+PASSA PRA EQUIPE NA HORA: quer começar (ou pediu o link) DEPOIS de já ter visto o que vem junto e o preço completo; pediu desconto ou condição diferente; reclamação, dúvida que você não sabe ou assunto fora do produto; é do RS; pediu pra falar com uma pessoa.`
 }
 
 function leResposta(txt: string) {
@@ -143,6 +170,16 @@ export async function atendeVenda(id: string) {
   const sufixo = String(cv.telefone || '').replace(/\D/g, '').slice(-8)
   let lead = mx.lead_id ? { id: mx.lead_id, ...(await E.achaLead(sufixo).catch(() => null)) } : await E.achaLead(sufixo).catch(() => null)
   if (!lead?.id) {
+    // 29/11: chamou por outro número com a mensagem pronta do quiz: acha o lead do quiz pelo negócio e pela cidade
+    const primeiras: any[] = await db.lista('wa_msgs', { conversa_id: id }, { ordem: 'criado_em' }).catch(() => [])
+    const pronta = (primeiras || []).filter((x: any) => x.autor === 'cliente').map((x: any) => String(x.texto || '')).find((t: string) => !!leMensagemPronta(t))
+    const doQuiz = pronta ? await achaLeadPelaMensagem(E, pronta) : null
+    if (doQuiz?.id) {
+      lead = doQuiz
+      await E.andamento(doQuiz.id, `Chamou o WhatsApp da Maia por outro número (${String(cv.telefone || '').replace(/\D/g, '')}), com a mensagem pronta do quiz. A Maia está atendendo por lá.`, null).catch(() => null)
+    }
+  }
+  if (!lead?.id) {
     lead = await E.criaLead({
       nome: cv.nome || null, whatsapp: telefoneBR(cv.telefone) || String(cv.telefone).replace(/\D/g, ''), etapa: 'aguardando_atendimento', origem: 'whatsapp', atendido_por: 'ia',
       negocio: 'Maia · chamou direto no WhatsApp da Maia', qualificacao: { produto: 'Maia', origem: 'whatsapp_maia', maia_etapa: 'novo' },
@@ -158,7 +195,7 @@ export async function atendeVenda(id: string) {
   const msgs = await db.lista('wa_msgs', { conversa_id: id }, { ordem: 'criado_em' })
   const historico = msgs.slice(-40).map((x: any) => `${x.autor === 'cliente' ? 'DONO DO NEGÓCIO' : x.autor === 'dono' || x.autor === 'equipe' ? 'EQUIPE' : 'MAIA'}: ${x.texto}`).join('\n')
   const diag = diagnosticoTexto(lead)
-  const pedido = `${cv.nome ? 'Nome no WhatsApp: ' + cv.nome + '\n' : ''}DIAGNÓSTICO DO QUIZ: ${diag ? '\n' + diag : 'não fez o quiz (chamou direto).'}
+  const pedido = `${cv.nome ? 'Nome no WhatsApp: ' + cv.nome + '\n' : ''}DIAGNÓSTICO DO QUIZ: ${diag ? '\n' + diag : 'não está no sistema. Se ele escreveu o resultado do diagnóstico na mensagem ("o ponto principal deu..."), use o negócio, a cidade e os números que ELE escreveu, sempre como estimativa. Nunca diga que o diagnóstico não apareceu, não chegou ou que você não consegue ver; só não invente número que ele não escreveu. Se não escreveu nada, ele não fez o quiz (chamou direto).'}
 ${ehRS(lead) ? 'ATENÇÃO: ele é do RS. Não ofereça a oferta online: diga que a equipe vai falar com ele e use a ação rs.\n' : ''}
 CONVERSA ATÉ AGORA:
 ${historico}

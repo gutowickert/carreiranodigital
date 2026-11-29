@@ -166,6 +166,23 @@ await diz(c6, 'Ver agora')
 const nLeads = leads.length, nPed = pedidos.length
 r = await atendeConversa(c6.id)
 confere(r?.pulou === 'número do time' && leads.length === nLeads && pedidos.length === nPed && (await conv(c6)).fase === 'equipe' && (await conv(c6)).modo === 'humano', 'número do time: não cria lead, não chama a IA, sai da venda (fase equipe)', r)
+// 29/11: chamou por OUTRO número com a mensagem pronta do quiz (Óticas Dixx: quiz pelo celular, chamou pelo fixo)
+console.log('\n=== Chamou por outro número com a mensagem pronta')
+const lp = V.leMensagemPronta('Oi! Fiz o diagnóstico da Maia pra Otica Dixx, de BrasÍlia/DF. O ponto principal deu: cliente novo que chega pelo anúncio (cerca de R$ 4.110 por mês). Quero começar.')
+confere(lp && lp.negocio === 'Otica Dixx' && lp.uf === 'DF', 'lê o negócio e a UF da mensagem pronta', lp)
+const lp2 = V.leMensagemPronta('Oi! Fiz o diagnóstico da Maia pra a oficina Raimundo Regis Araujo Da Silva, de Pacajus/CE. O ponto principal deu: cliente novo que chega pelo anúncio (cerca de R$ 6.000 por mês). Quero começar.')
+confere(lp2 && lp2.negocio === 'Raimundo Regis Araujo Da Silva' && lp2.uf === 'CE', 'tira o "a oficina" do começo', lp2)
+leads.push({ id: 'Q9', nome: 'Orlando', whatsapp: '5561991387437', codigo_turma: 'maiaquiz', criado_em: new Date().toISOString(), negocio: 'Maia · ótica: Otica Dixx (BrasÍlia/DF)', qualificacao: { maia_quiz: 'x9', produto: 'Maia', nicho: 'otica', negocio: 'Otica Dixx', cidade: 'Brasília', uf: 'DF', principal: 'Cliente novo que chega pelo anúncio', oportunidade_mes: 4110, pontos: [] } })
+const antes9 = leads.length
+const c9 = await conversa('5500061333525217', 'Óticas Dixx')
+await diz(c9, 'Oi! Fiz o diagnóstico da Maia pra Otica Dixx, de BrasÍlia/DF. O ponto principal deu: cliente novo que chega pelo anúncio (cerca de R$ 4.110 por mês). Quero começar.')
+roteiroIA = () => '<msg>Oi!</msg><acao>nenhuma</acao><resumo>ótica em Brasília</resumo>'
+pedidos.length = 0
+const r9 = await V.atendeVenda(c9.id)
+confere(r9?.lead_id === 'Q9' && leads.length === antes9, 'achou o lead do quiz pelo negócio (não criou lead novo)', r9)
+confere(/Otica Dixx/.test(pedidos[0]?.pedido || '') && /Ponto principal/.test(pedidos[0]?.pedido || ''), 'a IA recebe o diagnóstico do quiz', (pedidos[0]?.pedido || '').slice(0, 200))
+confere(/preço completo/.test(pedidos[0]?.system || '') && /R\$ 797/.test(pedidos[0]?.system || ''), 'o treinamento manda explicar o preço completo antes do link')
+
 process.env.MAIA_VENDEDORA_LIGADA = ''
 confere(V.vendedoraLigada() === false, 'sem MAIA_VENDEDORA_LIGADA=1 a vendedora fica desligada (segue a demonstração antiga)')
 
