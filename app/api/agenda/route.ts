@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { soOQueCrio, eventoQueEuCriei, ligacaoQueAgendei } from '@/lib/agenda-so-meus'
+import { soOQueCrio, eventoQueEuCriei, ligacaoQueAgendei, abasDeOlhar } from '@/lib/agenda-so-meus'
 import { supabaseAdmin as sb } from '@/lib/supabase-admin'
 import { orgDaRequest } from '@/lib/org'
 import { quemEuVejo } from '@/lib/quem-eu-vejo'
@@ -41,6 +41,8 @@ export const maxDuration = 60
 type Item = {
   id: string
   fonte: 'agenda' | 'turma' | 'lead' | 'entrega'
+  // 30/11/2026: só pra quem vê "só o que crio" (o Rick): o item vai pra aba "Meus" dele. O resto aparece nas abas de olhar o time.
+  meu?: boolean
   titulo: string
   subtitulo?: string | null
   inicio: string
@@ -133,15 +135,16 @@ export async function GET(req: Request) {
     || ajudaDe === eu.id        // me chamaram pra ajudar neste
     || (participantes || []).includes(eu.id)   // me chamaram pra reunião
 
-  // 30/11/2026: quem está em 'agenda.so_o_que_crio' (o Rick) vê só o que criou e as ligações que a Maia marcou pra ele
+  // 30/11/2026: quem está em 'agenda.so_o_que_crio' (o Rick) tem no "Meus" só o que criou e as ligações que a Maia marcou pra ele.
+  // O resto vem marcado meu: false, pras abas de olhar o time ('agenda.olhar': Guto, Deu Venda, Maia e implantação).
   const soMeus = await soOQueCrio(org, eu.id)
 
   const itens: Item[] = []
 
   for (const e of evs.data || []) {
     if (!podeVer(e.usuario_id, !!e.publico, e.ajuda_de, e.participantes)) continue
-    if (soMeus && !eventoQueEuCriei(e, eu.id)) continue
     itens.push({
+      ...(soMeus ? { meu: eventoQueEuCriei(e, eu.id) } : {}),
       id: e.id, fonte: 'agenda', titulo: e.titulo, subtitulo: e.descricao,
       inicio: e.inicio, fim: e.fim, diaTodo: !!e.dia_todo, tipo: e.tipo,
       donoId: e.usuario_id, publico: !!e.publico, concluido: !!e.concluido,
@@ -150,13 +153,14 @@ export async function GET(req: Request) {
     })
   }
 
-  for (const t of soMeus ? [] : tars.data || []) {
+  for (const t of tars.data || []) {
     const dono = t.usuario_id || t.responsavel_id || null
     if (!podeVer(dono, false)) continue
     if (!t.data_prazo) continue
     // entregue e esperando um chefe aprovar: da parte do dono está feita (lib/acompanhamento.ts)
     if (acompanhada(t) && esperando(lerObs(t.observacoes))) continue
     itens.push({
+      ...(soMeus ? { meu: false } : {}),
       id: t.id, fonte: 'turma', titulo: t.titulo, subtitulo: t.descricao,
       inicio: t.data_prazo, fim: null, diaTodo: true, tipo: t.tipo,
       donoId: dono, publico: false, concluido: false,
@@ -164,10 +168,11 @@ export async function GET(req: Request) {
     })
   }
 
-  for (const t of ((tlds.data || []) as any[]).filter(t => !soMeus || ligacaoQueAgendei(t, eu.id))) {
+  for (const t of (tlds.data || []) as any[]) {
     if (!podeVer(t.vendedor_id, false)) continue
     if (!t.data_vencimento) continue
     itens.push({
+      ...(soMeus ? { meu: ligacaoQueAgendei(t, eu.id) } : {}),
       id: t.id, fonte: 'lead', titulo: t.titulo || t.tipo,
       subtitulo: t.leads?.nome ? `${t.leads.nome}${t.leads.etapa ? ' · ' + t.leads.etapa : ''}` : null,
       inicio: t.data_vencimento, fim: null, diaTodo: true, tipo: t.tipo,
@@ -178,7 +183,7 @@ export async function GET(req: Request) {
 
   // ENTREGAS. O cliente e o roteiro vêm do projeto; projeto encerrado ou cancelado não entra.
   // Dono do marco é o responsável dele, e na falta, o do projeto — sem nenhum dos dois, é do grupo.
-  const listaMarcos = (soMeus ? [] : marcos.data || []) as any[]
+  const listaMarcos = (marcos.data || []) as any[]
   if (listaMarcos.length) {
     const ids = [...new Set(listaMarcos.map(m => m.projeto_id))]
     const { data: projetos } = await sb.from('projetos')
@@ -198,6 +203,7 @@ export async function GET(req: Request) {
       const fimCombinado = m.data_combinada && m.duracao_min
         ? new Date(new Date(m.data_combinada).getTime() + m.duracao_min * 60000).toISOString() : null
       itens.push({
+        ...(soMeus ? { meu: false } : {}),
         id: m.id, fonte: 'entrega', titulo: `${p.cliente} — ${m.titulo}`,
         subtitulo: r?.nome || p.produto,
         // Previsto = o roteiro calculou, ninguém combinou: vai como dia inteiro, sem hora — é
@@ -236,7 +242,7 @@ export async function GET(req: Request) {
   } catch { /* configuração mal escrita = sem abas de área, e a agenda continua abrindo */ }
 
   return NextResponse.json({
-    abas: soMeus ? [] : abas,
+    abas: soMeus ? await abasDeOlhar(org) : abas,
     soMeus,
     eu: { id: eu.id, nome: eu.nome, papel: eu.papel, setor: eu.setor, souDono },
     // Só devolvo o nome de quem eu posso enxergar — a lista de pessoas da tela não pode virar um

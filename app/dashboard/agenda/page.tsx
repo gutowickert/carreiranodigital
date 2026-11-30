@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import Layout from '@/components/Layout'
 import { supabase } from '@/lib/supabase'
 import { fetchAuth } from '@/lib/api'
@@ -65,6 +65,7 @@ type Item = {
   cor?: string | null
   local?: string | null
   regiao?: 'lajeado' | 'poa' | null
+  meu?: boolean   // só no modo "só o que crio" (o Rick): vai pro "Meus" dele (app/api/agenda/route.ts)
 }
 type Pessoa = { id: string; nome: string; papel: string; setor: string; ativo?: boolean; ordem?: number }
 type Eu = { id: string; nome: string; papel: string; setor: string; souDono: boolean }
@@ -136,14 +137,41 @@ const avisarMenu = (total: number) => window.dispatchEvent(new CustomEvent('agen
 type Aba = { chave: string; nome: string; membros: string[]; fontes: string[] }
 const ABA_MEUS: Aba = { chave: 'meus', nome: 'Meus', membros: [], fontes: [] }
 const ABA_TIME: Aba = { chave: 'time', nome: 'Time', membros: [], fontes: [] }
-// 30/11/2026: quem vê só o que cria (lib/agenda-so-meus.ts, o Rick) tem uma aba só, com tudo o que o servidor mandou
-const ABA_SO_MEUS: Aba = { chave: 'time', nome: 'Meus', membros: [], fontes: [] }
+// 30/11/2026: quem vê só o que cria (lib/agenda-so-meus.ts, o Rick): "Meus" com o que ele criou (item.meu) + as abas de olhar o time
+// (configuracoes 'agenda.olhar': Guto, Deu Venda, Maia e implantação), que mostram só COMPROMISSO COM HORA. Antes as abas misturavam
+// tarefa, follow-up e previsto e a tela ficava poluída; isso agora só com "Ver tudo".
+const ABA_SO_MEUS: Aba = { chave: 'meus', nome: 'Meus', membros: [], fontes: [] }
+const ehCompromisso = (i: Item) => (i.fonte === 'agenda' && i.tipo !== 'tarefa') || (i.fonte === 'entrega' && i.estado !== 'previsto')
+
+// HORÁRIOS LIVRES de uma pessoa (aba de olhar o time): os próximos 3 dias úteis, de hora em hora, 9h–12h e 14h–18h, sem compromisso
+// dela (dona ou chamada). O clique abre o "Novo compromisso" já com o dia, a hora e ela organizando. Só enxerga o que está na agenda.
+const HORAS_LIVRES = [9, 10, 11, 14, 15, 16, 17]
+function horariosLivres(itens: Item[], quem: string, agora = new Date()) {
+  const ocup = itens.filter(i => !i.concluido && ehCompromisso(i) && (i.donoId === quem || !!i.participantes?.includes(quem))).map(i => {
+    const ini = paraData(i.inicio)
+    if (i.diaTodo) { const a = new Date(ini); a.setHours(0, 0, 0, 0); const b = new Date(a); b.setDate(a.getDate() + 1); return [+a, +b] }
+    // fim errado (o "Thiago" de 30/11 ia até o dia seguinte) não ocupa mais que o próprio dia
+    const fimDoDia = new Date(ini); fimDoDia.setHours(23, 59, 0, 0)
+    const fim = i.fim ? new Date(Math.min(+new Date(i.fim), +fimDoDia)) : new Date(+ini + 36e5)
+    return [+ini, Math.max(+fim, +ini + 15 * 6e4)]
+  })
+  const dias: { dia: Date; horas: Date[] }[] = []
+  for (let n = 0; dias.length < 3 && n < 10; n++) {
+    const dia = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate() + n)
+    if (dia.getDay() === 0 || dia.getDay() === 6) continue
+    const horas = HORAS_LIVRES.map(h => new Date(dia.getFullYear(), dia.getMonth(), dia.getDate(), h))
+      .filter(h => +h > +agora + 30 * 6e4 && !ocup.some(([a, b]) => +h < b && +h + 36e5 > a))
+    if (n === 0 && !horas.length) continue   // hoje já passou: não ocupa um dos 3
+    dias.push({ dia, horas })
+  }
+  return dias
+}
 
 // O item está na aba se é de alguém da aba (dono, chamado ou participante), ou se é de uma fonte da
 // aba e NÃO tem dono — o mural de onde a área pega trabalho (follow-up sem vendedor → Comercial).
-function naAba(i: Item, aba: Aba, euId?: string) {
+function naAba(i: Item, aba: Aba, euId?: string, soMeus = false) {
   if (aba.chave === 'time') return true
-  if (aba.chave === 'meus') return ehMeu(i, euId)
+  if (aba.chave === 'meus') return soMeus ? !!i.meu : ehMeu(i, euId)
 
   // ⚠️ A ABA É UMA ÁREA DE TRABALHO, NÃO UMA LISTA DE PESSOAS.
   //
@@ -252,6 +280,10 @@ export default function Agenda() {
   const [itens, setItens] = useState<Item[]>([])
   const [abasDeArea, setAbasDeArea] = useState<Aba[]>([])
   const [soMeus, setSoMeus] = useState(false)
+  // nas abas de olhar o time (modo "só o que crio"): desligado = só compromisso com hora; ligado = como era antes
+  const [verTudo, setVerTudo] = useState(false)
+  // o horário livre clicado: abre o "Novo compromisso" já preenchido
+  const [sugestao, setSugestao] = useState<{ inicio: Date; dono: string } | null>(null)
   const [carregando, setCarregando] = useState(true)
   const [erro, setErro] = useState('')
   // ABRE NO "MEUS", não no "Tudo": com 57 marcos de entrega e 22 follow-ups abertos, o "tudo" enterrava
@@ -289,7 +321,9 @@ export default function Agenda() {
     // no celular o mês inteiro não cabe (7 colunas de 50px): abre na semana, a não ser que a pessoa tenha escolhido
     else if (window.innerWidth < 768) setVisao('semana')
     if (lembrado('previstos') === 'nao') setVerPrevistos(false)
+    if (lembrado('tudo') === 'sim') setVerTudo(true)
   }, [])
+  const trocarVerTudo = () => setVerTudo(v => { lembrar('tudo', v ? 'nao' : 'sim'); return !v })
   const trocarPrevistos = () => setVerPrevistos(v => { lembrar('previstos', v ? 'nao' : 'sim'); return !v })
   const trocarAba = (k: string) => { setAba(k); lembrar('aba', k); setDiaAberto(null) }
   const trocarVisao = (v: 'mes' | 'semana') => { setVisao(v); lembrar('visao', v); setDiaAberto(null) }
@@ -390,11 +424,18 @@ export default function Agenda() {
     && (i.donoId === eu.id || !i.donoId || eu.souDono || (tenhoTime && i.donoId !== eu.id && !i.participantes?.includes(eu.id)))
 
   // ── AS ABAS E A SEPARAÇÃO ───────────────────────────────────────────────────
-  const abas = useMemo<Aba[]>(() => soMeus ? [ABA_SO_MEUS] : [ABA_MEUS, ...abasDeArea, ABA_TIME], [abasDeArea, soMeus])
+  const abas = useMemo<Aba[]>(() => soMeus ? [ABA_SO_MEUS, ...abasDeArea] : [ABA_MEUS, ...abasDeArea, ABA_TIME], [abasDeArea, soMeus])
   const abaAtual = abas.find(a => a.chave === aba) || abas[0]
   const abertos = useMemo(() => itens.filter(i => !i.concluido), [itens])
-  const contagem = useMemo(() => Object.fromEntries(abas.map(a => [a.chave, abertos.filter(i => naAba(i, a, eu?.id)).length])), [abas, abertos, eu])
-  const visiveis = useMemo(() => abertos.filter(i => naAba(i, abaAtual, eu?.id)), [abertos, abaAtual, eu])
+  // modo "só o que crio": aba de olhar o time mostra só compromisso com hora, a não ser com "Ver tudo"
+  const olhando = soMeus && abaAtual.chave !== 'meus'
+  // (compromisso que já passou e ninguém concluiu fica de fora: o Guto tinha 26 assim, e é a agenda DELE que tem que limpar, não a do Rick)
+  const passa = useCallback((i: Item, a: Aba) => naAba(i, a, eu?.id, soMeus)
+    && (!soMeus || a.chave === 'meus' || verTudo || (ehCompromisso(i) && chaveDia(paraData(i.inicio)) >= hj)), [eu, soMeus, verTudo, hj])
+  const contagem = useMemo(() => Object.fromEntries(abas.map(a => [a.chave, abertos.filter(i => passa(i, a)).length])), [abas, abertos, passa])
+  const visiveis = useMemo(() => abertos.filter(i => passa(i, abaAtual)), [abertos, abaAtual, passa])
+  const livreDe = olhando ? abaAtual.membros[0] : undefined
+  const livres = useMemo(() => livreDe ? horariosLivres(itens, livreDe) : [], [itens, livreDe])
 
   const totalPrevistos = useMemo(() => visiveis.filter(ehPrevisto).length, [visiveis])
 
@@ -554,6 +595,36 @@ export default function Agenda() {
             ))}
           </div>
         </div>
+
+        {/* HORÁRIOS LIVRES (modo "só o que crio", aba de olhar o time): clicou, já abre o compromisso no nome da pessoa */}
+        {olhando && (
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', marginBottom: 14, padding: '10px 14px', borderRadius: 'var(--r)', background: 'var(--glass-field)', border: '1px solid var(--glass-border)' }}>
+            {livreDe && (
+              <>
+                <span style={{ fontSize: 12.5, fontWeight: 800, color: 'var(--text)' }}>
+                  {(pessoas.find(p => p.id === livreDe)?.nome || 'Livre').split(' ')[0]} livre:
+                </span>
+                {livres.map(d => {
+                  const k = chaveDia(d.dia)
+                  const amanha = chaveDia(somaDias(new Date(), 1))
+                  const rot = k === hj ? 'hoje' : k === amanha ? 'amanhã' : `${DIAS[d.dia.getDay()]} ${String(d.dia.getDate()).padStart(2, '0')}/${String(d.dia.getMonth() + 1).padStart(2, '0')}`
+                  return (
+                    <span key={k} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, flexWrap: 'wrap', marginRight: 8 }}>
+                      <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-muted)' }}>{rot}</span>
+                      {d.horas.length ? d.horas.map(h => (
+                        <button key={+h} onClick={() => setSugestao({ inicio: h, dono: livreDe })} title="Marcar neste horário"
+                          style={{ ...chip(false), padding: '3px 9px', fontSize: 12 }}>{h.getHours()}h</button>
+                      )) : <span style={{ fontSize: 12, color: 'var(--text-faint)' }}>cheio</span>}
+                    </span>
+                  )
+                })}
+              </>
+            )}
+            <div style={{ flex: 1 }} />
+            <button onClick={trocarVerTudo} title="Desligado: só compromisso com hora. Ligado: também tarefa, follow-up e entrega prevista, como era antes."
+              style={{ ...chip(verTudo), padding: '3px 10px', fontSize: 12 }}>{verTudo ? '✓ ' : ''}Ver tudo</button>
+          </div>
+        )}
 
         {erro && <div style={{ background: 'var(--red-bg)', border: '1px solid var(--red)', borderRadius: 'var(--r)', padding: '10px 14px', marginBottom: 12, fontSize: 13, color: 'var(--red)' }}>{erro}</div>}
 
@@ -780,10 +851,10 @@ export default function Agenda() {
             onPublico={p => abrirPublico(detalhe, p)} onAjuda={(q, n) => pedirAjuda(detalhe, q, n)}
             onCombinado={() => { setDetalhe(null); carregar() }} />
         )}
-        {(novo || editar) && eu && (
-          <ModalCompromisso eu={eu} ativos={ativos} convidaveis={convidaveis} diaSugerido={diaAberto} inicial={editar}
-            onFechar={() => { setNovo(false); setEditar(null) }}
-            onSalvo={() => { setNovo(false); setEditar(null); carregar() }} />
+        {(novo || editar || sugestao) && eu && (
+          <ModalCompromisso eu={eu} ativos={ativos} convidaveis={convidaveis} diaSugerido={diaAberto} inicial={editar} sugestao={sugestao}
+            onFechar={() => { setNovo(false); setEditar(null); setSugestao(null) }}
+            onSalvo={() => { setNovo(false); setEditar(null); setSugestao(null); carregar() }} />
         )}
         {confirmarConcluir && (
           <Modal titulo="Concluir este item?" onFechar={() => setConfirmarConcluir(null)}>
@@ -1263,15 +1334,17 @@ function ModalDetalhe({ it, eu, ativos, nomeDe, ocupado, podeNaoLido, onNaoLido,
 }
 
 // Criar E editar compromisso — o mesmo formulário. Com `inicial`, abre preenchido e salva por cima.
-function ModalCompromisso({ eu, ativos, convidaveis, diaSugerido, inicial, onFechar, onSalvo }: {
-  eu: Eu; ativos: Pessoa[]; convidaveis: { id: string; nome: string }[]; diaSugerido: string | null; inicial?: Item | null; onFechar: () => void; onSalvo: () => void
+function ModalCompromisso({ eu, ativos, convidaveis, diaSugerido, inicial, sugestao, onFechar, onSalvo }: {
+  eu: Eu; ativos: Pessoa[]; convidaveis: { id: string; nome: string }[]; diaSugerido: string | null; inicial?: Item | null
+  sugestao?: { inicio: Date; dono: string } | null   // horário livre clicado: já vem com a hora e quem organiza
+  onFechar: () => void; onSalvo: () => void
 }) {
   const base = new Date()
   if (diaSugerido) { const [a, m, d] = diaSugerido.split('-').map(Number); base.setFullYear(a, m - 1, d) }
   base.setMinutes(0, 0, 0); base.setHours(base.getHours() + 1)
   // Com os minutos: editar um compromisso das 8h30 não pode devolver 8h00.
   const fmt = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}T${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
-  const iniDe = inicial ? new Date(inicial.inicio) : base
+  const iniDe = inicial ? new Date(inicial.inicio) : sugestao ? sugestao.inicio : base
   const fimDe = inicial?.fim ? new Date(inicial.fim) : new Date(iniDe.getTime() + 36e5)
   // ⚠️ SÓ estes três: a tabela tem uma trava (`agenda_eventos_tipo_check`) herdada da agenda antiga,
   // e qualquer outro valor é recusado na hora de salvar. Achado testando, não lendo o código.
@@ -1281,7 +1354,7 @@ function ModalCompromisso({ eu, ativos, convidaveis, diaSugerido, inicial, onFec
   const [tipo, setTipo] = useState(inicial?.tipo && TIPOS.includes(inicial.tipo) ? inicial.tipo : 'reuniao')
   const [inicio, setInicio] = useState(fmt(iniDe))
   const [fim, setFim] = useState(fmt(fimDe))
-  const [dono, setDono] = useState<string>(inicial ? (inicial.donoId || '') : eu.id)
+  const [dono, setDono] = useState<string>(inicial ? (inicial.donoId || '') : sugestao?.dono || eu.id)
   // Quem foi chamado. Não vira dono — quem manda no compromisso é `dono`. Participante enxerga,
   // inclusive se o compromisso for privado de alguém acima dele (21-participantes-na-agenda.sql).
   const [participantes, setParticipantes] = useState<string[]>(inicial?.participantes || [])
