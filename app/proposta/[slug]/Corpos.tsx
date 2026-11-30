@@ -17,7 +17,7 @@
 
 import type { TurmaResumo } from '@/lib/turma-da-proposta'
 import { datasDaTurma, maisDias } from '@/lib/turma-da-proposta'
-import { ehServicoMensal } from '@/lib/proposta-produtos'
+import { ehServicoMensal, ehMaia } from '@/lib/proposta-produtos'
 
 type Props = {
   cliente: string
@@ -64,6 +64,7 @@ const ehEstrategiaSoftware = (nome: string | null) => semAcento(nome).includes('
 
 /** Escolhe o corpo pelo nome do produto. Sem correspondência, cai no Deu Venda, que é o padrão da casa. */
 export function CorpoDoProduto(p: Props) {
+  if (ehMaia(p.produtoNome)) return <CorpoMaia {...p} />
   if (ehEstrategiaSoftware(p.produtoNome)) return <CorpoEstrategiaSoftware {...p} />
   if (ehServicoMensal(p.produtoNome)) return <CorpoSistemaCND {...p} />
   if (ehImersaoDV(p.produtoNome)) return <CorpoImersaoDV {...p} />
@@ -78,6 +79,11 @@ export function CorpoDoProduto(p: Props) {
  * prometendo implantação e acompanhamento mensal, e só se contradizia na página seguinte.
  */
 export function NumerosDaCapa({ produtoNome, vista, parcela, parcelas }: { produtoNome: string | null; vista: string | null; parcela?: string | null; parcelas?: number | null }) {
+  // a Maia: o que vem por mês, o valor e sem fidelidade
+  if (ehMaia(produtoNome)) {
+    const nums = [['12 + 12', 'Anúncios e posts por mês'], ['24 h', 'Atendimento no WhatsApp'], ...(vista ? [[vista, 'Por mês']] : []), ['Mês a mês', 'Sem fidelidade']]
+    return <div className="numeros">{nums.map(([n, r]) => <div className="num" key={r}><b>{n}</b><span>{r}</span></div>)}</div>
+  }
   // serviço mensal: prazo, valor por mês e implantação — nada de "à vista" nem "pagamento único"
   if (ehServicoMensal(produtoNome)) {
     const nums = [
@@ -108,6 +114,18 @@ export function NumerosDaCapa({ produtoNome, vista, parcela, parcelas }: { produ
  * desatualizado, é um compromisso que a escola não assumiu — e fica registrado com o aceite.
  */
 export function LinhaDoAceite({ produtoNome, vista, parcela, parcelas, turma, condicao }: Omit<Props, 'cliente'>) {
+  if (ehMaia(produtoNome)) {
+    return (
+      <>
+        {produtoNome || 'Maia'}{vista ? ` · ${vista} por mês` : ''}{` · 1º mês ${parcela ? `de ${parcela}` : 'pelo mesmo valor'}, já com a implantação`}
+        {parcelas ? ` · prazo de ${parcelas} meses` : ' · mês a mês, sem fidelidade e sem multa'}{condicao ? ` · ${condicao}` : ''}
+        {' '}· a Maia faz a estratégia, 12 anúncios (6 vídeos e 6 imagens) e 12 posts por mês, a gestão dos anúncios no Facebook e
+        no Instagram com um especialista aprovando, o atendimento no WhatsApp da empresa 24 horas (até 1.000 conversas por mês) e a
+        análise dos números · verba dos anúncios e taxa do WhatsApp pagas direto pra Meta, no cartão da contratante · a conta de
+        anúncio, o WhatsApp e a página ficam no nome dela · a Carreira no Digital não garante volume de vendas.
+      </>
+    )
+  }
   if (ehEstrategiaSoftware(produtoNome)) {
     return (
       <>
@@ -623,6 +641,114 @@ function CorpoSistemaCND({ cliente, produtoNome, vista, parcela, parcelas, condi
             <strong>A verba de anúncio</strong> vai direto pra Meta, do teu cartão; o valor a gente define junto, olhando
             o teu caixa e o teu ticket. <strong>Os custos da Meta e da IA</strong> no atendimento pelo WhatsApp também
             são pagos direto por ti.
+          </p>
+        </div>
+        <div className="rodape"><span>Carreira no Digital</span><span>05</span></div>
+      </section>
+    </>
+  )
+}
+
+// ─────────────────────────────────────────────────────────── A MAIA (30/11/2026)
+//
+// Conteúdo da página carreiranodigital.com/maia e da vendedora (lib/maia/vendedora.ts). Nada de data nem prazo de recesso
+// aqui: muda e a proposta mentiria sozinha. O 3º campo do orçamento é o 1º MÊS (já com a implantação); vazio = igual ao mês.
+function CorpoMaia({ cliente, produtoNome, vista, parcela, parcelas, condicao }: Props) {
+  return (
+    <>
+      <section className="folha">
+        <div className="topo"><span>{cliente} · Proposta</span><span className="secao">O que é</span></div>
+        <h2 className="disp">Uma agência de marketing inteira, numa IA.</h2>
+        <p className="corpo">A Maia faz o marketing e o atendimento da tua empresa, todo dia. Tu aprova pelo celular; o resto ela faz.</p>
+        <div className="passos">
+          <div className="passo"><div className="n">Estrategista</div><p className="corpo">Estuda a tua empresa, quem compra de ti e o que os concorrentes estão fazendo, e decide o que anunciar em cada época.</p></div>
+          <div className="passo"><div className="n">Editora e designer</div><p className="corpo">Tu grava uns vídeos no celular e manda. Ela corta, põe locução, legenda e música, e vira anúncio. As imagens saem com as fotos da tua empresa.</p></div>
+          <div className="passo"><div className="n">Gestora de anúncios</div><p className="corpo">Põe tudo no ar no Facebook e no Instagram, pra quem está perto de ti, com um especialista da escola aprovando. Todo dia olha quanto custa cada conversa: o que não vende ela pausa, o que vende ganha força.</p></div>
+          <div className="passo"><div className="n">Vendedora</div><p className="corpo">Atende o WhatsApp da tua empresa 24 horas, com o nome dela, chama de volta quem sumiu e te passa a hora de fechar, com o resumo pronto.</p></div>
+          <div className="passo"><div className="n">Analista</div><p className="corpo">Liga cada venda ao anúncio que trouxe o cliente. A cada 2 dias te manda uma análise curta no WhatsApp, e no dia 2 o relatório do mês.</p></div>
+        </div>
+        <div className="rodape"><span>Carreira no Digital</span><span>02</span></div>
+      </section>
+
+      <section className="folha">
+        <div className="topo"><span>{cliente} · Proposta</span><span className="secao">O que vem todo mês</span></div>
+        <h2 className="disp">Um plano só, tudo dentro.</h2>
+        <div className="duas">
+          <ul className="lista">
+            <li>Estratégia todo mês</li>
+            <li>12 anúncios: 6 vídeos e 6 imagens, com o material da tua empresa</li>
+            <li>12 posts no Instagram</li>
+            <li>As campanhas no Facebook e no Instagram, com especialista aprovando</li>
+          </ul>
+          <ul className="lista">
+            <li>Atendimento no teu WhatsApp, 24 horas, até 1.000 conversas por mês</li>
+            <li>Retomada de quem chamou e sumiu</li>
+            <li>Análise a cada 2 dias e o relatório do mês</li>
+            <li>Fica mais esperta todo mês: o anúncio que vende vira o modelo dos próximos</li>
+          </ul>
+        </div>
+        <div className="destaque verde">
+          <div className="rot">Tu continua no comando</div>
+          <p className="corpo">Ela só fala o que está no cadastro da tua empresa; o que não sabe, passa pra ti. Tu vê todas as conversas e, quando responde uma, ela fica quieta naquela. Anúncio só vai pro ar com a tua aprovação.</p>
+        </div>
+        <div className="destaque azul">
+          <div className="rot">Sem trocar nada</div>
+          <p className="corpo">A Maia se conecta ao WhatsApp Business que tu já usa: mesmo número, e tu segue vendo e respondendo pelo celular. Não precisa aparecer nos vídeos.</p>
+        </div>
+        <div className="rodape"><span>Carreira no Digital</span><span>03</span></div>
+      </section>
+
+      <section className="folha">
+        <div className="topo"><span>{cliente} · Proposta</span><span className="secao">Como começa</span></div>
+        <h2 className="disp">A gente configura contigo.</h2>
+        <div className="passos">
+          <div className="passo"><div className="n">1 · Tu separa</div><p className="corpo">Fotos e vídeos do teu negócio, os produtos ou serviços com preço, e os acessos do Facebook e do WhatsApp.</p></div>
+          <div className="passo"><div className="n">2 · A implantação</div><p className="corpo">Alguém da equipe da escola configura contigo o WhatsApp, a conta de anúncio, as fotos, os preços e o jeito da tua empresa.</p></div>
+          <div className="passo"><div className="n">3 · No ar</div><p className="corpo">Com os acessos liberados, a Maia começa a atender e os primeiros anúncios vão pro ar, já com a tua aprovação.</p></div>
+        </div>
+        <div className="duas">
+          <div className="destaque verde" style={{ margin: 0 }}>
+            <div className="rot">A Maia faz</div>
+            <ul className="lista">
+              <li>A estratégia, os anúncios e os posts</li>
+              <li>A gestão das campanhas</li>
+              <li>O atendimento no WhatsApp</li>
+              <li>A leitura dos números</li>
+            </ul>
+          </div>
+          <div className="destaque azul" style={{ margin: 0 }}>
+            <div className="rot">Fica contigo</div>
+            <ul className="lista">
+              <li>Gravar uns vídeos no celular, do teu jeito</li>
+              <li>Aprovar pelo celular</li>
+              <li>Fechar a venda quando ela te chama</li>
+              <li>A verba dos anúncios</li>
+            </ul>
+          </div>
+        </div>
+        <div className="rodape"><span>Carreira no Digital</span><span>04</span></div>
+      </section>
+
+      <section className="folha">
+        <div className="topo"><span>{cliente} · Proposta</span><span className="secao">O investimento</span></div>
+        <h2 className="disp">O que custa.</h2>
+        <div className="preco">
+          <div className="topo" style={{ borderBottom: 0, paddingBottom: 0 }}>
+            <span>{produtoNome || 'Maia'}{parcelas ? ` · ${parcelas} meses` : ' · mês a mês'}</span>
+          </div>
+          <div className="preco-linha">
+            {vista && <div className="valor"><b>{vista}</b><span>Por mês</span></div>}
+            <div className="valor alt"><b>{parcela || vista || '—'}</b><span>O 1º mês, já com a implantação</span></div>
+          </div>
+          {condicao && <p className="corpo"><strong>E mais:</strong> {condicao}.</p>}
+          <p className="corpo">{parcelas ? `Prazo combinado de ${parcelas} meses.` : <><strong>Sem fidelidade e sem multa:</strong> cancela quando quiser.</>} O 1º mês é pago na assinatura.</p>
+        </div>
+        <div className="destaque azul">
+          <div className="rot">Fora do valor, e não passa pela gente</div>
+          <p className="corpo">
+            <strong>A verba dos anúncios</strong> vai direto pra Meta, no cartão da tua empresa: dá pra começar com uns R$ 20 a R$ 30
+            por dia, e tu decide. <strong>A taxa do WhatsApp</strong> (centavos por conversa que a empresa começa) também é paga direto
+            pra Meta. A conta de anúncio, o WhatsApp e a página ficam no teu nome.
           </p>
         </div>
         <div className="rodape"><span>Carreira no Digital</span><span>05</span></div>

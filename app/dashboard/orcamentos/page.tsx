@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { fetchAuth } from '@/lib/api'
-import { ehServicoMensal } from '@/lib/proposta-produtos'
+import { ehServicoMensal, ehMaia, OFERTAS_MAIA } from '@/lib/proposta-produtos'
 // o mesmo card do funil, que se carrega sozinho e abre por cima da tela — confere o lead sem sair daqui
 import LeadCardModal from '@/components/LeadCard'
 
@@ -353,6 +353,23 @@ export default function GerarOrcamento() {
   const produtoEscolhido = (dados?.produtos || []).find((p: any) => p.id === produtoId) || null
   // serviço mensal: os três campos de preço viram valor por mês, prazo e implantação (lib/proposta-produtos)
   const mensal = ehServicoMensal(produtoEscolhido?.nome)
+  // a Maia (30/11/2026): mensal sem fidelidade; o 3º campo é o 1º mês com a implantação, e os botões preenchem as 2 ofertas
+  const maia = ehMaia(produtoEscolhido?.nome)
+  const ofertasMaia = maia ? (
+    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+      {OFERTAS_MAIA.map(o => {
+        const on = preco.vista === o.vista && preco.parcelado === o.primeiro && !preco.parcelas
+        return (
+          <button key={o.chave} type="button" onClick={() => { setPreco({ vista: o.vista, parcelas: '', parcelado: o.primeiro }); setSalvo('') }}
+            style={{ flex: '1 1 200px', textAlign: 'left', cursor: 'pointer', padding: '9px 12px', borderRadius: 'var(--r)',
+              border: `1px solid ${on ? 'var(--accent)' : 'var(--border)'}`, background: on ? 'var(--accent-bg)' : 'var(--surface)', color: 'var(--text)' }}>
+            <div style={{ fontSize: 13, fontWeight: 800 }}>{on ? '✓ ' : ''}{o.rotulo}</div>
+            <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{o.detalhe} · sem fidelidade</div>
+          </button>
+        )
+      })}
+    </div>
+  ) : null
 
   // o texto que vale: o que o vendedor escreveu, e na falta dele o que a IA escreveu
   const textoDaObjecao = (o: any) => (o.texto_final ?? o.texto_ia ?? '')
@@ -670,6 +687,7 @@ export default function GerarOrcamento() {
                         </p>
                       )}
                       <SeletorDeTurma produto={produtoEscolhido} valor={turmaId} onMuda={setTurmaId} />
+                      {ofertasMaia}
 
                       <label style={{ display: 'block' }}>
                         <span style={lbl}>{mensal ? 'Valor por mês' : 'À vista'}{!mensal && dados.produto?.preco_vista != null ? ` (do cadastro: ${dinheiro(dados.produto.preco_vista)} · ${dados.produto.origem_preco})` : ''}</span>
@@ -677,13 +695,13 @@ export default function GerarOrcamento() {
                       </label>
                       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
                         <label style={{ flex: '1 1 110px' }}>
-                          <span style={lbl}>{mensal ? 'Prazo (meses)' : 'Parcelas'}</span>
-                          <input style={inp} value={preco.parcelas} placeholder={mensal ? 'quantos meses' : 'quantas vezes'} inputMode="numeric"
+                          <span style={lbl}>{maia ? 'Prazo (meses, opcional)' : mensal ? 'Prazo (meses)' : 'Parcelas'}</span>
+                          <input style={inp} value={preco.parcelas} placeholder={maia ? 'em branco = sem fidelidade' : mensal ? 'quantos meses' : 'quantas vezes'} inputMode="numeric"
                             onChange={e => setPreco(p => ({ ...p, parcelas: e.target.value }))} />
                         </label>
                         <label style={{ flex: '1 1 140px' }}>
-                          <span style={lbl}>{mensal ? 'Implantação' : 'Valor da parcela'}</span>
-                          <input style={inp} value={preco.parcelado} placeholder={mensal ? 'em branco = isenta' : 'valor de cada parcela'} inputMode="decimal"
+                          <span style={lbl}>{maia ? '1º mês (com a implantação)' : mensal ? 'Implantação' : 'Valor da parcela'}</span>
+                          <input style={inp} value={preco.parcelado} placeholder={maia ? 'em branco = igual ao mês' : mensal ? 'em branco = isenta' : 'valor de cada parcela'} inputMode="decimal"
                             onChange={e => setPreco(p => ({ ...p, parcelado: e.target.value }))} />
                         </label>
                       </div>
@@ -800,6 +818,7 @@ export default function GerarOrcamento() {
                       <div style={rot}>{produtoEscolhido?.exige_turma ? 'Turma, valor e parcelamento' : mensal ? 'Valor, prazo e condição' : 'Valor e parcelamento'}</div>
                       <div style={{ marginTop: 10 }}>
                         <SeletorDeTurma produto={produtoEscolhido} valor={turmaId} onMuda={v => { setTurmaId(v); setSalvo('') }} />
+                        {ofertasMaia}
                       </div>
                       <label style={{ display: 'block', marginTop: 10 }}>
                         <span style={lbl}>Nome do cliente na proposta (o cadastro do lead não muda)</span>
@@ -813,13 +832,13 @@ export default function GerarOrcamento() {
                             onChange={e => { setPreco(p => ({ ...p, vista: e.target.value })); setSalvo('') }} />
                         </label>
                         <label style={{ flex: '0 1 90px' }}>
-                          <span style={lbl}>{mensal ? 'Meses' : 'Parcelas'}</span>
-                          <input style={inp} value={preco.parcelas} placeholder={mensal ? 'prazo' : 'quantas vezes'} inputMode="numeric"
+                          <span style={lbl}>{maia ? 'Meses (opcional)' : mensal ? 'Meses' : 'Parcelas'}</span>
+                          <input style={inp} value={preco.parcelas} placeholder={maia ? 'sem fidelidade' : mensal ? 'prazo' : 'quantas vezes'} inputMode="numeric"
                             onChange={e => { setPreco(p => ({ ...p, parcelas: e.target.value })); setSalvo('') }} />
                         </label>
                         <label style={{ flex: '1 1 130px' }}>
-                          <span style={lbl}>{mensal ? 'Implantação' : 'Valor da parcela'}</span>
-                          <input style={inp} value={preco.parcelado} placeholder={mensal ? 'em branco = isenta' : 'valor de cada parcela'} inputMode="decimal"
+                          <span style={lbl}>{maia ? '1º mês (com a implantação)' : mensal ? 'Implantação' : 'Valor da parcela'}</span>
+                          <input style={inp} value={preco.parcelado} placeholder={maia ? 'em branco = igual ao mês' : mensal ? 'em branco = isenta' : 'valor de cada parcela'} inputMode="decimal"
                             onChange={e => { setPreco(p => ({ ...p, parcelado: e.target.value })); setSalvo('') }} />
                         </label>
                       </div>
@@ -831,7 +850,9 @@ export default function GerarOrcamento() {
                         </label>
                       )}
                       <p style={{ fontSize: 12, color: 'var(--text-faint)', margin: '9px 0 0' }}>
-                        {mensal
+                        {maia
+                          ? '1º mês em branco sai igual à mensalidade; prazo em branco = mês a mês, sem fidelidade.'
+                          : mensal
                           ? 'Implantação em branco sai como "isenta". A condição extra aparece no investimento e no aceite.'
                           : 'Deixa parcelas e valor da parcela em branco pra proposta sair só com o à vista.'}
                       </p>

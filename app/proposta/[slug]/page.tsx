@@ -6,7 +6,7 @@ import Abertura from './Abertura'
 import Aceite from './Aceite'
 import { CorpoDoProduto, NumerosDaCapa, LinhaDoAceite, AceiteDaPrevia } from './Corpos'
 import { turmaDoOrcamento } from '@/lib/turma-da-proposta'
-import { ehServicoMensal } from '@/lib/proposta-produtos'
+import { ehServicoMensal, ehMaia } from '@/lib/proposta-produtos'
 
 // O CARTÃO QUE O WHATSAPP MOSTRA antes de a pessoa clicar: logo da escola, "Proposta para <nome>" e
 // uma linha do que é. Link pelado, com endereço estranho, é o que faz o cliente achar que é golpe —
@@ -247,7 +247,7 @@ export default async function Proposta({ params }: { params: Promise<{ slug: str
         <div className="topo"><span>{cliente} · Proposta</span><span className="secao">O aceite</span></div>
         <h2 className="disp">Fechado?</h2>
         {/* com turma escolhida a data já está na proposta: "pra marcar a data" fazia parecer que ainda não tinha (08/10/2026) */}
-        <p className="corpo">É só confirmar abaixo. Depois disso a escola entra em contato {turma ? 'pra confirmar a tua vaga' : ehServicoMensal(orc.produto_nome) ? 'pra marcar a primeira reunião' : 'pra marcar a data'}.</p>
+        <p className="corpo">É só confirmar abaixo. Depois disso a escola entra em contato {turma ? 'pra confirmar a tua vaga' : ehMaia(orc.produto_nome) ? 'pra mandar a assinatura e marcar a implantação' : ehServicoMensal(orc.produto_nome) ? 'pra marcar a primeira reunião' : 'pra marcar a data'}.</p>
         <p className="corpo" style={{ fontSize: 13.5 }}>
           <LinhaDoAceite produtoNome={orc.produto_nome} vista={vista} parcela={parcela} parcelas={orc.parcelas} turma={turma} condicao={condicao} />
         </p>

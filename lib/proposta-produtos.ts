@@ -27,13 +27,17 @@
 // O SISTEMA CND + MARKETING (26/10/2026) é o primeiro SERVIÇO MENSAL com proposta: a CND cuidando
 // junto da estratégia, do tráfego e da operação no Sistema CND. Nasceu da reunião com o Matheus
 // Segatto (Press Kit Studios) e segue o modelo da proposta do Espaço Dani Fell, feita à mão em 02/09.
-const COM_PROPOSTA = ['deu venda', 'anuncios para negocios locais', 'imersao deu venda', 'sistema cnd', 'trafego e software']
+// A MAIA (30/11/2026, pedido do Nando: "precisamos ter a proposta dela") é serviço mensal SEM fidelidade: o prazo fica vazio
+// ("mês a mês") e o campo da implantação vira o 1º MÊS (já com a implantação). Em branco = o 1º mês é igual à mensalidade.
+// As duas ofertas de hoje (lib/maia/vendedora.ts): RS R$ 997/mês; online 1º mês R$ 497 + R$ 797/mês. A IA do plantão
+// continua sem mandar proposta da Maia (lib/ia-plantao.ts): quem manda é o time, por aqui.
+const COM_PROPOSTA = ['deu venda', 'anuncios para negocios locais', 'imersao deu venda', 'sistema cnd', 'trafego e software', 'maia']
 
 const semAcento = (s: string) =>
   (s || '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim()
 
 // SERVIÇO MENSAL: os campos de preço do orçamento mudam de sentido (ver ehServicoMensal).
-const MENSAIS = ['sistema cnd', 'trafego e software']
+const MENSAIS = ['sistema cnd', 'trafego e software', 'maia']
 
 /**
  * É serviço por mês (e não pagamento único)?
@@ -50,6 +54,15 @@ export function ehServicoMensal(nomeDoProduto: string | null | undefined): boole
   const n = semAcento(nomeDoProduto || '')
   return !!n && MENSAIS.some(p => n.includes(p))
 }
+
+/** É a Maia (mensal, sem fidelidade, o 3º campo é o 1º mês com a implantação)? */
+export function ehMaia(nomeDoProduto: string | null | undefined): boolean {
+  return /\bmaia\b/.test(semAcento(nomeDoProduto || ''))
+}
+export const OFERTAS_MAIA = [
+  { chave: 'rs', rotulo: 'Oferta RS', detalhe: 'R$ 997 por mês · 1º mês igual', vista: '997', primeiro: '' },
+  { chave: 'online', rotulo: 'Oferta online (fora do RS)', detalhe: '1º mês R$ 497 · depois R$ 797', vista: '797', primeiro: '497' },
+]
 
 /** Este produto tem uma proposta escrita? */
 export function temProposta(nomeDoProduto: string | null | undefined): boolean {
@@ -68,6 +81,20 @@ export function temProposta(nomeDoProduto: string | null | undefined): boolean {
 // sem elas a IA inventa uma resposta plausível e o cliente ouve uma coisa do vendedor, outra da
 // proposta e uma terceira do site. Com elas, é tudo a mesma escola falando.
 const RESUMOS: { chave: string; texto: string }[] = [
+  {
+    // A MAIA (30/11/2026): tirado da página carreiranodigital.com/maia e da vendedora (lib/maia/vendedora.ts)
+    chave: 'maia',
+    texto: `É um SERVIÇO MENSAL, sem fidelidade: a Maia, uma agência de marketing inteira numa IA, da Carreira no Digital. Não é curso, turma, aula nem mentoria: a Maia FAZ, e o dono aprova pelo celular. Pra negócio local que vende pelo WhatsApp (oficina, ótica, salão, clínica, loja, pet shop, prestador de serviço).
+- Estrategista: estuda a empresa, quem compra dela e o que os concorrentes fazem, e decide o que anunciar em cada época.
+- Editora de vídeo e designer: o dono grava uns vídeos no celular; a Maia corta, põe locução, legenda e música e vira anúncio. 12 anúncios por mês (6 vídeos e 6 imagens) e 12 posts no Instagram.
+- Gestora de anúncios: põe no ar no Facebook e no Instagram pra quem está perto da empresa, com um especialista da escola aprovando; olha todo dia quanto custa cada conversa, pausa o que não vende e dá força ao que vende.
+- Vendedora: atende o WhatsApp da própria empresa 24 horas (até 1.000 conversas por mês), mostra o produto antes do preço, chama de volta quem sumiu e passa pro dono a hora de fechar, com o resumo. Só fala o que está no cadastro; o que não sabe passa pro dono; quando o dono responde, ela fica quieta naquela conversa.
+- Analista: liga cada venda ao anúncio que trouxe o cliente; análise a cada 2 dias no WhatsApp e relatório do mês no dia 2.
+- A implantação é com alguém da equipe da escola, que configura com o dono o WhatsApp Business, a conta de anúncio, as fotos, os preços e o jeito do negócio. Não precisa trocar de número nem aparecer nos vídeos.
+- A verba dos anúncios (dá pra começar com uns R$ 20 a R$ 30 por dia, ele decide) e a taxa do WhatsApp são pagas direto pra Meta, no cartão do negócio. A conta de anúncio, o WhatsApp e a página ficam no nome dele.
+- Sem fidelidade e sem multa: cancela quando quiser. O valor e o 1º mês vêm do orçamento: não escreva valor, prazo nem data.
+- NÃO prometa número de clientes, vendas, faturamento nem resultado. Não fale de desconto. Não diga que o dono vai aprender a fazer: é feito por ele.`,
+  },
   {
     // ESTRATÉGIA, TRÁFEGO E SOFTWARE (27/10/2026, primeiro: Matheus Segatto, Press Kit Studios): pra quem
     // já tem um produto digital e um sistema próprio. Não instala o Sistema CND.
@@ -190,7 +217,8 @@ export const ACRESCIMO_CARTAO = 200
 // No serviço mensal o campo de parcelas é o PRAZO: 6 meses é o que a casa propõe (Dani, 02/09).
 const PRAZO_PADRAO_MESES = 6
 
-export function parcelasDoProduto(nomeDoProduto: string | null | undefined): number {
+export function parcelasDoProduto(nomeDoProduto: string | null | undefined): number | null {
+  if (ehMaia(nomeDoProduto)) return null   // sem fidelidade: "mês a mês"
   if (ehServicoMensal(nomeDoProduto)) return PRAZO_PADRAO_MESES
   const n = semAcento(nomeDoProduto || '')
   return PARCELAS.find(p => n.includes(p.chave))?.vezes || PARCELAS_PADRAO
@@ -201,7 +229,7 @@ export function parcelaDoProduto(nomeDoProduto: string | null | undefined, preco
   if (precoVista == null) return null
   // no serviço mensal este campo é a implantação: não existe conta de cartão pra sugerir
   if (ehServicoMensal(nomeDoProduto)) return null
-  const vezes = parcelasDoProduto(nomeDoProduto)
+  const vezes = parcelasDoProduto(nomeDoProduto) || PARCELAS_PADRAO
   const n = semAcento(nomeDoProduto || '')
   const acrescimo = PARCELAS.find(p => n.includes(p.chave))?.acrescimo ?? ACRESCIMO_CARTAO
   return Math.round(((Number(precoVista) + acrescimo) / vezes) * 100) / 100

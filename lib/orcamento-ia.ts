@@ -71,6 +71,16 @@ const MECANICA_ALHEIA: { chave: string; proibido: [RegExp, string][] }[] = [
     ],
   },
   {
+    chave: 'maia',                             // a IA faz por ele, por mês, sem fidelidade: não é curso nem pagamento único
+    proibido: [
+      [/\bturmas?\b/i, 'turma'],
+      [/\baulas?\b/i, 'aulas'],
+      [/\bcurso\b/i, 'curso'],
+      [/pagamento\s+[úu]nico/i, 'pagamento único'],
+      [/(\d+|tr[êe]s)\s*meses\s+de\s+acompanhamento/i, 'meses de acompanhamento'],
+    ],
+  },
+  {
     chave: 'trafego e software',               // por mês; não instala o Sistema CND
     proibido: [
       [/\bturmas?\b/i, 'turma'],
