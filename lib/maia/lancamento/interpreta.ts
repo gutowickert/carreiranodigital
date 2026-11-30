@@ -17,6 +17,14 @@ export type Leitura = {
 const sem = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim()
 
 export const ehQueroVer = (t: string) => /^(quero ver|quero|sim|bora|vamos|pode ser|claro|ok|quero sim)[!. ]*$/.test(sem(t))
+// 30/11 (Guto): o LINK DE DEMONSTRAÇÃO (wa.me da escola com o texto pronto "Quero ver a Maia funcionando"). Quem manda essa
+// frase e não está na lista entra sozinho no funil do lançamento (só com MAIA_DEMO_LINK=1). Tolerante a acento, maiúscula e
+// pontuação; só a frase do link (contém "quero ver a maia"), pra não pegar conversa normal de aluno ou cliente
+export const FRASE_DEMO = 'Quero ver a Maia funcionando'
+export const ehLinkDemo = (t: string | null | undefined) => {
+  const s = sem(String(t || '')).replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim()
+  return !!s && s.length <= 200 && /\bquero ver (a )?maia\b/.test(s)
+}
 // "não" sozinho só vale como recusa na resposta ao convite (o botão "Agora não"); no meio da coleta é resposta ("não tenho Instagram")
 export const ehAgoraNao = (t: string, convite = false) => (convite && /^(nao|nao obrigad[oa])[!. ]*$/.test(sem(t))) || /^(agora nao|nao quero|sem interesse)[!. ]*$/.test(sem(t)) || /nao (tenho|tem) interesse|nao me (chama|mande)|para de me mandar|desisti|deixa pra la|nao vou querer/.test(sem(t))
 // 16/11 (Nando): as mesmas palavras que o webhook da escola trata como descadastro (PALAVRAS_OPTOUT). Fora do modo teste,

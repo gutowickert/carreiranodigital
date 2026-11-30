@@ -6,7 +6,7 @@
 //        adicionar (um contato à mão, ex.: o teste do time)
 //   16/11 (entrega nova, MAIA_LANC_ENTREGA_V2): salvar_textos (frase da entrega, o que vimos, nome do negócio, cor), gerar_roteiros,
 //        salvar_roteiros, marcar_logo, marcar_capa, salvar_grade, ligar_feito (a fila "Rick: ligar")
-//   Só no modo de teste (MAIA_LOCAL=1): simular_entrada, rodar_rotina, relogio, chave_v2
+//   Só no modo de teste (MAIA_LOCAL=1): simular_entrada, rodar_rotina, relogio, chave_v2, chave_demo (liga/desliga MAIA_DEMO_LINK)
 import { maiaDb as db, maiaLocal } from '@/lib/maia/db'
 import { equipeOk, naoAutorizado } from '@/lib/maia/acesso'
 import { ETAPAS, ORDEM, contato as acha, salva, salvaJson, msgs, midias, novoContato, variantes, contatoDoTelefone, lancamentoLigado, entregaV2 } from '@/lib/maia/lancamento/base'
@@ -78,8 +78,10 @@ export async function POST(req: Request) {
   const por = String(b.por || 'equipe').slice(0, 40)
   try {
     // ---- só no modo de teste ----
-    if (b.acao === 'simular_entrada' || b.acao === 'rodar_rotina' || b.acao === 'chave_v2' || b.acao === 'simular_time') {
+    if (b.acao === 'simular_entrada' || b.acao === 'rodar_rotina' || b.acao === 'chave_v2' || b.acao === 'simular_time' || b.acao === 'chave_demo') {
       if (!maiaLocal()) return erro('só no modo de teste', 403)
+      // 30/11: liga e desliga o link de demonstração no servidor de teste (na Vercel é a variável MAIA_DEMO_LINK)
+      if (b.acao === 'chave_demo') { if (b.ligar) process.env.MAIA_DEMO_LINK = '1'; else delete process.env.MAIA_DEMO_LINK; return ok({ ok: true, demo: process.env.MAIA_DEMO_LINK === '1' }) }
       // 16/11: o time respondendo pela caixa do CRM (o mesmo que o responder da escola chama)
       if (b.acao === 'simular_time') { const { timeFalou } = await import('@/lib/maia/lancamento/base'); return ok({ ok: true, id: await timeFalou(b.telefone, b.texto ?? null) }) }
       // liga e desliga a entrega nova no servidor de teste (na Vercel é a variável MAIA_LANC_ENTREGA_V2)

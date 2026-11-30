@@ -10,6 +10,9 @@ export const lancamentoLigado = () => process.env.MAIA_LANCAMENTO_LIGADO === '1'
 // 16/11: a ENTREGA NOVA (as peças dentro do WhatsApp, o botão "Testar agora", o acompanhamento depois da amostra e a página
 // no formato da JamRock). Desligada = tudo como era. Ver lib/maia/lancamento/entrega.ts, conteudo.ts e pagina.ts
 export const entregaV2 = () => process.env.MAIA_LANC_ENTREGA_V2 === '1'
+// 30/11: o LINK DE DEMONSTRAÇÃO (quem não está na lista e manda "Quero ver a Maia funcionando" entra sozinho no funil).
+// Desligada = nada muda (só quem foi importado é da Maia). Ver docs/maia/LANCAMENTO.md, "Link de demonstração"
+export const demoLigado = () => process.env.MAIA_DEMO_LINK === '1' && lancamentoLigado()
 
 // o número da escola (o mesmo do site e dos anúncios): o teste ao vivo abre o WhatsApp nele
 export const WHATS_ESCOLA = () => (process.env.MAIA_LANC_WHATS || '5551995054548').replace(/\D/g, '')

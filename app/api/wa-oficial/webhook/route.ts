@@ -230,10 +230,14 @@ async function lancamentoEntrada(tel: string, m: any, nome: string | null, tipo:
   if (process.env.MAIA_LANCAMENTO_LIGADO !== '1') return null
   try {
     const { entrada } = await import('@/lib/maia/lancamento/conversa')
-    const { contatoDoTelefone } = await import('@/lib/maia/lancamento/base')
+    const { contatoDoTelefone, demoLigado } = await import('@/lib/maia/lancamento/base')
     const antes = await contatoDoTelefone(tel)
-    if (!antes) return null
-    const emTeste = antes.estado?.modo === 'teste' && Date.parse(antes.estado?.teste_ate || 0) > Date.now()
+    // 30/11: fora da lista, só entra quem mandou a frase do LINK DE DEMONSTRAÇÃO (com MAIA_DEMO_LINK=1); a entrada() cria o contato
+    if (!antes) {
+      const { ehLinkDemo } = await import('@/lib/maia/lancamento/interpreta')
+      if (!demoLigado() || !ehLinkDemo(texto)) return null
+    }
+    const emTeste = antes?.estado?.modo === 'teste' && Date.parse(antes?.estado?.teste_ate || 0) > Date.now()
     const midia = m.image || m.video || m.audio || m.voice || null   // o áudio também: a Maia transcreve (16/11)
     const r = await entrada({ telefone: tel, nome, tipo: m.type === 'button' ? 'botao' : tipo, texto, midia_id: midia?.id || null, mime: midia?.mime_type || null, wamid: m.id || null })
     return { ...r, emTeste }
@@ -301,8 +305,10 @@ export async function POST(req: NextRequest) {
           // conversa, não aparece na caixa de entrada. Responde no after() porque a Meta quer o
           // 200 rápido e a IA leva segundos.
           // LANÇAMENTO DA MAIA: quem do time está na lista do lançamento (o teste interno) passa pela Maia como cliente
+          // 30/11: quem do time manda a frase do link de demonstração (MAIA_DEMO_LINK=1) também passa pela Maia, pra testar o link
           const naListaMaia = process.env.MAIA_LANCAMENTO_LIGADO === '1'
-            ? await import('@/lib/maia/lancamento/base').then(b => b.contatoDoTelefone(m.from)).catch(() => null)
+            ? await import('@/lib/maia/lancamento/base').then(async b => (await b.contatoDoTelefone(m.from))
+              || (b.demoLigado() && m.type === 'text' && (await import('@/lib/maia/lancamento/interpreta')).ehLinkDemo(m.text?.body) ? { demo: true } : null)).catch(() => null)
             : null
           const doTime = naListaMaia ? null : await usuarioDoNumero(m.from).catch(() => null)
           // "#lead" no começo: quem é do time TESTA COMO CLIENTE — a mensagem vai pra caixa do time

@@ -9,9 +9,9 @@
 import { maiaLocal, maiaDb } from '../db'
 import {
   contatoDoTelefone, contato as acha, salva, salvaJson, registra, msgs, midias, mandaTexto as mandaTextoBase, mandaMidia, guardaMidia, avisaGuto, avanca,
-  primeiroNome, diaDaEntrega, diaFalado, instanteBR, quandoFalado, evento, variantes, entregaV2, timeFalando,
+  primeiroNome, diaDaEntrega, diaFalado, instanteBR, quandoFalado, evento, variantes, entregaV2, timeFalando, demoLigado, novoContato,
 } from './base'
-import { interpreta, lePosEntrega, ehQueroVer, ehAgoraNao, ehSair, ehDescadastro, ehPedeHumano, ehAutoResposta, ehGatilhoTeste, ehTestarAgora, lerHora, type Passo } from './interpreta'
+import { interpreta, lePosEntrega, ehQueroVer, ehLinkDemo, ehAgoraNao, ehSair, ehDescadastro, ehPedeHumano, ehAutoResposta, ehGatilhoTeste, ehTestarAgora, lerHora, type Passo } from './interpreta'
 
 export const TESTE_MIN = () => Math.max(5, +(process.env.MAIA_LANC_TESTE_MIN || 120))   // 17/11: era 30 min (a Maria saiu do teste no meio)
 const ESPERA_MS = () => (maiaLocal() ? 0 : Math.max(0, +(process.env.MAIA_LANC_ESPERA_MS || 7000)))
@@ -37,6 +37,10 @@ export const SEM_NEGOCIO = 'Entendi! A amostra é feita pro negócio de quem tem
 export const PRECO = 'Te mostro tudo junto com a amostra: o que eu faço, o que está incluso e o valor. Primeiro deixa eu fazer a tua!'
 export const DUVIDA = 'Boa pergunta! Essa eu passo pro time da escola, que te responde aqui mesmo.'
 export const HUMANO = 'Claro! Já chamei o time da escola: uma pessoa te responde aqui mesmo, em instantes.'
+// 30/11 (Guto): quem chega pelo LINK DE DEMONSTRAÇÃO não recebeu o disparo, então a Maia se apresenta e explica o que vai
+// acontecer (2 mensagens curtas, o que a pessoa ganha; sem preço). Depois vem a 1ª pergunta da coleta, igual aos outros
+export const APRESENTA_DEMO = (nome?: string | null) => `${primeiroNome(nome) ? `Oi, ${primeiroNome(nome)}!` : 'Oi!'} Aqui é a Maia, a inteligência artificial da Carreira no Digital. Eu atendo os clientes no WhatsApp, faço os anúncios e acompanho as vendas de pequenos negócios.`
+export const EXPLICA_DEMO = 'Pra tu ver funcionando no teu negócio: vou te pedir umas informações e umas fotos. Em até 24 horas te entrego aqui 2 anúncios em imagem, 1 vídeo e um teste meu atendendo como se tu fosse cliente da tua empresa. É grátis e leva uns 3 minutos.'
 
 // 16/11 (Nando, depois da conversa da Cristina: a mesma pergunta 8 vezes): a Maia NUNCA manda de novo o mesmo texto que acabou
 // de mandar. Se ia repetir (em 30 min), a conversa travou: passa pro time em silêncio (a pessoa já ouviu a pergunta)
@@ -75,11 +79,18 @@ export const rotulo = (c: any) => `${primeiroNome(c.nome) || 'Contato ' + String
 // ---------- 1. a entrada (síncrona, no webhook) ----------
 export type Entrada = { telefone: string; nome?: string | null; tipo: string; texto?: string | null; midia_id?: string | null; mime?: string | null; wamid?: string | null; b64?: string | null }
 // devolve tratado=true quando a mensagem é da Maia (aí a IA normal do CRM não responde)
-export async function entrada(m: Entrada): Promise<{ tratado: boolean; contato_id?: string; msg_id?: string }> {
-  const c = await contatoDoTelefone(m.telefone)
-  if (!c) return { tratado: false }
+export async function entrada(m: Entrada): Promise<{ tratado: boolean; contato_id?: string; msg_id?: string; novo?: boolean }> {
   const t = String(m.texto || '')
-  const volta = ehQueroVer(t) || ehGatilhoTeste(t)
+  let c = await contatoDoTelefone(m.telefone)
+  let novo = false
+  // 30/11: fora da lista, só a frase do link de demonstração (com MAIA_DEMO_LINK=1) entra. O resto segue com a IA do CRM
+  if (!c) {
+    if (!demoLigado() || !ehLinkDemo(t)) return { tratado: false }
+    c = await contatoDoLink(m)
+    if (!c) return { tratado: false }
+    novo = true
+  }
+  const volta = ehQueroVer(t) || ehGatilhoTeste(t) || (demoLigado() && ehLinkDemo(t))
   // quem recusou, perdeu ou já está com o time: a Maia só volta se a pessoa pedir pra ver (ou mandar o texto do teste)
   if (['agora_nao', 'perdido'].includes(c.etapa) && !c.estado?.indicacao && !volta) return { tratado: false }
   if (['implantacao_marcada', 'pago'].includes(c.etapa) && !ehGatilhoTeste(t)) return { tratado: false }
@@ -98,7 +109,28 @@ export async function entrada(m: Entrada): Promise<{ tratado: boolean; contato_i
   const linha = await registra(c, { direcao: 'entrada', autor: 'contato', tipo, texto: t || null, midia_id: m.midia_id || null, mime: m.mime || null, wamid: m.wamid || null, processado: false })
   // a mídia do teste local vem junto (base64): guarda já, pra o processa achar
   if (m.b64) { try { await guardaMidia(c, { b64: m.b64, mime: m.mime }); await (await import('../db')).maiaDb.atualiza('lanc_msgs', { id: linha.id }, { midia_id: 'local' }) } catch { /* segue */ } }
-  return { tratado: true, contato_id: c.id, msg_id: linha.id }
+  return { tratado: true, contato_id: c.id, msg_id: linha.id, ...(novo ? { novo } : {}) }
+}
+
+// 30/11: cria o contato de quem veio pelo link de demonstração, do mesmo jeito que o importador (etapa "Na lista", token da
+// página da amostra), com o nome do perfil do WhatsApp. A origem fica em estado.origem = 'link-demo' (sem coluna nova).
+// Duas mensagens ao mesmo tempo: o telefone é único no banco, então a segunda acha o contato que a primeira criou
+async function contatoDoLink(m: Entrada) {
+  const [tel] = variantes(m.telefone)
+  if (!tel || tel.length < 12) return null
+  const agora = new Date().toISOString()
+  // gente do time testando o link entra como o "teste do time" (remessa 0): a tela deixa zerar e tirar da lista depois
+  const doTime = maiaLocal() ? null : await import('@/lib/assistente').then(a => a.usuarioDoNumero(tel)).catch(() => null)
+  try {
+    const c = await novoContato({
+      telefone: tel, wa_id: tel, nome: String(m.nome || '').replace(/\s+/g, ' ').trim().slice(0, 60) || null, versao: 'contato', remessa: doTime ? 0 : null,
+      motivo: 'link de demonstração (link-demo)', estado: { origem: 'link-demo', link_demo_em: agora },
+    })
+    await evento('lanc_link_demo', { contato: c.id })
+    return c
+  } catch {
+    return contatoDoTelefone(m.telefone)
+  }
 }
 
 // o texto de um áudio (no teste local, o id 'teste-audio:<fala>' faz de conta que foi transcrito)
@@ -222,12 +254,24 @@ async function responde(c: any, texto: string, novas: Novas) {
     await salva(c, { etapa: 'quero_ver', motivo_perda: null })
     await salvaJson(c, 'estado', { indicacao: null, inicio_em: new Date().toISOString() })
     await evento('lanc_quero_ver', { contato: c.id })
-    return coleta(c, ehQueroVer(texto) ? '' : texto, novas, true)
+    // 30/11: veio pelo link de demonstração (não recebeu o disparo): a Maia se apresenta, explica o que vai acontecer e faz a 1ª pergunta
+    if (c.estado?.origem === 'link-demo' && !c.estado?.apresentou_em) {
+      await mandaTexto(c, APRESENTA_DEMO(c.nome))
+      await mandaTexto(c, EXPLICA_DEMO)
+      await salvaJson(c, 'estado', { apresentou_em: new Date().toISOString() })
+      return coleta(c, ehLinkDemo(texto) || ehQueroVer(texto) ? '' : texto, novas, false)
+    }
+    return coleta(c, ehQueroVer(texto) || ehLinkDemo(texto) ? '' : texto, novas, true)
   }
   // 16/11: na coleta, o robô do WhatsApp da empresa respondendo a pergunta ("no momento não estamos atendendo") não é resposta
   if (['quero_ver', 'coletando'].includes(c.etapa) && texto && !novas.fotos && !novas.videos && ehAutoResposta(texto)) {
     await evento('lanc_auto_resposta', { contato: c.id, na: 'coleta' })
     return { ok: true, silencio: 'resposta automática' }
+  }
+  // 30/11: tocou no link de demonstração de novo no meio da coleta: não é resposta (virava a cidade etc.); lembra a pergunta
+  if (['quero_ver', 'coletando'].includes(c.etapa) && texto && !novas.fotos && !novas.videos && ehLinkDemo(texto)) {
+    await mandaTexto(c, `Já estou fazendo a tua! ${pergunta(proximoPasso(c, await contaMidias(c)))}`)
+    return { ok: true, link_de_novo: true }
   }
   if (['quero_ver', 'coletando'].includes(c.etapa)) return coleta(c, texto, novas, false)
   if (['material_recebido', 'em_producao'].includes(c.etapa)) return aguardando(c, texto, novas)

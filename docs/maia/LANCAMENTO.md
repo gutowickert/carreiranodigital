@@ -38,6 +38,32 @@ MAIA_LOCAL=1 MAIA_LOCAL_PASTA=.teste-lancamento MAIA_PAINEL_SENHA=teste123 MAIA_
 node scripts/maia-teste-lancamento.mjs http://localhost:3231 teste123 .teste-lancamento
 ```
 
+O teste liga e desliga sozinho as chaves da entrega nova (`chave_v2`) e do link de demonstração (`chave_demo`), só no modo local.
+
+## Link de demonstração (30/11/2026): `MAIA_DEMO_LINK=1`
+
+Um link só, que qualquer interessado pode receber (bio, anúncio, conversa, cartão). Quem toca abre o WhatsApp da escola com o texto pronto e passa pelo mesmo funil do lançamento, sem precisar estar na lista importada.
+
+**O link:** https://wa.me/5551995054548?text=Quero%20ver%20a%20Maia%20funcionando
+
+Como funciona (código em `lib/maia/lancamento/conversa.ts`, `entrada()` e `contatoDoLink()`; a frase em `interpreta.ts`, `ehLinkDemo()`):
+
+1. Chega uma mensagem de um número que **não** está em `maia_lanc_contatos`. Se o texto contém "quero ver a maia" (sem ligar pra acento, maiúscula ou pontuação; até 200 letras), a Maia cria o contato do mesmo jeito que o importador: etapa "Na lista", token da página da amostra, versão "contato", o nome do perfil do WhatsApp, `motivo` = "link de demonstração (link-demo)" e `estado.origem` = `link-demo` (sem coluna nova no banco). Qualquer outra mensagem de quem não está na lista segue com a IA do CRM, como sempre.
+2. Já vale como "Quero ver": a Maia manda 2 mensagens curtas e depois a 1ª pergunta da coleta:
+   - "Oi, {nome}! Aqui é a Maia, a inteligência artificial da Carreira no Digital. Eu atendo os clientes no WhatsApp, faço os anúncios e acompanho as vendas de pequenos negócios."
+   - "Pra tu ver funcionando no teu negócio: vou te pedir umas informações e umas fotos. Em até 24 horas te entrego aqui 2 anúncios em imagem, 1 vídeo e um teste meu atendendo como se tu fosse cliente da tua empresa. É grátis e leva uns 3 minutos."
+   - "Pra começar: o que tu vende, e pra quem?"
+3. Dali em diante é o funil de sempre: coleta, "Material recebido", aviso pro time, a equipe monta e aprova a amostra na tela `/maia/operacao/lancamento.html`, entrega, página da amostra com o teste ao vivo, fila do Rick e retomadas. Na tela, essas pessoas aparecem sem remessa e com o motivo "link de demonstração".
+4. Quem já está na lista segue o fluxo de antes. Se tocar no link de novo no meio da coleta, a frase não vira resposta: a Maia lembra a pergunta ("Já estou fazendo a tua! ..."). Quem tinha dito "Agora não" e toca no link volta pra Maia, como com "Quero ver".
+5. Gente do time (número em `usuarios_perfil`) que manda a frase também entra como cliente, pra testar o link, e fica na remessa 0 (o teste do time). Depois disso, as mensagens desse número vão pra Maia; pra voltar pro assistente, "Tirar da lista" na tela do lançamento (dá pra "Zerar pra repetir o teste").
+
+| Variável | Valor |
+|---|---|
+| `MAIA_LANCAMENTO_LIGADO` | `1` (precisa estar ligada; sem ela, nada da Maia roda no número da escola) |
+| `MAIA_DEMO_LINK` | `1` liga o link de demonstração; sem ela, nada muda (só quem foi importado é da Maia) |
+
+O que a amostra tem (conferido no código em 30/11): 3 lugares, `anuncio1`, `anuncio2` e `video` (`amostra.ts`, `SLOTS`). Aprovar exige os 2 anúncios; o vídeo é obrigatório na entrega antiga e opcional com `MAIA_LANC_ENTREGA_V2=1` (aí a página traz os roteiros pra pessoa gravar). O teste ao vivo está na página (botão "Testar a Maia no WhatsApp") e, na entrega nova, também no botão "Testar agora" da conversa.
+
 ## Entrega nova (16/11/2026): `MAIA_LANC_ENTREGA_V2=1`
 
 Desligada, tudo segue como acima. Ligada (código em `lib/maia/lancamento/entrega.ts`, `conteudo.ts` e `pagina.ts`):
