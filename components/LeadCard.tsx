@@ -11,6 +11,7 @@ import { iniciarGravacaoOpus, type GravadorOpus } from '@/lib/audio'
 import { aCada } from '@/lib/a-cada'
 import { lerMensagens } from '@/lib/mensagens-leves'
 import BotaoChamada from '@/components/BotaoChamada'
+import MarcarComTime from '@/components/MarcarComTime'
 import ItemLigacao from '@/components/ItemLigacao'
 import { X, Phone, MessageCircle, Circle, CircleDot, Paperclip, Sparkles, FileText, RotateCcw, ArrowRight, Check, Link2, Mic } from 'lucide-react'
 import { hojeBR } from '@/lib/periodos'
@@ -579,6 +580,7 @@ export function ModalLead({ aberto, lead, novoLead, turmas, vendedores, motivosP
               <MessageCircle size={14} /> WhatsApp
             </button>
             <BotaoChamada leadId={lead.id} nome={form.nome} telefone={form.whatsapp} />
+            <MarcarComTime leadId={lead.id} nome={form.nome} />
             <button onClick={toggleNaoLida} title="Marca pra outro atendente pegar"
               style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 14px', borderRadius: 'var(--r)', border: '1px solid ' + (naoLida ? 'var(--green)' : 'var(--border-strong)'), background: naoLida ? 'var(--green-bg)' : 'var(--glass-field)', color: naoLida ? 'var(--green)' : 'var(--text-muted)', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
               {naoLida ? <CircleDot size={14} /> : <Circle size={14} />} {naoLida ? 'Não lida' : 'Marcar não lida'}

@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { apelido } from '@/lib/apelidos'
 import Layout from '@/components/Layout'
 import { supabase } from '@/lib/supabase'
 import { fetchAuth } from '@/lib/api'
@@ -602,7 +603,7 @@ export default function Agenda() {
             {livreDe && (
               <>
                 <span style={{ fontSize: 12.5, fontWeight: 800, color: 'var(--text)' }}>
-                  {(pessoas.find(p => p.id === livreDe)?.nome || 'Livre').split(' ')[0]} livre:
+                  {apelido(livreDe, pessoas.find(p => p.id === livreDe)?.nome) || 'Livre'} livre:
                 </span>
                 {livres.map(d => {
                   const k = chaveDia(d.dia)
