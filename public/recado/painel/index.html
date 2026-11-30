@@ -8,7 +8,9 @@
 <style>
 /* Painel do Recado Encantado (frente da escola Carreira no Digital).
    28/11/2026: refeito do zero pro teste novo de anúncios. Um produto só: o vídeo personalizado do Papai Noel.
-   Tela única: hoje e acumulado, preço, máquina e fila, funil do vídeo, anúncios (Meta ao vivo), pedidos e dia a dia.
+   Tela única: resumo do período, preço, máquina e fila, funil do vídeo, anúncios (Meta ao vivo), pedidos e dia a dia.
+   30/11: um seletor de período no topo (Hoje, Ontem, 7 dias, 30 dias, Este mês, Tudo, Escolher datas) vale pra todas as caixas
+   e fica na URL (?p=&de=&ate=). Só "Precisa de atenção", o preço e a fila da máquina são do momento.
    Visual claro no padrão das páginas da escola. Dados: /api/recado/painel e /api/recado/campanhas. */
 :root{
   --bg:#f6f4fb;--card:#fff;--card2:#f3f0fa;--bd:#e6e1f2;--bd2:#d3cbe8;
@@ -54,9 +56,16 @@ header{position:sticky;top:0;z-index:20;background:rgba(246,244,251,.92);backdro
 .ico.gira svg{animation:gira 1s linear infinite}@keyframes gira{to{transform:rotate(360deg)}}
 
 main{max-width:1180px;margin:0 auto;padding:20px 24px 60px;display:grid;gap:16px}
-.linha-per{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:6px}
-.linha-per h1{font-size:26px;letter-spacing:-.02em;line-height:1.1}
-.linha-per h1 small{display:block;font-family:Manrope,sans-serif;font-size:13px;font-weight:600;color:var(--mut);letter-spacing:0;margin-top:3px}
+/* período (30/11): um seletor só, preso no topo, vale pra tela toda */
+.per{max-width:1180px;margin:0 auto;padding:0 24px 10px;display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap}
+.per .seg{max-width:100%;overflow-x:auto;scrollbar-width:none}.per .seg::-webkit-scrollbar{display:none}
+.datas{display:flex;gap:8px;flex-wrap:wrap}
+.datas label{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:var(--tx2)}
+.datas input{background:var(--card);border:1px solid var(--bd2);border-radius:10px;padding:6px 9px;font-size:13px}
+.mostra{font-size:12.5px;color:var(--mut)}.mostra b{color:var(--tx)}
+.tag{display:inline-flex;align-items:center;padding:2px 10px;border-radius:999px;background:var(--roxo-bg);color:var(--roxo);font-family:Manrope,sans-serif;font-size:12px;font-weight:800;letter-spacing:0;white-space:nowrap}
+.sub-tit{font-size:11.5px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);margin:12px 0 6px}
+.secao .fora{text-transform:none;letter-spacing:0;font-weight:600}
 .seg{display:inline-flex;background:var(--card);border:1px solid var(--bd);border-radius:999px;padding:3px;gap:2px}
 .seg button{padding:7px 14px;border-radius:999px;font-weight:700;font-size:13px;color:var(--mut);white-space:nowrap}
 .seg button[aria-pressed="true"]{background:var(--roxo);color:#fff}
@@ -147,7 +156,7 @@ main{max-width:1180px;margin:0 auto;padding:20px 24px 60px;display:grid;gap:16px
 .luz.ruim{background:var(--ruim);box-shadow:0 0 0 5px var(--ruimbg)}.luz.gira{background:var(--roxo);box-shadow:0 0 0 5px var(--roxo-bg);animation:pisca 1.4s infinite}
 @keyframes pisca{50%{opacity:.45}}
 .maq b{display:block;font-size:15px}.maq span{font-size:12.5px;color:var(--mut)}
-.fila{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.fila{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .fila>div{background:var(--card2);border-radius:12px;padding:10px 12px;min-width:0}
 .fila b{display:block;font-family:"Bricolage Grotesque",sans-serif;font-size:24px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.2;white-space:nowrap}
 .fila span{display:block;font-size:12px;color:var(--mut);line-height:1.3}
@@ -209,7 +218,7 @@ main{max-width:1180px;margin:0 auto;padding:20px 24px 60px;display:grid;gap:16px
 @media(max-width:760px){
   .topo{padding:8px 16px;gap:10px}.chapa{padding:6px 8px}.chapa img{height:15px}.topo .nome b{font-size:16px}
   main{padding:16px 16px 50px;gap:14px}
-  .linha-per h1{font-size:22px}
+  .per{padding:0 16px 8px}.per .seg{flex-wrap:wrap;border-radius:16px}.per .seg button{padding:6px 11px}
   .box{padding:16px 14px}
   .fila b{font-size:20px}
   .tab{font-size:12.5px}.tab td,.tab th{padding-left:5px;padding-right:5px}.tab td:first-child{min-width:0}.cel-fora{display:none}
@@ -234,7 +243,7 @@ main{max-width:1180px;margin:0 auto;padding:20px 24px 60px;display:grid;gap:16px
     <div class="nome"><b>Recado Encantado</b><span id="atualizado">Carregando...</span></div>
     <button class="ico" id="bAtualiza" type="button" aria-label="Atualizar"><svg class="i" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 4v5h-5"/></svg></button>
     <button class="ico" id="bSair" type="button" aria-label="Sair"><svg class="i" viewBox="0 0 24 24"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 17l-5-5 5-5"/><path d="M5 12h11"/></svg></button>
-  </div></header>
+  </div><div class="per" id="barraPer" aria-label="Escolha o período"></div></header>
   <main id="corpo">
     <div class="esq"></div><div class="esq"></div>
   </main>
@@ -246,9 +255,7 @@ main{max-width:1180px;margin:0 auto;padding:20px 24px 60px;display:grid;gap:16px
 <script>
 var SENHA = ''; try { SENHA = localStorage.getItem('painel_senha') || '' } catch (e) {}
 try { localStorage.setItem('recado_eu', '1') } catch (e) {}   // quem abre o painel não entra nas contas do site (rastro.js)
-var D = null, CP = {}, per = 'tudo', filtroPed = 'todos', carregando = false
-try { per = localStorage.getItem('recado_per') || 'tudo' } catch (e) {}
-if (['hoje', '7', 'tudo'].indexOf(per) < 0) per = 'tudo'
+var D = null, CP = {}, filtroPed = 'todos', carregando = false
 var $ = function (i) { return document.getElementById(i) }
 var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] }) }
 var R = function (v) { return 'R$ ' + (+v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }
@@ -262,6 +269,62 @@ var hora = function (t) { return new Date(t).toLocaleTimeString('pt-BR', Object.
 var dataHora = function (t) { return new Date(t).toLocaleString('pt-BR', Object.assign({ day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }, FUSO)) }
 function quando(t) { var m = (Date.now() - new Date(t)) / 60000; return m < 1 ? 'agora' : m < 60 ? 'há ' + Math.round(m) + ' min' : m < 1440 ? 'há ' + Math.round(m / 60) + ' h' : dataHora(t) }
 function duracao(min) { if (min == null || !isFinite(min)) return '—'; min = Math.round(min); return min < 60 ? min + ' min' : Math.floor(min / 60) + ' h' + (min % 60 ? ' ' + String(min % 60).padStart(2, '0') : '') }
+// ---- período (30/11, Guto: "tem que ter seleção por data em todos os lugares") ----
+// Um seletor só, no topo, vale pra tela toda. Fica na URL (?p=7d&de=...&ate=...) pra mandar o link.
+// "Hoje", "7 dias" etc. andam com o calendário (o link de amanhã mostra o hoje de amanhã); "Escolher datas" fica fixo.
+// O dia é o de Brasília (começa às 03:00 UTC). Nada antes do ponto zero do painel (28/11, teste novo dos anúncios).
+var PRESETS = [['hoje', 'Hoje'], ['ontem', 'Ontem'], ['7d', '7 dias'], ['30d', '30 dias'], ['mes', 'Este mês'], ['tudo', 'Tudo'], ['datas', 'Escolher datas']]
+var NOME_PER = { hoje: 'Hoje', ontem: 'Ontem', '7d': 'Últimos 7 dias', '30d': 'Últimos 30 dias', mes: 'Este mês', tudo: 'Tudo', datas: 'Datas escolhidas' }
+var PER = { p: 'hoje', de: '', ate: '' }
+var ehDia = function (v) { return /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) }
+function somaDias(d, n) { var x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10) }
+function hojeDia() { return diaBR(Date.now()) }
+function zeroDia() { return D ? diaBR(D.zero) : '' }
+;(function () {
+  var q = new URLSearchParams(location.search), p = q.get('p'), de = q.get('de'), ate = q.get('ate')
+  if (p && p !== 'datas' && NOME_PER[p]) PER.p = p
+  else if (ehDia(de) || ehDia(ate)) { PER.p = 'datas'; PER.de = ehDia(de) ? de : ate; PER.ate = ehDia(ate) ? ate : hojeDia() }
+})()
+// o período que vale agora: de/até (dias de Brasília), o nome pra mostrar e a chave da leitura da Meta
+function periodo() {
+  var hj = hojeDia(), z = zeroDia(), p = PER.p, de, ate
+  if (p === 'hoje') de = ate = hj
+  else if (p === 'ontem') de = ate = somaDias(hj, -1)
+  else if (p === '7d') { de = somaDias(hj, -6); ate = hj }
+  else if (p === '30d') { de = somaDias(hj, -29); ate = hj }
+  else if (p === 'mes') { de = hj.slice(0, 8) + '01'; ate = hj }
+  else if (p === 'tudo') { de = z || hj; ate = hj }
+  else { de = PER.de || hj; ate = PER.ate || hj; if (de > ate) { var t = de; de = ate; ate = t } }
+  if (ate > hj) ate = hj
+  var cortado = !!(z && de < z && p !== 'tudo'); if (z && de < z) de = z
+  var vazio = de > ate   // o período inteiro é antes do painel começar
+  var faixa = vazio ? 'antes de ' + dm(z) : de === ate ? dm(de) : dm(de) + ' a ' + dm(ate)
+  var etiqueta = (p === 'hoje' || p === 'ontem') ? NOME_PER[p] + ', ' + faixa : p === 'tudo' ? 'Tudo, desde ' + dm(de) : p === 'datas' ? faixa : NOME_PER[p] + ' · ' + faixa
+  return { p: p, de: de, ate: ate, vazio: vazio, cortado: cortado, etiqueta: etiqueta, chave: de + '|' + ate }
+}
+function tagPer(P0) { return '<span class="tag">' + esc(P0.etiqueta) + '</span>' }
+function escreveUrl() {
+  var P0 = periodo(), q = new URLSearchParams(location.search)
+  q.set('p', PER.p); q.set('de', P0.vazio ? PER.de || P0.ate : P0.de); q.set('ate', P0.ate)
+  try { history.replaceState(null, '', location.pathname + '?' + q.toString()) } catch (e) {}
+}
+function desenhaBarra() {
+  var z = zeroDia(), hj = hojeDia(), P0 = periodo()
+  var h = '<div class="seg" role="group" aria-label="Período">' + PRESETS.map(function (x) { return '<button type="button" data-act="per" data-v="' + x[0] + '" aria-pressed="' + (PER.p === x[0]) + '">' + x[1] + '</button>' }).join('') + '</div>'
+  if (PER.p === 'datas') h += '<div class="datas"><label>De <input type="date" id="pDe" value="' + (PER.de || P0.de) + '"' + (z ? ' min="' + z + '"' : '') + ' max="' + hj + '"></label>'
+    + '<label>até <input type="date" id="pAte" value="' + (PER.ate || P0.ate) + '"' + (z ? ' min="' + z + '"' : '') + ' max="' + hj + '"></label></div>'
+  h += '<span class="mostra">Mostrando: <b>' + esc(P0.etiqueta) + '</b></span>'
+  $('barraPer').innerHTML = h
+}
+function mudaPer(p, de, ate) {
+  var P0 = periodo()   // ao abrir "Escolher datas", começa com as datas que já estavam na tela
+  PER.p = p
+  if (p === 'datas') { PER.de = de || PER.de || P0.de; PER.ate = ate || PER.ate || P0.ate }
+  escreveUrl(); desenhaBarra(); desenha()
+  var P1 = periodo()
+  if (D && !P1.vazio && !CP[P1.chave]) campanhas(P1.chave, P1.de, P1.ate).then(desenha)
+}
+
 function toast(msg, ruim) { var t = $('toast'); t.textContent = msg; t.className = ruim ? 'ruim' : ''; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(function () { t.hidden = true }, 3500) }
 
 // ---- dados ----
@@ -270,8 +333,6 @@ function api(q, op) {
     .then(function (r) { if (r.status === 401) throw { senha: true }; return r.json().then(function (j) { if (!r.ok) throw new Error(j.erro || 'erro ' + r.status); return j }) })
 }
 function mostraLogin(msg) { $('app').hidden = true; $('login').hidden = false; $('lerro').textContent = msg || ''; setTimeout(function () { $('senha').focus() }, 30) }
-function hojeDia() { return diaBR(Date.now()) }
-function inicioPer() { var zero = D ? diaBR(D.zero) : hojeDia(); if (per === 'hoje') return hojeDia(); if (per === '7') { var d = diaBR(Date.now() - 6 * DIA); return d < zero ? zero : d } return zero }
 function campanhas(chave, desde, ate) {
   return fetch('/api/recado/campanhas?desde=' + desde + '&ate=' + ate, { headers: { 'x-senha': SENHA }, cache: 'no-store' })
     .then(function (r) { return r.json() }).catch(function () { return { erro: 'sem conexão com a Meta agora' } })
@@ -280,10 +341,12 @@ function campanhas(chave, desde, ate) {
 function carrega(manual) {
   if (carregando) return; carregando = true; $('bAtualiza').classList.add('gira')
   api('?o=tudo').then(function (d) {
-    D = d; $('login').hidden = true; $('app').hidden = false; desenha()
-    var hj = hojeDia(), lista = [campanhas('hoje', hj, hj), campanhas('tudo', diaBR(d.zero), hj)]
-    if (per === '7') lista.push(campanhas('7', inicioPer(), hj))
-    return Promise.all(lista).then(desenha)
+    var primeira = !D
+    D = d; $('login').hidden = true; $('app').hidden = false
+    if (primeira) { escreveUrl(); desenhaBarra() }
+    desenha()
+    var P0 = periodo()
+    return P0.vazio ? null : campanhas(P0.chave, P0.de, P0.ate).then(desenha)
   }).catch(function (e) {
     if (e && e.senha) { SENHA = ''; try { localStorage.removeItem('painel_senha') } catch (x) {} mostraLogin(manual ? 'Senha errada.' : ''); return }
     toast('Não consegui carregar: ' + (e.message || e), true)
@@ -310,56 +373,52 @@ function numeros(desde, ate) {
 }
 // o gasto ao vivo da Meta (quando leu) ou o último gravado no banco, o que for maior
 function gastoDe(chave, gravado) { var c = CP[chave]; return c && c.total && !c.erro ? Math.max(+c.total.gasto || 0, gravado) : gravado }
-// cliques no link (link_click) das campanhas do vídeo: a Meta ao vivo no período do filtro; sem leitura, o que está gravado
-function cliquesLink(desde) {
-  var c = CP[per]; if (c && c.total && !c.erro) return +c.total.cliquesLink || 0
-  return D.gastos.filter(function (g) { return g.canal === 'meta_api' && g.dia >= desde }).reduce(function (s, g) { return s + (+g.cliques || 0) }, 0)
+// cliques no link (link_click) das campanhas do vídeo: a Meta ao vivo no período escolhido; sem leitura, o que está gravado
+function cliquesLink(P0) {
+  var c = CP[P0.chave]; if (c && c.total && !c.erro) return +c.total.cliquesLink || 0
+  return D.gastos.filter(function (g) { return g.canal === 'meta_api' && g.dia >= P0.de && g.dia <= P0.ate }).reduce(function (s, g) { return s + (+g.cliques || 0) }, 0)
 }
-function funil(desde) {
-  var vis = {}, comecou = {}, abriu = {}
+function funil(P0) {
+  var vis = {}, comecou = {}, abriu = {}, desde = P0.de, ate = P0.ate
   D.ev.forEach(function (e) {
-    if (!noPer(e.quando, desde)) return
+    if (!noPer(e.quando, desde, ate)) return
     var pg = caminho(e.pagina)
     if (e.evento === 'visita' && PAG_VENDA.test(pg)) vis[e.visitante] = 1
     if (/pedido/.test(pg)) { if (e.evento === 'visita') abriu[e.visitante] = 1; if (/^form_(inicio|campo|envio)$/.test(e.evento)) comecou[e.visitante] = 1 }
   })
-  var peds = D.pedidos.filter(function (p) { return !teste(p) && noPer(p.criado_em, desde) })
+  var peds = D.pedidos.filter(function (p) { return !teste(p) && noPer(p.criado_em, desde, ate) })
   return {
-    cliques: cliquesLink(desde), visitas: Object.keys(vis).length, abriu: Object.keys(abriu).length, comecou: Object.keys(comecou).length,
+    cliques: cliquesLink(P0), visitas: Object.keys(vis).length, abriu: Object.keys(abriu).length, comecou: Object.keys(comecou).length,
     pagamento: peds.length, pagou: peds.filter(pago).length, entregue: peds.filter(function (p) { return pago(p) && p.status === 'entregue' }).length
   }
 }
 
 // ---- desenho ----
+// 30/11: toda caixa usa o mesmo período do topo (e diz qual é). Só "Precisa de atenção", "Preço" e a fila da máquina são do momento.
 function desenha() {
   if (!D) return
-  var hj = hojeDia(), zero = diaBR(D.zero), desde = inicioPer()
-  var H = numeros(hj, hj), T = numeros(zero), gH = gastoDe('hoje', H.gasto), gT = gastoDe('tudo', T.gasto)
-  var nomes = { hoje: 'Hoje', '7': 'Últimos 7 dias', tudo: 'Desde ' + dm(zero) }
-  $('atualizado').textContent = 'Vídeo do Papai Noel · ' + hora(D.agora) + ' · ' + (CP.tudo && CP.tudo.em ? 'Meta lida ' + quando(CP.tudo.em) : 'lendo a Meta...')
+  var P0 = periodo(), T = numeros(P0.de, P0.ate), g = gastoDe(P0.chave, T.gasto), c = CP[P0.chave]
+  $('atualizado').textContent = 'Vídeo do Papai Noel · atualizado às ' + hora(D.agora) + ' · ' + (P0.vazio ? 'sem leitura da Meta nesse período' : c && c.em ? 'anúncios lidos ' + quando(c.em) : 'lendo os anúncios...')
   var h = avisos()
-  h += '<section class="hero"><div class="t"><b>Hoje, ' + dm(hj) + '</b><span>vendas pagas e gasto de anúncio do dia</span></div><div class="ks">'
-    + kh('Vendas', N(H.vendas.length), H.peds.length + ' pedido(s) feitos hoje')
-    + kh('Faturamento', RV(H.fat), H.vendas.length ? 'média ' + R(H.fat / H.vendas.length) : 'nenhuma venda ainda')
-    + kh('Gasto em anúncio', RV(gH), 'Meta, conta Tizon Academy')
-    + kh('Custo por venda', H.vendas.length ? RV(gH / H.vendas.length) : '—', H.vendas.length ? 'gasto dividido pelas vendas' : 'sem venda hoje')
+  if (P0.vazio) h += '<p class="nota">O painel começa em <b>' + dm(zeroDia()) + '</b> (teste novo dos anúncios). O período escolhido é todo antes disso, então tudo aparece zerado. Escolha outro período lá em cima.</p>'
+  else if (P0.cortado) h += '<p class="nota">O painel só conta a partir de <b>' + dm(zeroDia()) + '</b> (teste novo dos anúncios). Por isso o período vai de ' + dm(P0.de) + ' a ' + dm(P0.ate) + '.</p>'
+  var cpv = T.vendas.length ? g / T.vendas.length : null
+  h += '<section class="hero"><div class="t"><b>' + esc(P0.etiqueta) + '</b><span>vendas pagas e gasto de anúncio nesse período</span></div><div class="ks">'
+    + kh('Vendas', N(T.vendas.length), T.peds.length + ' pedido(s) feitos no período')
+    + kh('Faturamento', RV(T.fat), T.vendas.length ? 'média ' + R(T.fat / T.vendas.length) + ' por venda' : 'nenhuma venda no período')
+    + kh('Gasto em anúncio', RV(g), g && T.fat ? 'cada R$ 1 de anúncio trouxe ' + R(T.fat / g) : 'Meta, conta Tizon Academy')
+    + kh('Custo por venda', cpv != null ? RV(cpv) : '—', cpv != null ? 'gasto dividido pelas vendas' : 'aparece na 1ª venda do período')
     + '</div></section>'
-  var sobra = T.fat - gT - T.taxa - T.prod
-  h += '<p class="secao">Acumulado desde ' + dm(zero) + '</p><div class="kpis">'
-    + k2('Vendas', N(T.vendas.length), T.peds.length + ' pedido(s) no total')
-    + k2('Faturamento', RV(T.fat), T.vendas.length ? 'média ' + R(T.fat / T.vendas.length) + ' por venda' : 'nenhuma venda ainda')
-    + k2('Gasto em anúncio', RV(gT), gT && T.fat ? 'cada R$ 1 voltou ' + R(T.fat / gT) : 'campanha nova: R$ 40 por dia')
-    + k2('Custo por venda', T.vendas.length ? RV(gT / T.vendas.length) : '—', T.vendas.length ? 'preço agora ' + R(D.preco.agora) : 'aparece na 1ª venda', T.vendas.length && gT / T.vendas.length > D.preco.agora * 0.6 ? 'ruim' : '')
-    + k2('Sobra', RV(sobra), 'depois do anúncio, máquina e taxas', sobra > 0 ? 'bom leve' : sobra < 0 ? 'ruim leve' : 'leve')
-    + k2('Produção', RV(T.prod), T.vendas.length ? R(T.prod / T.vendas.length) + ' por vídeo (máquina e voz)' : 'máquina e voz, medido por vídeo', 'leve')
-    + k2('Taxas do pagamento', RV(T.taxa), 'Asaas, quando confirma', 'leve')
-    + k2('Pedidos de teste', N(D.pedidos.filter(teste).length), 'ficam fora das contas', 'leve')
+  var sobra = T.fat - g - T.taxa - T.prod, testes = D.pedidos.filter(function (p) { return teste(p) && noPer(p.criado_em, P0.de, P0.ate) }).length
+  h += '<p class="secao">Quanto sobrou · ' + esc(P0.etiqueta) + '</p><div class="kpis">'
+    + k2('Sobra', RV(sobra), 'faturamento menos anúncio, máquina e taxas', sobra > 0 ? 'bom' : sobra < 0 ? 'ruim' : '')
+    + k2('Custo da máquina', RV(T.prod), T.vendas.length ? R(T.prod / T.vendas.length) + ' por vídeo (máquina e voz)' : 'máquina e voz, medido por vídeo', 'leve')
+    + k2('Taxas do pagamento', RV(T.taxa), 'cobradas pelo Asaas', 'leve')
+    + k2('Pedidos de teste', N(testes), 'feitos no período, ficam fora das contas', 'leve')
     + '</div>'
-  h += '<div class="grid g2">' + caixaPreco() + caixaMaquina() + '</div>'
-  h += '<div class="linha-per"><h1>Funil e anúncios<small>' + nomes[per] + '</small></h1><div class="seg" role="group" aria-label="Período">'
-    + ['hoje', '7', 'tudo'].map(function (k) { return '<button type="button" data-act="per" data-v="' + k + '" aria-pressed="' + (per === k) + '">' + nomes[k].replace('Últimos ', '') + '</button>' }).join('') + '</div></div>'
-  h += caixaFunil(desde) + caixaAnuncios()
-  h += '<div class="grid g2b">' + caixaPedidos() + caixaDias(zero) + '</div>'
+  h += '<div class="grid g2">' + caixaPreco() + caixaMaquina(P0) + '</div>'
+  h += caixaFunil(P0) + caixaAnuncios(P0)
+  h += '<div class="grid g2b">' + caixaPedidos(P0) + caixaDias(P0) + '</div>'
   $('corpo').innerHTML = h
 }
 function kh(r, v, s) { return '<div class="k"><span>' + r + '</span><b>' + v + '</b><em>' + esc(s) + '</em></div>' }
@@ -373,102 +432,110 @@ function avisos() {
   if (atrasados.length) a.push(['ruim', atrasados.length + ' vídeo(s) passaram das 4 h prometidas', atrasados.slice(0, 3).map(function (p) { return p.codigo + ' pago ' + quando(p.pago_em) }).join(', ')])
   var mq = D.maquina || {}, viva = mq.batida_em && min(mq.batida_em) < 10
   if (D.pedidos.some(function (p) { return p.status === 'pago' }) && !viva) a.push(['at', 'Tem vídeo na fila e o trabalhador não dá sinal ' + (mq.batida_em ? quando(mq.batida_em) : 'faz tempo'), 'O trabalhador no Railway liga a máquina sozinho. Se passar de 30 min, confira o Railway.'])
-  if (CP.tudo && CP.tudo.erro) a.push(['at', 'Não consegui ler a Meta agora', String(CP.tudo.erro).slice(0, 140) + '. O gasto mostrado é o último gravado.'])
-  return a.length ? '<div class="avisos">' + a.map(function (x) { return '<div class="aviso ' + x[0] + '">' + esc(x[1]) + '<small>' + esc(x[2]) + '</small></div>' }).join('') + '</div>' : ''
+  var c = CP[periodo().chave]
+  if (c && c.erro) a.push(['at', 'Não consegui ler os anúncios da Meta agora', String(c.erro).slice(0, 140) + '. O gasto mostrado é o último gravado.'])
+  return a.length ? '<div class="avisos"><p class="secao">Precisa de atenção agora <span class="fora">(vale pra qualquer período)</span></p>' + a.map(function (x) { return '<div class="aviso ' + x[0] + '">' + esc(x[1]) + '<small>' + esc(x[2]) + '</small></div>' }).join('') + '</div>' : ''
 }
 function caixaPreco() {
   var v = new Date(D.preco.virada), antes = Date.now() < v.getTime(), ultimoDia = diaBR(v.getTime() - 60000)
   var faltam = Math.ceil((v - Date.now()) / DIA)
-  return '<section class="box"><h2>Preço do vídeo</h2><div class="preco"><div class="agora"><span>Agora</span><b>' + R(D.preco.agora) + '</b></div><ul>'
+  return '<section class="box"><h2>Preço do vídeo <small>agora</small></h2><div class="preco"><div class="agora"><span>Agora</span><b>' + R(D.preco.agora) + '</b></div><ul>'
     + '<li><b>' + R(D.preco.ate) + '</b> até ' + dm(ultimoDia) + ' às 23h59</li>'
     + '<li><b>' + R(D.preco.depois) + '</b> a partir de ' + dm(diaBR(v)) + '</li>'
     + (antes ? '<li class="' + (faltam <= 3 ? 'at' : '') + '">' + (faltam <= 1 ? 'O preço sobe à meia-noite' : 'Faltam ' + faltam + ' dias pra virada') + '</li>' : '<li>O preço já virou</li>')
     + '<li>Entrega em até 4 h pela máquina</li></ul></div></section>'
 }
-function caixaMaquina() {
+function caixaMaquina(P0) {
   var mq = D.maquina || {}, agora = Date.now(), min = function (t) { return (agora - new Date(t)) / 60000 }
   var viva = mq.batida_em && min(mq.batida_em) < 10, est = String(mq.estado || '')
   var luz = !viva ? 'ruim' : est === 'desligada' ? 'off' : /produz|gerand/.test(est) ? 'gira' : 'at'
   var txt = !viva ? 'Trabalhador sem sinal' : est === 'desligada' ? 'Pronta, desligada até chegar pedido' : /ligando/.test(est) ? 'Ligando a máquina' : /produz|gerand/.test(est) ? 'Gerando um vídeo agora' : 'Máquina: ' + est
   var c = function (s) { return D.pedidos.filter(function (p) { return p.status === s }).length }
-  var entregues = D.pedidos.filter(function (p) { return pago(p) && p.entregue_em })
+  // entregues e tempo médio: os vídeos entregues dentro do período escolhido
+  var entregues = D.pedidos.filter(function (p) { return pago(p) && p.entregue_em && noPer(p.entregue_em, P0.de, P0.ate) })
   var tempos = entregues.map(function (p) { return (new Date(p.entregue_em) - new Date(p.pago_em)) / 60000 }).filter(function (m) { return m >= 0 })
   var medio = tempos.length ? tempos.reduce(function (a, b) { return a + b }, 0) / tempos.length : null
   var espera = D.pedidos.filter(function (p) { return pago(p) && p.status !== 'entregue' }).map(function (p) { return min(p.pago_em) })
   var maior = espera.length ? Math.max.apply(null, espera) : null, prob = c('falhou') + c('revisao')
-  return '<section class="box"><h2>Máquina e fila <small>RunPod, ligada pelo trabalhador no Railway</small></h2>'
+  return '<section class="box"><h2>Máquina dos vídeos <small>o computador que faz os vídeos sozinho</small></h2>'
     + '<div class="maq"><span class="luz ' + luz + '"></span><div><b>' + esc(txt) + '</b><span>último sinal ' + (mq.batida_em ? quando(mq.batida_em) : '—') + '</span></div></div>'
-    + '<div class="fila">'
-    + '<div><b>' + c('aguardando_pagamento') + '</b><span>esperando pagamento</span></div>'
-    + '<div class="' + (c('pago') ? 'at' : '') + '"><b>' + c('pago') + '</b><span>pagos na fila</span></div>'
-    + '<div><b>' + c('produzindo') + '</b><span>gerando agora</span></div>'
-    + '<div><b>' + entregues.length + '</b><span>entregues</span></div>'
-    + '<div><b>' + duracao(medio) + '</b><span>tempo médio até entregar</span></div>'
-    + '<div class="' + (prob || maior > 240 ? 'ruim' : '') + '"><b>' + (prob ? prob : duracao(maior)) + '</b><span>' + (prob ? 'com problema' : 'maior espera agora') + '</span></div>'
+    + '<p class="sub-tit">Agora</p><div class="fila">'
+    + '<div><b>' + c('aguardando_pagamento') + '</b><span>pedidos sem pagamento</span></div>'
+    + '<div class="' + (c('pago') ? 'at' : '') + '"><b>' + c('pago') + '</b><span>pagos esperando a vez</span></div>'
+    + '<div><b>' + c('produzindo') + '</b><span>sendo gerados</span></div>'
+    + '<div class="' + (prob || maior > 240 ? 'ruim' : '') + '"><b>' + (prob ? prob : duracao(maior)) + '</b><span>' + (prob ? 'com problema' : 'maior espera') + '</span></div>'
+    + '</div><p class="sub-tit">' + esc(P0.etiqueta) + '</p><div class="fila">'
+    + '<div><b>' + entregues.length + '</b><span>vídeos entregues</span></div>'
+    + '<div><b>' + duracao(medio) + '</b><span>tempo médio do pagamento até a entrega</span></div>'
     + '</div></section>'
 }
-function caixaFunil(desde) {
-  var f = funil(desde), topo = Math.max(f.cliques, f.visitas, f.comecou, f.pagamento, 1)
+function caixaFunil(P0) {
+  var f = funil(P0), topo = Math.max(f.cliques, f.visitas, f.comecou, f.pagamento, 1)
   var et = [
-    ['Cliques no link', 'nos anúncios do vídeo, na Meta', f.cliques, null],
-    ['Visitas na página', 'pessoas que abriram /papai-noel', f.visitas, f.cliques],
+    ['Cliques no anúncio', 'pessoas que clicaram no link do anúncio', f.cliques, null],
+    ['Visitas na página', 'pessoas que abriram a página do vídeo', f.visitas, f.cliques],
     ['Começou o pedido', 'mexeu no formulário', f.comecou, f.visitas],
-    ['Foi pro pagamento', 'enviou o pedido e abriu o Asaas', f.pagamento, f.comecou],
+    ['Foi pro pagamento', 'enviou o pedido e abriu o pagamento', f.pagamento, f.comecou],
     ['Pagou', 'pagamento confirmado', f.pagou, f.pagamento],
     ['Vídeo entregue', 'chegou pra família', f.entregue, f.pagou]
   ]
-  var h = '<section class="box"><h2>Funil do vídeo do Noel <small>pessoas diferentes em cada etapa</small></h2><div class="funil">'
+  var h = '<section class="box"><h2>Caminho até a venda ' + tagPer(P0) + '<small>quantas pessoas chegaram em cada passo</small></h2><div class="funil">'
   et.forEach(function (e, i) {
     h += '<div class="fe"><div class="nm">' + e[0] + '<small>' + e[1] + '</small></div><div class="tr"><i style="width:' + (e[2] ? Math.max(2, e[2] / topo * 100) : 0) + '%"></i></div>'
-      + '<div class="q"><b>' + N(e[2]) + '</b><em>' + (e[3] == null ? '&nbsp;' : P(e[2], e[3]) + (i === 1 ? ' dos cliques' : ' da anterior')) + '</em></div></div>'
+      + '<div class="q"><b>' + N(e[2]) + '</b><em>' + (e[3] == null ? '&nbsp;' : P(e[2], e[3]) + (i === 1 ? ' dos cliques' : ' do passo anterior')) + '</em></div></div>'
   })
   h += '</div>'
   h += f.visitas
     ? '<p class="nota" style="margin-top:12px">De cada 100 visitas, <b>' + (Math.round(f.pagou / f.visitas * 1000) / 10).toLocaleString('pt-BR') + '</b> viraram venda. ' + N(f.abriu) + ' pessoa(s) abriram o formulário.</p>'
-    : '<p class="nota" style="margin-top:12px">Ainda sem visitas nesse período. Os números aparecem quando os anúncios novos começarem a rodar.</p>'
+    : '<p class="nota" style="margin-top:12px">Sem visitas nesse período.</p>'
   return h + '</section>'
 }
-function caixaAnuncios() {
-  var c = CP[per], h = '<section class="box"><h2>Anúncios na Meta <small>só as campanhas do vídeo do Noel, ao vivo</small></h2>'
-  if (!c) return h + '<div class="vazio">Lendo a Meta...</div></section>'
+function caixaAnuncios(P0) {
+  var c = CP[P0.chave], h = '<section class="box"><h2>Anúncios na Meta ' + tagPer(P0) + '<small>só as campanhas do vídeo do Noel</small></h2>'
+  if (P0.vazio) return h + '<div class="vazio"><b>Nada nesse período</b>O painel começa em ' + dm(zeroDia()) + '.</div></section>'
+  if (!c) return h + '<div class="vazio">Lendo os anúncios na Meta...</div></section>'
   if (c.erro) return h + '<div class="vazio"><b>Não consegui ler a Meta agora</b>' + esc(c.erro) + '</div></section>'
   var ads = (c.anuncios || []).filter(function (a) { return a.gasto > 0 || a.impressoes > 0 })
-  if (!ads.length) return h + '<div class="vazio"><b>Nenhum anúncio do vídeo gastou nesse período</b>A campanha nova (R$ 40 por dia, 3 vídeos) aparece aqui sozinha quando começar a rodar.</div></section>'
+  if (!ads.length) return h + '<div class="vazio"><b>Nenhum anúncio do vídeo gastou nesse período</b>Quando um anúncio rodar nessas datas, ele aparece aqui sozinho.</div></section>'
   var t = c.total, cpa = function (x) { return x.vendas ? R(x.gasto / x.vendas) : '—' }, ctr = function (x) { return (x.ctr || 0).toLocaleString('pt-BR') + '%' }
-  h += '<div class="rola so-pc"><table class="tab"><thead><tr><th>Anúncio</th><th>Gasto</th><th>Cliques</th><th>CTR</th><th>Custo do clique</th><th>Pedidos</th><th>Vendas</th><th>Custo por venda</th></tr></thead><tbody>'
+  h += '<div class="rola so-pc"><table class="tab"><thead><tr><th>Anúncio</th><th>Gasto</th><th>Cliques</th><th title="de cada 100 pessoas que viram, quantas clicaram">Taxa de clique</th><th>Custo do clique</th><th>Pedidos</th><th>Vendas</th><th>Custo por venda</th></tr></thead><tbody>'
   ads.forEach(function (a) { h += '<tr><td>' + esc(a.nome) + '<small>' + esc(a.campanha) + '</small></td><td>' + R(a.gasto) + '</td><td>' + N(a.cliques) + '</td><td>' + ctr(a) + '</td><td>' + (a.cpc != null ? R(a.cpc) : '—') + '</td><td>' + N(a.pedidos) + '</td><td>' + N(a.vendas) + '</td><td>' + cpa(a) + '</td></tr>' })
   h += '<tr class="tot"><td>Total</td><td>' + R(t.gasto) + '</td><td>' + N(t.cliques) + '</td><td>' + ctr(t) + '</td><td>' + (t.cpc != null ? R(t.cpc) : '—') + '</td><td>' + N(t.pedidos) + '</td><td>' + N(t.vendas) + '</td><td>' + cpa(t) + '</td></tr></tbody></table></div>'
   h += '<div class="ads">' + ads.map(function (a) { return '<div class="ad"><b>' + esc(a.nome) + '</b><small>' + esc(a.campanha) + '</small><div class="n">'
-    + '<div><span>Gasto</span><b>' + R(a.gasto) + '</b></div><div><span>Cliques</span><b>' + N(a.cliques) + '</b></div><div><span>CTR</span><b>' + ctr(a) + '</b></div>'
+    + '<div><span>Gasto</span><b>' + R(a.gasto) + '</b></div><div><span>Cliques</span><b>' + N(a.cliques) + '</b></div><div><span>Taxa de clique</span><b>' + ctr(a) + '</b></div>'
     + '<div><span>Pedidos</span><b>' + N(a.pedidos) + '</b></div><div><span>Vendas</span><b>' + N(a.vendas) + '</b></div><div><span>Por venda</span><b>' + cpa(a) + '</b></div></div></div>' }).join('')
     + '<div class="ad"><b>Total</b><div class="n"><div><span>Gasto</span><b>' + R(t.gasto) + '</b></div><div><span>Vendas</span><b>' + N(t.vendas) + '</b></div><div><span>Por venda</span><b>' + cpa(t) + '</b></div></div></div></div>'
-  h += '<p class="nota" style="margin-top:12px">A venda é ligada ao anúncio pelo link (utm). Venda que não dá pra ligar entra no total lá de cima, mas não aqui.</p>'
+  h += '<p class="nota" style="margin-top:12px">A venda é ligada ao anúncio pelo link que a pessoa clicou. Venda que não dá pra ligar a um anúncio conta no total lá de cima, mas não aqui.</p>'
   return h + '</section>'
 }
-function caixaPedidos() {
+function caixaPedidos(P0) {
   var F = { todos: function () { return true }, pagos: pago, esperando: function (p) { return p.status === 'aguardando_pagamento' }, problema: function (p) { return /falhou|revisao/.test(p.status) } }
-  var l = D.pedidos.filter(F[filtroPed])
-  var h = '<section class="box"><h2>Pedidos <small>' + D.pedidos.length + ' desde ' + dm(diaBR(D.zero)) + '</small></h2><div class="filtros">'
-    + [['todos', 'Todos'], ['pagos', 'Pagos'], ['esperando', 'Esperando pagamento'], ['problema', 'Com problema']].map(function (f) { return '<button type="button" data-act="fped" data-v="' + f[0] + '" aria-pressed="' + (filtroPed === f[0]) + '">' + f[1] + '</button>' }).join('') + '</div>'
-  if (!l.length) return h + '<div class="vazio"><b>Nenhum pedido aqui</b>Os pedidos do vídeo aparecem aqui assim que alguém envia o formulário.</div></section>'
+  var doPer = D.pedidos.filter(function (p) { return noPer(p.criado_em, P0.de, P0.ate) })
+  var l = doPer.filter(F[filtroPed])
+  var h = '<section class="box"><h2>Pedidos feitos ' + tagPer(P0) + '<small>' + doPer.length + ' pedido(s)</small></h2><div class="filtros">'
+    + [['todos', 'Todos'], ['pagos', 'Pagos'], ['esperando', 'Sem pagamento'], ['problema', 'Com problema']].map(function (f) { return '<button type="button" data-act="fped" data-v="' + f[0] + '" aria-pressed="' + (filtroPed === f[0]) + '">' + f[1] + ' (' + doPer.filter(F[f[0]]).length + ')</button>' }).join('') + '</div>'
+  if (!l.length) return h + '<div class="vazio"><b>Nenhum pedido aqui nesse período</b>Os pedidos aparecem assim que alguém envia o formulário.</div></section>'
   h += '<div class="lista">' + l.slice(0, 60).map(function (p) {
     var s = STATUS[p.status] || [p.status, ''], o = p.origem || {}
     var de = o.utm_content ? 'anúncio ' + o.utm_content : o.utm_source ? o.utm_source : 'sem anúncio'
     return '<button class="lin" type="button" data-act="ped" data-v="' + p.id + '"><div><div class="tt">' + esc(p.nome || 'sem nome') + ' <span class="chip ' + s[1] + '">' + s[0] + '</span>' + (teste(p) ? '<span class="chip">teste</span>' : '') + '</div>'
       + '<div class="sub">' + esc(p.codigo) + ' · ' + esc(de) + '</div></div><div class="dir"><b>' + R(p.preco) + '</b><small>' + dataHora(p.criado_em) + '</small></div></button>'
   }).join('') + '</div>'
+  if (l.length > 60) h += '<p class="nota" style="margin-top:10px">Mostrando os 60 mais novos de ' + l.length + '. Escolha um período menor pra ver os outros.</p>'
   return h + '</section>'
 }
-function caixaDias(zero) {
-  var dias = [], d = zero, hj = hojeDia()
-  while (d <= hj && dias.length < 60) { dias.push(d); d = diaBR(new Date(d + 'T12:00:00-03:00').getTime() + DIA) }
-  var linhas = dias.map(function (x) { var n = numeros(x, x); return { d: x, vendas: n.vendas.length, fat: n.fat, gasto: x === hj ? gastoDe('hoje', n.gasto) : n.gasto, peds: n.peds.length } })
-  var max = Math.max.apply(null, linhas.map(function (l) { return Math.max(l.fat, l.gasto) }).concat([1]))
-  var h = '<section class="box"><h2>Dia a dia <small>faturamento e gasto de anúncio</small></h2>'
-  h += '<div class="legenda"><span><i style="background:#7c3aed"></i>Faturamento</span><span><i style="background:#e7a4ef"></i>Gasto em anúncio</span></div>'
-  h += '<div class="cols">' + linhas.slice(-14).map(function (l) { return '<div title="' + dm(l.d) + ': ' + R(l.fat) + ' / ' + R(l.gasto) + '"><div class="par"><i class="v" style="height:' + l.fat / max * 100 + '%"></i><i class="g" style="height:' + l.gasto / max * 100 + '%"></i></div><span>' + dm(l.d) + '</span></div>' }).join('') + '</div>'
+function caixaDias(P0) {
+  var dias = [], d = P0.de, hj = hojeDia()
+  while (!P0.vazio && d <= P0.ate && dias.length < 400) { dias.push(d); d = somaDias(d, 1) }
+  var h = '<section class="box"><h2>Dia a dia ' + tagPer(P0) + '<small>faturamento e gasto de anúncio</small></h2>'
+  if (!dias.length) return h + '<div class="vazio"><b>Nenhum dia nesse período</b></div></section>'
+  var linhas = dias.map(function (x) { var n = numeros(x, x); return { d: x, vendas: n.vendas.length, fat: n.fat, gasto: x === hj ? gastoDe(hj + '|' + hj, n.gasto) : n.gasto, peds: n.peds.length } })
+  var graf = linhas.slice(-31)
+  var max = Math.max.apply(null, graf.map(function (l) { return Math.max(l.fat, l.gasto) }).concat([1]))
+  h += '<div class="legenda"><span><i style="background:#7c3aed"></i>Faturamento</span><span><i style="background:#e7a4ef"></i>Gasto em anúncio</span>' + (linhas.length > 31 ? '<span>gráfico: últimos 31 dias do período</span>' : '') + '</div>'
+  h += '<div class="cols">' + graf.map(function (l) { return '<div title="' + dm(l.d) + ': ' + R(l.fat) + ' / ' + R(l.gasto) + '"><div class="par"><i class="v" style="height:' + l.fat / max * 100 + '%"></i><i class="g" style="height:' + l.gasto / max * 100 + '%"></i></div><span>' + (graf.length > 16 ? dm(l.d).slice(0, 2) : dm(l.d)) + '</span></div>' }).join('') + '</div>'
   h += '<div class="rola"><table class="tab"><thead><tr><th>Dia</th><th class="cel-fora">Pedidos</th><th>Vendas</th><th>Faturamento</th><th>Anúncio</th></tr></thead><tbody>'
-    + linhas.slice().reverse().slice(0, 14).map(function (l) { return '<tr><td>' + dm(l.d) + '</td><td class="cel-fora">' + l.peds + '</td><td>' + l.vendas + '</td><td>' + R(l.fat) + '</td><td>' + R(l.gasto) + '</td></tr>' }).join('') + '</tbody></table></div>'
+    + linhas.slice().reverse().map(function (l) { return '<tr><td>' + dm(l.d) + '</td><td class="cel-fora">' + l.peds + '</td><td>' + l.vendas + '</td><td>' + R(l.fat) + '</td><td>' + R(l.gasto) + '</td></tr>' }).join('') + '</tbody></table></div>'
   return h + '</section>'
 }
 
@@ -500,7 +567,7 @@ function fecha() { $('gaveta').className = ''; $('gaveta').setAttribute('aria-hi
 document.addEventListener('click', function (e) {
   var b = e.target.closest('[data-act]'); if (!b) return
   var a = b.dataset.act, v = b.dataset.v
-  if (a === 'per') { per = v; try { localStorage.setItem('recado_per', v) } catch (x) {} if (v === '7' && !CP['7']) campanhas('7', inicioPer(), hojeDia()).then(desenha); desenha() }
+  if (a === 'per') mudaPer(v)
   if (a === 'fped') { filtroPed = v; desenha() }
   if (a === 'ped') abrePedido(v)
   if (a === 'fecha') fecha()
@@ -510,6 +577,11 @@ document.addEventListener('click', function (e) {
     b.disabled = true
     api('', { method: 'POST', body: JSON.stringify({ acao: b.dataset.a, id: v }) }).then(function () { toast('Feito.'); fecha(); carrega() }).catch(function (x) { toast('Não deu: ' + (x.message || x), true); b.disabled = false })
   }
+})
+// as datas do "Escolher datas": muda assim que escolhe o dia
+document.addEventListener('change', function (e) {
+  var t = e.target; if (!t || (t.id !== 'pDe' && t.id !== 'pAte') || !ehDia(t.value)) return
+  mudaPer('datas', t.id === 'pDe' ? t.value : PER.de, t.id === 'pAte' ? t.value : PER.ate)
 })
 document.addEventListener('keydown', function (e) { if (e.key === 'Escape') fecha() })
 $('bAtualiza').onclick = function () { carrega(true) }

@@ -25,10 +25,12 @@ export async function GET(req: NextRequest) {
     const desdeTs = [`${dia0}T03:00:00.000Z`, INICIO].sort().pop() as string   // nunca antes do ponto zero
     const desdeDia = desdeTs > `${dia0}T03:00:00.000Z` ? isoBR(new Date(desdeTs)) : dia0
     const dias = Math.max(1, Math.round((Date.parse(ate) - Date.parse(desdeDia)) / 86400e3) + 1)
+    // 30/11: o fim do período (00:00 de Brasília do dia seguinte ao "até"), pros pedidos não passarem da data escolhida
+    const ateTs = new Date(Date.parse(`${ate}T03:00:00.000Z`) + 86400e3).toISOString()
 
     const [meta, pedidos, funil] = await Promise.all([
       lerMeta(desdeDia, ate),
-      db.busca('pedidos', `criado_em=gte.${desdeTs}&limit=1000&select=codigo,personagem,pacote,preco,status,pago_em,origem`),
+      db.busca('pedidos', `criado_em=gte.${desdeTs}&criado_em=lt.${ateTs}&limit=1000&select=codigo,personagem,pacote,preco,status,pago_em,origem`),
       fetch(`${U()}/rest/v1/rpc/recado_funil`, { method: 'POST', headers: { apikey: K(), Authorization: 'Bearer ' + K(), 'Content-Type': 'application/json' }, body: JSON.stringify({ desde: desdeTs }) }).then(r => r.ok ? r.json() : []),
     ])
     sincronizaGastos(Math.min(dias, 30)).catch(() => null)   // mantém o financeiro em dia sem atrasar a tela
