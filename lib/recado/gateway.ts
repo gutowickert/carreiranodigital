@@ -33,6 +33,15 @@ export async function pixDaCobranca(id: string): Promise<Pix | null> {
   const q = await asaas(`/payments/${encodeURIComponent(id)}/pixQrCode`)
   return q && q.payload ? { imagem: q.encodedImage || '', payload: q.payload, expira: q.expirationDate || null } : null
 }
+// 29/11 (lembrete de pagamento): a cobrança Pix vence no dia seguinte ao pedido; antes do 2º lembrete, empurra o vencimento
+// pra amanhã, pra o QR Code da página da família continuar valendo. Só mexe em cobrança direta ("pay_") que ainda espera pagamento.
+export async function renovaVencimento(id: string): Promise<boolean> {
+  if (!ehCobrancaPix(id)) return false
+  const pg = await asaas(`/payments/${encodeURIComponent(id)}`)
+  if (!pg || !['PENDING', 'OVERDUE'].includes(pg.status) || (pg.dueDate && pg.dueDate >= amanha())) return false
+  await asaas(`/payments/${encodeURIComponent(id)}`, { method: 'POST', body: JSON.stringify({ dueDate: amanha() }) })
+  return true
+}
 async function criaCobrancaPix(p: Pedido): Promise<Cobranca> {
   const cpf = String(p.cpf || '').replace(/\D/g, '')
   // o mesmo CPF volta (outra criança, outro pedido): reaproveita o cliente em vez de criar outro igual

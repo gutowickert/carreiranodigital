@@ -60,7 +60,7 @@ button{width:100%;min-height:60px;border:0;border-radius:999px;background:var(--
 <body class="noel">
 <div class="topo"><img src="/recado/midia/logo.png" alt="Recado Encantado"></div>
 <div class="ct">
-<form id="f">
+<form id="f" novalidate>
   <h1>Conte sobre a criança</h1>
   <p class="sub">Leva 3 minutos. Quanto mais detalhe, mais mágico fica.</p>
 
@@ -110,7 +110,7 @@ button{width:100%;min-height:60px;border:0;border-radius:999px;background:var(--
 </form>
 <div class="feito" id="feito"><h2>Recebido!</h2><p>O recado já está sendo preparado. O link da página da família chega no teu e-mail.</p></div>
 </div>
-<style>.pacs{display:grid;gap:10px}.pacs label{display:flex;justify-content:space-between;align-items:center;gap:12px;border:2px solid var(--creme2);border-radius:14px;padding:12px 16px;cursor:pointer;font-weight:600}.pacs label:has(input:checked){border-color:var(--rosa);background:#fff5f8}.pacs small{display:block;font-weight:400;color:var(--suave)}</style>
+<style>.campo-erro{border-color:#b0122b!important;box-shadow:0 0 0 3px rgba(176,18,43,.15)!important}label.campo-erro{border:2px solid #b0122b;border-radius:12px;padding:8px 10px}.msg-campo{color:#b0122b;font-size:14px;font-weight:600;margin:6px 0 0}.pacs{display:grid;gap:10px}.pacs label{display:flex;justify-content:space-between;align-items:center;gap:12px;border:2px solid var(--creme2);border-radius:14px;padding:12px 16px;cursor:pointer;font-weight:600}.pacs label:has(input:checked){border-color:var(--rosa);background:#fff5f8}.pacs small{display:block;font-weight:400;color:var(--suave)}</style>
 <script>
 // Envia o pedido pra API (salva foto e dados, cria a cobrança) e leva pro pagamento.
 // 24/11: o vídeo de Natal muda de preço pela data (28/11: 39,90 até 10/12 23h59 de Brasília, 49,90 depois). A conta daqui é só pra tela;
@@ -136,8 +136,32 @@ function cpfOk(v){var d=String(v||'').replace(/\D/g,'');if(d.length!==11||/^(\d)
 function ligaCpf(){cpfOn=true;document.getElementById('cpf-box').style.display='block';cpfIn.required=true}
 cpfIn.addEventListener('input',function(){var d=cpfIn.value.replace(/\D/g,'').slice(0,11),m=d.slice(0,3);if(d.length>3)m+='.'+d.slice(3,6);if(d.length>6)m+='.'+d.slice(6,9);if(d.length>9)m+='-'+d.slice(9);cpfIn.value=m;cpfIn.setCustomValidity('');cpfIn.style.borderColor=d.length===11?(cpfOk(d)?'var(--verde)':'#b0122b'):''})
 cpfIn.addEventListener('blur',function(){var d=cpfIn.value.replace(/\D/g,''),dc=document.getElementById('cpf-dica');if(d&&!cpfOk(d)){dc.textContent='Esse CPF não parece certo. Confere os números?';dc.style.color='#b0122b'}else{dc.textContent='É pra emitir o Pix no teu nome. Só usamos pro pagamento.';dc.style.color=''}})
+// 29/11: validação própria (o form é novalidate). Em vez do balão do navegador (que não acha a foto, escondida no quadro),
+// a página rola até o 1º campo com problema, marca em vermelho com um texto curto embaixo e mantém tudo o que já foi preenchido.
+function limpaMarca(el){if(!el)return;el.classList.remove('campo-erro');var m=el.__msg;if(m&&m.parentNode)m.parentNode.removeChild(m);el.__msg=null}
+function marca(el,txt){limpaMarca(el);el.classList.add('campo-erro');var m=document.createElement('p');m.className='msg-campo';m.textContent=txt;el.parentNode.insertBefore(m,el.nextSibling);el.__msg=m}
+function confere(){var v=function(id){return (document.getElementById(id).value||'').trim()},prob=[]
+  var aut=f.querySelector('input[type=checkbox][required]'),autLb=aut&&aut.closest('label')
+  ;[document.getElementById('nome'),document.getElementById('idade'),document.getElementById('foto-box'),document.getElementById('resp'),document.getElementById('email'),cpfIn,autLb].forEach(limpaMarca)
+  if(!v('nome'))prob.push([document.getElementById('nome'),'Falta o nome da criança'])
+  var id=v('idade');if(!id)prob.push([document.getElementById('idade'),'Falta a idade']);else if(+id<1||+id>14)prob.push([document.getElementById('idade'),'A idade vai de 1 a 14 anos'])
+  if(!foto)prob.push([document.getElementById('foto-box'),'Falta a foto'])
+  if(!v('resp'))prob.push([document.getElementById('resp'),'Falta o teu nome'])
+  var em=v('email');if(!em)prob.push([document.getElementById('email'),'Falta o e-mail: é por ele que chega o link do vídeo']);else if(!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(em))prob.push([document.getElementById('email'),'E-mail parece incompleto'])
+  if(cpfOn&&!cpfOk(cpfIn.value))prob.push([cpfIn,cpfIn.value.trim()?'Confere o CPF: algum número ficou diferente':'Falta o CPF de quem vai pagar'])
+  if(aut&&!aut.checked&&autLb)prob.push([autLb,'Falta marcar a autorização'])
+  prob.forEach(function(x){marca(x[0],x[1])})
+  return prob}
+// tirou o problema: some a marca daquele campo
+f.addEventListener('input',function(e){var t=e.target;if(t.classList&&t.classList.contains('campo-erro'))limpaMarca(t)})
+f.addEventListener('change',function(e){var t=e.target;if(t.id==='arquivo')limpaMarca(document.getElementById('foto-box'));if(t.type==='checkbox'&&t.closest('label'))limpaMarca(t.closest('label'))})
 f.addEventListener('submit',function(e){e.preventDefault();var d=new FormData(f),p=d.get('personagem'),bt=document.getElementById('enviar'),er=document.getElementById('erro')
-  if(cpfOn&&!cpfOk(cpfIn.value)){er.textContent='Confere o CPF de quem vai pagar: algum número ficou diferente.';er.style.display='block';cpfIn.focus();return}
+  var prob=confere()
+  if(prob.length){var el=prob[0][0];er.textContent=prob.length===1?'Falta só um detalhe, marquei ali em cima.':'Faltam '+prob.length+' detalhes, marquei em vermelho ali em cima.';er.style.display='block'
+    try{el.scrollIntoView({behavior:'smooth',block:'center'})}catch(x){el.scrollIntoView()}
+    var foco=el.tagName==='INPUT'?el:(el.id==='foto-box'?document.getElementById('foto-btn'):el.querySelector('input'));if(foco){try{foco.focus({preventScroll:true})}catch(x){}}
+    try{window.recadoRastro&&recadoRastro.envia('form_erro',{campos:prob.map(function(x){return x[1]}).join(' | ')})}catch(x){}
+    return}
   var c={nome:d.get('nome'),apelido:d.get('apelido')||d.get('nome'),idade:+d.get('idade'),genero:d.get('genero'),cidade:d.get('cidade'),
     conquistas:[d.get('c1'),d.get('c2'),d.get('c3')].filter(Boolean),adora:(d.get('adora')||'').split(',').map(function(s){return s.trim()}).filter(Boolean),pra_melhorar:d.get('melhorar'),detalhe_magico:d.get('detalhe'),quem_pede:d.get('quem'),quem_pede_nome:d.get('chama')||''}
   if(p==='noel'){c.presente_modo=d.get('presente_modo');c.presente=c.presente_modo==='presente'?d.get('presente'):'surpresa'}else{c.dentinho=d.get('dentinho');c.como_caiu=d.get('como_caiu');c.deixa_presente=d.get('deixa')}

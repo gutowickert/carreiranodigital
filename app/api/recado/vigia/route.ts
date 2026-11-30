@@ -15,6 +15,7 @@ import { economia, custoPadrao } from '@/lib/recado/economia'
 import { recadoConfig as cfg } from '@/lib/recado/config'
 import { hojeBR, isoBR } from '@/lib/periodos'
 import { cronOk } from '@/lib/cron-auth'
+import { lembretesPagamento } from '@/lib/recado/lembrete'
 
 export const maxDuration = 60
 const min = (iso: any) => (iso ? (Date.now() - Date.parse(iso)) / 60e3 : 0)
@@ -94,6 +95,9 @@ export async function GET(req: NextRequest) {
   const enviados: string[] = []
   for (const a of avisos) { if (await jaAvisou(a.tipo)) continue; await avisaDono(a.titulo, a.texto, 'warning'); await marca(a.tipo); enviados.push(a.tipo) }
 
+  // 7. lembrete por e-mail pra quem pediu e não pagou (29/11): 1 h depois e no dia seguinte (lib/recado/lembrete.ts)
+  const lembretes = await lembretesPagamento().catch(() => [] as string[])
+
   // resumo da manhã (cron da Vercel): o dia de ontem em 3 linhas
   let resumoTxt: string | null = null
   if (resumo && !(await jaAvisou('resumo', 20))) {
@@ -109,5 +113,5 @@ export async function GET(req: NextRequest) {
       + `Sobra antes dos fixos: ${reais(rec - g - prod - ps.reduce((s: number, p: any) => s + (+p.taxa_gateway || 0), 0))}.`
     await avisaDono('Recado: bom dia', resumoTxt, 'sunny'); await marca('resumo')
   }
-  return NextResponse.json({ ok: true, avisos: avisos.map(a => a.tipo), enviados, resumo: resumoTxt, fotosApagadas })
+  return NextResponse.json({ ok: true, avisos: avisos.map(a => a.tipo), enviados, resumo: resumoTxt, fotosApagadas, lembretes })
 }
