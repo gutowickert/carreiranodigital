@@ -30,7 +30,20 @@ export async function GET(req: Request) {
   if (!(await podeVer(req)).ok) return NextResponse.json({ ok: false, erro: 'sem acesso' }, { status: 401 })
   const u = new URL(req.url)
   const id = u.searchParams.get('conversa')
+  const doLead = u.searchParams.get('lead')
   try {
+    // ?lead=<id> (30/11/2026, pedido do Nando): o card do lead mostra a conversa do número da Maia. Acha pelo lead ligado na
+    // conversa (rascunho.maia.lead_id) ou pelos 8 últimos dígitos do telefone. Escala de dezenas: filtra aqui mesmo.
+    if (doLead) {
+      const { data: lead } = await sb.from('leads').select('id, whatsapp').eq('id', doLead).maybeSingle()
+      if (!lead) return NextResponse.json({ ok: true, conversas: [], mensagens: [] })
+      const suf = String(lead.whatsapp || '').replace(/\D/g, '').slice(-8)
+      const todas = await db.lista('wa_conversas', {}, { ordem: 'ultima_msg_em', desc: true, limite: 1000, campos: 'id, telefone, modo, janela_ate, simulado, rascunho' })
+      const dele = todas.filter((c: any) => !c.simulado && (c.rascunho?.maia?.lead_id === lead.id || (suf.length === 8 && String(c.telefone || '').replace(/\D/g, '').endsWith(suf))))
+      const msgs = (await Promise.all(dele.map((c: any) => db.lista('wa_msgs', { conversa_id: c.id }, { ordem: 'criado_em', campos: 'id, conversa_id, autor, tipo, texto, status, erro, criado_em' })))).flat()
+        .sort((x: any, y: any) => String(x.criado_em).localeCompare(String(y.criado_em)))
+      return NextResponse.json({ ok: true, conversas: dele.map((c: any) => ({ id: c.id, modo: c.modo, janela: janelaAberta(c) })), mensagens: msgs.slice(-300) })
+    }
     if (id) {
       const cv = await db.um('wa_conversas', { id })
       if (!cv) return NextResponse.json({ ok: false, erro: 'conversa não encontrada' }, { status: 404 })

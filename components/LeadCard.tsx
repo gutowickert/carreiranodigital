@@ -4,7 +4,7 @@
 //  - CRM (app/dashboard/crm/page.tsx) importa { ModalLead } daqui;
 //  - Atender e Fila de Ligações usam o LeadCardModal (default) daqui, que abre o card por cima da tela.
 // ModalLead/ResumoIA/ChatLead/ModalGanhoVincular vivem SÓ aqui. Mexeu no card = muda em todas as telas.
-import { useEffect, useState, useRef } from 'react'
+import { useEffect, useMemo, useState, useRef } from 'react'
 import { supabase } from '@/lib/supabase'
 import { fetchAuth } from '@/lib/api'
 import { iniciarGravacaoOpus, type GravadorOpus } from '@/lib/audio'
@@ -1070,6 +1070,25 @@ function ResumoIA({ leadId }: { leadId: string }) {
   )
 }
 
+const TAG_MAIA: React.CSSProperties = { fontSize: 10.5, fontWeight: 700, color: '#a78bfa', background: 'rgba(167,139,250,.12)', border: '1px solid rgba(167,139,250,.35)', borderRadius: 999, padding: '1px 8px' }
+// o que aconteceu com a chamada, numa palavra (status em lib/chamadas.ts)
+function situacaoChamada(c: any) {
+  if (c.status === 'em_andamento') return 'acontecendo agora'
+  if (c.duracao_seg > 0) return `durou ${Math.max(1, Math.round(c.duracao_seg / 60))} min${c.status === 'transcrita' ? ' · transcrita' : ''}`
+  if (c.status === 'erro') return 'deu erro'
+  if (c.status === 'aguardando') return Date.now() - new Date(c.criado_em).getTime() > 30 * 6e4 ? 'ninguém entrou' : 'esperando a pessoa entrar'
+  return 'encerrada sem conversa'
+}
+// se a mensagem que a gente mandou chegou (escola: enviada/entregue/lida/falha · Maia: enviado/entregue/lido/falhou)
+function statusMsg(s?: string | null): { rotulo: string; falhou?: boolean } | null {
+  if (!s) return null
+  if (/^fal/.test(s)) return { rotulo: '⚠ não entregue', falhou: true }
+  if (/^lid/.test(s)) return { rotulo: '✓✓ lida' }
+  if (/^entreg/.test(s)) return { rotulo: '✓✓' }
+  if (/^envi/.test(s)) return { rotulo: '✓' }
+  return null
+}
+
 function ChatLead({ lead }: { lead: Lead }) {
   const [mensagens, setMensagens] = useState<any[]>([])
   const [texto, setTexto] = useState('')
@@ -1143,6 +1162,21 @@ function ChatLead({ lead }: { lead: Lead }) {
     carregar()
   }
 
+  // O NÚMERO DA MAIA E AS CHAMADAS NO CARD (30/11/2026, pedido do Nando: lead do funil da Maia abria "Nenhuma mensagem" e
+  // a chamada que o Rick tentou não deixava rastro). A conversa do número da Maia vem de /api/maia-caixa?lead= (só admin ou
+  // quem tem a caixa do WhatsApp; sem acesso, fica só a da escola) e as chamadas de /api/chamadas?lead=. Tudo numa linha só.
+  const [maia, setMaia] = useState<{ conversas: any[]; mensagens: any[] } | null>(null)
+  const [chamadas, setChamadas] = useState<any[]>([])
+  const voltasRef = useRef(0)
+  async function carregarExtras() {
+    const [m, c] = await Promise.all([
+      fetchAuth(`/api/maia-caixa?lead=${lead.id}`).then(r => r.ok ? r.json() : null).catch(() => null),
+      fetchAuth(`/api/chamadas?lead=${lead.id}`).then(r => r.json()).catch(() => null),
+    ])
+    if (m) setMaia(m.ok && m.conversas?.length ? { conversas: m.conversas, mensagens: m.mensagens || [] } : null)
+    if (c?.ok) setChamadas(c.chamadas || [])
+  }
+
   // o que já está na tela: o intervalo guarda a função do momento em que foi criado, então lê daqui
   const mensagensRef = useRef<any[]>([])
   async function carregar() {
@@ -1151,22 +1185,53 @@ function ChatLead({ lead }: { lead: Lead }) {
       .select('id')
       .or(`lead_id.eq.${lead.id}${sufixo ? `,telefone.ilike.%${sufixo}%` : ''}`)
     const ids = (conv || []).map((c: any) => c.id)
-    if (ids.length === 0) { mensagensRef.current = []; setMensagens([]); return }
-    const lista = await lerMensagens(ids, mensagensRef.current)
-    if (lista) { mensagensRef.current = lista; setMensagens(lista) }
+    if (ids.length === 0) { mensagensRef.current = []; setMensagens([]) }
+    else {
+      const lista = await lerMensagens(ids, mensagensRef.current)
+      if (lista) { mensagensRef.current = lista; setMensagens(lista) }
+    }
+    // número da Maia e chamadas: a cada 15 s (uma volta em três); depois de enviar, na hora
+    if (voltasRef.current++ % 3 === 0) await carregarExtras()
   }
 
   useEffect(() => {
+    voltasRef.current = 0; setMaia(null); setChamadas([])
     carregar()
     return aCada(carregar, 5000)
   }, [lead.id])
 
-  useEffect(() => { fimRef.current?.scrollIntoView({ behavior: 'smooth' }) }, [mensagens.length])
+  // a linha do tempo: escola + Maia + chamadas, por hora
+  const linha = useMemo(() => {
+    const l: any[] = mensagens.map(m => ({ ...m, canal: 'escola', enviada: m.direcao === 'enviada' }))
+    // 'interno' / 'acao' = anotação da IA ("[salvar_dados] …"), nunca foi pro cliente
+    for (const m of (maia?.mensagens || []).filter((x: any) => x.status !== 'interno' && x.tipo !== 'acao')) l.push({
+      id: 'maia-' + m.id, canal: 'maia', enviada: m.autor !== 'cliente', autor: m.autor, tipo: 'texto',
+      texto: m.texto || `[${m.tipo}]`, criado_em: m.criado_em, status: m.status, erro: m.erro,
+    })
+    for (const c of chamadas) l.push({ id: 'ch-' + c.id, evento: true, criado_em: c.criado_em, chamada: c })
+    return l.sort((a, b) => String(a.criado_em).localeCompare(String(b.criado_em)))
+  }, [mensagens, maia, chamadas])
+  const ultEscola = mensagens.length ? String(mensagens[mensagens.length - 1].criado_em) : ''
+  const ultMaia = maia?.mensagens.length ? String(maia.mensagens[maia.mensagens.length - 1].criado_em) : ''
+  // responde pelo número em que a conversa está viva: o da Maia, se a última mensagem foi lá
+  const pelaMaia = !!maia && ultMaia >= ultEscola
+  const doisNumeros = mensagens.length > 0 && !!maia?.mensagens.length
+
+  useEffect(() => { fimRef.current?.scrollIntoView({ behavior: 'smooth' }) }, [linha.length])
 
   async function enviarTexto() {
     if (!texto.trim()) return
     setEnviando(true); setErro('')
     try {
+      if (pelaMaia && maia) {
+        // mesmo caminho da caixa da Maia: manda pelo número dela, grava como do time e a IA para nessa conversa
+        const j = await fetchAuth('/api/maia-caixa', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: maia.conversas[0].id, acao: 'responder', texto }),
+        }).then(r => r.json())
+        if (j.ok) { setTexto(''); await carregarExtras() } else setErro(j.erro || 'falha ao enviar pelo número da Maia')
+        return
+      }
       const res = await fetchAuth('/api/wa/enviar', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ leadId: lead.id, telefone: lead.whatsapp, texto }),
@@ -1246,7 +1311,10 @@ function ChatLead({ lead }: { lead: Lead }) {
   return (
     <div style={{ borderTop: '1px solid var(--border)', paddingTop: 14 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-        <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '.1em' }}>WhatsApp</div>
+        <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '.1em', display: 'flex', alignItems: 'center', gap: 8 }}>
+          WhatsApp
+          {maia && <span style={{ ...TAG_MAIA, textTransform: 'none', letterSpacing: 0 }}>{doisNumeros ? 'Escola + número da Maia' : 'Número da Maia'}</span>}
+        </div>
         <button onClick={() => { setMostrarVincular(v => !v); setBuscaConv(''); setConvResultados([]) }}
           style={{ background: 'none', border: '1px solid var(--border)', borderRadius: 'var(--r-sm)', color: 'var(--text-muted)', fontSize: 11, padding: '4px 8px', cursor: 'pointer' }}>
           <Link2 size={14} /> Vincular conversa
@@ -1270,12 +1338,26 @@ function ChatLead({ lead }: { lead: Lead }) {
         </div>
       )}
       <div style={{ background: 'var(--bg)', borderRadius: 'var(--r)', padding: 12, maxHeight: 320, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 6 }}>
-        {mensagens.length === 0 && <p style={{ fontSize: 12, color: 'var(--text-faint)', textAlign: 'center', margin: '12px 0' }}>Nenhuma mensagem ainda. Manda a primeira!</p>}
-        {mensagens.map(m => {
-          const eu = m.direcao === 'enviada'
+        {linha.length === 0 && <p style={{ fontSize: 12, color: 'var(--text-faint)', textAlign: 'center', margin: '12px 0' }}>Nenhuma mensagem ainda. Manda a primeira!</p>}
+        {linha.map(m => {
+          if (m.evento) {
+            const c = m.chamada
+            return (
+              <div key={m.id} style={{ alignSelf: 'center', fontSize: 11.5, color: 'var(--text-muted)', background: 'var(--surface)', border: '1px dashed var(--border)', borderRadius: 'var(--r-pill)', padding: '4px 12px', textAlign: 'center', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                <Phone size={12} /> Chamada{c.com_video ? ' de vídeo' : ''} criada por {(c.criado_por_nome || 'alguém').split(' ')[0]} · {new Date(c.criado_em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })} · <b style={{ color: 'var(--text-2)' }}>{situacaoChamada(c)}</b>
+              </div>
+            )
+          }
+          const eu = m.enviada
+          const st = statusMsg(m.status)
           return (
             <div key={m.id} style={{ alignSelf: eu ? 'flex-end' : 'flex-start', maxWidth: '78%' }}>
               <div style={{ background: eu ? '#075E54' : 'var(--surface)', border: eu ? 'none' : '1px solid var(--border)', borderRadius: 10, padding: '8px 10px' }}>
+                {(m.canal === 'maia' && eu) || doisNumeros ? (
+                  <div style={{ fontSize: 9.5, fontWeight: 700, color: eu ? '#a7f3d0' : 'var(--text-faint)', marginBottom: 3 }}>
+                    {m.canal === 'maia' ? `Número da Maia${eu ? ' · ' + (m.autor === 'ia' ? 'Maia (IA)' : m.autor === 'dono' ? 'time' : 'automático') : ''}` : 'Número da escola'}
+                  </div>
+                ) : null}
                 {m.texto && m.tipo === 'texto' && <div style={{ fontSize: 13, color: eu ? 'var(--on-accent)' : 'var(--text)', whiteSpace: 'pre-wrap' }}>{m.texto}</div>}
                 {m.tipo !== 'texto' && (
                   <>
@@ -1285,6 +1367,7 @@ function ChatLead({ lead }: { lead: Lead }) {
                 )}
                 <div style={{ fontSize: 9, color: eu ? '#a7f3d0' : 'var(--text-faint)', marginTop: 4, textAlign: 'right' }}>
                   {new Date(m.criado_em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
+                  {eu && st && <span style={{ marginLeft: 6, color: st.falhou ? '#fecaca' : undefined, fontWeight: st.falhou ? 700 : 400 }} title={m.erro || ''}>{st.rotulo}</span>}
                 </div>
               </div>
             </div>
@@ -1331,12 +1414,12 @@ function ChatLead({ lead }: { lead: Lead }) {
         <input ref={fileRef} type="file" style={{ display: 'none' }}
           accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx,.txt"
           onChange={e => { const f = e.target.files?.[0]; if (f) enviarAnexo(f); e.target.value = '' }} />
-        <button onClick={() => fileRef.current?.click()} disabled={enviando || gravando} title="Anexar arquivo"
-          style={{ ...btnPrimary, background: 'var(--surface-2)', color: 'var(--text-2)', minWidth: 44, padding: '8px' }}><Paperclip size={15} /></button>
+        {!pelaMaia && <button onClick={() => fileRef.current?.click()} disabled={enviando || gravando} title="Anexar arquivo"
+          style={{ ...btnPrimary, background: 'var(--surface-2)', color: 'var(--text-2)', minWidth: 44, padding: '8px' }}><Paperclip size={15} /></button>}
         <button onClick={sugerirResposta} disabled={sugerindo || gravando} title="Sugerir resposta (Copiloto IA)"
           style={{ ...btnPrimary, background: 'var(--surface-2)', color: 'var(--text-2)', minWidth: 44, padding: '8px' }}>{sugerindo ? '…' : <Sparkles size={15} />}</button>
-        <button onClick={() => { setMostrarTpl(v => !v); setErro('') }} disabled={gravando} title="Enviar template aprovado (reabre fora das 24h)"
-          style={{ ...btnPrimary, background: mostrarTpl ? 'var(--accent)' : 'var(--surface-2)', color: mostrarTpl ? 'var(--on-accent)' : 'var(--text-2)', minWidth: 44, padding: '8px' }}><FileText size={15} /></button>
+        {!pelaMaia && <button onClick={() => { setMostrarTpl(v => !v); setErro('') }} disabled={gravando} title="Enviar template aprovado (reabre fora das 24h)"
+          style={{ ...btnPrimary, background: mostrarTpl ? 'var(--accent)' : 'var(--surface-2)', color: mostrarTpl ? 'var(--on-accent)' : 'var(--text-2)', minWidth: 44, padding: '8px' }}><FileText size={15} /></button>}
         <textarea ref={txtRef} rows={3} style={{ ...inp, flex: 1, resize: 'none', minHeight: 76, maxHeight: 160, lineHeight: 1.4, fontFamily: 'inherit' }}
           placeholder="Mensagem... (Shift+Enter pula linha)" value={texto} disabled={gravando}
           onChange={e => setTexto(e.target.value)}
@@ -1346,6 +1429,8 @@ function ChatLead({ lead }: { lead: Lead }) {
             style={{ ...btnPrimary, background: '#25D366', minWidth: 70 }}>
             {enviando ? '...' : 'Enviar'}
           </button>
+        ) : pelaMaia ? (
+          <button disabled style={{ ...btnPrimary, background: '#25D366', minWidth: 70, opacity: 0.5 }}>Enviar</button>
         ) : gravando ? (
           <button onClick={pararGravacao}
             style={{ ...btnPrimary, background: 'var(--red)', minWidth: 70 }}>
@@ -1358,6 +1443,7 @@ function ChatLead({ lead }: { lead: Lead }) {
           </button>
         )}
       </div>
+      {pelaMaia && <div style={{ fontSize: 11, color: 'var(--text-faint)', marginTop: 6 }}>Vai pelo número da Maia, só texto. Quando tu manda, a IA para nessa conversa (pra devolver: caixa da Maia, no WhatsApp).</div>}
       {gravando && <div style={{ fontSize: 11, color: 'var(--red)', marginTop: 6 }}>● Gravando... clica em Parar pra enviar</div>}
       {erro && <div style={{ fontSize: 11, color: 'var(--red)', marginTop: 6 }}>{erro}</div>}
     </div>

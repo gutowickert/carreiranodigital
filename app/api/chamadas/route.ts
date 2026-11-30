@@ -17,6 +17,13 @@ export async function GET(req: Request) {
     const auth = req.headers.get('authorization')
     if (!(await temSessao(auth))) return NextResponse.json({ ok: false, error: 'sem sessao' }, { status: 401 })
     const org = await orgDaRequest(auth)
+    // ?lead=<id> (30/11/2026): o histórico das chamadas daquele lead, pro card mostrar se a pessoa entrou e quanto durou
+    const doLead = new URL(req.url).searchParams.get('lead')
+    if (doLead) {
+      const { data } = await sb.from('chamadas').select('id, criado_por_nome, com_video, status, criado_em, iniciada_em, encerrada_em, duracao_seg, erro')
+        .eq('org_id', org).eq('lead_id', doLead).order('criado_em').limit(50)
+      return NextResponse.json({ ok: true, chamadas: data || [] })
+    }
     after(async () => { try { await fecharEsquecidas() } catch { /* fica pro motor */ } })
     const { data } = await sb.from('chamadas').select('id, codigo, chave_host, lead_id, lead_nome, telefone, criado_por_nome, com_video, status, criado_em, iniciada_em, encerrada_em, duracao_seg, pedacos, gravacao_path, transcricao, erro')
       .eq('org_id', org).order('criado_em', { ascending: false }).limit(50)

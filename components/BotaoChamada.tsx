@@ -23,6 +23,20 @@ type Props = {
 // pelo card e colou o link puro à mão. Fora da janela de 24h o WhatsApp só aceita modelo: aí volta
 // `foraJanela`, e quem chamou é avisado e fica com o link copiado.
 export async function enviarPeloOficial(telefone: string | null | undefined, leadId: string | null | undefined, texto: string): Promise<{ ok: boolean; foraJanela?: boolean; error?: string }> {
+  // LEAD QUE FALA COM O NÚMERO DA MAIA (30/11/2026): o convite ia pelo número da escola, com quem a pessoa nunca falou — fora
+  // das 24 h, não saía e não ficava rastro (Ótica Lumen). Se a conversa da Maia está nas 24 h, vai por lá (a IA para nela,
+  // igual quando o time responde na caixa da Maia). Sem acesso à caixa ou fora das 24 h, segue pelo da escola, como antes.
+  if (leadId) {
+    try {
+      const m = await fetchAuth(`/api/maia-caixa?lead=${leadId}`).then(r => r.ok ? r.json() : null)
+      const cv = m?.ok ? (m.conversas || []).find((c: any) => c.janela) : null
+      if (cv) {
+        const j = await fetchAuth('/api/maia-caixa', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: cv.id, acao: 'responder', texto }) }).then(r => r.json())
+        if (j?.ok) return { ok: true }
+      }
+    } catch { /* segue pelo número da escola */ }
+  }
   try {
     const j = await fetchAuth('/api/wa/enviar', { method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ telefone: telefone || undefined, leadId: leadId || undefined, texto, preview: true, conviteFoto: true }) }).then(r => r.json())
