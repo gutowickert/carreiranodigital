@@ -221,13 +221,20 @@ export async function avisaGuto(titulo: string, texto: string, urgente = false) 
     const { data } = await sb.from('usuarios_perfil').select('whatsapp').in('email', emails)
     const fones = [...new Set((data || []).map((x: any) => soDigitos(x.whatsapp)).filter(Boolean))]
     if (!fones.length) return { ok: false, erro: 'sem whatsapp no perfil' }
-    const { enviaTexto, conversaDe, registraSaida } = await import('@/lib/oito/wa')
+    const { enviaTexto, conversaDe, registraSaida, janelaAberta } = await import('@/lib/oito/wa')
     const t = `Lançamento da Maia · ${titulo}\n${texto}`
-    let algum = false
+    let algum = false, fora = 0
     for (const w of fones) {
-      try { const cv = await conversaDe(w.length <= 11 ? '55' + w : w); const r = await enviaTexto(cv.telefone, t); await registraSaida(cv, 'sistema', t, r); algum = algum || !!r.ok } catch { /* o próximo */ }
+      try {
+        const cv = await conversaDe(w.length <= 11 ? '55' + w : w)
+        // 30/11: fora das 24 h a Meta recusa texto livre ("Re-engagement message"). Foram 215 avisos recusados de 16 a 23/11, o
+        // mesmo aviso tentado até 24 vezes, e o "não entregue" enchia a conversa. Fora da janela, não tenta: o aviso já foi pro
+        // celular (avisaEquipe acima) e fica no evento 'lanc_aviso'. Pra voltar a receber no WhatsApp: mandar um "oi" pro número da Maia.
+        if (!janelaAberta(cv)) { fora++; continue }
+        const r = await enviaTexto(cv.telefone, t); await registraSaida(cv, 'sistema', t, r); algum = algum || !!r.ok
+      } catch { /* o próximo */ }
     }
-    return { ok: algum }
+    return { ok: algum, ...(fora ? { fora_das_24h: fora } : {}) }
   } catch (e: any) { return { ok: false, erro: String(e?.message || e) } }
 }
 
