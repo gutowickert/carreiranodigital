@@ -34,7 +34,7 @@ export type Rede = 'instagram' | 'facebook'
 const ABERTOS = ['rascunho', 'aprovado_equipe', 'aprovado_dono', 'agendado', 'processando', 'publicando']
 
 // ---------- a Graph API ----------
-async function graph(metodo: 'GET' | 'POST', caminho: string, token: string, params: Record<string, any> = {}) {
+export async function graph(metodo: 'GET' | 'POST', caminho: string, token: string, params: Record<string, any> = {}) {
   const u = new URL(`${GRAPH}/${caminho}`)
   let body: URLSearchParams | undefined
   if (metodo === 'GET') for (const [k, v] of Object.entries(params)) u.searchParams.set(k, String(v))
@@ -47,7 +47,7 @@ async function graph(metodo: 'GET' | 'POST', caminho: string, token: string, par
 const tokenBase = (neg: any) => String(tokenSocial(neg) || process.env.MAIA_SOCIAL_TOKEN || process.env.MAIA_ADS_TOKEN || process.env.FB_ADS_TOKEN || '')
 const chavesPagina = new Map<string, string>()
 // a chave da página (é ela que publica no Facebook e, no login do Facebook, no Instagram ligado à página)
-async function tokenPagina(neg: any) {
+export async function tokenPagina(neg: any) {
   const pagina = String(neg?.meta?.page_id || '')
   if (!pagina) throw new Error('falta a página do negócio (meta.page_id)')
   if (chavesPagina.has(pagina)) return chavesPagina.get(pagina)!
@@ -58,7 +58,7 @@ async function tokenPagina(neg: any) {
   chavesPagina.set(pagina, t)
   return t
 }
-async function igDe(neg: any, token: string) {
+export async function igDe(neg: any, token: string) {
   if (neg.meta?.ig_id) return String(neg.meta.ig_id)
   const j = await graph('GET', String(neg.meta?.page_id), token, { fields: 'instagram_business_account' })
   const id = j?.instagram_business_account?.id

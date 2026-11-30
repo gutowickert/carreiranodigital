@@ -68,6 +68,8 @@ async function guarda(neg: any, d: { buf: Buffer; mime: string; caminho: string;
   const m = await db.insere('midias', { negocio_id: neg.id, tipo, path: caminho, mime, legenda: d.legenda || null, descricao })
   await db.evento('material_chegou', neg.id, { midia_id: m.id, tipo, por: d.por, nome: d.nome || null })
   await confereChegada(neg).catch(() => null)
+  // 30/11 (pauta-semana.ts): o que o dono ou a equipe sobe pelo painel também entra no item da pauta da semana
+  if (!/^implantacao/.test(String(d.por || ''))) await import('./pauta-semana').then(P => P.anotaNaPauta(neg, m)).catch(() => null)
   return m
 }
 

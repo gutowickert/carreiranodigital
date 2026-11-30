@@ -104,6 +104,24 @@ export async function recebeDoDono(neg: any, m: any, nome: string | null, midia?
   await db.insere('msgs', { conversa_id: cv.id, negocio_id: neg.id, autor: 'dono', tipo: m.type || 'texto', texto, midia_id, wamid: m.id || null, status: 'recebido' }).catch(() => null)
   await db.atualiza('conversas', { id: cv.id }, { ultima_msg: texto.slice(0, 200), ultima_msg_em: new Date().toISOString(), janela_ate: new Date(Date.now() + 24 * 3600e3).toISOString(), nao_lidas: (cv.nao_lidas || 0) + 1, ...(nome && !cv.nome ? { nome } : {}) })
 
+  // 30/11 (pedido-boloes.ts): quem mandou a lista dos bolões não precisa mais receber o pedido que estava na fila
+  const ehListaAgora = await import('./boloes').then(B => B.ehListaDeBoloes(neg, texto) || (!!fotoBolao && B.ehListaDeBoloes(neg, (m.image?.caption || m.document?.caption || '') + ' bolão ' + texto))).catch(() => false)
+  // 30/11: quem escreveu é alguém da EQUIPE (não o dono): a conversa dela no número da Maia também abre a janela de 24 h e recebe
+  // o que estava na fila dela (o pedido dos bolões, a pauta da semana). Antes só a conversa do dono abria.
+  {
+    const { foneDono } = await import('./canal')
+    const de = m.from ? foneDono(m.from) : null
+    if (de && neg.dono_whatsapp && de !== foneDono(neg.dono_whatsapp)) {
+      const cvEq = await conversa(neg.id, 'dono', de, { nome }).catch(() => null)
+      if (cvEq && cvEq.id !== cv.id) {
+        const janela = new Date(Date.now() + 24 * 3600e3).toISOString()
+        await db.atualiza('conversas', { id: cvEq.id }, { janela_ate: janela, ...(nome && !cvEq.nome ? { nome } : {}) }).catch(() => null)
+        if (ehListaAgora) await import('./pedido-boloes').then(P => P.descartaPedidoNaFila(neg, cvEq.id)).catch(() => null)
+        await soltaFilaDoDono({ ...cvEq, janela_ate: janela }).catch(() => 0)
+      }
+    }
+  }
+  if (ehListaAgora) await import('./pedido-boloes').then(P => P.descartaPedidoNaFila(neg, cv.id)).catch(() => null)
   // 05/11: a janela de 24 h abriu: entrega o que estava esperando na fila (fora da janela só sai modelo aprovado)
   await soltaFilaDoDono({ ...cv, janela_ate: new Date(Date.now() + 24 * 3600e3).toISOString() }).catch(() => 0)
 
@@ -128,6 +146,11 @@ export async function recebeDoDono(neg: any, m: any, nome: string | null, midia?
       if (r.ok) await import('./stories').then((s: any) => s.bolaoDoDiaChegou?.(neg)).catch(() => null)
       return { cv, texto, responder: false, boloes: r.itens?.length || 0 }
     }
+  }
+  // 30/11 (pauta-semana.ts): a foto ou o vídeo (que não é a lista dos bolões) entra no item da pauta da semana
+  if (midia_id) {
+    const md = await db.um('midias', { id: midia_id }).catch(() => null)
+    if (md) await import('./pauta-semana').then(P => P.anotaNaPauta(neg, md)).catch(() => null)
   }
   // o 👍 em cima da mensagem de uma peça aprova aquela peça, sem precisar da IA
   if (m.type === 'reaction' && /👍/.test(m.reaction?.emoji || '') && m.reaction?.message_id) {

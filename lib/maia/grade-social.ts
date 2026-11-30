@@ -33,14 +33,17 @@ const ehFotoBoa = (m: any) => m.tipo === 'foto' && /\.jpe?g$/i.test(String(m.pat
 const ehVideoBom = (m: any) => m.tipo === 'video' && /\.(mp4|mov)$/i.test(String(m.path || '')) && serve(m)
 const caminhosDe = (p: any) => (p.detalhe?.midias || []).map((m: any) => m.caminho).filter(Boolean)
 
-export async function montaGrade(negocio_id: string, opc: { semana?: 'esta' | 'proxima'; forcar?: boolean; agora?: Date; por?: string } = {}) {
+// 30/11 (pauta-semana.ts): com a pauta semanal ligada, cada post é montado na VÉSPERA, um dia só (soDia), no formato da pauta (tipo),
+// com o material que chegou pra ele primeiro (preferir: ids de maia_midias) e o assunto da pauta indo pra IA da legenda (pauta)
+export type OpcGrade = { semana?: 'esta' | 'proxima'; forcar?: boolean; agora?: Date; por?: string; soDia?: string; tipo?: Slot['tipo']; preferir?: string[]; pauta?: { titulo?: string; o_que_gravar?: string; pergunta?: string | null } | null }
+export async function montaGrade(negocio_id: string, opc: OpcGrade = {}) {
   const agora = opc.agora || new Date()
   const neg = await db.um('negocios', { id: negocio_id })
   if (!neg) throw new Error('negócio não existe')
   if (neg.plano === 'gestao') return { ok: false, motivo: 'a Maia Gestora não tem social media' }
   const semana = opc.semana || 'proxima'
   const seg = segundaDa(semana, agora)
-  const ja = (await db.lista('eventos', { negocio_id, tipo: 'social_grade' })).find((e: any) => e.detalhe?.semana === seg)
+  const ja = (await db.lista('eventos', { negocio_id, tipo: 'social_grade' })).find((e: any) => e.detalhe?.semana === seg && !e.detalhe?.dia)
   if (ja && !opc.forcar) return { ok: true, ja_feita: true, semana: seg, criados: ja.detalhe?.criados || [] }
 
   // o que já está agendado nessa semana (à mão ou numa grade anterior) conta
@@ -57,7 +60,8 @@ export async function montaGrade(negocio_id: string, opc: { semana?: 'esta' | 'p
   const midias = (await db.lista('midias', { negocio_id }, { ordem: 'criado_em', desc: true })).filter((m: any) => String(m.path || '').startsWith(neg.id + '/'))
   const ultimoUso = new Map<string, number>()
   for (const p of todos) { const t = Date.parse(p.detalhe?.quando || p.criado_em || ''); for (const c of caminhosDe(p)) ultimoUso.set(c, Math.max(ultimoUso.get(c) || 0, t || 0)) }
-  const ordena = (l: any[]) => [...l].sort((a, b) => (ultimoUso.get(a.path) || 0) - (ultimoUso.get(b.path) || 0))
+  const prefere = new Set(opc.preferir || [])
+  const ordena = (l: any[]) => [...l].sort((a, b) => (prefere.has(b.id) ? 1 : 0) - (prefere.has(a.id) ? 1 : 0) || (ultimoUso.get(a.path) || 0) - (ultimoUso.get(b.path) || 0))
   const recente = (m: any) => (ultimoUso.get(m.path) || 0) > agora.getTime() - 30 * DIA
   const fotos = ordena(midias.filter(ehFotoBoa)), videos = ordena(midias.filter(ehVideoBom))
   if (!fotos.length && !videos.length) return { ok: false, semana: seg, motivo: 'o dono ainda não mandou fotos (JPEG) nem vídeos que sirvam' }
@@ -68,7 +72,7 @@ export async function montaGrade(negocio_id: string, opc: { semana?: 'esta' | 'p
   const ocupados = new Set(naSemana.map((p: any) => diaBR(new Date(p.detalhe.quando))))
   const livres = [{ d: 1, h: h0 }, { d: 3, h: h1 }, { d: 5, h: h0 }]
     .map(x => ({ dia: somaDias(seg, x.d), quando: quandoIso(somaDias(seg, x.d) + 'T' + x.h)! }))
-    .filter(x => !ocupados.has(x.dia) && Date.parse(x.quando) > agora.getTime() + 20 * 3600e3)
+    .filter(x => !ocupados.has(x.dia) && Date.parse(x.quando) > agora.getTime() + 20 * 3600e3 && (!opc.soDia || x.dia === opc.soDia))
     .slice(0, faltam)
   if (!livres.length) return { ok: true, semana: seg, criados: [], motivo: 'não sobrou dia com tempo pra aprovar nessa semana' }
 
@@ -76,9 +80,14 @@ export async function montaGrade(negocio_id: string, opc: { semana?: 'esta' | 'p
   const temReels = naSemana.filter((p: any) => p.detalhe?.tipo === 'reels').length
   const temCarrossel = naSemana.some((p: any) => p.detalhe?.tipo === 'carrossel')
   const slots: Slot[] = livres.map((l, i) => ({ n: i + 1, quando: l.quando, tipo: 'foto' as Slot['tipo'] }))
-  if (videos.length && temReels < reelsSemana) slots[Math.min(1, slots.length - 1)].tipo = 'reels'
-  const semFoto = slots.find(s => s.tipo === 'foto')
-  if (semFoto && !temCarrossel && fotosNovas.length >= 4) semFoto.tipo = 'carrossel'
+  if (opc.tipo && slots.length) {
+    // o formato da pauta (a lógica abaixo ainda troca carrossel sem fotos que bastem)
+    slots[0].tipo = opc.tipo === 'reels' && !videos.length ? 'foto' : opc.tipo
+  } else {
+    if (videos.length && temReels < reelsSemana) slots[Math.min(1, slots.length - 1)].tipo = 'reels'
+    const semFoto = slots.find(s => s.tipo === 'foto')
+    if (semFoto && !temCarrossel && fotosNovas.length >= 4) semFoto.tipo = 'carrossel'
+  }
   // sem foto nenhuma, só reels (e só o que tiver de vídeo)
   for (const s of slots) if (s.tipo !== 'reels' && !fotos.length) s.tipo = 'reels'
   // 23/11: só o que dá pra alimentar com mídia diferente (nunca a mesma foto 2x na semana); o resto sai com o motivo
@@ -93,9 +102,10 @@ export async function montaGrade(negocio_id: string, opc: { semana?: 'esta' | 'p
   if (!usaveis.length) return { ok: false, semana: seg, criados: [], pulados: naoCabe, motivo: 'faltam fotos que sirvam (JPEG)' }
 
   // a IA escolhe as mídias e escreve tema e legenda
-  const lista = [...fotos, ...videos].slice(0, 30).map(m => `- ${m.id} · ${m.tipo}${recente(m) ? ' (já saiu há pouco)' : ''} · ${m.descricao || m.legenda || 'sem descrição'}`).join('\n')
+  const lista = [...fotos, ...videos].slice(0, 30).map(m => `- ${m.id} · ${m.tipo}${prefere.has(m.id) ? ' (gravado pra este post: usa este)' : ''}${recente(m) ? ' (já saiu há pouco)' : ''} · ${m.descricao || m.legenda || 'sem descrição'}`).join('\n')
   const temas = todos.slice(0, 8).map((p: any) => p.detalhe?.tema).filter(Boolean)
-  const pede = usaveis.map(s => `- slot ${s.n}: ${s.tipo === 'foto' ? 'FOTO (1 foto)' : s.tipo === 'carrossel' ? 'CARROSSEL de fotos (de 3 a 5 fotos, na ordem)' : 'REELS (1 vídeo)'}`).join('\n')
+  const doPost = opc.pauta?.titulo ? ` · ASSUNTO DA PAUTA (foi pra isso que gravaram): ${opc.pauta.titulo}${opc.pauta.o_que_gravar ? ': ' + String(opc.pauta.o_que_gravar).slice(0, 300) : ''}${opc.pauta.pergunta ? ` · termina a legenda com a pergunta: ${opc.pauta.pergunta}` : ''}` : ''
+  const pede = usaveis.map(s => `- slot ${s.n}: ${s.tipo === 'foto' ? 'FOTO (1 foto)' : s.tipo === 'carrossel' ? 'CARROSSEL de fotos (de 3 a 5 fotos, na ordem)' : 'REELS (1 vídeo)'}${doPost}`).join('\n')
   const r = await emJson<{ posts: { slot: number; midia_ids: string[]; tema: string; legenda: string }[] }>(`${jeitoDaLegenda(neg)}
 Agora tu planejas os posts ORGÂNICOS da semana do negócio (Instagram e Facebook).
 REGRAS:
@@ -122,6 +132,10 @@ Devolve {"posts":[{"slot":1,"midia_ids":["..."],"tema":"...","legenda":"..."}]},
     // as mídias da IA, conferidas; se não servirem, a Maia escolhe (as que saíram há mais tempo e ainda não foram nesta semana)
     const pool = s.tipo === 'reels' ? videos : fotos
     let ms = (p?.midia_ids || []).map(id => porId.get(id)).filter((m: any) => m && pool.includes(m) && !usadas.has(m.id))
+    // 30/11: o material gravado pra este post (pauta) vale mais que a escolha da IA
+    const daPauta = pool.filter((m: any) => prefere.has(m.id) && !usadas.has(m.id))
+    if (daPauta.length >= (s.tipo === 'carrossel' ? 3 : 1)) ms = daPauta
+    else if (daPauta.length) ms = [...daPauta, ...ms.filter((m: any) => !prefere.has(m.id))]
     const quer = s.tipo === 'carrossel' ? [3, 5] : [1, 1]
     if (ms.length < quer[0]) ms = pool.filter(m => !usadas.has(m.id)).slice(0, s.tipo === 'carrossel' ? 4 : 1)
     ms = ms.slice(0, quer[1])
@@ -135,13 +149,14 @@ Devolve {"posts":[{"slot":1,"midia_ids":["..."],"tema":"...","legenda":"..."}]},
       criados.push({ post_id: ev.id, tipo: s.tipo, quando: s.quando, tema: p?.tema || null })
     } catch (e: any) { pulados.push({ slot: s.n, motivo: e.message }) }
   }
-  await db.evento('social_grade', negocio_id, { semana: seg, criados, pulados, por: opc.por || 'rotina' })
+  await db.evento('social_grade', negocio_id, { semana: seg, ...(opc.soDia ? { dia: opc.soDia } : {}), criados, pulados, por: opc.por || 'rotina' })
   return { ok: true, semana: seg, criados, pulados }
 }
 
 // a rotina (quinta 10h): a semana seguinte de todo negócio com página + Instagram ligados
 export async function gradesDaSemana(agora = new Date()) {
-  const negs = (await db.lista('negocios')).filter((n: any) => n.plano !== 'gestao' && !['cancelado', 'pausado'].includes(n.status) && n.meta?.page_id && n.meta?.ig_id)
+  // 30/11 (pauta-semana.ts): negócio com a pauta semanal ligada monta cada post na véspera, não a semana inteira na quinta
+  const negs = (await db.lista('negocios')).filter((n: any) => n.plano !== 'gestao' && !['cancelado', 'pausado'].includes(n.status) && n.meta?.page_id && n.meta?.ig_id && n.meta?.manha?.pauta !== true)
   const r: any[] = []
   for (const n of negs) { try { r.push({ negocio: n.id, ...(await montaGrade(n.id, { semana: 'proxima', agora })) }) } catch (e: any) { r.push({ negocio: n.id, erro: e.message }) } }
   return r

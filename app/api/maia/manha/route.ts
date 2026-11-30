@@ -1,0 +1,17 @@
+// Maia: a rodada leve das :45 (30/11, pedido-boloes.ts). A rotina de hora em hora roda aos 5 min; o pedido dos bolões é às 7h45.
+// Esta rota só faz o pedido (e o lembrete) dos bolões do dia, nada mais. Chamada pelo agendador do banco (db/maia-manha-cron.sql,
+// cabeçalho x-chave = MAIA_ROTINA_CHAVE) ou pelo cron da Vercel (Authorization: Bearer CRON_SECRET). Sem o agendador, o pedido sai
+// na rotina das 8h05.
+import { timingSafeEqual } from 'node:crypto'
+import { rotinaPedidoBoloes } from '@/lib/maia/pedido-boloes'
+
+export const maxDuration = 60
+const igual = (a: string, b: string) => { const x = Buffer.from(a), y = Buffer.from(b); return x.length === y.length && timingSafeEqual(x, y) }
+
+export async function GET(req: Request) {
+  const cron = process.env.CRON_SECRET || '', rotina = process.env.MAIA_ROTINA_CHAVE || ''
+  const segredo = !!cron && igual(req.headers.get('authorization') || '', 'Bearer ' + cron)
+  const chave = !!rotina && igual(req.headers.get('x-chave') || '', rotina)
+  if (!segredo && !chave) return Response.json({ erro: 'não autorizado' }, { status: 401 })
+  return Response.json({ pedido_boloes: await rotinaPedidoBoloes() })
+}

@@ -176,17 +176,24 @@ const resumoFila = (itens: Saida[]) => {
   const resumo = itens.some(i => i.tipo === 'texto' && /^Resumo da semana\b/.test(i.texto))
   const analises = itens.filter(ehAnalise).length, analise = analises > 0
   const mes = itens.some(i => i.tipo === 'texto' && /^Relatório do mês\b/.test(i.texto))
-  const textos = itens.length - pecas - analises - (resumo ? 1 : 0) - (mes ? 1 : 0)
-  return [resumo ? 'o resumo da semana' : '', mes ? 'o relatório do mês' : '', analise ? 'a análise dos anúncios' : '', pecas ? `${pecas} ${pecas === 1 ? 'anúncio novo' : 'anúncios novos'} pra tu aprovar` : '', textos ? `${textos} ${textos === 1 ? 'recado' : 'recados'}` : ''].filter(Boolean).join(' e ')
+  // 30/11 (pedido-boloes.ts e pauta-semana.ts): o pedido dos bolões do dia e a pauta de gravação também têm nome próprio
+  const boloes = itens.some(i => i.tipo === 'texto' && /bolões de hoje/.test(i.texto || '') && /^(Bom dia|Ó, ainda não chegou)/.test(i.texto || ''))
+  const pauta = itens.some(i => i.tipo === 'texto' && /^Pauta (de gravação|extra)/.test(i.texto || ''))
+  const textos = itens.length - pecas - analises - (resumo ? 1 : 0) - (mes ? 1 : 0) - (boloes ? 1 : 0) - (pauta ? 1 : 0)
+  return [boloes ? 'o pedido da lista dos bolões de hoje' : '', pauta ? 'a pauta do que gravar pros posts da semana' : '', resumo ? 'o resumo da semana' : '', mes ? 'o relatório do mês' : '', analise ? 'a análise dos anúncios' : '', pecas ? `${pecas} ${pecas === 1 ? 'anúncio novo' : 'anúncios novos'} pra tu aprovar` : '', textos > 0 ? `${textos} ${textos === 1 ? 'recado' : 'recados'}` : ''].filter(Boolean).join(' e ')
 }
+export const resumoDaFila = resumoFila
 async function enfileira(cv: any, s: Saida) {
   await db.evento('fila_dono', cv.negocio_id, { conversa_id: cv.id, ...s, enviado: false })
   // chama o dono com o modelo aprovado, no máximo uma vez a cada 6 h por conversa
-  const ult = (await db.lista('eventos', { negocio_id: cv.negocio_id, tipo: 'modelo_dono' }, { ordem: 'criado_em', desc: true, limite: 1 }))[0]
+  // 30/11: "por conversa" de verdade (antes valia pro negócio inteiro: o pedido dos bolões pra equipe às 7h45 segurava o modelo
+  // pro dono até a tarde). A fila que o modelo resume é só a desta conversa, e o nome é o de quem recebe (o dono ou alguém da equipe)
+  const ult = (await db.lista('eventos', { negocio_id: cv.negocio_id, tipo: 'modelo_dono' }, { ordem: 'criado_em', desc: true, limite: 30 })).find(e => !e.detalhe?.conversa_id || e.detalhe.conversa_id === cv.id)
   if (ult && Date.now() - Date.parse(ult.criado_em) < 6 * 3600e3) return
   const neg = await db.um('negocios', { id: cv.negocio_id })
-  const fila = (await db.lista('eventos', { negocio_id: cv.negocio_id, tipo: 'fila_dono' })).filter(e => !e.detalhe?.enviado).map(e => e.detalhe as Saida)
-  const nome = String(neg?.dono_nome || cv.nome || '').split(' ')[0] || 'tudo bem'
+  const fila = (await db.lista('eventos', { negocio_id: cv.negocio_id, tipo: 'fila_dono' })).filter(e => !e.detalhe?.enviado && (!e.detalhe?.conversa_id || e.detalhe.conversa_id === cv.id)).map(e => e.detalhe as Saida)
+  const ehDono = !neg?.dono_whatsapp || foneDono(neg.dono_whatsapp) === foneDono(cv.telefone)
+  const nome = String((ehDono ? neg?.dono_nome || cv.nome : cv.nome) || '').split(' ')[0] || (ehDono ? 'tudo bem' : 'pessoal')
   const modelo = process.env.MAIA_MODELO_DONO || 'maia_novidades'
   const r = await enviaModelo(cv.telefone, modelo, 'pt_BR', [nome, neg?.nome || 'teu negócio', resumoFila(fila) || 'novidades'])
   await db.evento('modelo_dono', cv.negocio_id, { conversa_id: cv.id, ok: r.ok, erro: (r as any).erro || null })

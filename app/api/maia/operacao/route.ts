@@ -328,6 +328,23 @@ export async function POST(req: Request) {
         const lote = ['inicio', 'meio', 'implantacao'].includes(b.lote) ? b.lote : 'implantacao'
         return ok(await m.pedePauta(n, { lote, por }))
       }
+      // 30/11 (pauta-semana.ts): a PAUTA DE GRAVAÇÃO na mão. pauta_semana {negocio_id, semana?: 'proxima' | 'esta', previa?, forcar?}
+      //   'esta' = a pauta curta extra, só dos dias de post que ainda vêm nesta semana. previa: só devolve o texto, não manda nem grava
+      //   Não precisa do meta.manha.pauta (a rotina é que precisa), só da página + Instagram ligados
+      case 'pauta_semana': {
+        const n = await db.um('negocios', { id: b.negocio_id })
+        if (!n) return erro('negócio não existe')
+        const P = await import('@/lib/maia/pauta-semana')
+        return ok(await P.pautaDaSemana(n, { semana: b.semana === 'esta' ? 'esta' : 'proxima', previa: b.previa === true, forcar: b.forcar === true, por }))
+      }
+      // 30/11 (pedido-boloes.ts): o pedido dos bolões do dia na mão (forcar: manda agora, mesmo fora das 7h45)
+      case 'pedido_boloes': {
+        const n = await db.um('negocios', { id: b.negocio_id })
+        if (!n) return erro('negócio não existe')
+        const P = await import('@/lib/maia/pedido-boloes')
+        if (b.previa === true) return ok({ texto: P.textoPedido(n), lembrete: P.textoLembrete(n), destinos: P.destinosDoPedido(n).map(t => '…' + t.slice(-4)) })
+        return ok(await P.pedidoBoloes(n, new Date(), { forcar: true }))
+      }
       // 14/11 (recado.ts): o RECADO PRA BASE. base_importar {negocio_id, texto, incluir?, etiquetas?} · base_contato {negocio_id, id, optout?, etiquetas?, apagar?}
       //   base_config {negocio_id, custo_msg?, lote?} · recado_criar {negocio_id, pedido, etiquetas?, midia_id?, quando?, titulo?}
       //   recado_aprovar {recado_id} · recado_ajustar {recado_id, nota} · recado_editar {recado_id, texto?, titulo?, etiquetas?, quando?}
