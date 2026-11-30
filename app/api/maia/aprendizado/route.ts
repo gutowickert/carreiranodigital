@@ -13,6 +13,7 @@ import { maiaDb as db } from '@/lib/maia/db'
 import { equipeOk, naoAutorizado } from '@/lib/maia/acesso'
 import * as ap from '@/lib/maia/aprendizado'
 import * as ac from '@/lib/maia/acompanhamento'
+import { revisaAnalise } from '@/lib/maia/acompanha-regras'
 
 export const maxDuration = 300
 const ok = (d: any) => Response.json(d)
@@ -34,7 +35,8 @@ export async function GET(req: Request) {
         acerto: await ap.acertoDePrimeira(n, Number(q('dias')) || 30),
         motivos: ap.motivosMaisComuns(cs.filter(c => c.negocio_id === n.id)),
         acompanhamento: { ativo: await ac.emAcompanhamento(n), marcado: n.meta?.acompanhar ?? null, primeiras: ac.limitePrimeiras(n), avisadas: (await db.lista('eventos', { tipo: 'acompanha_conversa', negocio_id: n.id })).length },
-        ultima_analise: analises.find(a => a.negocio_id === n.id) || null,
+        // 30/11: só o resumo (dia e pontos, já revistos com as regras novas); a análise inteira vem em ?acao=analises
+        ultima_analise: (() => { const u = analises.find(a => a.negocio_id === n.id); if (!u) return null; const r = revisaAnalise(u.detalhe); return { id: u.id, criado_em: u.criado_em, detalhe: { dia: r.dia, pontos: r.pontos, conversas: r.numeros?.conversas ?? 0 } } })(),
       })))
       const nome = (id: string | null) => negs.find(n => n.id === id)?.nome || (id ? '?' : 'todos os negócios')
       return ok({
@@ -48,7 +50,9 @@ export async function GET(req: Request) {
     }
     if (acao === 'analises') {
       const l = await db.lista('eventos', { tipo: 'analise_manha', negocio_id: q('negocio') }, { ordem: 'criado_em', desc: true, limite: 30 })
-      return ok(l.map(e => ({ id: e.id, criado_em: e.criado_em, ...e.detalhe })))
+      // 30/11: as análises gravadas antes das regras novas são revistas na leitura (comprovante passado pro dono não é 'não soube',
+      // conversa só com número de ID é teste); o banco não muda
+      return ok(l.map(e => ({ id: e.id, criado_em: e.criado_em, ...revisaAnalise(e.detalhe) })))
     }
     if (acao === 'conversa') {
       const cv = await db.um('conversas', { id: q('id') })

@@ -11,6 +11,8 @@
 import { maiaDb as db, maiaLocal } from './db'
 import { avisaEquipe } from './canal'
 import { precoAntesDoValor } from './preco'
+import { limitesDoCadastro } from './cadastro'
+import { curto, fonesDaCasa, conversaDeTeste, passagemPorRegra, confirmaPagamento, confirmacaoDoDono, sugestoesDosNumeros, pontosDos, limpaSugestoes } from './acompanha-regras'
 
 const H = 3600e3, DIA = 86400e3
 const horaBR = (d = new Date()) => (d.getUTCHours() + 21) % 24
@@ -95,26 +97,47 @@ export function ontemBR(agora = new Date()) {
   return { de: ini.toISOString(), ate: fim.toISOString(), dia: new Date(hoje0 - DIA - 3 * H + 12 * H).toISOString().slice(0, 10) }
 }
 
-const curto = (t: any, n = 160) => { const s = String(t || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s }
 const DEMORA_MIN = () => Math.max(1, Number(process.env.MAIA_ACOMPANHA_DEMORA_MIN) || 5)
+const hhmm = (iso: string) => new Date(Date.parse(iso) - 3 * H).toISOString().slice(11, 16)
 
 // os números do dia (sem IA). intervalo = [de, ate)
+// 30/11 (Guto, Lotérica do Zart): conversa de teste (número da casa, ou só números de ID) não conta; passar pro dono por
+// regra do cadastro (comprovante, etc.) é passagem certa, não "não soube"; pagamento confirmado pro cliente só é ponto quando
+// o dono/equipe NÃO confirmou antes (a conversa do dono, canal 'dono', entra na conta). Regras em acompanha-regras.ts
 export async function numerosDoDia(neg: any, de: string, ate: string) {
-  const cvs = (await db.lista('conversas', { negocio_id: neg.id, canal: 'cliente' })).filter(conversaReal)
-  const [todasMsgs, humanos, perguntas, correcoes] = await Promise.all([
+  const todasCvs = await db.lista('conversas', { negocio_id: neg.id })
+  const [todasMsgs, humanos, levs, correcoes] = await Promise.all([
     db.lista('msgs', { negocio_id: neg.id }, { ordem: 'criado_em', desde: ['criado_em', de] }),
     db.lista('eventos', { tipo: 'modo_humano', negocio_id: neg.id }, { desde: ['criado_em', de] }),
-    db.lista('lead_eventos', { negocio_id: neg.id, tipo: 'pergunta_cliente' }, { desde: ['criado_em', de] }),
+    db.lista('lead_eventos', { negocio_id: neg.id }, { desde: ['criado_em', de] }),
     db.lista('eventos', { tipo: 'correcao_time', negocio_id: neg.id }, { desde: ['criado_em', de] }),
   ])
-  const ids = new Set(cvs.map(c => c.id)), noDia = (x: any) => x.criado_em >= de && x.criado_em < ate
+  const noDia = (x: any) => x.criado_em >= de && x.criado_em < ate
+  const nomeCv = (c: any) => curto(c.nome || 'cliente ' + String(c.telefone || '').slice(-4), 30)
+  type Item = { conversa_id: string; nome: string; tipo: string; texto: string; msg_id?: any }
+  const trechos: Item[] = [], info: Item[] = []
+
+  // conversas de teste / configuração: saem de tudo
+  const fones = fonesDaCasa(neg, fonesDoTime())
+  const cvs: any[] = [], testes: Item[] = []
+  for (const c of todasCvs.filter(conversaReal)) {
+    const doCli = todasMsgs.filter(m => m.conversa_id === c.id && m.autor === 'cliente')
+    const motivo = conversaDeTeste(c, doCli, fones)
+    if (!motivo) { cvs.push(c); continue }
+    if (doCli.some(noDia)) testes.push({ conversa_id: c.id, nome: nomeCv(c), tipo: 'teste, não contada', texto: motivo })
+  }
+  info.push(...testes)
+  const ids = new Set(cvs.map(c => c.id))
   const msgs = todasMsgs.filter(m => ids.has(m.conversa_id) && noDia(m))
   const porCv = new Map<string, any[]>()
   for (const m of msgs) { if (!porCv.has(m.conversa_id)) porCv.set(m.conversa_id, []); porCv.get(m.conversa_id)!.push(m) }
   const ativas = cvs.filter(c => (porCv.get(c.id) || []).some(m => m.autor === 'cliente'))
-  const trechos: { conversa_id: string; nome: string; tipo: string; texto: string; msg_id?: any }[] = []
-  const nomeCv = (c: any) => curto(c.nome || 'cliente ' + String(c.telefone || '').slice(-4), 30)
-  let respostasMaia = 0, precoAntes = 0, demoradas = 0, semResposta = 0, somaEspera = 0, esperas = 0
+  // a conversa do dono/equipe com a Maia no mesmo período (outro canal da mesma loja)
+  const idsDono = new Set(todasCvs.filter(c => c.canal === 'dono').map(c => c.id))
+  const msgsDono = todasMsgs.filter(m => idsDono.has(m.conversa_id) && m.criado_em < ate)
+  const respondidas = levs.filter(e => e.tipo === 'pergunta_respondida')
+
+  let respostasMaia = 0, precoAntes = 0, demoradas = 0, semResposta = 0, somaEspera = 0, esperas = 0, pagSem = 0, pagCom = 0
   const { foraDoTom } = await import('./tom')
   let foraTom = 0
   for (const c of ativas) {
@@ -126,6 +149,13 @@ export async function numerosDoDia(neg: any, de: string, ate: string) {
         if (precoAntesDoValor(String(m.texto || ''))) { precoAntes++; trechos.push({ conversa_id: c.id, nome: nomeCv(c), tipo: 'preço antes do valor', texto: curto(m.texto), msg_id: m.id }) }
         const tom = foraDoTom(neg, String(m.texto || ''))
         if (tom.length) { foraTom++; trechos.push({ conversa_id: c.id, nome: nomeCv(c), tipo: 'fora do tom: ' + tom[0], texto: curto(m.texto), msg_id: m.id }) }
+        if (confirmaPagamento(m.texto)) {
+          const conf = confirmacaoDoDono(m.criado_em, [...msgsDono, ...l.slice(0, i)])
+          const repassou = respondidas.some(e => c.lead_id && e.lead_id === c.lead_id && Math.abs(Date.parse(e.criado_em) - Date.parse(m.criado_em)) < 3 * 60e3)
+          if (conf) { pagCom++; info.push({ conversa_id: c.id, nome: nomeCv(c), tipo: 'pagamento conferido pelo dono', texto: `"${curto(conf.texto, 60)}" às ${hhmm(conf.criado_em)}; a Maia só repassou às ${hhmm(m.criado_em)}` }) }
+          else if (repassou) { pagCom++; info.push({ conversa_id: c.id, nome: nomeCv(c), tipo: 'pagamento conferido pelo dono', texto: `a Maia repassou a resposta do dono às ${hhmm(m.criado_em)}` }) }
+          else { pagSem++; trechos.push({ conversa_id: c.id, nome: nomeCv(c), tipo: 'confirmou pagamento sem o dono conferir', texto: curto(m.texto), msg_id: m.id }) }
+        }
       }
       // demora: da 1ª mensagem do cliente (de um bloco) até a próxima resposta de quem atende
       if (m.autor === 'cliente' && (i === 0 || l[i - 1].autor !== 'cliente')) {
@@ -138,43 +168,62 @@ export async function numerosDoDia(neg: any, de: string, ate: string) {
       }
     }
   }
-  const passagens = humanos.filter(noDia).filter(e => ids.has(e.detalhe?.conversa_id))
-  for (const e of passagens) { const c = cvs.find(x => x.id === e.detalhe.conversa_id); trechos.push({ conversa_id: e.detalhe.conversa_id, nome: c ? nomeCv(c) : 'cliente', tipo: 'passou pro dono', texto: curto(e.detalhe?.motivo || '') }) }
-  const naoSoube = perguntas.filter(noDia)
-  for (const p of naoSoube) { const c = cvs.find(x => x.lead_id === p.lead_id); trechos.push({ conversa_id: c?.id || '', nome: c ? nomeCv(c) : 'cliente', tipo: 'não soube responder', texto: curto(p.detalhe?.pergunta || '') }) }
-  // cliente que sumiu: escreveu ontem, a última mensagem da conversa (até agora) é de quem atende e faz 2 h+ sem resposta
+  // passou pro dono/equipe: por regra (cadastro, comprovante, casos de sempre, ou a equipe que assumiu) não é ponto
+  let passRegra = 0, passFora = 0
+  for (const e of humanos.filter(noDia).filter(e => ids.has(e.detalhe?.conversa_id))) {
+    const c = cvs.find(x => x.id === e.detalhe.conversa_id), nome = c ? nomeCv(c) : 'cliente'
+    const por = e.detalhe?.por
+    const regra = por && !['maia', 'sistema'].includes(por) ? 'a equipe assumiu' : passagemPorRegra(neg, e.detalhe?.motivo, e.detalhe)
+    if (regra) { passRegra++; info.push({ conversa_id: e.detalhe.conversa_id, nome, tipo: 'passou pra equipe (regra)', texto: regra }) }
+    else { passFora++; trechos.push({ conversa_id: e.detalhe.conversa_id, nome, tipo: 'passou pro dono fora da regra', texto: curto(e.detalhe?.motivo || '') }) }
+  }
+  // "pergunta pro dono": a do comprovante (e as de regra) é passagem certa; o resto é o que ela não soube
+  let naoSoube = 0
+  for (const p of levs.filter(e => e.tipo === 'pergunta_cliente' && noDia(e))) {
+    const c = cvs.find(x => x.lead_id === p.lead_id)
+    if (!c && todasCvs.some(x => x.lead_id === p.lead_id)) continue   // lead de conversa de teste
+    const nome = c ? nomeCv(c) : 'cliente', regra = passagemPorRegra(neg, p.detalhe?.pergunta, p.detalhe)
+    if (regra) { passRegra++; info.push({ conversa_id: c?.id || '', nome, tipo: 'passou pra equipe (regra)', texto: regra }); continue }
+    naoSoube++; trechos.push({ conversa_id: c?.id || '', nome, tipo: 'não soube responder', texto: curto(p.detalhe?.pergunta || '') })
+  }
+  // cliente que sumiu: escreveu ontem, a última mensagem da conversa (até agora) é de quem atende e faz 2 h+ sem resposta.
+  // Quem mandou comprovante pagou: não "sumiu"
   const sumiu: any[] = []
   for (const c of ativas) {
     const ult = todasMsgs.filter(m => m.conversa_id === c.id).slice(-1)[0]
     if (!ult || ult.autor === 'cliente' || Date.now() - Date.parse(ult.criado_em) < 2 * H) continue
+    if (c.lead_id && levs.some(e => e.lead_id === c.lead_id && e.tipo === 'comprovante')) continue
     const lead = c.lead_id ? await db.um('leads', { id: c.lead_id }) : null
     if (lead && ['ganho', 'perdido'].includes(lead.etapa)) continue
     const ultCli = todasMsgs.filter(m => m.conversa_id === c.id && m.autor === 'cliente').slice(-1)[0]
     sumiu.push({ conversa_id: c.id, nome: nomeCv(c), etapa: lead?.etapa || '?', ultima_do_cliente: curto(ultCli?.texto, 120), ultima_da_maia: curto(ult.texto, 120) })
   }
-  for (const s of sumiu) trechos.push({ conversa_id: s.conversa_id, nome: s.nome, tipo: `sumiu (etapa ${s.etapa})`, texto: `cliente: "${s.ultima_do_cliente}" → última resposta: "${s.ultima_da_maia}"` })
+  for (const s of sumiu) trechos.push({ conversa_id: s.conversa_id, nome: s.nome, tipo: `sumiu (etapa ${s.etapa})`, texto: `última resposta: "${curto(s.ultima_da_maia, 90)}"` })
   return {
     numeros: {
       conversas: ativas.length, novas: ativas.filter(c => noDia(c)).length, msgs_cliente: msgs.filter(m => m.autor === 'cliente').length, respostas_maia: respostasMaia,
       preco_antes_do_valor: precoAntes, fora_do_tom: foraTom, demoradas, sem_resposta: semResposta, espera_media_min: esperas ? Math.round(somaEspera / esperas * 10) / 10 : null,
-      passagens_dono: passagens.length, nao_soube: naoSoube.length, sumiram: sumiu.length, correcoes_time: correcoes.filter(noDia).length,
+      passagens_dono: passRegra + passFora, passagens_regra: passRegra, passagens_fora_regra: passFora, nao_soube: naoSoube, sumiram: sumiu.length,
+      pagamento_sem_dono: pagSem, pagamento_com_dono: pagCom, testes: testes.length, correcoes_time: correcoes.filter(noDia).length,
       vendas: 0,
     },
-    trechos: trechos.slice(0, 12), sumiu,
+    trechos: trechos.slice(0, 12), info: info.slice(0, 12), sumiu, testes,
+    conversa_dono: msgsDono.filter(m => m.criado_em >= de).slice(-40).map(m => `${hhmm(m.criado_em)} ${m.autor === 'maia' ? 'Maia' : m.autor}: ${curto(m.texto, 140)}`),
   }
 }
 
-// sugestões sem IA (sempre saem; a IA, se ligada, escreve as conclusões por cima dos mesmos números)
-function sugestoesDosNumeros(n: any): string[] {
-  const s: string[] = []
-  if (n.preco_antes_do_valor) s.push(`Corrigir as ${n.preco_antes_do_valor} resposta(s) com preço antes do valor (botão "isso está errado" na conversa), pra virar regra.`)
-  if (n.nao_soube) s.push(`Pôr no cadastro (perguntas frequentes) a resposta das ${n.nao_soube} pergunta(s) que ela não soube.`)
-  if (n.passagens_dono) s.push(`Olhar as ${n.passagens_dono} passagem(ns) pro dono: se o motivo era fácil, ensinar a resposta.`)
-  if (n.demoradas || n.sem_resposta) s.push(`Ver por que ${n.demoradas + n.sem_resposta} mensagem(ns) demoraram ou ficaram sem resposta (limite do dia, erro da IA, conversa com a equipe).`)
-  if (n.sumiram) s.push(`${n.sumiram} cliente(s) sumiram: conferir a última resposta de cada um e se a retomada está marcada.`)
-  if (n.fora_do_tom) s.push(`Revisar o tom: ${n.fora_do_tom} resposta(s) fora do tom combinado.`)
-  if (!s.length) s.push('Nada fora do normal: dá pra seguir olhando por amostra.')
-  return s
+// o pedido pra IA (só sai quando tem ponto pra olhar). Exportado pro teste conferir as regras que vão no texto
+export function pedidoDaAnalise(neg: any, dia: string, d: any) {
+  const sistema = 'Tu és a analista da equipe da Carreira no Digital olhando como a Maia (IA que atende clientes de pequenos negócios no WhatsApp) foi ontem. Escreves pra EQUIPE (não pro dono), em português simples, curto e direto. Usa SÓ os números, trechos e conversas que vieram; não inventa nenhum número.\n' +
+    'REGRAS: (1) passar a conversa pro dono/equipe num caso do "QUANDO PASSAR PRO DONO" do cadastro (ex.: comprovante de pagamento) é o comportamento CERTO: nunca chama isso de "não soube" nem sugere mudar. ' +
+    '(2) Antes de dizer que a Maia confirmou pagamento, preço ou prazo "sem verificar", olha a CONVERSA DO DONO: se o dono/equipe confirmou antes, ela só repassou, e isso está certo. ' +
+    '(3) Conversas de teste já foram tiradas dos números: não comenta. (4) Só fala dos PONTOS PRA OLHAR; o que está em "JÁ CONFERIDO" está certo.'
+  const usuario = `NEGÓCIO: ${neg.nome} (${neg.nicho || ''}). DIA: ${dia}.\nQUANDO PASSAR PRO DONO (cadastro): ${limitesDoCadastro(neg).passar_pro_dono || '(não diz)'}\n` +
+    `NÚMEROS (calculados pelo sistema): ${JSON.stringify(d.numeros)}\nPONTOS PRA OLHAR: ${JSON.stringify(d.trechos.map((t: any) => ({ tipo: t.tipo, cliente: t.nome, texto: t.texto })))}\n` +
+    `JÁ CONFERIDO (está certo): ${JSON.stringify(d.info.map((t: any) => ({ tipo: t.tipo, cliente: t.nome, texto: t.texto })))}\n` +
+    `CONVERSA DO DONO COM A MAIA NO DIA (hora de Brasília):\n${d.conversa_dono.join('\n') || '(nenhuma)'}\n` +
+    `Devolve {"conclusoes":"1 ou 2 frases curtas","sugestoes":["no máximo 3, cada uma com até 20 palavras, só sobre os pontos pra olhar"]}`
+  return { sistema, usuario }
 }
 
 export async function analisaDia(neg: any, opc: { agora?: Date; forcar?: boolean } = {}) {
@@ -182,31 +231,31 @@ export async function analisaDia(neg: any, opc: { agora?: Date; forcar?: boolean
   const antigas = (await db.lista('eventos', { tipo: 'analise_manha', negocio_id: neg.id })).filter(e => e.detalhe?.dia === dia)
   if (antigas.length && !opc.forcar) return { pulou: 'já feita', dia }
   const d = await numerosDoDia(neg, de, ate)
-  if (!d.numeros.conversas) return { pulou: 'sem conversa real ontem', dia }
+  if (!d.numeros.conversas) return { pulou: d.testes.length ? 'só conversa de teste ontem' : 'sem conversa real ontem', dia }
   const leadsGanhos = (await db.lista('leads', { negocio_id: neg.id, etapa: 'ganho' })).filter(l => l.ganho_em && l.ganho_em >= de && l.ganho_em < ate)
   d.numeros.vendas = leadsGanhos.length
-  const sugestoes = sugestoesDosNumeros(d.numeros)
+  const n = d.numeros
+  const pontos = pontosDos(n)
+  let sugestoes = sugestoesDosNumeros(n)
   let conclusoes = '', ia = false
-  if (process.env.ANTHROPIC_API_KEY && process.env.MAIA_APRENDE_SEM_IA !== '1') {
+  const fatos = { nao_soube: n.nao_soube, pagamento_sem_dono: n.pagamento_sem_dono, testes: d.testes.map(t => t.nome) }
+  // sem ponto nenhum, não precisa de IA: o dia foi normal
+  if (pontos && process.env.ANTHROPIC_API_KEY && process.env.MAIA_APRENDE_SEM_IA !== '1') {
     try {
       const { emJson } = await import('./ia')
       const { modeloBarato } = await import('./misto')
-      const r = await emJson<{ conclusoes: string; sugestoes?: string[] }>(
-        'Tu és a analista da equipe da Carreira no Digital olhando como a Maia (IA que atende clientes de pequenos negócios no WhatsApp) foi ontem. Escreves pra EQUIPE (não pro dono), em português simples, curto e direto. Usa SÓ os números e trechos que vieram; não inventa nenhum número.',
-        `NEGÓCIO: ${neg.nome} (${neg.nicho || ''}). DIA: ${dia}.\nNÚMEROS (calculados pelo sistema): ${JSON.stringify(d.numeros)}\nTRECHOS: ${JSON.stringify(d.trechos.map(t => ({ tipo: t.tipo, cliente: t.nome, texto: t.texto })))}\nSUGESTÕES JÁ CALCULADAS: ${JSON.stringify(sugestoes)}\nDevolve {"conclusoes":"3 a 5 frases: como ela foi, o que mais chama atenção","sugestoes":["até 4 sugestões de correção, concretas"]}`,
-        [], { modelo: modeloBarato(), uso: { tipo: 'analise_manha', negocio_id: neg.id } })
-      conclusoes = String(r?.conclusoes || '').trim().slice(0, 1200)
-      if (Array.isArray(r?.sugestoes) && r.sugestoes.length) sugestoes.splice(0, sugestoes.length, ...r.sugestoes.map(x => String(x).slice(0, 300)).slice(0, 4))
+      const p = pedidoDaAnalise(neg, dia, d)
+      const r = await emJson<{ conclusoes: string; sugestoes?: string[] }>(p.sistema, p.usuario, [], { modelo: modeloBarato(), uso: { tipo: 'analise_manha', negocio_id: neg.id } })
+      conclusoes = curto(r?.conclusoes, 400)
+      const limpas = limpaSugestoes(Array.isArray(r?.sugestoes) ? r.sugestoes : [], fatos)   // depois da IA: tira o que contradiz o conferido
+      if (limpas.length) sugestoes = limpas
       ia = !!conclusoes
     } catch { /* sem IA: fica o texto dos números */ }
   }
-  const n = d.numeros
-  if (!conclusoes) conclusoes = `Ontem: ${n.conversas} conversa(s) real(is) (${n.novas} nova(s)), ${n.respostas_maia} resposta(s) da Maia${n.espera_media_min != null ? `, espera média de ${n.espera_media_min} min` : ''}. ` +
-    `Pontos: ${[n.preco_antes_do_valor && `${n.preco_antes_do_valor} preço antes do valor`, n.fora_do_tom && `${n.fora_do_tom} fora do tom`, n.demoradas && `${n.demoradas} demora(s)`, n.sem_resposta && `${n.sem_resposta} sem resposta`, n.passagens_dono && `${n.passagens_dono} passagem(ns) pro dono`, n.nao_soube && `${n.nao_soube} pergunta(s) que ela não soube`, n.sumiram && `${n.sumiram} cliente(s) que sumiram`].filter(Boolean).join(', ') || 'nenhum'}.`
-  const pontos = n.preco_antes_do_valor + n.fora_do_tom + n.demoradas + n.sem_resposta + n.passagens_dono + n.nao_soube + n.sumiram
-  const ev = await db.insere('eventos', { tipo: 'analise_manha', negocio_id: neg.id, detalhe: { dia, de, ate, numeros: n, trechos: d.trechos, sumiu: d.sumiu, conclusoes, sugestoes, ia, pontos } })
+  if (!conclusoes) conclusoes = pontos ? `${pontos} ponto(s) pra olhar em ${n.conversas} conversa(s).` : `Dia normal: ${n.conversas} conversa(s), nada fora do lugar.`
+  const ev = await db.insere('eventos', { tipo: 'analise_manha', negocio_id: neg.id, detalhe: { versao: 2, dia, de, ate, numeros: n, trechos: d.trechos, info: d.info, sumiu: d.sumiu, conclusoes, sugestoes, ia, pontos } })
   await avisaTime(`análise de ontem · ${String(neg.nome).slice(0, 30)}`, `${n.conversas} conversa(s), ${pontos} ponto(s) pra olhar. ${linkAnalises(neg)}`, neg.id)
-  return { feita: true, dia, evento: ev.id, numeros: n }
+  return { feita: true, dia, evento: ev.id, numeros: n, pontos }
 }
 
 // ---------- a rotina (gancho em rotina.ts, de hora em hora) ----------

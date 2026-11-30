@@ -95,6 +95,51 @@ th{font-size:12px;color:var(--text-muted);text-transform:uppercase;letter-spacin
 .rolar{overflow-x:auto}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--text);color:var(--bg);padding:10px 16px;border-radius:12px;font-weight:600;font-size:14px;display:none;max-width:calc(100% - 32px);z-index:20}
 :focus-visible{outline:3px solid var(--accent);outline-offset:2px;border-radius:8px}
+/* 30/11: Negócios novos (cabeçalho do negócio, cartão do dia, quadradinhos, pra olhar, sugestões) */
+.neg{padding:18px}
+.neg-cab{display:flex;align-items:center;justify-content:space-between;gap:8px 14px;flex-wrap:wrap}
+.neg-tit{display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-width:0}
+.neg-tit h2{font-size:19px}
+.ult{border:0;background:var(--accent-bg);color:var(--text-2);border-radius:999px;padding:6px 13px;font-size:13.5px;cursor:pointer;text-align:left}
+.ult:hover{color:var(--accent-soft)}
+.t-aten{color:var(--amber);font-weight:800} .t-bom{color:var(--green);font-weight:800}
+.neg-bts{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-start;margin:12px 0 4px}
+.ajustes>summary{list-style:none;cursor:pointer} .ajustes>summary::-webkit-details-marker{display:none}
+.ajustes[open]>summary{border-color:var(--accent);color:var(--accent-soft)}
+.ajustes-in{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px;padding:10px 12px;background:var(--surface-2);border-radius:12px}
+.dias{display:grid;gap:10px;margin-top:12px}
+.dia{border:1px solid var(--border);border-radius:14px;padding:0 14px;background:var(--surface)}
+.dia[open]{padding-bottom:14px}
+.dia>summary{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap;padding:12px 28px 12px 0;cursor:pointer;list-style:none;position:relative}
+.dia>summary::-webkit-details-marker{display:none}
+.dia>summary::after{content:'';position:absolute;right:6px;top:18px;width:8px;height:8px;border-right:2px solid var(--text-faint);border-bottom:2px solid var(--text-faint);transform:rotate(45deg);transition:transform .15s}
+.dia[open]>summary::after{transform:rotate(-135deg);top:22px}
+.dia-d{font-family:'Bricolage Grotesque',sans-serif;font-weight:700;font-size:16px;text-transform:capitalize}
+.nums{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin:2px 0 8px}
+.q{background:var(--surface-2);border-radius:12px;padding:10px 10px 9px;min-width:0}
+.q b{display:block;font-family:'Bricolage Grotesque',sans-serif;font-size:24px;line-height:1.1;font-variant-numeric:tabular-nums;white-space:nowrap}
+.q span{display:block;font-size:12px;font-weight:700;color:var(--text-muted);line-height:1.25;margin-top:3px}
+.q.ruim{background:var(--amber-bg)} .q.ruim b{color:var(--amber)}
+h3.sub{font-size:12px;font-family:'Manrope',sans-serif;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--text-muted);margin:14px 0 6px}
+.olhar{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.olhar li{display:flex;align-items:center;gap:10px;background:var(--surface-2);border-radius:12px;padding:8px 8px 8px 12px;min-width:0}
+.o-txt{flex:1;min-width:0;display:flex;flex-direction:column}
+.o-txt b{font-size:14px}
+.o-mot{font-size:13.5px;color:var(--text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.o-tipo{color:var(--amber);font-weight:700}
+.olhar .btn{flex:none}
+.sug{margin:0;padding-left:20px;display:grid;gap:4px;font-size:14px;color:var(--text-2)}
+.conf{margin-top:12px;font-size:13px;color:var(--text-muted)}
+.conf summary{cursor:pointer;font-weight:700}
+.conf ul{margin:6px 0 0;padding-left:18px;display:grid;gap:3px}
+@media (max-width:760px){ .nums{grid-template-columns:repeat(3,minmax(0,1fr))} }
+@media (max-width:520px){
+  .neg{padding:14px}
+  .q b{font-size:21px}
+  .olhar li{flex-wrap:wrap}
+  .o-mot{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  .dia-r{width:100%}
+}
 @media (max-width:520px){ .tres{grid-template-columns:1fr} .grade{grid-template-columns:1fr} }
 </style>
 </head>
@@ -197,34 +242,65 @@ function telaAcerto(){
         (n.motivos.length?'<p class="peq mu">Motivos mais comuns: '+n.motivos.slice(0,4).map(function(m){ return esc(m.rotulo)+' ('+m.n+')'; }).join(', ')+'</p>':'<p class="peq mu">Sem correção ainda.</p>')+'</div>'; }).join('')+'</div>':'<p class="vazio">Nenhum negócio ainda.</p>');
 }
 
-/* ---------- Negócios novos (acompanhamento) ---------- */
+/* ---------- Negócios novos (acompanhamento) ----------
+   30/11 (Guto: "bem embaralhada"): por negócio, um cabeçalho (status, última análise, ajustes) e, por dia, um cartão com os
+   números em quadradinhos, "Pra olhar" só com os pontos reais e no máximo 3 sugestões curtas. Dia sem ponto fica recolhido. */
+function diaBonito(dia){ var d=new Date(String(dia)+'T12:00:00Z'); return isNaN(d)?esc(dia):d.toLocaleDateString('pt-BR',{weekday:'short',day:'2-digit',month:'2-digit',timeZone:'UTC'}).replace('.',''); }
+function plural(n,um,v){ return n+' '+(n===1?um:v); }
 function telaAcompanhar(sel){
   var d=S.dados;
-  $('#tela').innerHTML='<div class="cab"><div><h1>Negócios novos</h1><small>Nas primeiras conversas reais a equipe recebe o link pra acompanhar ao vivo. Todo dia às 7h sai a análise de ontem dos negócios em acompanhamento (30 dias desde a 1ª conversa real, ou marcado aqui).</small></div></div>'+
-    '<p class="nota" style="margin-bottom:16px">Quem recebe os avisos: quem assinar o tópico do ntfy da equipe no celular'+(d.avisos_whats?' e '+d.avisos_whats+' número(s) no WhatsApp (MAIA_AVISO_EQUIPE_WHATS)':'; WhatsApp ainda sem números (variável MAIA_AVISO_EQUIPE_WHATS na Vercel)')+'.</p>'+
-    d.negocios.map(function(n){ var c=n.acompanhamento, u=n.ultima_analise;
-      return '<div class="card" id="neg-'+esc(n.id)+'"><div class="card-cab"><h2>'+esc(n.nome)+'</h2><span class="chip '+(c.ativo?'bom':'')+'">'+(c.ativo?'em acompanhamento':'fora do acompanhamento')+'</span></div>'+
-        '<div class="botoes" style="margin-top:0"><label class="peq">Avisar nas primeiras <input type="number" min="0" max="50" value="'+c.primeiras+'" data-prim style="width:70px"> conversas</label><span class="mu peq">('+c.avisadas+' avisada(s))</span>'+
-        '<select data-marca aria-label="Acompanhamento"><option value=""'+(c.marcado==null?' selected':'')+'>automático (30 dias)</option><option value="1"'+(c.marcado===true?' selected':'')+'>sempre acompanhar</option><option value="0"'+(c.marcado===false?' selected':'')+'>não acompanhar</option></select>'+
-        '<button class="btn mini" data-salvar="'+esc(n.id)+'">Salvar</button><button class="btn mini" data-analisar="'+esc(n.id)+'">Refazer a análise de ontem</button><button class="btn mini" data-ver="'+esc(n.id)+'">Ver análises</button></div>'+
-        (u?'<div class="nota">Última análise ('+esc(u.detalhe.dia)+'): '+esc(u.detalhe.conclusoes)+'</div>':'')+'<div data-lista></div></div>'; }).join('');
-  $$('[data-salvar]').forEach(function(b){ b.onclick=function(){ var c=b.closest('.card'), m=$('[data-marca]',c).value;
+  $('#tela').innerHTML='<div class="cab"><div><h1>Negócios novos</h1><small>Todo dia às 7h sai a análise de ontem de quem está em acompanhamento (30 dias desde a 1ª conversa real). Conversa de teste e passagem pro dono pela regra do cadastro não contam como problema.</small></div></div>'+
+    (d.negocios.length?d.negocios.map(cardNegocio).join(''):'<p class="vazio">Nenhum negócio ainda.</p>')+
+    '<p class="mu peq" style="margin-top:4px">Avisos: quem assinar o tópico do ntfy da equipe'+(d.avisos_whats?' e '+plural(d.avisos_whats,'número','números')+' no WhatsApp':' (WhatsApp ainda sem números: MAIA_AVISO_EQUIPE_WHATS)')+'.</p>';
+  $$('[data-salvar]').forEach(function(b){ b.onclick=function(){ var c=b.closest('.neg'), m=$('[data-marca]',c).value;
     espera(b,'…',function(){ return api({acao:'acompanhar',negocio_id:b.dataset.salvar,primeiras:Number($('[data-prim]',c).value),acompanhar:m===''?null:m==='1'}).then(function(){ toast('Salvo.'); }); }); }; });
   $$('[data-analisar]').forEach(function(b){ b.onclick=function(){ espera(b,'analisando…',function(){ return api({acao:'analisar',negocio_id:b.dataset.analisar}).then(function(r){ toast(r.feita?'Análise pronta.':'Sem análise: '+(r.pulou||'?')); return mostraAnalises(b.dataset.analisar); }); }); }; });
-  $$('[data-ver]').forEach(function(b){ b.onclick=function(){ mostraAnalises(b.dataset.ver); }; });
-  if(sel){ var c=document.getElementById('neg-'+sel); if(c){ c.scrollIntoView(); mostraAnalises(sel); } }
+  $$('[data-ver]').forEach(function(b){ b.onclick=function(){ var box=$('#neg-'+cssId(b.dataset.ver)+' [data-lista]'); if(box&&box.getAttribute('data-ok')){ box.scrollIntoView({behavior:'smooth',block:'start'}); return; } mostraAnalises(b.dataset.ver).then(function(){ if(box) box.scrollIntoView({behavior:'smooth',block:'start'}); }); }; });
+  // quem tem análise já abre com os dias
+  d.negocios.forEach(function(n){ if(n.ultima_analise||n.id===sel) mostraAnalises(n.id); });
+  if(sel){ var c=document.getElementById('neg-'+sel); if(c) c.scrollIntoView(); }
+}
+function cssId(id){ return window.CSS&&CSS.escape?CSS.escape(id):id; }
+function cardNegocio(n){
+  var c=n.acompanhamento, u=n.ultima_analise, ud=u&&u.detalhe||{};
+  var ult=u?'<button type="button" class="ult" data-ver="'+esc(n.id)+'">Última análise: <b>'+diaBonito(ud.dia)+'</b> · '+(ud.pontos?'<span class="t-aten">'+plural(ud.pontos,'ponto','pontos')+'</span>':'<span class="t-bom">tudo certo</span>')+'</button>'
+    :'<span class="mu peq">Sem análise ainda</span>';
+  return '<section class="card neg" id="neg-'+esc(n.id)+'">'+
+    '<div class="neg-cab"><div class="neg-tit"><h2>'+esc(n.nome)+'</h2><span class="chip '+(c.ativo?'bom':'')+'">'+(c.ativo?'em acompanhamento':'fora do acompanhamento')+'</span></div>'+ult+'</div>'+
+    '<div class="neg-bts"><details class="ajustes"><summary class="btn mini">Ajustes</summary><div class="ajustes-in">'+
+      '<label class="peq">Avisar nas primeiras <input type="number" min="0" max="50" value="'+c.primeiras+'" data-prim style="width:64px"> conversas <span class="mu">('+c.avisadas+' avisada(s))</span></label>'+
+      '<select data-marca aria-label="Acompanhamento"><option value=""'+(c.marcado==null?' selected':'')+'>automático (30 dias)</option><option value="1"'+(c.marcado===true?' selected':'')+'>sempre acompanhar</option><option value="0"'+(c.marcado===false?' selected':'')+'>não acompanhar</option></select>'+
+      '<button class="btn mini pri" data-salvar="'+esc(n.id)+'">Salvar</button></div></details>'+
+      '<button class="btn mini" data-analisar="'+esc(n.id)+'">Refazer a análise de ontem</button>'+
+      (u?'':'<button class="btn mini" data-ver="'+esc(n.id)+'">Ver análises</button>')+'</div>'+
+    '<div data-lista></div></section>';
+}
+function quadro(rot,v,ruim){ return '<div class="q'+(ruim?' ruim':'')+'"><b>'+v+'</b><span>'+rot+'</span></div>'; }
+function cartaoDia(a){
+  var n=a.numeros||{}, p=a.pontos||0, testes=n.testes||0;
+  var trechos=(a.trechos||[]), info=(a.info||[]), sug=(a.sugestoes||[]).slice(0,3);
+  var resumo=n.conversas?plural(n.conversas,'conversa','conversas')+' · '+plural(n.vendas||0,'venda','vendas'):'só conversa de teste';
+  return '<details class="dia"'+(p?' open':'')+'><summary><span class="dia-d">'+diaBonito(a.dia)+'</span>'+
+      (p?'<span class="chip aten">'+plural(p,'ponto pra olhar','pontos pra olhar')+'</span>':'<span class="chip bom">tudo certo</span>')+
+      '<span class="mu peq dia-r">'+resumo+'</span></summary>'+
+    '<div class="nums">'+quadro('conversas',n.conversas||0)+quadro('respostas da Maia',n.respostas_maia||0)+
+      quadro('espera média',n.espera_media_min==null?'—':String(n.espera_media_min).replace('.',',')+' min')+quadro('vendas',n.vendas||0)+
+      quadro('passou pra equipe',n.passagens_dono||0)+quadro('sem resposta',n.sem_resposta||0,n.sem_resposta>0)+'</div>'+
+    (testes?'<p class="mu peq">'+plural(testes,'conversa de teste não contada','conversas de teste não contadas')+'.</p>':'')+
+    (trechos.length?'<h3 class="sub">Pra olhar</h3><ul class="olhar">'+trechos.map(function(t){
+      return '<li><div class="o-txt"><b>'+esc(t.nome)+'</b><span class="o-mot"><span class="o-tipo">'+esc(t.tipo)+'</span>'+(t.texto?': '+esc(t.texto):'')+'</span></div>'+
+        (t.conversa_id?'<a class="btn mini" href="#conversa/'+esc(t.conversa_id)+'">abrir conversa</a>':'')+'</li>'; }).join('')+'</ul>':'')+
+    (p&&sug.length?'<h3 class="sub">Sugestões</h3><ol class="sug">'+sug.map(function(s){ return '<li>'+esc(s)+'</li>'; }).join('')+'</ol>':'')+
+    (info.length?'<details class="conf"><summary>Conferido e certo ('+info.length+')</summary><ul>'+info.map(function(t){ return '<li><b>'+esc(t.nome)+'</b> · '+esc(t.tipo)+(t.texto?': '+esc(t.texto):'')+'</li>'; }).join('')+'</ul></details>':'')+
+  '</details>';
 }
 function mostraAnalises(id){
-  var box=$('#neg-'+(window.CSS&&CSS.escape?CSS.escape(id):id)+' [data-lista]'); if(!box) return Promise.resolve();
-  box.innerHTML='<p class="mu peq">carregando…</p>';
+  var box=$('#neg-'+cssId(id)+' [data-lista]'); if(!box) return Promise.resolve();
+  box.innerHTML='<p class="mu peq">carregando as análises…</p>';
   return api('acao=analises&negocio='+encodeURIComponent(id)).then(function(l){
+    box.setAttribute('data-ok','1');
     if(!l.length){ box.innerHTML='<p class="vazio">Nenhuma análise ainda (só sai quando teve conversa real no dia).</p>'; return; }
-    box.innerHTML=l.slice(0,7).map(function(a){ var n=a.numeros||{};
-      return '<div class="item"><div class="t"><h3>'+esc(a.dia)+'</h3><span class="chip">'+n.conversas+' conversa(s)</span><span class="chip '+(a.pontos?'aten':'bom')+'">'+a.pontos+' ponto(s)</span>'+(a.ia?'<span class="chip">conclusões da IA</span>':'')+'</div>'+
-        '<p>'+esc(a.conclusoes)+'</p>'+
-        '<p class="peq mu">Respostas da Maia: '+n.respostas_maia+' · espera média: '+(n.espera_media_min==null?'—':n.espera_media_min+' min')+' · preço antes do valor: '+n.preco_antes_do_valor+' · fora do tom: '+n.fora_do_tom+' · demoras: '+n.demoradas+' · sem resposta: '+n.sem_resposta+' · passou pro dono: '+n.passagens_dono+' · não soube: '+n.nao_soube+' · sumiram: '+n.sumiram+' · vendas: '+n.vendas+'</p>'+
-        (a.trechos&&a.trechos.length?a.trechos.map(function(t){ return '<div class="trecho"><b>'+esc(t.tipo)+'</b> · '+esc(t.nome)+(t.conversa_id?' · <a href="#conversa/'+esc(t.conversa_id)+'">abrir conversa</a>':'')+'<br>'+esc(t.texto)+'</div>'; }).join(''):'')+
-        (a.sugestoes&&a.sugestoes.length?'<p style="margin-top:8px"><b>Sugestões:</b></p><ul style="margin:4px 0 0 18px;padding:0">'+a.sugestoes.map(function(s){ return '<li>'+esc(s)+'</li>'; }).join('')+'</ul>':'')+'</div>'; }).join('');
+    box.innerHTML='<div class="dias">'+l.slice(0,7).map(cartaoDia).join('')+'</div>';
   }).catch(function(e){ box.innerHTML='<div class="erro">Não deu: '+esc(e.message)+'</div>'; });
 }
 
