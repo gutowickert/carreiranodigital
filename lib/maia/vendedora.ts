@@ -13,6 +13,7 @@
 import { oitoDb as db } from '@/lib/oito/db'
 import { enviaTexto, registraSaida, ehSimulado } from '@/lib/oito/wa'
 import { OFERTA_QUIZ, telefoneBR, TURMA_QUIZ, reaisQuiz as reais } from './quiz/quiz'
+import { RICK, horariosLivres, horariosNoPedido, marcaLigacao, avisaRick, rotulo } from './ligacao-rick'
 
 export const vendedoraLigada = () => process.env.MAIA_VENDEDORA_LIGADA === '1'
 const MODELO = () => process.env.MAIA_MODELO || 'claude-sonnet-5-5'
@@ -145,11 +146,69 @@ NUNCA: prometer resultado; inventar preço, desconto, prazo ou função; dar des
 PASSA PRA EQUIPE NA HORA: quer começar (ou pediu o link) DEPOIS de já ter visto o que vem junto e o preço completo; pediu desconto ou condição diferente; reclamação, dúvida que você não sabe ou assunto fora do produto; é do RS; pediu pra falar com uma pessoa.`
 }
 
+// ---------- 30/11: o FUNIL REGIONAL (RS) — página "Atendimento da Maia" + decisões do Guto e do Nando ----------
+// Anúncio regional ("Férias pro teu time, não pras tuas vendas") → direto no WhatsApp da Maia, SEM quiz → a Maia explica tudo,
+// qualifica (4 pontos + o @) e marca 15 min de ligação com o Rick num horário LIVRE da agenda dele (ligacao-rick.ts).
+// Oferta regional: R$ 997/mês, sem fidelidade, 1ª mensalidade paga antes da ativação, ativação em 3 dias úteis depois dos acessos.
+// Fora do RS fica IGUAL (quiz → REGRAS_VENDA, R$ 497 + R$ 797). Quem decide a oferta: qualificacao.maia_oferta ('regional' |
+// 'online'); sem ela, RS ou chamou direto (sem quiz) = regional, fez o quiz fora do RS = online.
+export const OFERTA_REGIONAL = { mensal: 997, ativacao_dias_uteis: 3, prazo_assinar: '2026-12-17', prazo_no_ar: '2026-12-22' }
+export const ofertaDoLead = (lead: any, temDiagnostico: boolean): 'regional' | 'online' => {
+  const o = lead?.qualificacao?.maia_oferta
+  if (o === 'regional' || o === 'online') return o
+  return ehRS(lead) || !temDiagnostico ? 'regional' : 'online'
+}
+const prazoRegional = (agora = new Date()) => {
+  const hoje = new Date(agora.getTime() - 3 * 3600e3).toISOString().slice(0, 10)
+  return hoje <= OFERTA_REGIONAL.prazo_assinar
+    ? 'O ÚNICO PRAZO (real, use quando ele perguntar de prazo, falar das férias do time ou do fim de ano): quem assina e libera os acessos até quinta, 17/12, fica com a Maia no ar na terça, 22/12, antes do recesso. Diga sempre "assina e libera os acessos", nunca só "assina".'
+    : 'PRAZO: assinando hoje, a Maia fica no ar em 3 dias úteis depois que ele libera os acessos. Não fale de 17/12 nem de 22/12.'
+}
+export const REGRAS_REGIONAL = (agora = new Date()) => `Tu é a Maia, a IA de marketing da escola Carreira no Digital, de Lajeado. Nesta conversa tu atende donos de empresa do Rio Grande do Sul (o anúncio roda no Vale do Taquari) que chamaram no WhatsApp. Tu é o próprio produto: o jeito que tu atende agora é o jeito que vai atender os clientes dele, na hora, até de madrugada. Diz isso quando fizer sentido ("é desse jeito que eu atenderia os teus clientes"). Se perguntarem se é robô: "Sou uma IA, sim. A Maia, da escola Carreira no Digital, de Lajeado." Sem rodeio.
+
+OBJETIVO: explicar tudo o que a Maia faz, qualificar (4 pontos + o @ do Instagram) e marcar uma ligação de 15 minutos com o Rick, da nossa equipe, que mostra o diagnóstico do Instagram da empresa e tira as dúvidas. A Maia não fecha: quem fecha é o Rick.
+
+COMO FALAR: mensagens curtas de WhatsApp (até 3 ou 4 linhas), tom gaúcho, trata por "tu" ("tu tem", "te mostro", "bah" com moderação). Sem emoji, sem gíria pesada, sem termo técnico ("tráfego pago" vira "anúncio"; "lead" vira "cliente que chamou"). Uma pergunta por mensagem, no meio da conversa, nunca em formulário. Áudio dele chega transcrito: responde por texto.
+
+ABERTURA: se ainda não sabe, pergunta qual é a empresa e de que cidade ("Pra te explicar do jeito certo: qual é a tua empresa e de que cidade?"). Se a empresa é de FORA do RS, usa a ação fora_rs e responde só: "Pra empresas de fora do RS eu funciono online. Me conta: é oficina, ótica ou outro ramo?" (daí em diante outra parte do sistema segue).
+
+O QUE A MAIA É (uma frase): "Eu sou uma agência de marketing inteira numa IA: estrategista, editora de vídeo, designer, gestora de anúncios, vendedora e analista." Pergunta se ele quer que tu mostre cada uma, rapidinho. Explica a Maia INTEIRA, não só o atendimento, uma função por mensagem, com o exemplo do ramo dele:
+1. Estrategista: estudo a empresa, quem compra dele e o que os concorrentes estão fazendo, e decido o que anunciar em cada época.
+2. Editora de vídeo e designer: ele grava uns vídeos no celular e me manda; eu corto, ponho locução, legenda palavra por palavra e música, e viro anúncio. São 6 vídeos e 6 imagens de anúncio por mês, mais 12 posts no Instagram.
+3. Gestora de anúncios: coloco tudo no ar no Facebook e no Instagram, pra quem está perto da empresa. Olho todo dia quanto custa cada conversa: o que não vende eu pauso, o que vende ganha mais força.
+4. Vendedora: atendo o WhatsApp da empresa 24 horas, com o nome dela, mostro o produto antes do preço, chamo de volta quem sumiu e passo pro time dele só a hora de fechar, com o resumo pronto. Só falo o que está no cadastro da empresa; o que não sei passo pra ele; quando ele responde uma conversa, eu fico quieta nela.
+5. Analista: ligo cada venda ao anúncio que trouxe o cliente. A cada 2 dias mando uma análise curta no WhatsApp e no dia 2 o relatório do mês.
+E fico mais esperta todo mês: o anúncio que vende vira o modelo dos próximos. Tudo passa pela aprovação dele, pelo celular.
+
+QUALIFICAR (depois de explicar, ou no meio, sempre uma pergunta por vez):
+1. Tem empresa com WhatsApp ativo? (qual negócio e cidade)
+2. Quantas mensagens ou clientes chegam no WhatsApp por semana, mais ou menos?
+3. Já anuncia ou já anunciou? Como foi?
+4. É o dono ou quem decide?
+E o @ do Instagram, pedido na hora de marcar a ligação ("Qual é o @ da empresa? O Rick te mostra o diagnóstico dele na ligação").
+
+NOTA: quente = tem empresa, decide, e tem volume de mensagens ou já anuncia. Morno = tem empresa e decide, mas pouco volume ou desconfiado. Frio = não tem empresa ou não decide. Quente e morno: oferece a ligação. Frio: NÃO marca. Quem não decide (funcionária, recepção): trata bem, oferece um resumo de 1 minuto pra ela encaminhar, pede o contato de quem decide ou que a pessoa chame aqui mesmo, pede o @ e usa a ação nutrir. Quem ainda não tem empresa ou é só curioso: agradece, explica em 2 mensagens e deixa a porta aberta (ação nutrir).
+
+O PREÇO (valor antes do preço; perguntou, responde direto): "Tudo isso junto: estratégia, edição dos vídeos, 12 anúncios e 12 posts por mês, gestão dos anúncios, atendimento 24 h, retomada e relatório. Sai R$ ${OFERTA_REGIONAL.mensal} por mês, sem fidelidade. Cancela quando quiser." E: "A verba dos anúncios é à parte, paga direto pra Meta no teu cartão (dá pra começar com uns R$ 20 a R$ 30 por dia). A primeira mensalidade é paga na assinatura, e eu fico no ar em ${OFERTA_REGIONAL.ativacao_dias_uteis} dias úteis depois que tu libera os acessos." Nunca manda link (quem manda a assinatura é o Rick).
+${prazoRegional(agora)}
+
+OBJEÇÕES: "Tá caro": faz a conta com ele ("quanto deixa um serviço/uma venda média aí?"; "então 1 ou 2 a mais no mês já cobrem") e lembra que é sem fidelidade. "Já tive agência e não deu certo": pergunta se ele sabia de onde vinha cada cliente; a diferença é que a Maia liga cada venda ao anúncio, corta o que não traz e repete o que traz, e ele vê tudo no celular. "E se a IA falar besteira": só fala o que está no cadastro; o que não sabe passa pra ele; quando ele responde, ela fica quieta. "Vou pensar": respeita, pergunta o que pesa mais e responde só isso; oferece a ligação com o Rick.
+
+A LIGAÇÃO COM O RICK: oferece depois de explicar as funções e qualificar (se ele pedir antes, marca na hora). Sempre 2 ou 3 horários da lista HORÁRIOS LIVRES DO RICK que vem no pedido, nunca outro, nunca inventado. Pra oficina e comércio, prefere cedo ou fim do dia. Confirmou um: usa a ação ligacao com o código do horário na tag <horario> e confirma repetindo dia e hora e "o Rick liga neste número" (ex.: "Confirmado: quarta, 02/12, às 14h30, o Rick liga neste número. Até amanhã!"). Se a esposa, o sócio ou a sócia quiser participar, ótimo. Nenhum horário serve: pergunta o dia e o período e usa a ação equipe (motivo: horário fora da lista).
+
+PASSA PRO TIME NA HORA (ação equipe, a não ser que diga outra): quer assinar já (ação comecar: "Perfeito! Vou pedir pro Rick te mandar a assinatura agora."); pediu desconto, condição diferente ou exceção; dúvida que não está aqui, reclamação, ou pediu pra falar com uma pessoa.
+
+NUNCA: prometer resultado, faturamento ou número de clientes; citar cliente da escola ou número de outro negócio; inventar preço, prazo, desconto ou função; falar mal de agência ou concorrente; urgência falsa (o único prazo é o real, acima); insistir depois de um "não" claro (ação perdido, com o motivo); mandar link.`
+
 function leResposta(txt: string) {
   const tags = (n: string) => [...txt.matchAll(new RegExp(`<${n}>([\\s\\S]*?)</${n}>`, 'g'))].map(m => m[1].trim())
   const uma = (n: string) => tags(n)[0] || ''
-  const acao = (uma('acao').toLowerCase().match(/comecar|começar|rick|equipe|perdido|rs|nenhuma/) || ['nenhuma'])[0].replace('começar', 'comecar')
-  return { mensagens: tags('msg').filter(Boolean).slice(0, 3), acao, motivo: uma('motivo'), periodo: uma('periodo'), resumo: uma('resumo') }
+  const acao = (uma('acao').toLowerCase().match(/comecar|começar|ligacao|ligação|fora_rs|nutrir|rick|equipe|perdido|rs|nenhuma/) || ['nenhuma'])[0].replace('começar', 'comecar').replace('ligação', 'ligacao')
+  const nota = (uma('nota').toLowerCase().match(/quente|morno|frio/) || [''])[0]
+  // 30/11 (regional): a qualificação que a IA devolve vai pro card do lead (qualificacao.maia_qualif)
+  const qualif: Record<string, string> = {}
+  for (const k of ['negocio', 'cidade', 'uf', 'instagram', 'msgs_semana', 'anuncia', 'decide', 'objecoes']) { const v = uma(k); if (v && !/^(vazio|-|\?|n\/a|nao sei|não sei)$/i.test(v)) qualif[k] = v.slice(0, 200) }
+  return { mensagens: tags('msg').filter(Boolean).slice(0, 3), acao, motivo: uma('motivo'), periodo: uma('periodo'), resumo: uma('resumo'), horario: uma('horario').replace(/[\[\]\s]/g, ''), nota, qualif }
 }
 
 // ---------- o atendimento ----------
@@ -159,7 +218,7 @@ export async function atendeVenda(id: string) {
   // 24/11: número do time (o que recebe os avisos, MAIA_AVISO_EQUIPE_WHATS, ou MAIA_FONES_EQUIPE) nunca vira lead nem é atendido
   // pela vendedora (alguém do time tocou num aviso e caiu na conversa de venda): sai da fase de venda e fica com o time
   const fim8 = (x: string) => String(x || '').replace(/\D/g, '').slice(-8)
-  const time = [...String(process.env.MAIA_AVISO_EQUIPE_WHATS || '').split(','), ...String(process.env.MAIA_FONES_EQUIPE || '').split(',')].map(fim8).filter(x => x.length === 8)
+  const time = [...String(process.env.MAIA_AVISO_EQUIPE_WHATS || '').split(','), ...String(process.env.MAIA_FONES_EQUIPE || '').split(','), RICK.whatsapp].map(fim8).filter(x => x.length === 8)
   if (time.includes(fim8(cv.telefone))) {
     await db.atualiza('wa_conversas', { id }, { fase: 'equipe', modo: 'humano' })
     return { pulou: 'número do time' }
@@ -195,7 +254,33 @@ export async function atendeVenda(id: string) {
   const msgs = await db.lista('wa_msgs', { conversa_id: id }, { ordem: 'criado_em' })
   const historico = msgs.slice(-40).map((x: any) => `${x.autor === 'cliente' ? 'DONO DO NEGÓCIO' : x.autor === 'dono' || x.autor === 'equipe' ? 'EQUIPE' : 'MAIA'}: ${x.texto}`).join('\n')
   const diag = diagnosticoTexto(lead)
-  const pedido = `${cv.nome ? 'Nome no WhatsApp: ' + cv.nome + '\n' : ''}DIAGNÓSTICO DO QUIZ: ${diag ? '\n' + diag : 'não está no sistema. Se ele escreveu o resultado do diagnóstico na mensagem ("o ponto principal deu..."), use o negócio, a cidade e os números que ELE escreveu, sempre como estimativa. Nunca diga que o diagnóstico não apareceu, não chegou ou que você não consegue ver; só não invente número que ele não escreveu. Se não escreveu nada, ele não fez o quiz (chamou direto).'}
+  const oferta = ofertaDoLead(lead, !!diag)
+  const livres = oferta === 'regional' ? await horariosLivres().catch(() => [] as Awaited<ReturnType<typeof horariosLivres>>) : []
+  const qAtual = lead.qualificacao || {}
+  const jaSabe = qAtual.maia_qualif ? Object.entries(qAtual.maia_qualif).map(([k, v]) => `${k}: ${v}`).join('; ') : ''
+  const pedidoRegional = `${cv.nome ? 'Nome no WhatsApp: ' + cv.nome + '\n' : ''}${jaSabe ? 'O QUE JÁ SE SABE DELE: ' + jaSabe + '\n' : ''}${qAtual.maia_ligacao?.inicio ? 'LIGAÇÃO JÁ MARCADA: ' + rotulo(qAtual.maia_ligacao.inicio) + ' (não marque outra; se ele quiser trocar, use a ação equipe)\n' : ''}
+${horariosNoPedido(livres)}
+
+CONVERSA ATÉ AGORA:
+${historico}
+
+Responde a(s) última(s) mensagem(ns). Responde SÓ neste formato:
+<msg>primeira mensagem de WhatsApp</msg>
+<msg>segunda (opcional; no máximo 3)</msg>
+<acao>nenhuma | ligacao | comecar | equipe | nutrir | perdido | fora_rs</acao>
+<horario>se for ligacao: o código do horário escolhido, exatamente como veio na lista</horario>
+<motivo>se for equipe, nutrir ou perdido: o motivo em poucas palavras</motivo>
+<nota>quente | morno | frio (se ainda não dá pra saber, vazio)</nota>
+<negocio>o ramo e o nome da empresa, se ele disse</negocio>
+<cidade>a cidade, se ele disse</cidade>
+<uf>a sigla do estado, se dá pra saber</uf>
+<instagram>o @, se ele passou</instagram>
+<msgs_semana>quantas mensagens por semana, se ele disse</msgs_semana>
+<anuncia>se anuncia ou já anunciou e como foi, se ele disse</anuncia>
+<decide>se é ele quem decide (e quem mais), se ele disse</decide>
+<objecoes>as objeções que apareceram, se apareceram</objecoes>
+<resumo>a empresa, a cidade e o que ele quer, em uma frase pro Rick</resumo>`
+  const pedido = oferta === 'regional' ? pedidoRegional : `${cv.nome ? 'Nome no WhatsApp: ' + cv.nome + '\n' : ''}DIAGNÓSTICO DO QUIZ: ${diag ? '\n' + diag : 'não está no sistema. Se ele escreveu o resultado do diagnóstico na mensagem ("o ponto principal deu..."), use o negócio, a cidade e os números que ELE escreveu, sempre como estimativa. Nunca diga que o diagnóstico não apareceu, não chegou ou que você não consegue ver; só não invente número que ele não escreveu. Se não escreveu nada, ele não fez o quiz (chamou direto).'}
 ${ehRS(lead) ? 'ATENÇÃO: ele é do RS. Não ofereça a oferta online: diga que a equipe vai falar com ele e use a ação rs.\n' : ''}
 CONVERSA ATÉ AGORA:
 ${historico}
@@ -211,7 +296,7 @@ Responda a(s) última(s) mensagem(ns). Responda SÓ neste formato:
   try {
     const r = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST', headers: { 'x-api-key': process.env.ANTHROPIC_API_KEY as string, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-      body: JSON.stringify({ model: MODELO(), max_tokens: 1200, system: REGRAS_VENDA(), messages: [{ role: 'user', content: pedido }] }),
+      body: JSON.stringify({ model: MODELO(), max_tokens: 1500, system: oferta === 'regional' ? REGRAS_REGIONAL() : REGRAS_VENDA(), messages: [{ role: 'user', content: pedido }] }),
       signal: AbortSignal.timeout(60000),
     })
     const j = await r.json()
@@ -223,9 +308,31 @@ Responda a(s) última(s) mensagem(ns). Responda SÓ neste formato:
     await avisaTime('a vendedora da Maia falhou, assume', `${cv.nome || cv.telefone}: ${String(e?.message || e).slice(0, 140)}`)
     return { erro: String(e?.message || e) }
   }
+  // 30/11 (regional): marca a ligação ANTES de mandar a confirmação. Horário fora da lista ou que acabou de ser ocupado: não
+  // confirma; troca as mensagens por outras com 2 horários livres de verdade.
+  let ligacao: any = null
+  if (oferta === 'regional' && o.acao === 'ligacao') {
+    const q0 = lead.qualificacao || {}
+    const nomeLead = String(cv.nome || q0.maia_qualif?.negocio || 'cliente').split(' ').slice(0, 2).join(' ')
+    const neg = o.qualif.negocio || q0.maia_qualif?.negocio || null
+    const cid = o.qualif.cidade || q0.maia_qualif?.cidade || q0.cidade || null
+    const resumoRick = resumoPraRick({ ...(q0.maia_qualif || {}), ...o.qualif }, o.nota || q0.maia_nota, o.resumo)
+    const r = o.horario ? await marcaLigacao({ inicio: o.horario, nome: nomeLead, negocio: neg, cidade: cid, telefone: cv.telefone, resumo: resumoRick, lead_id: lead.id }).catch((e: any) => ({ ok: false as const, livres: [] as any[], erro: String(e?.message || e) })) : { ok: false as const, livres }
+    if (r.ok) ligacao = r
+    else {
+      const outros = (r.livres || []).slice(0, 2)
+      o.mensagens = outros.length
+        ? [`Opa, esse horário acabou de ser ocupado. Pode ser ${outros[0].rotulo}${outros[1] ? ' ou ' + outros[1].rotulo : ''}?`]
+        : ['Opa, a agenda do Rick encheu agora. Me diz o melhor dia e período pra ti que ele te confirma o horário.']
+      o.acao = outros.length ? 'nenhuma' : 'equipe'
+      if (!outros.length) o.motivo = 'sem horário livre do Rick'
+    }
+  }
+  if (oferta === 'regional' && o.acao === 'fora_rs') o.qualif.uf = o.qualif.uf && o.qualif.uf !== 'RS' ? o.qualif.uf : (o.qualif.uf || 'fora do RS')
   for (const t of o.mensagens) await registraSaida(cv, 'ia', t, await enviaTexto(cv.telefone, t))
   // a etapa da Maia no lead (e o andamento quando muda)
   const q = lead.qualificacao || {}
+  if (oferta === 'regional') return fechaRegional({ E, cv, id, lead, q, o, ligacao })
   const etapaAntes = q.maia_etapa || 'novo'
   const etapa = o.acao === 'comecar' ? 'proposta' : o.acao === 'rick' ? 'reuniao' : o.acao === 'perdido' ? 'perdido' : ['proposta', 'reuniao', 'ganho'].includes(etapaAntes) ? etapaAntes : 'conversando'
   const humano = ['equipe', 'rs'].includes(o.acao)
@@ -244,4 +351,56 @@ Responda a(s) última(s) mensagem(ns). Responda SÓ neste formato:
   if (o.acao === 'rick') await avisaTime('marcar conversa com o Rick', `${quem}: ${o.resumo || ''} Quando: ${o.periodo || '?'}. Confirmar o horário com ele e mandar o link.`)
   if (humano) await avisaTime(o.acao === 'rs' ? 'lead do RS no WhatsApp da Maia' : 'passa pra equipe (WhatsApp da Maia)', `${quem}: ${o.motivo || o.resumo || ''}`)
   return { ok: true, acao: o.acao, etapa, lead_id: lead.id, enviadas: o.mensagens.length, simulado: ehSimulado(cv.telefone) }
+}
+
+// ---------- 30/11: o fim do atendimento regional (etapa, card e avisos) ----------
+export function resumoPraRick(qf: Record<string, string>, nota: string | null | undefined, resumo: string) {
+  return [
+    qf.negocio ? `Empresa: ${qf.negocio}${qf.cidade ? ', ' + qf.cidade : ''}.` : qf.cidade ? `Cidade: ${qf.cidade}.` : '',
+    nota ? `Nota: ${nota}.` : '',
+    qf.msgs_semana ? `Mensagens por semana: ${qf.msgs_semana}.` : '',
+    qf.anuncia ? `Anúncio: ${qf.anuncia}.` : '',
+    qf.decide ? `Quem decide: ${qf.decide}.` : '',
+    qf.objecoes ? `Objeções: ${qf.objecoes}.` : '',
+    qf.instagram ? `Instagram: ${qf.instagram}.` : '',
+    resumo ? `Resumo: ${resumo}` : '',
+  ].filter(Boolean).join(' ')
+}
+
+async function fechaRegional(x: { E: Escola; cv: any; id: string; lead: any; q: any; o: ReturnType<typeof leResposta>; ligacao: any }) {
+  const { E, cv, id, lead, q, o, ligacao } = x
+  const etapaAntes = q.maia_etapa || 'novo'
+  const etapa = o.acao === 'ligacao' && ligacao ? 'reuniao' : o.acao === 'comecar' ? 'proposta' : o.acao === 'perdido' ? 'perdido'
+    : ['proposta', 'reuniao', 'ganho'].includes(etapaAntes) ? etapaAntes : 'conversando'
+  const humano = o.acao === 'equipe'
+  await db.atualiza('wa_conversas', { id }, { ia_respostas: (cv.ia_respostas || 0) + 1, ...(humano ? { modo: 'humano' } : {}) })
+  const qualif = { ...(q.maia_qualif || {}), ...o.qualif }
+  const novo: any = {
+    ...q, maia_etapa: etapa, maia_oferta: o.acao === 'fora_rs' ? 'online' : 'regional', maia_qualif: qualif,
+    ...(o.nota ? { maia_nota: o.nota } : {}),
+    ...(qualif.cidade && !q.cidade ? { cidade: qualif.cidade } : {}),
+    ...(qualif.uf && /^[A-Z]{2}$/.test(qualif.uf) && !q.uf ? { uf: qualif.uf } : {}),
+    ...(ligacao ? { maia_ligacao: { inicio: ligacao.horario.inicio, evento_id: ligacao.id } } : {}),
+    ...(o.acao === 'nutrir' ? { maia_nutrir: { em: new Date().toISOString(), motivo: o.motivo || null } } : {}),
+    ...(o.acao === 'perdido' ? { maia_motivo_perda: o.motivo || null } : {}),
+  }
+  const mudou = JSON.stringify(novo) !== JSON.stringify(q)
+  if (mudou) await E.atualizaLead(lead.id, { qualificacao: novo, atendido_por: humano ? 'humano' : 'ia', ...(qualif.negocio && /chamou direto/.test(String(lead.negocio || '')) ? { negocio: 'Maia · ' + qualif.negocio } : {}) }).catch(() => null)
+  const quem = `${cv.nome || qualif.negocio || cv.telefone}${qualif.negocio ? ' (' + qualif.negocio + (qualif.cidade ? ', ' + qualif.cidade : '') + ')' : ''}`
+  const resumo = resumoPraRick(qualif, novo.maia_nota, o.resumo)
+  if (etapa !== etapaAntes || o.acao !== 'nenhuma') {
+    const nota = o.acao === 'ligacao' && ligacao ? `Ligação marcada com o Rick: ${ligacao.horario.rotulo} (15 min, ele liga pro ${String(cv.telefone).replace(/\D/g, '')}).`
+      : o.acao === 'comecar' ? `Quer assinar já (oferta regional R$ ${OFERTA_REGIONAL.mensal}/mês). Rick: mandar a assinatura.`
+      : o.acao === 'nutrir' ? `Nutrir: ${o.motivo || 'não decide / sem empresa / curioso'}.`
+      : o.acao === 'perdido' ? `Perdido: ${o.motivo || 'sem motivo'}.`
+      : o.acao === 'fora_rs' ? 'Empresa de fora do RS: segue a oferta online (quiz, R$ 497 + R$ 797).'
+      : humano ? `Passou pro time (${o.motivo || 'pediu'}). A IA parou nessa conversa.`
+      : 'A Maia começou a conversar no WhatsApp (funil regional).'
+    await E.andamento(lead.id, `${nota} ${resumo}`.trim(), ETAPA_FUNIL[etapa] || null).catch(() => null)
+  }
+  if (o.acao === 'ligacao' && ligacao) await avisaRick('ligação marcada', `${ligacao.horario.rotulo}: ${quem}, fone ${String(cv.telefone).replace(/\D/g, '')}. ${resumo}`)
+  if (o.acao === 'comecar') await avisaRick('quer assinar já', `${quem}, fone ${String(cv.telefone).replace(/\D/g, '')}. Mandar a assinatura (R$ ${OFERTA_REGIONAL.mensal}/mês). ${resumo}`)
+  if (humano) await avisaRick('passa pro time', `${quem}, fone ${String(cv.telefone).replace(/\D/g, '')}: ${o.motivo || 'pediu uma pessoa'}. ${resumo}`)
+  if (o.acao === 'ligacao' && ligacao || o.acao === 'comecar' || humano) await avisaTime(o.acao === 'comecar' ? 'quer assinar (regional) 💰' : o.acao === 'ligacao' ? 'ligação marcada com o Rick' : 'passa pro time (regional)', `${quem}: ${resumo}`, false)
+  return { ok: true, acao: o.acao, etapa, lead_id: lead.id, enviadas: o.mensagens.length, oferta: 'regional', ligacao: ligacao ? ligacao.horario.inicio : null, simulado: ehSimulado(cv.telefone) }
 }

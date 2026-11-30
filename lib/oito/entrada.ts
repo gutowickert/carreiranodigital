@@ -1,6 +1,7 @@
 // Oito Posts: uma mensagem que chegou no WhatsApp (15/10). Usada pelo webhook (de verdade) e pela simulação (validação do agente).
 // Grava a mensagem, guarda a imagem (foto ou logo) no armazenamento, descobre a marca pela mensagem pronta do anúncio/site
 // e atualiza a conversa (janela de 24 h, não lidas, SAIR). Quem responde é o agente (agente.ts), depois de uns segundos.
+import { RICK } from '@/lib/maia/ligacao-rick'
 import crypto from 'node:crypto'
 import { oitoDb as db } from './db'
 import { conversaDe, baixaMidia, ehSimulado } from './wa'
@@ -15,6 +16,7 @@ export async function ehEquipe(tel: string) {
   const so = (x: any) => String(x || '').replace(/\D/g, '')   // 13/11: era /D/g (tirava só a letra D, não os não-dígitos)
   if (!equipeCache || Date.now() - equipeCache.em > 10 * 60e3) {
     const fones = String(process.env.MAIA_FONES_EQUIPE || '').split(',').map(so).filter(Boolean)
+    fones.push(RICK.whatsapp)   // 30/11: o Rick recebe os avisos das ligações marcadas pela Maia (lib/maia/ligacao-rick.ts)
     try {
       const { supabaseAdmin } = await import('@/lib/supabase-admin')
       const { data } = await supabaseAdmin.from('usuarios_perfil').select('whatsapp').eq('email', 'guto.wickert@gmail.com').limit(1)

@@ -136,6 +136,8 @@ const avisarMenu = (total: number) => window.dispatchEvent(new CustomEvent('agen
 type Aba = { chave: string; nome: string; membros: string[]; fontes: string[] }
 const ABA_MEUS: Aba = { chave: 'meus', nome: 'Meus', membros: [], fontes: [] }
 const ABA_TIME: Aba = { chave: 'time', nome: 'Time', membros: [], fontes: [] }
+// 30/11/2026: quem vê só o que cria (lib/agenda-so-meus.ts, o Rick) tem uma aba só, com tudo o que o servidor mandou
+const ABA_SO_MEUS: Aba = { chave: 'time', nome: 'Meus', membros: [], fontes: [] }
 
 // O item está na aba se é de alguém da aba (dono, chamado ou participante), ou se é de uma fonte da
 // aba e NÃO tem dono — o mural de onde a área pega trabalho (follow-up sem vendedor → Comercial).
@@ -249,6 +251,7 @@ export default function Agenda() {
   const [tenhoTime, setTenhoTime] = useState(false)
   const [itens, setItens] = useState<Item[]>([])
   const [abasDeArea, setAbasDeArea] = useState<Aba[]>([])
+  const [soMeus, setSoMeus] = useState(false)
   const [carregando, setCarregando] = useState(true)
   const [erro, setErro] = useState('')
   // ABRE NO "MEUS", não no "Tudo": com 57 marcos de entrega e 22 follow-ups abertos, o "tudo" enterrava
@@ -300,6 +303,7 @@ export default function Agenda() {
       const d = await r.json()
       setEu(d.eu); setPessoas(d.pessoas || []); setConvidaveis(d.convidaveis || []); montarCores(d.pessoas || []); setTenhoTime(!!d.tenhoTime); setItens(d.itens || [])
       setAbasDeArea(Array.isArray(d.abas) ? d.abas : [])
+      setSoMeus(!!d.soMeus)
       const b = new Set<string>(d.balao || [])
       setBalao(b); setBalaoPronto(!!d.balaoPronto)
       // concluir, pegar ou devolver também mexem no balão — o menu acompanha a cada recarga
@@ -386,8 +390,8 @@ export default function Agenda() {
     && (i.donoId === eu.id || !i.donoId || eu.souDono || (tenhoTime && i.donoId !== eu.id && !i.participantes?.includes(eu.id)))
 
   // ── AS ABAS E A SEPARAÇÃO ───────────────────────────────────────────────────
-  const abas = useMemo<Aba[]>(() => [ABA_MEUS, ...abasDeArea, ABA_TIME], [abasDeArea])
-  const abaAtual = abas.find(a => a.chave === aba) || ABA_MEUS
+  const abas = useMemo<Aba[]>(() => soMeus ? [ABA_SO_MEUS] : [ABA_MEUS, ...abasDeArea, ABA_TIME], [abasDeArea, soMeus])
+  const abaAtual = abas.find(a => a.chave === aba) || abas[0]
   const abertos = useMemo(() => itens.filter(i => !i.concluido), [itens])
   const contagem = useMemo(() => Object.fromEntries(abas.map(a => [a.chave, abertos.filter(i => naAba(i, a, eu?.id)).length])), [abas, abertos, eu])
   const visiveis = useMemo(() => abertos.filter(i => naAba(i, abaAtual, eu?.id)), [abertos, abaAtual, eu])

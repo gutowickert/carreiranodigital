@@ -1,4 +1,5 @@
 import { supabaseAdmin as sb } from '@/lib/supabase-admin'
+import { soOQueCrio, eventoQueEuCriei, ligacaoQueAgendei } from '@/lib/agenda-so-meus'
 import { ehChefe, acompanhada, lerObs, esperando } from '@/lib/acompanhamento'
 
 // O BALÃO DA AGENDA — a regra de o que acende. Num lugar só: o menu (/api/agenda/balao), a tela
@@ -47,14 +48,14 @@ export async function balaoDe(org: string, euId: string): Promise<Balao> {
   // Cada consulta de item que falhar vira lista vazia em vez de derrubar a agenda.
   const vazio = { data: [] as any[], error: null }
   const [evs, tars, tlds, leit, encs, entregues] = await Promise.all([
-    sb.from('agenda_eventos').select('id,inicio,usuario_id,criado_por,ajuda_de,participantes')
+    sb.from('agenda_eventos').select('id,inicio,usuario_id,criado_por,ajuda_de,participantes,tipo')
       .eq('org_id', org).eq('concluido', false).lte('inicio', ate)
       .or(`usuario_id.eq.${euId},ajuda_de.eq.${euId},participantes.cs.{${euId}}`).limit(1000)
       .then(r => r.error ? vazio : r),
     sb.from('tarefas').select('id,data_prazo,usuario_id,responsavel_id,setor,observacoes')
       .eq('org_id', org).eq('status', 'pendente').or(`usuario_id.eq.${euId},responsavel_id.eq.${euId}`).limit(1000)
       .then(r => r.error ? vazio : r),
-    sb.from('tarefas_lead').select('id,data_vencimento')
+    sb.from('tarefas_lead').select('id,data_vencimento,tipo,vendedor_id')
       .eq('org_id', org).eq('concluida', false).eq('cancelada', false).eq('vendedor_id', euId).limit(1000)
       .then(r => r.error ? vazio : r),
     sb.from('agenda_leituras').select('fonte,item_id,lido_em').eq('usuario_id', euId),
@@ -73,6 +74,12 @@ export async function balaoDe(org: string, euId: string): Promise<Balao> {
   ])
 
   if (leit.error) return { pronto: !semTabela(leit.error), chaves: [] }
+  // 30/11/2026: quem vê só o que cria (lib/agenda-so-meus.ts) tem o balão só disso — o resto nem aparece na tela dele
+  if (await soOQueCrio(org, euId)) {
+    evs.data = (evs.data || []).filter((e: any) => eventoQueEuCriei(e, euId))
+    tlds.data = (tlds.data || []).filter((x: any) => ligacaoQueAgendei(x, euId))
+    tars.data = []; encs.data = []; entregues.data = []
+  }
 
   type Candidato = { dia: string; novidade: boolean }
   const candidatos = new Map<string, Candidato>()

@@ -22,6 +22,13 @@ globalThis.__maiaEscolaFake = {
   async push(t, x) { pushes.push(t) },
   async leadsQuiz(desde, ate) { return leads.filter(l => l.codigo_turma === 'maiaquiz' && l.criado_em && l.criado_em >= desde && l.criado_em <= ate) },
 }
+// ---------- 30/11: a agenda do Rick falsa (lib/maia/ligacao-rick.ts) ----------
+const agendaRick = { ocupados: [], criados: [], lig: [] }
+globalThis.__maiaAgendaFake = {
+  async ocupado(de, ate) { return [...agendaRick.ocupados, ...agendaRick.criados.map(c => ({ ini: Date.parse(c.inicio), fim: Date.parse(c.fim) }))] },
+  async cria(ev) { const n = { id: 'EV' + (agendaRick.criados.length + 1), ...ev }; agendaRick.criados.push(n); return n },
+  async ligacoes(de, ate) { return agendaRick.lig.filter(l => l.inicio >= de && l.inicio <= ate) },
+}
 // ---------- a IA simulada: responde conforme a última mensagem do dono ----------
 const pedidos = []
 let roteiroIA = null
@@ -78,7 +85,7 @@ roteiroIA = () => '<msg>Oi! Aqui é a Maia. Qual é o seu negócio e em que cida
 r = await atendeConversa(c2.id)
 const novo = leads.find(l => l.id === r.lead_id)
 confere(novo && novo.codigo_turma === 'maiaquiz' && novo.origem === 'whatsapp' && novo.qualificacao.origem === 'whatsapp_maia' && /chamou direto/.test(novo.negocio), 'chamou sem o quiz: cria o lead na turma maiaquiz (cai no funil da Maia)', novo)
-confere(/não fez o quiz/.test(pedidos.slice(-1)[0].pedido) && (await conv(c2)).rascunho.maia.lead_id === novo.id, 'a IA sabe que não tem diagnóstico; a conversa guarda o lead')
+confere(/Rio Grande do Sul/.test(pedidos.slice(-1)[0].system) && /HORÁRIOS LIVRES DO RICK/.test(pedidos.slice(-1)[0].pedido) && (await conv(c2)).rascunho.maia.lead_id === novo.id, '30/11: chamou direto (sem quiz) = funil regional (treinamento do RS + horários do Rick); a conversa guarda o lead', pedidos.slice(-1)[0].system.slice(0, 80))
 r = await atendeConversa(c2.id)
 confere(leads.length === 2, 'na 2ª resposta não cria outro lead')
 
@@ -87,9 +94,9 @@ console.log('\n=== RS e pedido de pessoa')
 leads.push({ id: 'Q3', nome: 'Rui', whatsapp: '51977776666', qualificacao: { maia_quiz: 'x', nicho: 'oficina', negocio: 'Oficina do Rui', cidade: 'Lajeado', uf: 'RS', principal: 'Retomada', oportunidade_mes: 3000 } })
 const c3 = await conversa('5500051977776666', 'Rui')
 await diz(c3, 'Oi, fiz o diagnóstico')
-roteiroIA = () => '<msg>Oi! Que bom que fez o diagnóstico. A nossa equipe vai falar com você pra ver a melhor forma pra quem é do RS.</msg><acao>rs</acao><resumo>Oficina do Rui, Lajeado/RS</resumo>'
+roteiroIA = () => '<msg>Oi! Que bom que tu chamou. Me conta: quantas mensagens a oficina recebe por semana?</msg><acao>nenhuma</acao><resumo>Oficina do Rui, Lajeado/RS</resumo>'
 r = await atendeConversa(c3.id)
-confere(/ele é do RS/.test(pedidos.slice(-1)[0].pedido) && r.acao === 'rs' && (await conv(c3)).modo === 'humano' && pushes.some(t => /RS/.test(t)), 'lead do RS: a IA é avisada, passa pra equipe e fica quieta (modo humano)', r)
+confere(r.oferta === 'regional' && /Rio Grande do Sul/.test(pedidos.slice(-1)[0].system) && /R\$ 997/.test(pedidos.slice(-1)[0].system) && (await conv(c3)).modo === 'ia', '30/11: lead do RS (mesmo do quiz) vai pro funil regional, R$ 997, e a IA segue atendendo', r)
 // 5. perdido com motivo
 const c4 = await conversa('5500011955554444', 'Ana')
 await diz(c4, 'Não tenho interesse, obrigado')
@@ -182,6 +189,78 @@ const r9 = await V.atendeVenda(c9.id)
 confere(r9?.lead_id === 'Q9' && leads.length === antes9, 'achou o lead do quiz pelo negócio (não criou lead novo)', r9)
 confere(/Otica Dixx/.test(pedidos[0]?.pedido || '') && /Ponto principal/.test(pedidos[0]?.pedido || ''), 'a IA recebe o diagnóstico do quiz', (pedidos[0]?.pedido || '').slice(0, 200))
 confere(/preço completo/.test(pedidos[0]?.system || '') && /R\$ 797/.test(pedidos[0]?.system || ''), 'o treinamento manda explicar o preço completo antes do link')
+
+// ---------- 30/11: o funil regional e a agenda do Rick ----------
+console.log('\n=== Funil regional: horários do Rick')
+const L = await jiti.import(path.join(RAIZ, 'lib/maia/ligacao-rick.ts'))
+// segunda 30/11 13h (BRT): hoje a partir das 15h, terça 01/12 e quarta 02/12; terça das 10h às 11h ocupada
+agendaRick.ocupados = [{ ini: Date.parse('2026-12-01T10:00:00-03:00'), fim: Date.parse('2026-12-01T11:00:00-03:00') }]
+let hs = await L.horariosLivres(new Date('2026-11-30T13:00:00-03:00'))
+const tem = (iso) => hs.some(h => h.inicio === new Date(iso).toISOString())
+confere(!tem('2026-11-30T14:00:00-03:00') && tem('2026-11-30T15:00:00-03:00'), 'só oferece horário com 2 h de antecedência (13h → a partir das 15h)', hs.slice(0, 3))
+confere(tem('2026-12-01T09:00:00-03:00') && !tem('2026-12-01T10:00:00-03:00') && !tem('2026-12-01T11:00:00-03:00') && tem('2026-12-01T14:00:00-03:00'), 'não bate em compromisso do Rick (terça 10h–11h tira 10h e 11h)', hs.filter(h => h.inicio.startsWith('2026-12-01')).map(h => h.rotulo))
+confere(tem('2026-12-02T17:00:00-03:00') && !hs.some(h => h.inicio >= '2026-12-03'), 'vai até o 2º dia útil (quarta) e não passa', hs.slice(-1))
+confere(hs.find(h => h.inicio === new Date('2026-12-01T14:00:00-03:00').toISOString())?.rotulo === 'amanhã, terça (01/12), às 14h', 'o rótulo fala como gente ("amanhã, terça (01/12), às 14h")', hs.map(h => h.rotulo).slice(0, 5))
+hs = await L.horariosLivres(new Date('2026-12-04T18:30:00-03:00'))
+confere(hs[0]?.inicio === new Date('2026-12-07T09:00:00-03:00').toISOString() && !hs.some(h => /sábado|domingo/.test(h.rotulo)) && hs.every(h => h.inicio < '2026-12-09'), 'sexta à noite: pula o fim de semana (segunda e terça)', hs.slice(0, 2))
+hs = await L.horariosLivres(new Date('2026-12-23T08:00:00-03:00'))
+confere(!hs.some(h => /24\/12|25\/12/.test(h.rotulo)) && hs.some(h => /28\/12/.test(h.rotulo)), 'pula 24 e 25/12', hs.map(h => h.rotulo).slice(-2))
+agendaRick.ocupados = []
+
+console.log('\n=== Funil regional: marca a ligação')
+const c10 = await conversa('5500051981112222', 'Marcelo')
+await diz(c10, 'Oi! Vi o anúncio das férias do time. Como funciona?')
+let horarioEscolhido = ''
+roteiroIA = () => '<msg>Oi! Aqui é a Maia. Qual é a tua empresa e de que cidade?</msg><acao>nenhuma</acao><negocio>Loja de calçados Passo Firme</negocio><cidade>Lajeado</cidade><uf>RS</uf><resumo>loja de calçados em Lajeado</resumo>'
+r = await atendeConversa(c10.id)
+const l10 = leads.find(l => l.id === r.lead_id)
+confere(r.oferta === 'regional' && l10.qualificacao.maia_oferta === 'regional' && l10.qualificacao.maia_qualif.negocio === 'Loja de calçados Passo Firme' && l10.qualificacao.cidade === 'Lajeado' && l10.qualificacao.uf === 'RS', 'guarda no card o que ele contou (empresa, cidade, UF)', l10.qualificacao)
+await diz(c10, 'Amanhã 14h30 pode ser. Minha esposa pode participar?')
+roteiroIA = (ult) => {
+  const ped = pedidos.slice(-1)[0]?.pedido || ''
+  horarioEscolhido = (ped.match(/\[(\d{4}-[^\]]+)\]/) || [])[1] || ''
+  return `<msg>Claro, quanto mais quem decide junto, melhor. Confirmado, o Rick liga neste número.</msg><acao>ligacao</acao><horario>[${horarioEscolhido}]</horario><nota>quente</nota><instagram>@passofirme.calcados</instagram><msgs_semana>umas 80</msgs_semana><decide>ele e a esposa</decide><resumo>loja de calçados, time de férias 23/12</resumo>`
+}
+const pushes10 = pushes.length
+r = await atendeConversa(c10.id)
+const ev = agendaRick.criados.slice(-1)[0]
+confere(r.acao === 'ligacao' && r.ligacao === horarioEscolhido && ev && ev.inicio === horarioEscolhido && Date.parse(ev.fim) - Date.parse(ev.inicio) === 15 * 60e3, 'marca 15 min na agenda do Rick no horário escolhido', { r, ev })
+confere(/Ligação Maia · Marcelo/.test(ev.titulo) && /Passo Firme/.test(ev.titulo) && /Ligar para 5500051981112222/.test(ev.descricao) && /@passofirme\.calcados/.test(ev.descricao) && /Nota: quente/.test(ev.descricao) && ev.lead_id === l10.id, 'o compromisso tem quem, o fone, a nota, o @ e o lead', ev)
+confere(l10.qualificacao.maia_etapa === 'reuniao' && l10.qualificacao.maia_ligacao?.evento_id === ev.id && l10.qualificacao.maia_nota === 'quente' && andamentos.some(a => a.lead_id === l10.id && /Ligação marcada com o Rick/.test(a.texto) && a.etapa === 'maia_reuniao'), 'o card vai pra "Reunião com o Rick", com a ligação e a nota', l10.qualificacao)
+confere(pushes.slice(pushes10).some(t => /ligação marcada/.test(t)), 'avisa o Rick (e o time) na hora', pushes.slice(pushes10))
+confere(/LIGAÇÃO JÁ MARCADA/.test((await (async () => { await diz(c10, 'Valeu!'); roteiroIA = () => '<msg>Até amanhã!</msg><acao>nenhuma</acao><resumo>-</resumo>'; await atendeConversa(c10.id); return pedidos.slice(-1)[0].pedido })())), 'na conversa seguinte a IA sabe que a ligação já está marcada (não marca outra)')
+
+console.log('\n=== Funil regional: horário ocupado e fora do RS')
+const c11 = await conversa('5500051983334444', 'Jair')
+await diz(c11, 'pode ser amanhã 17 e 30')
+roteiroIA = () => '<msg>Fechado: amanhã às 17h30, o Rick liga neste número.</msg><acao>ligacao</acao><horario>2026-01-01T20:30:00.000Z</horario><nota>morno</nota><resumo>oficina em Estrela</resumo>'
+const antesEv = agendaRick.criados.length
+r = await atendeConversa(c11.id)
+const s11 = (await saidas(c11)).slice(-1)[0]?.texto || ''
+confere(agendaRick.criados.length === antesEv && r.acao === 'nenhuma' && /acabou de ser ocupado/.test(s11) && !/Fechado/.test(s11), 'horário fora da lista: não marca, não confirma e oferece 2 horários livres de verdade', { r, s11 })
+const c12 = await conversa('5500011977778888', 'Bia')
+await diz(c12, 'Oi, tenho uma ótica em Campinas')
+roteiroIA = () => '<msg>Pra empresas de fora do RS eu funciono online. Me conta: é oficina, ótica ou outro ramo?</msg><acao>fora_rs</acao><cidade>Campinas</cidade><uf>SP</uf><resumo>ótica em Campinas</resumo>'
+r = await atendeConversa(c12.id)
+const l12 = leads.find(l => l.id === r.lead_id)
+await diz(c12, 'ótica')
+roteiroIA = () => '<msg>Faça o diagnóstico de 1 minuto: www.carreiranodigital.com/maia/quiz/otica</msg><acao>nenhuma</acao><resumo>ótica em Campinas</resumo>'
+await atendeConversa(c12.id)
+confere(l12.qualificacao.maia_oferta === 'online' && l12.qualificacao.uf === 'SP' && /^Você é a Maia/.test(pedidos.slice(-1)[0].system), 'fora do RS: vira a oferta online e a próxima resposta já usa o treinamento de antes (R$ 497 + R$ 797)', l12.qualificacao)
+
+console.log('\n=== Prazo, lembrete e o número do Rick')
+confere(/até quinta, 17\/12/.test(V.REGRAS_REGIONAL(new Date('2026-12-10T12:00:00Z'))) && /libera os acessos/.test(V.REGRAS_REGIONAL(new Date('2026-12-10T12:00:00Z'))), 'até 17/12 o prazo real vai com "assina e libera os acessos"')
+confere(!/até quinta, 17\/12/.test(V.REGRAS_REGIONAL(new Date('2026-12-18T12:00:00Z'))) && /3 dias úteis depois que ele libera/.test(V.REGRAS_REGIONAL(new Date('2026-12-18T12:00:00Z'))), 'depois de 17/12 o prazo troca sozinho (3 dias úteis depois dos acessos)')
+agendaRick.lig = [{ id: 'LG1', inicio: new Date('2026-12-01T14:00:00-03:00').toISOString(), titulo: 'Ligação Maia · Marcelo · Passo Firme', descricao: 'Ligar para 5551...', lead_id: 'x' }]
+const lem1 = await L.lembraLigacoes(new Date('2026-12-01T13:00:00-03:00'))
+const lem2 = await L.lembraLigacoes(new Date('2026-12-01T13:30:00-03:00'))
+const lem0 = await L.lembraLigacoes(new Date('2026-12-01T10:00:00-03:00'))
+confere(lem1 === 1 && lem2 === 0 && lem0 === 0, 'lembra o Rick uma vez, na rodada da hora antes da ligação', { lem1, lem2, lem0 })
+const c13 = await conversa('5551981260498', 'Rick')
+await diz(c13, 'Ver agora')
+const nL = leads.length
+r = await atendeConversa(c13.id)
+confere(r?.pulou === 'número do time' && leads.length === nL && (await conv(c13)).fase === 'equipe', 'o número do Rick é do time: não vira lead nem recebe a vendedora', r)
 
 process.env.MAIA_VENDEDORA_LIGADA = ''
 confere(V.vendedoraLigada() === false, 'sem MAIA_VENDEDORA_LIGADA=1 a vendedora fica desligada (segue a demonstração antiga)')
