@@ -109,7 +109,7 @@ export async function criaCampanhaPausada(negocio_id: string, opc: { peca_ids?: 
   if (!conta || !pagina) throw new Error('falta a conta de anúncio ou a página do negócio (meta.ad_account_id e meta.page_id)')
   const todas = [...await db.lista('pecas', { negocio_id, status: 'aprovada' }), ...await db.lista('pecas', { negocio_id, status: 'no_ar' })]   // no_ar: peça de campanha pausada que volta numa nova
   // 01/12: peça cuja campanha foi PAUSADA pode subir de novo numa campanha nova (troca de otimização sem refazer os anúncios)
-  const pausadas = new Set((await db.lista('campanhas', { negocio_id })).filter((c: any) => c.status === 'pausada').map((c: any) => c.id))
+  const pausadas = new Set((await db.lista('campanhas', { negocio_id })).filter((c: any) => c.status === 'pausada' || c.status === 'criada_pausada').map((c: any) => c.id))
   const pecas = todas.filter(p => (p.tipo === 'anuncio_imagem' || p.tipo === 'anuncio_video') && (!opc.peca_ids?.length || opc.peca_ids.includes(p.id)) && (!p.campanha_id || pausadas.has(p.campanha_id)))
   if (!pecas.length) throw new Error('nenhum anúncio aprovado pelo dono pra subir')
   const verba = Number(opc.verba_dia || neg.verba_dia || 20)
