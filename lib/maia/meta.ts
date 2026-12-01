@@ -82,6 +82,25 @@ export async function confereNumero(adset_id: string, numero: string) {
   return { ok: true, numero: salvo }
 }
 
+// o site do anúncio (meta.anuncio.site), só https
+export function siteDoAnuncio(neg: any): string {
+  const s = String(neg?.meta?.anuncio?.site || '').trim()
+  return /^https:\/\/\S+$/.test(s) ? s : ''
+}
+// a capa do vídeo: a imagem "<vídeo>-capa.jpg" ao lado do arquivo, se existir; senão a miniatura que a Meta gera (espera até ~90 s)
+async function capaDoVideo(caminho: string, video_id: string): Promise<string | null> {
+  if (!metaReal()) return null
+  const capa = String(caminho || '').replace(/\.[a-z0-9]+$/i, '') + '-capa.jpg'
+  const tem = await db.baixa(capa).then(b => !!b?.length).catch(() => false)
+  if (tem) return db.link(capa)
+  for (let i = 0; i < 9; i++) {
+    const j = await get(video_id, { fields: 'picture' }).catch(() => null)
+    if (j?.picture) return j.picture
+    await new Promise(r => setTimeout(r, 10000))
+  }
+  return null
+}
+
 // monta a campanha inteira, PAUSADA: campanha → conjunto (cidade + raio, verba do dia, conversa no WhatsApp) → um anúncio por peça aprovada
 export async function criaCampanhaPausada(negocio_id: string, opc: { peca_ids?: string[]; verba_dia?: number; raio_km?: number; idade_min?: number; idade_max?: number; por: string }) {
   const neg = await db.um('negocios', { id: negocio_id })
@@ -97,43 +116,66 @@ export async function criaCampanhaPausada(negocio_id: string, opc: { peca_ids?: 
   const acima = verbaAcimaDoTeto(neg, verba)
   if (acima) throw new Error(acima)
   // o número do WhatsApp vem depois do teto: verba acima do teto é recusada antes de qualquer outra conferência
-  const numero = await numeroDoAnuncio(neg)
+  // 01/12 (Lotérica do Zart): negócio com meta.anuncio.site (página-ponte com o pixel) anuncia pro SITE, e o site leva pro
+  // WhatsApp. A Meta derruba anúncio de lotérica que abre direto no WhatsApp. Sem o site, segue a campanha de conversa no WhatsApp.
+  const site = siteDoAnuncio(neg)
+  const numero = site ? '' : await numeroDoAnuncio(neg)
   const cidade = await chaveCidade(neg.cidade || 'Lajeado')
   const nome = `MAIA · ${neg.nome} · ${new Date().toISOString().slice(0, 10)}`
   const enviado: any = { campanha: null, conjunto: null, anuncios: [] }
-  const camp = await post(`${act(conta)}/campaigns`, (enviado.campanha = { name: nome, objective: 'OUTCOME_ENGAGEMENT', status: 'PAUSED', special_ad_categories: [] }))
-  const conj = await post(`${act(conta)}/adsets`, (enviado.conjunto = {
-    name: nome + ' · conversas', campaign_id: camp.id, status: 'PAUSED',
-    daily_budget: Math.round(verba * 100), billing_event: 'IMPRESSIONS', optimization_goal: 'CONVERSATIONS', destination_type: 'WHATSAPP',
-    bid_strategy: 'LOWEST_COST_WITHOUT_CAP', promoted_object: { page_id: pagina, whatsapp_phone_number: numero },
-    targeting: { geo_locations: { cities: [{ key: cidade.key, radius: opc.raio_km || 25, distance_unit: 'kilometer' }] }, age_min: opc.idade_min || 18, age_max: opc.idade_max || 65, targeting_automation: { advantage_audience: 1 },
+  const targeting = { geo_locations: { cities: [{ key: cidade.key, radius: opc.raio_km || 25, distance_unit: 'kilometer' }] }, age_min: opc.idade_min || 18, age_max: opc.idade_max || 65, targeting_automation: { advantage_audience: 1 },
       // 01/12 (regra do Guto desde 17/11): só Facebook e Instagram (nada de Audience Network, Messenger, Threads)
-      publisher_platforms: ['facebook', 'instagram'] },
-  })).catch(e => { throw explicaNumero(e, numero) })
-  // confere na hora: se a Meta não guardou o número, para aqui (a campanha fica pausada e sem anúncio)
-  await confereNumero(conj.id, numero)
+      publisher_platforms: ['facebook', 'instagram'] }
+  let camp: any, conj: any
+  if (site) {
+    // engajamento com o site como destino (visualização da página); se a Meta não aceitar essa combinação, vira tráfego
+    const tenta = async (objetivo: string) => {
+      const c = await post(`${act(conta)}/campaigns`, (enviado.campanha = { name: nome, objective: objetivo, status: 'PAUSED', special_ad_categories: [] }))
+      try {
+        const a = await post(`${act(conta)}/adsets`, (enviado.conjunto = {
+          name: nome + ' · site', campaign_id: c.id, status: 'PAUSED',
+          daily_budget: Math.round(verba * 100), billing_event: 'IMPRESSIONS', optimization_goal: 'LANDING_PAGE_VIEWS', destination_type: 'WEBSITE',
+          bid_strategy: 'LOWEST_COST_WITHOUT_CAP', targeting,
+        }))
+        return { c, a }
+      } catch (e) { await post(c.id, { status: 'DELETED' }).catch(() => null); throw e }
+    }
+    let r: any
+    try { r = await tenta('OUTCOME_ENGAGEMENT') } catch (e: any) { enviado.engajamento_recusado = String(e?.message || e).slice(0, 300); r = await tenta('OUTCOME_TRAFFIC') }
+    camp = r.c; conj = r.a
+  } else {
+    camp = await post(`${act(conta)}/campaigns`, (enviado.campanha = { name: nome, objective: 'OUTCOME_ENGAGEMENT', status: 'PAUSED', special_ad_categories: [] }))
+    conj = await post(`${act(conta)}/adsets`, (enviado.conjunto = {
+      name: nome + ' · conversas', campaign_id: camp.id, status: 'PAUSED',
+      daily_budget: Math.round(verba * 100), billing_event: 'IMPRESSIONS', optimization_goal: 'CONVERSATIONS', destination_type: 'WHATSAPP',
+      bid_strategy: 'LOWEST_COST_WITHOUT_CAP', promoted_object: { page_id: pagina, whatsapp_phone_number: numero }, targeting,
+    })).catch(e => { throw explicaNumero(e, numero) })
+    // confere na hora: se a Meta não guardou o número, para aqui (a campanha fica pausada e sem anúncio)
+    await confereNumero(conj.id, numero)
+  }
   const adIds: string[] = []
   for (const p of pecas) {
     const arquivo = p.arquivo_path ? await db.baixa(p.arquivo_path) : null
     if (!arquivo) throw new Error('peça sem arquivo: ' + p.id)
     const mensagem = `${p.gancho}\n\n${p.texto}`
-    const cta = { type: 'WHATSAPP_MESSAGE', value: { app_destination: 'WHATSAPP' } }
+    const cta = site ? { type: 'LEARN_MORE', value: { link: site } } : { type: 'WHATSAPP_MESSAGE', value: { app_destination: 'WHATSAPP' } }
     let criativo: any
     if (p.tipo === 'anuncio_video') {
       const link = await db.link(p.arquivo_path)
       const v = await post(`${act(conta)}/advideos`, { file_url: link, name: p.titulo || 'maia' })
-      criativo = await post(`${act(conta)}/adcreatives`, { name: `${nome} · ${p.titulo}`, object_story_spec: { page_id: pagina, video_data: { video_id: v.id, message: mensagem, call_to_action: cta, title: p.cta } } })
+      const capa = await capaDoVideo(p.arquivo_path, v.id)
+      criativo = await post(`${act(conta)}/adcreatives`, { name: `${nome} · ${p.titulo}`, object_story_spec: { page_id: pagina, video_data: { video_id: v.id, message: mensagem, call_to_action: cta, title: p.cta, ...(capa ? { image_url: capa } : {}) } } })
     } else {
       const img = await post(`${act(conta)}/adimages`, { bytes: arquivo.toString('base64') })
       const hash = img.images ? (Object.values(img.images)[0] as any)?.hash : 'sim_hash'
-      criativo = await post(`${act(conta)}/adcreatives`, { name: `${nome} · ${p.titulo}`, object_story_spec: { page_id: pagina, link_data: { image_hash: hash, message: mensagem, link: 'https://api.whatsapp.com/send', name: p.cta, call_to_action: cta } } })
+      criativo = await post(`${act(conta)}/adcreatives`, { name: `${nome} · ${p.titulo}`, object_story_spec: { page_id: pagina, link_data: { image_hash: hash, message: mensagem, link: site || 'https://api.whatsapp.com/send', name: p.cta, call_to_action: cta } } })
     }
     const ad = await post(`${act(conta)}/ads`, { name: `${nome} · ${p.titulo}`, adset_id: conj.id, creative: { creative_id: criativo.id }, status: 'PAUSED' })
     enviado.anuncios.push({ peca: p.id, ad: ad.id })
     adIds.push(ad.id)
   }
   const c = await db.insere('campanhas', {
-    negocio_id, nome, status: 'criada_pausada', verba_dia: verba, publico: { cidade: cidade.name, raio_km: opc.raio_km || 25, whatsapp: numero },
+    negocio_id, nome, status: 'criada_pausada', verba_dia: verba, publico: { cidade: cidade.name, raio_km: opc.raio_km || 25, ...(site ? { site } : { whatsapp: numero }) },
     peca_ids: pecas.map(p => p.id), meta_campaign_id: camp.id, meta_adset_id: conj.id, meta_ad_ids: adIds, simulada: !metaReal(),
   })
   for (const p of pecas) await db.atualiza('pecas', { id: p.id }, { campanha_id: c.id })
@@ -153,7 +195,7 @@ export async function ativa(campanha_id: string, por: string) {
   const acima = verbaAcimaDoTeto(neg, Number(c.verba_dia))
   if (acima) throw new Error(acima)
   // 12/11: antes de ligar, confere de novo o WhatsApp do conjunto contra o número do negócio de HOJE
-  if (c.meta_adset_id) await confereNumero(c.meta_adset_id, await numeroDoAnuncio(neg))
+  if (c.meta_adset_id && !c.publico?.site) await confereNumero(c.meta_adset_id, await numeroDoAnuncio(neg))
   // 13/11 (problema técnico, pendencias.ts): a Meta recusou ligar (anúncio reprovado, cartão recusado, conta com problema):
   // avisa a equipe e o recado pro dono espera a equipe aprovar no painel. O erro continua subindo pra quem chamou
   try { for (const id of [c.meta_campaign_id, c.meta_adset_id, ...(c.meta_ad_ids || [])]) await post(id, { status: 'ACTIVE' }) } catch (e: any) {
