@@ -72,6 +72,24 @@ export async function concursosCaixa(opc: { direto?: boolean } = {}): Promise<Co
       } catch (e: any) { ultimaFalhaCaixa += ' | rota de SP: ' + String(e?.message || e).slice(0, 80) }
     }
   }
+  // 01/12: a Caixa dá 403 pros servidores da Vercel (EUA) e o plano não deixa rodar em São Paulo. A função "caixa" do Supabase
+  // da Maia roda em São Paulo (x-region: sa-east-1) e devolve o JSON cru de cada jogo; aqui ele é lido igual ao da Caixa.
+  if (!opc.direto && lista.length < JOGOS.length && process.env.MAIA_SUPABASE_URL && process.env.MAIA_SUPABASE_SERVICE_KEY) {
+    try {
+      const faltam = JOGOS.filter(([api]) => !lista.some(c => c.api === api)).map(([api]) => api)
+      const r = await fetch(`${process.env.MAIA_SUPABASE_URL}/functions/v1/caixa?jogos=${faltam.join(',')}`, {
+        headers: { Authorization: 'Bearer ' + process.env.MAIA_SUPABASE_SERVICE_KEY, apikey: process.env.MAIA_SUPABASE_SERVICE_KEY, 'x-region': 'sa-east-1' },
+        signal: AbortSignal.timeout(40000), cache: 'no-store',
+      })
+      const j: any = await r.json().catch(() => null)
+      const novos: Concurso[] = []
+      for (const [api, nome, cor] of JOGOS) { const raw = j?.jogos?.[api]; if (raw) { const c = leConcurso(api, nome, cor, raw); if (c) novos.push(c) } }
+      if (novos.length) {
+        lista = JOGOS.map(([api]) => lista.find(o => o.api === api) || novos.find(o => o.api === api)).filter(Boolean) as Concurso[]
+        ultimaFalhaCaixa = lista.length < JOGOS.length ? 'pelo Supabase SP: ' + (j?.falha || 'faltou jogo') : ''
+      } else ultimaFalhaCaixa += ` | Supabase SP (${r.status}): ${j?.falha || j?.msg || j?.message || 'nada'}`
+    } catch (e: any) { ultimaFalhaCaixa += ' | Supabase SP: ' + String(e?.message || e).slice(0, 80) }
+  }
   return lista
 }
 
