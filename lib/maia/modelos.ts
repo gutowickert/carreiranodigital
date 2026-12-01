@@ -1,5 +1,6 @@
 // Maia: os modelos de mensagem (templates) da Meta (05/11). Fora da janela de 24 h, o WhatsApp só deixa mandar modelo aprovado.
 //   no número da Maia (conta do Oito):      maia_novidades  → chama o dono quando tem coisa esperando por ele (a fila do canal.ts)
+//                                           maia_novidades_v2 → o mesmo, sem o "do" fixo (01/12; ver MODELO_DONO_V2)
 //   na conta de cada negócio (ao conectar): maia_retomada   → a retomada do cliente que parou de responder
 //                                           maia_resposta   → a resposta do dono pra uma pergunta do cliente, chegando depois de 24 h
 // A Meta aprova em minutos ou horas. Status: GET /api/maia/operacao?acao=modelos
@@ -22,6 +23,16 @@ export const MODELO_DONO: Modelo = {
   name: 'maia_novidades', category: 'UTILITY', language: 'pt_BR',
   components: [
     { type: 'BODY', text: 'Oi, {{1}}! A Maia tem novidades do {{2}} pra ti: {{3}}. Me responde aqui que eu te mando tudo.', example: { body_text: [['Ana', 'Ótica Tempo de Visão', '2 anúncios novos pra tu aprovar']] } },
+    { type: 'BUTTONS', buttons: [{ type: 'QUICK_REPLY', text: 'Ver agora' }] },
+  ],
+}
+
+// 01/12: o "do" fixo do maia_novidades saía errado com nome feminino ("novidades do Lotérica do Zart"). O v2 não tem artigo:
+// o {{2}} já vem com ele (doNeg: "da Lotérica do Zart", "do Bocadinho"). Enquanto a Meta não aprovar o v2, o canal usa o antigo.
+export const MODELO_DONO_V2: Modelo = {
+  name: 'maia_novidades_v2', category: 'UTILITY', language: 'pt_BR',
+  components: [
+    { type: 'BODY', text: 'Oi, {{1}}! A Maia tem novidades {{2}} pra ti: {{3}}. Me responde aqui que eu te mando tudo.', example: { body_text: [['Ana', 'da Ótica Tempo de Visão', '2 anúncios novos pra tu aprovar']] } },
     { type: 'BUTTONS', buttons: [{ type: 'QUICK_REPLY', text: 'Ver agora' }] },
   ],
 }
@@ -106,11 +117,31 @@ export async function criaModeloRecado(neg: any, nome: string, texto: string): P
   return { nome, ok: r.ok, status: r.ok ? 'PENDING' : undefined, erro: (r as any).erro }
 }
 
-// o modelo do dono, na conta do número da Maia (a do Oito)
+// os modelos do dono, na conta do número da Maia (a do Oito): o antigo e o v2 (01/12). Pedir de novo o que já existe não é erro.
 export async function criaModeloDoDono() {
   const token = process.env.OITO_WA_TOKEN || process.env.WA_OFICIAL_TOKEN || '', waba = process.env.OITO_WA_WABA_ID || ''
   if (!token || !waba) return { ok: false, erro: 'faltam OITO_WA_TOKEN/OITO_WA_WABA_ID no servidor' }
-  return cria(token, waba, MODELO_DONO)
+  const r: any[] = []
+  for (const m of [MODELO_DONO, MODELO_DONO_V2]) r.push(await cria(token, waba, m))
+  statusDono = null
+  return { ok: r.every(x => x.ok), status: r.map(x => `${x.nome}: ${x.ok ? x.status : 'erro (' + x.erro + ')'}`).join(' · '), modelos: r }
+}
+
+// 01/12: o status dos modelos do número da Maia, guardado 10 min na memória (o canal pergunta antes de chamar o dono; a Meta só
+// é consultada uma vez a cada 10 min por instância). Modo local: nunca consulta a Meta (vale só o que o teste anotar).
+let statusDono: { em: number; st: Record<string, string> } | null = null
+export function anotaStatusModeloDono(st: Record<string, string> | null) { statusDono = st ? { em: Date.now(), st } : null }
+export async function modeloDoDonoAprovado(nome: string) {
+  if (!statusDono || Date.now() - statusDono.em > 10 * 60e3) {
+    if (maiaLocal()) return statusDono?.st?.[nome] === 'APPROVED'
+    const st: Record<string, string> = {}
+    try {
+      const s: any = await statusModelos()
+      for (const m of (s.ok ? s.modelos : []) || []) st[m.name] = m.status
+    } catch { /* sem resposta: fica sem status por 10 min (usa o antigo) */ }
+    statusDono = { em: Date.now(), st }
+  }
+  return statusDono.st[nome] === 'APPROVED'
 }
 
 // 24/11 (doc do Guto "Maia vende a Maia"): os modelos da VENDA da Maia, no número da Maia (a vendedora, vendedora-rotina.ts).

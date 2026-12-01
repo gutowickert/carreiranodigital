@@ -7,6 +7,8 @@
 import { maiaDb as db, maiaLocal } from './db'
 import { enviaTexto, enviaImagem, enviaVideo, enviaModelo, enviaBotoes, fone, ehSimulado } from '@/lib/oito/wa'
 import { waDoNegocio, atendimentoLigado, enviaTextoNeg, enviaImagemNeg, enviaVideoNeg, enviaModeloNeg, enviaAudioNeg } from './wa-negocio'
+import { doNeg } from './artigo'
+import { modeloDoDonoAprovado, anotaStatusModeloDono } from './modelos'
 export { janelaAbertaCv }
 
 type Envio = { ok: boolean; wamid?: string; erro?: string; na_fila?: boolean; codigo?: number }
@@ -183,6 +185,8 @@ const resumoFila = (itens: Saida[]) => {
   return [boloes ? 'o pedido da lista dos bolões de hoje' : '', pauta ? 'a pauta do que gravar pros posts da semana' : '', resumo ? 'o resumo da semana' : '', mes ? 'o relatório do mês' : '', analise ? 'a análise dos anúncios' : '', pecas ? `${pecas} ${pecas === 1 ? 'anúncio novo' : 'anúncios novos'} pra tu aprovar` : '', textos > 0 ? `${textos} ${textos === 1 ? 'recado' : 'recados'}` : ''].filter(Boolean).join(' e ')
 }
 export const resumoDaFila = resumoFila
+// o envio falhou por causa do modelo (não existe, não aprovado, pausado, parâmetros diferentes): vale tentar o outro
+const erroDeModelo = (r: any) => [132000, 132001, 132005, 132007, 132012, 132015, 132016].includes(Number(r?.codigo)) || /template/i.test(String(r?.erro || ''))
 async function enfileira(cv: any, s: Saida) {
   await db.evento('fila_dono', cv.negocio_id, { conversa_id: cv.id, ...s, enviado: false })
   // chama o dono com o modelo aprovado, no máximo uma vez a cada 6 h por conversa
@@ -194,9 +198,23 @@ async function enfileira(cv: any, s: Saida) {
   const fila = (await db.lista('eventos', { negocio_id: cv.negocio_id, tipo: 'fila_dono' })).filter(e => !e.detalhe?.enviado && (!e.detalhe?.conversa_id || e.detalhe.conversa_id === cv.id)).map(e => e.detalhe as Saida)
   const ehDono = !neg?.dono_whatsapp || foneDono(neg.dono_whatsapp) === foneDono(cv.telefone)
   const nome = String((ehDono ? neg?.dono_nome || cv.nome : cv.nome) || '').split(' ')[0] || (ehDono ? 'tudo bem' : 'pessoal')
-  const modelo = process.env.MAIA_MODELO_DONO || 'maia_novidades'
-  const r = await enviaModelo(cv.telefone, modelo, 'pt_BR', [nome, neg?.nome || 'teu negócio', resumoFila(fila) || 'novidades'])
-  await db.evento('modelo_dono', cv.negocio_id, { conversa_id: cv.id, ok: r.ok, erro: (r as any).erro || null })
+  // 01/12: maia_novidades_v2 (sem o "do" fixo; o {{2}} vai com o artigo certo: "da Lotérica do Zart") quando a Meta já aprovou;
+  // senão, ou se o envio dele falhar por causa do modelo, o maia_novidades de antes. MAIA_MODELO_DONO, se definido, manda.
+  const resumo = resumoFila(fila) || 'novidades'
+  const antigo = (m: string) => enviaModelo(cv.telefone, m, 'pt_BR', [nome, neg?.nome || 'teu negócio', resumo])
+  const v2 = () => enviaModelo(cv.telefone, 'maia_novidades_v2', 'pt_BR', [nome, neg?.nome ? doNeg(neg) : 'do teu negócio', resumo])
+  const fixo = process.env.MAIA_MODELO_DONO
+  let modelo = fixo || 'maia_novidades', r: any
+  if (fixo === 'maia_novidades_v2' || (!fixo && await modeloDoDonoAprovado('maia_novidades_v2'))) {
+    modelo = 'maia_novidades_v2'
+    r = await v2()
+    if (!r.ok && erroDeModelo(r)) {
+      if (!fixo) anotaStatusModeloDono(null)
+      modelo = 'maia_novidades'
+      r = await antigo(modelo)
+    }
+  } else r = await antigo(modelo)
+  await db.evento('modelo_dono', cv.negocio_id, { conversa_id: cv.id, modelo, ok: r.ok, erro: (r as any).erro || null })
   if (!r.ok) await avisaEquipe('o modelo pro dono não saiu', `${neg?.nome}: ${(r as any).erro || '?'} (as mensagens ficaram na fila até ele escrever)`, cv.negocio_id)
 }
 
