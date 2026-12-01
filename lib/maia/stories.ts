@@ -43,6 +43,22 @@ const leConcurso = (api: string, nome: string, cor: string, j: any): Concurso | 
 // Agora: cabeçalhos de navegador, 2 tentativas com tempo limite, e se ainda faltar jogo, pede pra rota /api/maia/caixa, que roda
 // em São Paulo (preferredRegion gru1). `direto` = só a Caixa (é o que a própria rota usa). O motivo da falha fica em ultimaFalhaCaixa.
 export let ultimaFalhaCaixa = ''
+export let fonteCaixa: 'caixa' | 'espelho' = 'caixa'
+const ESPELHO = 'https://loteriascaixa-api.herokuapp.com/api/'
+// o JSON do espelho no formato da API da Caixa (o que leConcurso entende)
+function doEspelhoPraCaixa(api: string, j: any) {
+  if (!j?.concurso || !Array.isArray(j.dezenas)) return null
+  const dupla = api === 'duplasena' && j.dezenas.length >= 12
+  return {
+    numero: j.concurso, dataApuracao: j.data, acumulado: !!j.acumulou,
+    listaDezenas: dupla ? j.dezenas.slice(0, 6) : j.dezenas,
+    listaDezenasSegundoSorteio: dupla ? j.dezenas.slice(6, 12) : null,
+    dataProximoConcurso: j.dataProximoConcurso, valorEstimadoProximoConcurso: j.valorEstimadoProximoConcurso, numeroConcursoProximo: j.proximoConcurso,
+    listaRateioPremio: (j.premiacoes || []).map((p: any) => ({ faixa: p.faixa, numeroDeGanhadores: p.ganhadores, valorPremio: p.valorPremio })),
+    nomeTimeCoracaoMesSorte: j.timeCoracao || j.mesSorte || '',
+    trevosSorteados: Array.isArray(j.trevos) && j.trevos.length ? j.trevos : null,
+  }
+}
 const NAVEGADOR = { Accept: 'application/json, text/plain, */*', 'Accept-Language': 'pt-BR,pt;q=0.9', 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36', Referer: 'https://loterias.caixa.gov.br/', Origin: 'https://loterias.caixa.gov.br' }
 export async function concursosCaixa(opc: { direto?: boolean } = {}): Promise<Concurso[]> {
   const out: Concurso[] = [], falhas: string[] = []
@@ -59,37 +75,27 @@ export async function concursosCaixa(opc: { direto?: boolean } = {}): Promise<Co
   }))
   let lista = JOGOS.map(([api]) => out.find(o => o.api === api)).filter(Boolean) as Concurso[]
   ultimaFalhaCaixa = falhas.length ? falhas.join('; ') : ''
-  if (!opc.direto && lista.length < JOGOS.length && process.env.VERCEL) {
-    const host = process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL
-    const chave = process.env.MAIA_ROTINA_CHAVE, cron = process.env.CRON_SECRET
-    if (host && (chave || cron)) {
-      try {
-        const r = await fetch(`https://${host}/api/maia/caixa`, { headers: chave ? { 'x-chave': chave } : { authorization: 'Bearer ' + cron }, signal: AbortSignal.timeout(40000), cache: 'no-store' })
-        const j: any = await r.json().catch(() => null)
-        const daRota: Concurso[] = Array.isArray(j?.concursos) ? j.concursos : []
-        if (daRota.length > lista.length) { lista = daRota; ultimaFalhaCaixa = j?.falha ? 'pela rota de SP: ' + j.falha : '' }
-        else ultimaFalhaCaixa += ` | rota de SP (${r.status}${j?.regiao ? ', ' + j.regiao : ''}): ${j?.falha || j?.erro || 'nada novo'}`
-      } catch (e: any) { ultimaFalhaCaixa += ' | rota de SP: ' + String(e?.message || e).slice(0, 80) }
-    }
-  }
-  // 01/12: a Caixa dá 403 pros servidores da Vercel (EUA) e o plano não deixa rodar em São Paulo. A função "caixa" do Supabase
-  // da Maia roda em São Paulo (x-region: sa-east-1) e devolve o JSON cru de cada jogo; aqui ele é lido igual ao da Caixa.
-  if (!opc.direto && lista.length < JOGOS.length && process.env.MAIA_SUPABASE_URL && process.env.MAIA_SUPABASE_SERVICE_KEY) {
-    try {
-      const faltam = JOGOS.filter(([api]) => !lista.some(c => c.api === api)).map(([api]) => api)
-      const r = await fetch(`${process.env.MAIA_SUPABASE_URL}/functions/v1/caixa?jogos=${faltam.join(',')}`, {
-        headers: { Authorization: 'Bearer ' + process.env.MAIA_SUPABASE_SERVICE_KEY, apikey: process.env.MAIA_SUPABASE_SERVICE_KEY, 'x-region': 'sa-east-1' },
-        signal: AbortSignal.timeout(40000), cache: 'no-store',
-      })
-      const j: any = await r.json().catch(() => null)
-      const novos: Concurso[] = []
-      for (const [api, nome, cor] of JOGOS) { const raw = j?.jogos?.[api]; if (raw) { const c = leConcurso(api, nome, cor, raw); if (c) novos.push(c) } }
-      if (novos.length) {
-        lista = JOGOS.map(([api]) => lista.find(o => o.api === api) || novos.find(o => o.api === api)).filter(Boolean) as Concurso[]
-        ultimaFalhaCaixa = lista.length < JOGOS.length ? 'pelo Supabase SP: ' + (j?.falha || 'faltou jogo') : ''
-      } else ultimaFalhaCaixa += ` | Supabase SP (${r.status}): ${j?.falha || j?.msg || j?.message || 'nada'}`
-    } catch (e: any) { ultimaFalhaCaixa += ' | Supabase SP: ' + String(e?.message || e).slice(0, 80) }
-  }
+  // 01/12: a Caixa dá 403 pra QUALQUER servidor de nuvem (Vercel nos EUA e também o Supabase em São Paulo: testado). Do PC no
+  // Brasil responde. Reserva: o espelho público loteriascaixa-api (mesmos dados da Caixa, atualizado depois de cada sorteio),
+  // convertido pro formato da Caixa e lido pelo mesmo leConcurso. Só entra no jogo que faltou.
+  if (!opc.direto && lista.length < JOGOS.length) {
+    const faltam = JOGOS.filter(([api]) => !lista.some(c => c.api === api))
+    const doEspelho: Concurso[] = [], falhasE: string[] = []
+    await Promise.all(faltam.map(async ([api, nome, cor]) => {
+      for (let t = 1; t <= 2; t++) {
+        try {
+          const r = await fetch(ESPELHO + api + '/latest', { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(t === 1 ? 10000 : 15000), cache: 'no-store' })
+          if (!r.ok) throw new Error('HTTP ' + r.status)
+          const c = leConcurso(api, nome, cor, doEspelhoPraCaixa(api, await r.json()))
+          if (c) { doEspelho.push(c); return }
+          throw new Error('resposta sem concurso')
+        } catch (e: any) { if (t === 2) falhasE.push(`${api}: ${String(e?.name === 'TimeoutError' ? 'demorou' : e?.message || e).slice(0, 60)}`) }
+      }
+    }))
+    if (doEspelho.length) lista = JOGOS.map(([api]) => lista.find(o => o.api === api) || doEspelho.find(o => o.api === api)).filter(Boolean) as Concurso[]
+    ultimaFalhaCaixa = (ultimaFalhaCaixa ? 'Caixa: ' + ultimaFalhaCaixa : '') + (doEspelho.length ? ` | espelho: ${doEspelho.length} jogo(s)` : '') + (falhasE.length ? ' | espelho falhou: ' + falhasE.join('; ') : '')
+    fonteCaixa = doEspelho.length ? 'espelho' : 'caixa'
+  } else fonteCaixa = 'caixa'
   return lista
 }
 

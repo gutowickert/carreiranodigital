@@ -3,7 +3,8 @@
 // os concursos; o resto da Maia (rotina, webhook) continua na região de sempre, perto do banco, e pede pra cá quando a Caixa falha
 // direto (lib/maia/stories.ts, concursosCaixa). Fechada: x-chave = MAIA_ROTINA_CHAVE ou Authorization: Bearer CRON_SECRET.
 import { timingSafeEqual } from 'node:crypto'
-import { concursosCaixa, ultimaFalhaCaixa } from '@/lib/maia/stories'
+import * as S from '@/lib/maia/stories'
+const { concursosCaixa } = S
 
 export const preferredRegion = 'gru1'
 export const dynamic = 'force-dynamic'
@@ -17,8 +18,8 @@ export async function GET(req: Request) {
   const segredo = !!cron && igual(req.headers.get('authorization') || '', 'Bearer ' + cron)
   const chave = !!rotina && igual(req.headers.get('x-chave') || '', rotina)
   const t0 = Date.now()
-  const concursos = await concursosCaixa({ direto: true })
+  const concursos = await concursosCaixa()   // 01/12: com o espelho de reserva (a Caixa dá 403 pra servidor de nuvem)
   // sem a chave: só o diagnóstico (em que região rodou e se a Caixa respondeu daqui), sem os dados
-  if (!segredo && !chave) return Response.json({ regiao, jogos: concursos.length, falha: ultimaFalhaCaixa, ms: Date.now() - t0 })
-  return Response.json({ concursos, falha: ultimaFalhaCaixa, regiao, ms: Date.now() - t0 })
+  if (!segredo && !chave) return Response.json({ regiao, jogos: concursos.length, falha: S.ultimaFalhaCaixa, fonte: S.fonteCaixa, ms: Date.now() - t0 })
+  return Response.json({ concursos, falha: S.ultimaFalhaCaixa, fonte: S.fonteCaixa, regiao, ms: Date.now() - t0 })
 }
