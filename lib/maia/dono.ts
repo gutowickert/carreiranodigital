@@ -146,7 +146,8 @@ export async function recebeDoDono(neg: any, m: any, nome: string | null, midia?
       const quem = de && de !== foneDono(neg.dono_whatsapp || '') ? await conversa(neg.id, 'dono', de, { nome }) : cv
       await mandaTexto({ ...quem, janela_ate: new Date(Date.now() + 24 * 3600e3).toISOString() }, r.resposta)
       // @ts-ignore stories.ts (o story do bolão do dia) é feito em paralelo; sem a função exportada, não faz nada
-      if (r.ok) await import('./stories').then((s: any) => s.bolaoDoDiaChegou?.(neg)).catch(() => null)
+      // 01/12: o story espera 20 s pra juntar as fotos que chegam em sequência: roda depois da resposta (after), sem segurar o webhook
+      if (r.ok) { const story = () => import('./stories').then((s: any) => s.bolaoDoDiaChegou?.(neg)).catch(() => null); try { const { after } = await import('next/server'); after(story) } catch { await story() } }
       return { cv, texto, responder: false, boloes: r.itens?.length || 0 }
     }
   }
@@ -182,6 +183,18 @@ export async function recebeDoDono(neg: any, m: any, nome: string | null, midia?
   // 28/11 (stories.ts): o clique em "Postar" / "Agora não" dos stories do dia
   const story = /^story:([\w-]+):(sim|nao)$/.exec(String(m.interactive?.button_reply?.id || m.button?.payload || ''))
   if (story) { const { respostaStory } = await import('./stories'); const r = await respostaStory(neg, cv, story[1], story[2] === 'sim'); if (r) return { cv, texto, responder: false, story: r } }
+  // 01/12 (Lotérica do Zart): a aprovação do story também vale ESCRITA ("pode postar", "posta", "publica"). Fora da janela de 24 h
+  // o pedido sai sem botão (fila), e a Amanda respondeu "Pode postar": a IA não sabia do story e disse que não tinha nada esperando
+  if (m.type === 'text') {
+    const { storyAguardando, respostaStory } = await import('./stories')
+    const ev = await storyAguardando(neg).catch(() => null)
+    const t = String(texto || '').trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+    if (ev && t.length <= 40) {
+      const sim = /^(pode\s+)?(postar|posta|posto|publica|publicar)\b/.test(t)
+      const nao = /^(agora nao|nao posta|nao precisa postar)\b/.test(t)
+      if (sim || nao) { const r = await respostaStory(neg, cv, String(ev.id), sim); if (r) return { cv, texto, responder: false, story: r } }
+    }
+  }
   return { cv, texto, responder: cv.modo === 'ia' }
 }
 

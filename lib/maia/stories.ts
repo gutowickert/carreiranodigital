@@ -318,9 +318,21 @@ export async function respostaStory(neg: any, cv: any, evento_id: string, sim: b
   }
 }
 
+// o lote de stories de hoje que ainda espera o "pode postar" (o mais novo)
+export async function storyAguardando(neg: any) {
+  const evs = await db.lista('eventos', { negocio_id: neg.id, tipo: 'story_lote' }, { ordem: 'criado_em', desc: true, limite: 20 })
+  return evs.find((e: any) => e.detalhe?.data === hojeBR() && e.detalhe?.status === 'aguardando') || null
+}
+
 // a equipe mandou os bolões do dia (lib/maia/boloes.ts): monta o story do bolão e pede a aprovação
+// 01/12: a Amanda mandou 8 artes de uma vez e saiu um story por arte, ao mesmo tempo (repetidos e faltando bolão). Agora espera
+// 30 s: se chegou outro bolão nesse meio tempo, quem monta é a chamada do último, com todos os bolões juntos num lote só
 export async function bolaoDoDiaChegou(neg: any) {
   if (!storiesLigado(neg)) return null
+  const t0 = Date.now()
+  await new Promise(r => setTimeout(r, 30000))
+  const ultimo = (await db.lista('eventos', { negocio_id: neg.id, tipo: 'boloes_do_dia' }, { ordem: 'criado_em', desc: true, limite: 1 }))[0]
+  if (ultimo && Date.parse(ultimo.criado_em) > t0) return { esperando_o_ultimo: true }
   const { boloesDeHoje } = await import('./boloes')
   const b: any = await boloesDeHoje(neg)
   const itens = Array.isArray(b) ? b : b?.itens || []
