@@ -48,6 +48,20 @@
     function confere() { clearTimeout(t); if (document.visibilityState === 'visible' && !feito) t = setTimeout(function () { if (!feito && document.visibilityState === 'visible') { feito = true; envia('visita') } }, 1500) }
     document.addEventListener('visibilitychange', confere); confere()
   })()
+  // 30/11: até onde a pessoa rolou (rolagem: 25/50/75/100%, cada marca 1 vez) e quanto tempo ficou com a página na tela
+  // (saida: segundos visíveis somados e a maior rolagem, mandado quando a página some: troca de app, fecha, volta pro anúncio)
+  ;(function () {
+    var feitas = {}, max = 0, soma = 0, ini = document.visibilityState === 'visible' ? Date.now() : 0, t = null
+    function rola() {
+      var d = document.documentElement, h = d.scrollHeight - window.innerHeight, y = window.scrollY || d.scrollTop || 0
+      var pct = h <= 0 ? 100 : Math.min(100, Math.round(y * 100 / h)); if (pct > max) max = pct
+      ;[25, 50, 75, 100].forEach(function (m) { if (max >= m && !feitas[m]) { feitas[m] = 1; envia('rolagem', { dados: { pct: m } }) } })
+    }
+    window.addEventListener('scroll', function () { clearTimeout(t); t = setTimeout(rola, 250) }, { passive: true })
+    function sai() { if (!ini) return; soma += Date.now() - ini; ini = 0; envia('saida', { dados: { segundos: Math.round(soma / 1000), rolagem: max } }) }
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') sai(); else if (!ini) ini = Date.now() })
+    window.addEventListener('pagehide', sai)
+  })()
   document.addEventListener('click', function (e) {
     var a = e.target.closest && e.target.closest('a[href*="pedido.html"],a[href*="missao.html"],a[href*="#pacotes"],a[href*="#comecar"]')
     if (a) envia('cta', { dados: { texto: (a.textContent || '').trim().slice(0, 60) } })

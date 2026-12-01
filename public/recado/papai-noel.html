@@ -15,7 +15,9 @@
      quadros do vídeo no lugar dos parágrafos, certificado e preço em destaque. Aprovada em 28/11: é a /papai-noel e a página inicial do domínio;
      a página antiga ficou guardada em papai-noel-antiga.html.
      28/11 (Guto): preço de lançamento R$ 39,90 até 10/12 23h59 (Brasília), mostrado como "de R$ 79,90 por R$ 39,90"; a partir de 11/12, R$ 49,90 (29/11: o 49,90 não aparece mais na tela, só "de 79,90 por 39,90 até 10/12"). A tela calcula pela data e confirma em /api/recado/preco;
-     quem cobra é o /api/recado/pedido, que calcula de novo no servidor. -->
+     quem cobra é o /api/recado/pedido, que calcula de novo no servidor.
+     30/11 (Guto aprovou): primeira tela curta (sem o selo, título "chama teu filho pelo nome", vídeo menor, linha de valor antes do preço)
+     pra botão e preço caberem em 360x640 dentro do app do Instagram; botão fixo com valor e preço desde a abertura; vídeo de exemplo leve (1,2 MB). -->
 <style>
 :root{--noite:#2a1f6b;--noite2:#1a1240;--noite3:#120c30;--ouro:#f5c451;--rosa:#e0569a;--rosa2:#ef64aa;--lilas:#b9a3ff;--creme:#fff8ec;--creme2:#f8edd8;--linha:#eadfc8;--tinta:#2b2140;--suave:#5f5578;--verde:#1f7a4f;--gut:16px}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -65,6 +67,7 @@ h2{font-size:clamp(30px,6.4vw,46px);margin-bottom:10px}
 .acao{display:grid;gap:10px;justify-items:center;width:100%;position:relative;z-index:2}
 .acao .btn{width:min(100%,360px)}
 .preco-mini{font-size:15px;color:#d9d2f5}
+.valor-linha{font-size:14.5px;line-height:1.35;color:#fff;font-weight:500;max-width:34ch}
 .preco-mini b{color:#fff;font-size:17px}
 
 /* quadros do vídeo */
@@ -148,25 +151,40 @@ h2{font-size:clamp(30px,6.4vw,46px);margin-bottom:10px}
 footer{background:var(--noite3);color:#a99fcf;font-size:14px;padding:26px 0 110px}
 footer .ct{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px}
 
-/* botão fixo: só aparece depois que a pessoa passa da primeira tela, e some na hora do preço */
-.fixo{position:fixed;left:0;right:0;bottom:0;z-index:45;padding:14px var(--gut) calc(12px + env(safe-area-inset-bottom));background:linear-gradient(rgba(255,248,236,0),rgba(255,248,236,.96) 40%);transform:translateY(110%);transition:transform .3s ease;display:none}
+/* botão fixo (30/11): aparece desde a abertura sempre que o botão da primeira tela não está inteiro na tela
+   (dentro do app do Instagram a tela é menor), e some na hora do preço e no final */
+.fixo{position:fixed;left:0;right:0;bottom:0;z-index:45;padding:10px var(--gut) calc(10px + env(safe-area-inset-bottom));background:rgba(255,248,236,.97);box-shadow:0 -8px 24px rgba(26,18,64,.18);text-align:center;transform:translateY(110%);transition:transform .3s ease;display:none}
 .fixo.on{transform:none}
-.fixo .btn{width:100%}
+.fixo .btn{width:100%;min-height:52px}
+.fixo-valor{display:block;font-size:13.5px;line-height:1.3;color:var(--suave);font-weight:500;margin-bottom:8px}
 
 .rv{opacity:0;transform:translateY(14px);transition:opacity .6s,transform .6s}.rv.vis{opacity:1;transform:none}
 
 @media (max-width:759px){
   .fixo{display:block}
   .topo .btn{display:none}
+  footer{padding-bottom:150px}
+  /* primeira tela curta (30/11): título, vídeo, botão e preço cabem em 360x640 (tela do app do Instagram) */
+  .topo .ct{min-height:52px}
+  .topo img{height:28px}
+  .abre{padding:50px 0 30px}
+  .abre .ct{gap:12px}
+  .abre h1{font-size:clamp(27px,7.6vw,34px);max-width:15ch}
+  .abre h1 .script{font-size:1.1em}
+  .cel{width:auto;height:min(330px,max(220px,calc(100svh - 360px)));border-radius:28px;padding:6px}
+  .cel video{border-radius:23px}
+  .som{bottom:12px;padding:7px 13px;font-size:14px}
+  .acao{gap:8px}
+  .acao .btn{min-height:54px}
 }
 @media (min-width:760px){
   section{padding:88px 0}
   .abre{padding:110px 0 90px;text-align:left}
   .abre .ct{grid-template-columns:1.1fr .9fr;align-items:center;justify-items:start;gap:30px 48px}
   .abre .ct>*{grid-column:1}
-  .abre .pilula{align-self:end}
+  .abre h1{align-self:end}
   .abre .acao{align-self:start}
-  .abre .cel-wrap{grid-row:1/4;grid-column:2;justify-self:center}
+  .abre .cel-wrap{grid-row:1/3;grid-column:2;justify-self:center}
   .cel{width:280px}
   .chip{display:flex}
   .chip.c1{left:-120px;top:22%}
@@ -195,8 +213,7 @@ footer .ct{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px}
   <div class="estrelas"></div>
   <div class="ct">
     <div class="txt" style="display:contents">
-      <span class="pilula">Vídeo personalizado do Papai Noel</span>
-      <h1>O Papai Noel chama a criança <span class="script">pelo nome.</span></h1>
+      <h1>O Papai Noel chama teu filho <span class="script">pelo nome.</span></h1>
     </div>
     <div class="cel-wrap">
       <div class="cel"><video id="demo" src="/recado/midia/demo-noel.mp4" poster="/recado/midia/demo-noel.jpg" autoplay muted loop playsinline preload="metadata" aria-label="Exemplo de vídeo do Papai Noel personalizado"></video>
@@ -207,7 +224,8 @@ footer .ct{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px}
     <div class="txt" style="display:contents">
       <div class="acao" id="cta-topo">
         <a class="btn btn-rosa" href="#preco">Quero o vídeo</a>
-        <span class="preco-mini"><s id="preco-chip-de">R$ 79,90</s> <b id="preco-chip">R$ 39,90</b> <span id="preco-chip-nota">até 10/12</span> · com certificado</span>
+        <span class="valor-linha">Nome, foto e o que ele fez de bom + certificado · pronto em até 4 h</span>
+        <span class="preco-mini"><s id="preco-chip-de">R$ 79,90</s> <b id="preco-chip">R$ 39,90</b> <span id="preco-chip-nota">até 10/12</span></span>
         <span class="ia"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/></svg>Exemplo pronto. Imagem e voz do Noel geradas por IA.</span>
       </div>
     </div>
@@ -317,17 +335,20 @@ footer .ct{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px}
 </section>
 </main>
 <footer><div class="ct"><span>Recado Encantado · recadoencantando.com.br</span><span>Dúvidas ou ajuda com o pedido: <a href="mailto:contato@recadoencantando.com.br" style="color:inherit;text-decoration:underline">contato@recadoencantando.com.br</a></span></div></footer>
-<div class="fixo" id="fixo"><a class="btn btn-rosa" href="#preco">Quero o vídeo</a></div>
+<div class="fixo" id="fixo"><span class="fixo-valor">Vídeo com o nome e a foto + certificado · pronto em até 4 h</span><a class="btn btn-rosa" href="#preco">Quero o vídeo · <span id="preco-fixo">R$ 39,90</span></a></div>
 <script>
 (function(){
   var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add('vis');io.unobserve(e.target)}})},{threshold:.12});
   [].forEach.call(document.querySelectorAll('.rv'),function(el){io.observe(el)});
   var v=document.getElementById('demo'),s=document.getElementById('som'),st=s.querySelector('span');
-  s.addEventListener('click',function(){v.muted=!v.muted;if(!v.muted){v.currentTime=0;v.play()}st.textContent=v.muted?'Ouvir com som':'Sem som'});
+  s.addEventListener('click',function(){v.muted=!v.muted;if(!v.muted){v.currentTime=0;v.play()}st.textContent=v.muted?'Ouvir com som':'Sem som';
+    // 30/11: mede quem liga o som do exemplo (1 vez por visita)
+    if(!v.muted&&!s.dataset.medido){s.dataset.medido=1;try{window.recadoRastro&&window.recadoRastro.envia('video_som')}catch(e){}}});
   // botão fixo (celular): aparece só depois que o botão da primeira tela sai de vista, e some quando o preço ou o final estão na tela
   var fx=document.getElementById('fixo'),foraTopo=false,noPreco=false;
   function fixo(){fx.classList.toggle('on',foraTopo&&!noPreco)}
-  new IntersectionObserver(function(es){foraTopo=!es[0].isIntersecting&&es[0].boundingClientRect.top<0;fixo()}).observe(document.getElementById('cta-topo'));
+  // 30/11: antes só aparecia depois que o botão de cima subia; dentro do app do Instagram o botão de cima ficava abaixo da tela e não havia botão nenhum
+  new IntersectionObserver(function(es){foraTopo=es[0].intersectionRatio<.9;fixo()},{threshold:[0,.9,1]}).observe(document.querySelector('#cta-topo .btn'));
   var vis={};var io2=new IntersectionObserver(function(es){es.forEach(function(e){vis[e.target.id||'fim']=e.isIntersecting});noPreco=vis.preco||vis.fim;fixo()},{threshold:.15});io2.observe(document.getElementById('preco'));io2.observe(document.querySelector('.fim'));
   // bolinhas do carrossel de quadros
   var qd=document.getElementById('quadros'),pts=document.querySelectorAll('#pontos span');
@@ -337,6 +358,7 @@ footer .ct{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px}
   function mostra(promocao,preco,depois){
     document.getElementById('preco-valor').textContent=R(preco);
     document.getElementById('preco-chip').textContent=R(preco);
+    document.getElementById('preco-fixo').textContent=R(preco);
     document.getElementById('preco-chip-nota').textContent=promocao?'até 10/12':'por criança';
     document.getElementById('preco-nota').textContent=promocao?'até 10/12, às 23h59':'por criança';
     document.getElementById('preco-tag').style.display=promocao?'':'none';
