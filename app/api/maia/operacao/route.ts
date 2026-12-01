@@ -106,6 +106,15 @@ export async function GET(req: Request) {
       if (!n) return erro('negócio não existe', 404)
       return ok({ banco: await m.bancoDoNegocio(n), pautas: (await m.pautas(n.id)).map(e => ({ id: e.id, criado_em: e.criado_em, ...e.detalhe })), produto: m.produtoDaVez(n) })
     }
+    // 01/12 (pauta-semana.ts + material.ts): a aba PAUTAS do negócio: a pauta de gravação da semana e o pedido de material pros
+    // anúncios, cada um com o link da página e o que está esperando a equipe aprovar
+    if (acao === 'pautas') {
+      const n = await db.um('negocios', { id: q('negocio') })
+      if (!n) return erro('negócio não existe', 404)
+      const P = await import('@/lib/maia/pauta-semana'), M = await import('@/lib/maia/material')
+      return ok({ pauta_ligada: P.pautaLigada(n), social_ok: !!(n.meta?.page_id && n.meta?.ig_id), captacao: n.meta?.captacao !== false, captacao_modo: n.meta?.captacao_modo || 'dias', operacao: n.meta?.operacao?.nome || null,
+        pautas: await P.pautasDoPainel(n), pedidos: await M.pedidosDoPainel(n) })
+    }
     // 14/11 (recado.ts): a base de contatos e os recados pra base de um negócio (sem o SQL: disponivel false e o motivo)
     if (acao === 'base') {
       const R = await import('@/lib/maia/recado')
@@ -345,6 +354,22 @@ export async function POST(req: Request) {
         if (!n) return erro('negócio não existe')
         const P = await import('@/lib/maia/pauta-semana')
         return ok(await P.pautaDaSemana(n, { semana: b.semana === 'esta' ? 'esta' : 'proxima', previa: b.previa === true, forcar: b.forcar === true, por }))
+      }
+      // 01/12: a pauta da semana espera a equipe: aprovar (manda o link pra loja), editar os itens, refazer (IA de novo) ou descartar
+      case 'pauta_aprovar': { const P = await import('@/lib/maia/pauta-semana'); return ok(await P.equipeAprovaPauta(b.pauta_id, por)) }
+      case 'pauta_editar': { const P = await import('@/lib/maia/pauta-semana'); return ok(await P.equipeEditaPauta(b.pauta_id, Array.isArray(b.itens) ? b.itens : [], por)) }
+      case 'pauta_refazer': { const P = await import('@/lib/maia/pauta-semana'); return ok(await P.refazPauta(b.pauta_id, por, String(b.nota || ''))) }
+      case 'pauta_descartar': { const P = await import('@/lib/maia/pauta-semana'); return ok(await P.descartaPauta(b.pauta_id, por)) }
+      // 01/12: o pedido de material por performance (material.ts): o mesmo caminho, e "pedir agora" na mão
+      case 'pedido_aprovar': { const M = await import('@/lib/maia/material'); return ok(await M.equipeAprovaPedido(b.pauta_id, por)) }
+      case 'pedido_editar': { const M = await import('@/lib/maia/material'); return ok(await M.equipeEditaPedido(b.pauta_id, Array.isArray(b.itens) ? b.itens : [], por)) }
+      case 'pedido_refazer': { const M = await import('@/lib/maia/material'); return ok(await M.refazPedido(b.pauta_id, por, String(b.nota || ''))) }
+      case 'pedido_descartar': { const M = await import('@/lib/maia/material'); return ok(await M.descartaPedido(b.pauta_id, por)) }
+      case 'pedido_agora': {
+        const n = await db.um('negocios', { id: b.negocio_id })
+        if (!n) return erro('negócio não existe')
+        const M = await import('@/lib/maia/material')
+        return ok(await M.pedidoPerformanceAgora(n, por))
       }
       // 30/11 (pedido-boloes.ts): o pedido dos bolões do dia na mão (forcar: manda agora, mesmo fora das 7h45)
       case 'pedido_boloes': {

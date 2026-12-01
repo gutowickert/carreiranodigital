@@ -197,5 +197,16 @@ export async function pendentesDaEquipe() {
   return {
     verba: (await pedidosDeVerba()).map(e => ({ id: e.id, negocio_id: e.negocio_id, negocio: nome(e.negocio_id), valor: e.detalhe.valor, atual: e.detalhe.atual ?? null, por: e.detalhe.por, em: e.criado_em })),
     avisos_dono: (await avisosDonoPendentes()).map(e => ({ id: e.id, negocio_id: e.negocio_id, negocio: nome(e.negocio_id), tipo: e.detalhe.tipo, texto: e.detalhe.texto, equipe: e.detalhe.equipe, em: e.criado_em })),
+    // 01/12 (pauta-semana.ts e material.ts): a pauta de gravação e o pedido de material esperando a equipe aprovar (aba Pautas)
+    pautas: await pautasEsperando(nome),
   }
+}
+async function pautasEsperando(nome: (id: string) => string) {
+  const out: any[] = []
+  for (const tipo of ['pauta_semana', 'pauta_captacao']) {
+    const evs = await db.lista('eventos', { tipo }, { ordem: 'criado_em', desc: true, limite: 60 }).catch(() => [] as any[])
+    for (const e of evs.filter(e => e.detalhe?.status === 'aprovar_equipe' || e.detalhe?.status === 'segurado_estrategia'))
+      out.push({ id: e.id, negocio_id: e.negocio_id, negocio: nome(e.negocio_id), tipo: tipo === 'pauta_semana' ? 'pauta' : 'material', segurado: e.detalhe.status === 'segurado_estrategia', semana: e.detalhe.semana || null, em: e.criado_em })
+  }
+  return out
 }

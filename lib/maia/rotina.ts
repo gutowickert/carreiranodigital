@@ -143,12 +143,15 @@ export async function roda(opc: { forcarRelatorio?: boolean; relogio?: Date; for
   try { const { rotinaStories } = await import('./stories'); r.stories = await rotinaStories(relogio) } catch (e: any) { r.stories_erro = e.message; await db.evento('stories_rotina', null, { origem: 'rotina_8h', ok: false, erro: String(e?.message || e).slice(0, 600) }) }
   // 30/11 (pedido-boloes.ts): 7h45 o pedido da lista dos bolões pra equipe, 10h o lembrete (só com meta.manha.bolao)
   try { const { rotinaPedidoBoloes } = await import('./pedido-boloes'); r.pedido_boloes = await rotinaPedidoBoloes(relogio) } catch (e: any) { r.pedido_boloes_erro = e.message }
-  // 30/11 (pauta-semana.ts): quinta 9h a pauta de gravação da semana seguinte, segunda 10h o lembrete, e na véspera de cada post
-  // (seg/qua/sex 9h) o post com o material que chegou (só com meta.manha.pauta)
+  // 30/11 (pauta-semana.ts): a pauta de gravação da semana seguinte, segunda 10h o lembrete, e na véspera de cada post
+  // (seg/qua/sex 9h) o post com o material que chegou (só com meta.manha.pauta). 01/12: quarta 8h MONTA a pauta e ela espera a
+  // equipe aprovar no painel (só aprovada vai pra loja, com o link da página); quinta 12h sem aprovação avisa a equipe
   try { const { rotinaPauta } = await import('./pauta-semana'); r.pauta = await rotinaPauta(relogio) } catch (e: any) { r.pauta_erro = e.message }
   // 08/11 (T15): a Maia Gestora (lib/maia/gestora-rotina.ts): 7h todas as regras, de 2 em 2 h (9h–19h) as urgentes da Meta. Só lê. Só com MAIA_GESTORA_LIGADA=1
   // 13/11 (cobranca.ts): confere no Asaas o que foi pago (baixa no financeiro da escola) e avisa a equipe do que venceu ontem
   // 13/11 (material.ts): dia 1 e 12 pede ao dono o material do lote; no dia do lote, se não chegou, avisa a equipe
+  // 01/12: com meta.captacao_modo = 'performance', o pedido sai 3 dias depois da campanha ligar, com base no que performou, numa
+  // página visual, e passa pela aprovação da equipe (e espera a estratégia da quinzena, se ela estiver esperando aprovação)
   try { const { rotinaMaterial } = await import('./material'); r.material = await rotinaMaterial(relogio) } catch (e: any) { r.material_erro = e.message }
   // 14/11 (recado.ts): o recado pra base. Confere a aprovação do modelo na Meta e manda em lotes, só no horário do negócio
   try { const { rotinaRecados } = await import('./recado'); r.recados = await rotinaRecados(relogio) } catch (e: any) { r.recados_erro = e.message }

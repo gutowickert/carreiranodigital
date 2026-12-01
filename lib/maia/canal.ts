@@ -180,9 +180,11 @@ const resumoFila = (itens: Saida[]) => {
   const mes = itens.some(i => i.tipo === 'texto' && /^Relatório do mês\b/.test(i.texto))
   // 30/11 (pedido-boloes.ts e pauta-semana.ts): o pedido dos bolões do dia e a pauta de gravação também têm nome próprio
   const boloes = itens.some(i => i.tipo === 'texto' && /bolões de hoje/.test(i.texto || '') && /^(Bom dia|Ó, ainda não chegou)/.test(i.texto || ''))
-  const pauta = itens.some(i => i.tipo === 'texto' && /^Pauta (de gravação|extra)/.test(i.texto || ''))
-  const textos = itens.length - pecas - analises - (resumo ? 1 : 0) - (mes ? 1 : 0) - (boloes ? 1 : 0) - (pauta ? 1 : 0)
-  return [boloes ? 'o pedido da lista dos bolões de hoje' : '', pauta ? 'a pauta do que gravar pros posts da semana' : '', resumo ? 'o resumo da semana' : '', mes ? 'o relatório do mês' : '', analise ? 'a análise dos anúncios' : '', pecas ? `${pecas} ${pecas === 1 ? 'anúncio novo' : 'anúncios novos'} pra tu aprovar` : '', textos > 0 ? `${textos} ${textos === 1 ? 'recado' : 'recados'}` : ''].filter(Boolean).join(' e ')
+  // 01/12: a pauta agora vai como link ("A pauta de gravação ... está aqui"), e o pedido de material por performance também
+  const pauta = itens.some(i => i.tipo === 'texto' && /^(Pauta (de gravação|extra)|A pauta de gravação)/.test(i.texto || ''))
+  const material = itens.some(i => i.tipo === 'texto' && /^O pedido de vídeos e fotos/.test(i.texto || ''))
+  const textos = itens.length - pecas - analises - (resumo ? 1 : 0) - (mes ? 1 : 0) - (boloes ? 1 : 0) - (pauta ? 1 : 0) - (material ? 1 : 0)
+  return [boloes ? 'o pedido da lista dos bolões de hoje' : '', pauta ? 'a pauta do que gravar pros posts da semana' : '', material ? 'o pedido de vídeos e fotos pros anúncios' : '', resumo ? 'o resumo da semana' : '', mes ? 'o relatório do mês' : '', analise ? 'a análise dos anúncios' : '', pecas ? `${pecas} ${pecas === 1 ? 'anúncio novo' : 'anúncios novos'} pra tu aprovar` : '', textos > 0 ? `${textos} ${textos === 1 ? 'recado' : 'recados'}` : ''].filter(Boolean).join(' e ')
 }
 export const resumoDaFila = resumoFila
 // o envio falhou por causa do modelo (não existe, não aprovado, pausado, parâmetros diferentes): vale tentar o outro

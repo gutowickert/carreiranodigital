@@ -58,6 +58,7 @@ const C = await jiti.import(path.join(RAIZ, 'lib/maia/canal.ts'))
 const S = await jiti.import(path.join(RAIZ, 'lib/maia/social.ts'))
 const G = await jiti.import(path.join(RAIZ, 'lib/maia/grade-social.ts'))
 const D = await jiti.import(path.join(RAIZ, 'lib/maia/dono.ts'))
+const PG = await jiti.import(path.join(RAIZ, 'lib/maia/pagina-gravacao.ts'))
 
 const brt = (s) => new Date(s + '-03:00')
 const msgsPara = async (neg, tel) => { const cv = await db.um('conversas', { negocio_id: neg.id, canal: 'dono', telefone: tel }); return cv ? db.lista('msgs', { conversa_id: cv.id }, { ordem: 'criado_em' }) : [] }
@@ -172,34 +173,73 @@ const zErro = await lot('Lotérica Sem Permissão')
 confere((await H.historicoIG(zErro, { ler: async () => { throw new Error('Meta: (#10) permission') } })) === null, 'erro da Meta (sem permissão): segue sem histórico, não quebra')
 
 // ===================== 3. a pauta semanal
-console.log('\n=== 3. Pauta da semana (quinta 03/12 9h → semana de 07/12)')
-let rot = await P.rotinaPauta(brt('2026-12-03T08:05'))
-confere(!rot.some(f => f.negocio === z.id && f.pauta), '8h05 de quinta: ainda não')
+// 01/12: a pauta é MONTADA na quarta 8h e espera a equipe aprovar no painel; só aprovada vai pra loja, com o link da página
+console.log('\n=== 3. Pauta da semana (quarta 02/12 8h → semana de 07/12, a equipe aprova)')
+const msgsAntes = (await msgsPara(z, DONO)).length + (await msgsPara(z, EQ)).length
+let rot = await P.rotinaPauta(brt('2026-12-02T07:05'))
+confere(!rot.some(f => f.negocio === z.id && f.pauta), '7h05 de quarta: ainda não')
 const iaAntes = pedidosIA.length
-rot = await P.rotinaPauta(brt('2026-12-03T09:05'))
-const pz = (await P.pautasDe(z.id))[0]
-confere(rot.some(f => f.negocio === z.id && f.pauta === '2026-12-07') && pz?.detalhe?.dias?.join(',') === '2026-12-08,2026-12-10,2026-12-12', '9h05: a pauta da semana de 07/12 (ter 08, qui 10, sáb 12)', { rot, dias: pz?.detalhe?.dias })
+rot = await P.rotinaPauta(brt('2026-12-02T08:05'))
+let pz = (await P.pautasDe(z.id))[0]
+confere(rot.some(f => f.negocio === z.id && f.pauta === '2026-12-07') && pz?.detalhe?.dias?.join(',') === '2026-12-08,2026-12-10,2026-12-12', '8h05 de quarta: monta a pauta da semana de 07/12 (ter 08, qui 10, sáb 12)', { rot, dias: pz?.detalhe?.dias })
+confere(pz?.detalhe?.status === 'aprovar_equipe' && (await msgsPara(z, DONO)).length + (await msgsPara(z, EQ)).length === msgsAntes, 'fica esperando a equipe aprovar: nada vai pra loja', pz?.detalhe?.status)
+confere(typeof pz?.detalhe?.token === 'string' && pz.detalhe.token.length >= 30, 'tem o token longo e aleatório da página')
+confere((await db.lista('eventos', { negocio_id: z.id, tipo: 'aviso_equipe' })).filter(e => /pauta da semana pra aprovar/.test(e.detalhe.titulo) && /\/maia\/pauta\//.test(e.detalhe.texto)).length === 1, 'a equipe é avisada que tem pauta pra aprovar, com o link da prévia')
+confere((await P.pautaDoToken(pz.detalhe.token))?.id === pz.id && (await P.pautaDoToken('x'.repeat(32))) === null, 'acha a pauta pelo token (e token errado não acha nada)')
 const ped = pedidosIA.slice(iaAntes).find(p => /PAUTA DE GRAVAÇÃO/.test(p.sis))
 confere(ped && /COMEÇA PELO QUE FUNCIONA/.test(ped.sis) && /NÃO REPETE tema nem ângulo das últimas 3 semanas/.test(ped.sis) && /NUNCA usado/.test(ped.sis) && /pergunta simples/.test(ped.sis) && /oferta com lista de preço não vai pro feed/.test(ped.sis), 'o pedido da IA leva as regras gerais (o que funciona, não repetir, formato novo, pergunta, oferta fora do feed)')
 confere(/NEGÓCIO DE JOGO\/APOSTA: só maiores de 18/.test(ped.sis) && /prêmio estimado/.test(ped.sis), 'lotérica: as regras de jogo (18+, "prêmio estimado", nunca "o que mais sai")')
 confere(/HISTÓRICO DO INSTAGRAM/.test(ped.txt) && /TABELA DA CAIXA/.test(ped.txt) && /saiu aqui/.test(ped.txt) && /CUIDADOS DO RAMO: .*18 anos/.test(ped.txt), 'o pedido leva o histórico do Instagram e os cuidados do ramo', ped?.txt?.slice(0, 300))
+confere(/"onde":"\.\.\."/.test(ped.txt) && /"fala":null/.test(ped.txt) && /"exemplo":"\.\.\."/.test(ped.txt) && /O ROTEIRO DE CADA ITEM/.test(ped.sis), 'o pedido da IA pede o roteiro da página (onde, quem, duração, fala, luz e som, exemplo)')
+const tLonga = pz.detalhe.texto
+confere(/1\) Terça, 08\/12 · vídeo curto\nPost 1\nO que gravar: .+\nComo: .+\nPor quê: .+/.test(tLonga) && /2\) Quinta, 10\/12 · 4 fotos pra carrossel/.test(tLonga) && /3\) Sábado, 12\/12 · vídeo curto/.test(tLonga), 'o texto guardado: dia, formato, o que gravar, como e por quê', tLonga)
+confere(!/[\u{1F300}-\u{1FAFF}]/u.test(JSON.stringify(pz.detalhe.itens)), 'sem emoji (o da IA é tirado)')
+confere(pz.detalhe.itens.every(i => i.duracao && i.luz_som), 'a IA não mandou duração nem luz: entra o padrão do formato', pz.detalhe.itens[0])
+let html = await PG.htmlPauta(pz, z)
+confere(/Prévia: esta página ainda não foi mandada/.test(html) && /<meta name="robots" content="noindex,nofollow">/.test(html) && /Semana de 08\/12 a 12\/12/.test(html), 'a página: prévia (antes de aprovar), noindex, o título da semana')
+confere(['Post 1', 'Post 2', 'Post 3'].every(t => html.includes(t)) && /Como segurar o celular/.test(html) && /Em pé \(na vertical\)|em pé/i.test(html) && /Duração/.test(html) && /Luz e som/.test(html) && /Como mandar/.test(html) && /Grava até segunda, 07\/12/.test(html.replace(/<[^>]+>/g, '')), 'a página: um cartão por gravação (celular em pé, duração, luz e som) e o "como mandar" com o prazo')
+confere(!/[\u{1F300}-\u{1FAFF}]/u.test(html) && /width=device-width/.test(html), 'a página: sem emoji, feita pro celular')
+await P.rotinaPauta(brt('2026-12-02T15:05'))
+confere((await P.pautasDe(z.id)).length === 1, '15h05: não monta de novo')
+
+console.log('\n=== Quinta 12h sem aprovação: avisa a equipe uma vez (e nunca manda sozinha)')
+await P.rotinaPauta(brt('2026-12-03T11:05'))
+const cobra = async () => (await db.lista('eventos', { negocio_id: z.id, tipo: 'aviso_equipe' })).filter(e => /pauta da semana sem aprovação/.test(e.detalhe.titulo))
+confere((await cobra()).length === 0, 'quinta 11h05: ainda não avisa')
+await P.rotinaPauta(brt('2026-12-03T12:05')); await P.rotinaPauta(brt('2026-12-03T13:05'))
+confere((await cobra()).length === 1 && (await msgsPara(z, DONO)).length + (await msgsPara(z, EQ)).length === msgsAntes && (await P.pautasDe(z.id))[0].detalhe.status === 'aprovar_equipe', 'quinta 12h05: avisa a equipe UMA vez; a loja não recebe nada', (await cobra()).length)
+
+console.log('\n=== O painel: refazer, editar e aprovar')
+const ia1 = pedidosIA.length
+await P.refazPauta(pz.id, 'Guto', 'menos fala, mais a vitrine', brt('2026-12-03T14:00'))
+confere(pedidosIA.slice(ia1).some(p => /A EQUIPE PEDIU PRA REFAZER: menos fala, mais a vitrine/.test(p.txt)) && (await P.pautasDe(z.id))[0].detalhe.token === pz.detalhe.token, 'refazer: a IA escreve de novo com o pedido da equipe, e o link continua o mesmo')
+await P.equipeEditaPauta(pz.id, [{ n: 1, fala: 'Oi, eu sou o Rodrigo e vou te mostrar a tabela', onde: 'no balcão, com a vitrine atrás' }], 'Guto')
+pz = (await P.pautasDe(z.id))[0]
+confere(pz.detalhe.itens[0].fala === 'Oi, eu sou o Rodrigo e vou te mostrar a tabela' && pz.detalhe.itens[0].onde === 'no balcão, com a vitrine atrás' && pz.detalhe.itens[0].titulo === 'Post 1', 'editar: muda só o que veio (fala e onde do item 1)')
+confere(/Fala sugerida/.test(await PG.htmlPauta(pz, z)) && /não precisa decorar/.test(await PG.htmlPauta(pz, z)), 'a página mostra a fala sugerida ("não precisa decorar")')
+let erroEd = null; try { await P.equipeEditaPauta(pz.id, [{ n: 2, titulo: '' }], 'Guto') } catch (e) { erroEd = e.message }
+confere(/título/.test(erroEd || ''), 'editar sem título: recusa')
+const apr = await P.equipeAprovaPauta(pz.id, 'Guto', brt('2026-12-03T14:30'))
 const tEq = (await msgsPara(z, EQ)).at(-1)?.texto || '', tDono = (await msgsPara(z, DONO)).at(-1)?.texto || ''
-confere(tEq === tDono && /^Pauta de gravação da semana \(08\/12 a 12\/12\)/.test(tDono), 'vai pro dono e pra equipe, o mesmo texto', tDono.slice(0, 80))
-confere(/1\) Terça, 08\/12 · vídeo curto\nPost 1\nO que gravar: .+\nComo: .+\nPor quê: .+/.test(tDono) && /2\) Quinta, 10\/12 · 4 fotos pra carrossel/.test(tDono) && /3\) Sábado, 12\/12 · vídeo curto/.test(tDono), 'cada item: dia, formato, o que gravar, como e por quê', tDono)
-confere(!/[\u{1F300}-\u{1FAFF}]/u.test(tDono), 'sem emoji (o da IA é tirado)')
-await P.rotinaPauta(brt('2026-12-03T10:05'))
-confere((await P.pautasDe(z.id)).length === 1, '10h05: não manda de novo')
+confere(apr.ok && tEq === tDono && new RegExp(`^A pauta de gravação da semana que vem está aqui: http\\S+/maia/pauta/${pz.detalhe.token}\\nGrava até segunda \\(07/12\\) e manda aqui mesmo\\.$`).test(tDono), 'aprovada: a loja recebe a mensagem curta com o link e o prazo', tDono)
+pz = (await P.pautasDe(z.id))[0]
+confere(pz.detalhe.status === 'aberta' && pz.detalhe.aprovada_por === 'Guto' && pz.detalhe.prazo === '2026-12-07', 'a pauta fica "aberta" (mandada), com quem aprovou e o prazo')
+html = await PG.htmlPauta(pz, z)
+confere(!/Prévia:/.test(html) && /segunda, 07\/12/.test(html), 'a página depois de aprovada: sem a faixa de prévia, com o prazo')
+let erroAp = null; try { await P.equipeAprovaPauta(pz.id, 'Guto') } catch (e) { erroAp = e.message }
+confere(/não está esperando aprovação/.test(erroAp || ''), 'aprovar de novo: recusa (não manda duas vezes)')
+confere(C.resumoDaFila([{ tipo: 'texto', texto: tDono }]) === 'a pauta do que gravar pros posts da semana', 'fora da janela de 24 h, o modelo diz que é a pauta')
 
 console.log('\n=== A trava: valor inventado')
 const z2 = await lot('Lotérica Trava', { dono_whatsapp: '5500055556660', equipe_whatsapp: [] })
 pautaRuim = 1
 let ia0 = pedidosIA.length
-const t1 = await P.pautaDaSemana(z2, { semana: 'proxima', agora: brt('2026-12-03T09:05') })
+const t1 = await P.pautaDaSemana(z2, { semana: 'proxima', agora: brt('2026-12-02T08:05') })
 confere(t1.ok && pedidosIA.slice(ia0).filter(p => /PAUTA DE GRAVAÇÃO/.test(p.sis)).length === 2 && /CORRIGE: item 1: valor "R\$ 999"/.test(pedidosIA.at(-1).txt) && !/999/.test(t1.texto), 'R$ 999 que não está no contexto: a IA corrige antes de sair', t1.texto?.slice(0, 200))
 const z3 = await lot('Lotérica Trava 2', { dono_whatsapp: '5500055557770', equipe_whatsapp: [] })
 pautaRuim = 2
-rot = await P.rotinaPauta(brt('2026-12-03T09:05'))
-await (pautaRuim = 2, P.rotinaPauta(brt('2026-12-03T10:05')))
+rot = await P.rotinaPauta(brt('2026-12-02T08:05'))
+await (pautaRuim = 2, P.rotinaPauta(brt('2026-12-02T15:05')))
 const avisos3 = (await db.lista('eventos', { negocio_id: z3.id, tipo: 'aviso_equipe' })).filter(e => /pauta da semana não saiu/.test(e.detalhe.titulo))
 confere((await P.pautasDe(z3.id)).length === 0 && (await msgsPara(z3, '5500055557770')).length === 0 && avisos3.length === 1, 'errou 2 vezes: não manda nada, avisa a equipe UMA vez e tenta de novo na hora seguinte', { avisos: avisos3.length })
 pautaRuim = 0
@@ -213,7 +253,10 @@ const z4 = await lot('Lotérica Extra', { dono_whatsapp: '5500055558880', equipe
 const prev = await P.pautaDaSemana(z4, { semana: 'esta', previa: true, agora: brt('2026-12-01T10:00') })
 confere(prev.previa && /^Pauta extra desta semana \(qui 03\/12 e sáb 05\/12\)/.test(prev.texto) && (await P.pautasDe(z4.id)).length === 0 && (await msgsPara(z4, '5500055558880')).length === 0, 'prévia: só o texto, não manda nem grava', prev.texto?.slice(0, 80))
 const ex = await P.pautaDaSemana(z4, { semana: 'esta', agora: brt('2026-12-01T10:00'), por: 'equipe' })
-confere(ex.ok && ex.pauta.detalhe.extra === true && ex.pauta.detalhe.dias.join(',') === '2026-12-03,2026-12-05' && (await msgsPara(z4, '5500055558881')).length === 1, 'a extra: só quinta 03 e sábado 05, pro dono e pra equipe', ex.pauta?.detalhe?.dias)
+confere(ex.ok && ex.pauta.detalhe.extra === true && ex.pauta.detalhe.dias.join(',') === '2026-12-03,2026-12-05' && ex.pauta.detalhe.status === 'aprovar_equipe' && (await msgsPara(z4, '5500055558881')).length === 0, 'a extra: só quinta 03 e sábado 05, e também espera a equipe aprovar (feita na mão não vai direto)', ex.pauta?.detalhe)
+await P.equipeAprovaPauta(ex.pauta.id, 'equipe', brt('2026-12-01T10:30'))
+const tEx = (await msgsPara(z4, '5500055558881')).at(-1)?.texto || ''
+confere(/^A pauta de gravação do resto desta semana está aqui: \S+\nGrava até quarta \(02\/12\) e manda aqui mesmo\.$/.test(tEx), 'aprovada a extra: a mensagem curta com o link (prazo: véspera da quinta)', tEx)
 const prox = await P.pautaDaSemana(z4, { semana: 'proxima', agora: brt('2026-12-01T10:00') })
 confere(prox.ok && !prox.ja && prox.pauta.detalhe.semana === '2026-12-07', 'a da semana seguinte é outra pauta (a extra não segura a normal)')
 confere((await P.pautaDaSemana(z4, { semana: 'proxima', agora: brt('2026-12-03T09:05') })).ja === true, 'a rotina de quinta acha a que foi mandada na mão e não repete')
@@ -239,6 +282,8 @@ confere((await msgsPara(z, DONO)).filter(m => /^Ó, da pauta/.test(m.texto)).len
 await P.rotinaPauta(brt('2026-12-07T10:05'))
 const lemb = (await msgsPara(z, DONO)).filter(m => /^Ó, da pauta/.test(m.texto))
 confere(lemb.length === 1 && /Sábado 12\/12, vídeo curto: Post 3/.test(lemb[0].texto) && !/Terça|Quinta/.test(lemb[0].texto), 'lembra só o que falta (o sábado)', lemb[0]?.texto)
+confere(/O passo a passo de cada um está aqui: \S+\/maia\/pauta\//.test(lemb[0]?.texto || ''), 'o lembrete leva o link da página')
+confere((await msgsPara(z4, '5500055558881')).filter(m => /^Ó, da pauta/.test(m.texto)).length === 0, 'pauta ainda sem aprovação: a loja não recebe lembrete')
 await P.rotinaPauta(brt('2026-12-07T11:05'))
 confere((await msgsPara(z, DONO)).filter(m => /^Ó, da pauta/.test(m.texto)).length === 1, 'não lembra de novo')
 

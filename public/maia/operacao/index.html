@@ -943,14 +943,14 @@ function telaHoje(){
       '<section class="box" aria-labelledby="t-fun"><h2 id="t-fun">Funil da carteira <small>onde cada contato está agora</small></h2><div id="h-fun">'+esqLinhas(3)+'</div></section></div>'+
     '</div>'+
     // 13/11 (pendencias.ts): o que o dono pediu e o que vai pro dono, esperando a equipe aprovar
-    '<section class="box" style="margin-top:16px" aria-labelledby="t-pend" id="h-pend-box" hidden><h2 id="t-pend">Esperando a equipe aprovar <small>pedido de verba do dono e recado de problema técnico pro dono</small></h2><div id="h-pend"></div></section>'+
+    '<section class="box" style="margin-top:16px" aria-labelledby="t-pend" id="h-pend-box" hidden><h2 id="t-pend">Esperando a equipe aprovar <small>pauta de gravação, pedido de material, pedido de verba do dono e recado de problema técnico pro dono</small></h2><div id="h-pend"></div></section>'+
     '<section class="box" style="margin-top:16px" aria-labelledby="t-cart"><h2 id="t-cart">Carteira <span id="h-cart-n"></span></h2><div id="h-cart">'+esqLinhas(3)+'</div></section>';
   $('#b-atual').onclick=function(){ var b=this; espera(b,'atualizando…',function(){ return carrega(true); }); };
   function pintaPend(){
     return api('acao=pendentes_equipe').then(function(p){
       var box=$('#h-pend-box'), el=$('#h-pend'); if(!box||!el) return;
-      var n=(p.verba||[]).length+(p.avisos_dono||[]).length; box.hidden=!n; if(!n) return;
-      el.innerHTML=(p.verba||[]).map(function(v){ return '<div class="linha-pend" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid var(--border)"><div style="flex:1 1 240px"><b>'+esc(v.negocio)+'</b>: o dono pediu verba de <b>R$ '+esc(v.valor)+'/dia</b> (hoje '+(v.atual!=null?'R$ '+esc(v.atual):'sem verba')+')</div><button class="btn pri" data-verba="'+esc(v.id)+'" data-ok="1">Aprovar</button><button class="btn" data-verba="'+esc(v.id)+'">Recusar</button></div>'; }).join('')+
+      var n=(p.verba||[]).length+(p.avisos_dono||[]).length+(p.pautas||[]).length; box.hidden=!n; if(!n) return;
+      el.innerHTML=(p.pautas||[]).map(function(x){ return '<div class="linha-pend" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid var(--border)"><div style="flex:1 1 240px"><b>'+esc(x.negocio)+'</b>: '+(x.tipo==='pauta'?'pauta de gravação da semana'+(x.semana?' de '+esc(String(x.semana).slice(8,10)+'/'+String(x.semana).slice(5,7)):''):'pedido de material pros anúncios')+(x.segurado?' (esperando a estratégia ser aprovada)':' esperando aprovação')+'</div><a class="btn pri" href="#negocio/'+esc(x.negocio_id)+'/pautas">Abrir</a></div>'; }).join('')+(p.verba||[]).map(function(v){ return '<div class="linha-pend" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid var(--border)"><div style="flex:1 1 240px"><b>'+esc(v.negocio)+'</b>: o dono pediu verba de <b>R$ '+esc(v.valor)+'/dia</b> (hoje '+(v.atual!=null?'R$ '+esc(v.atual):'sem verba')+')</div><button class="btn pri" data-verba="'+esc(v.id)+'" data-ok="1">Aprovar</button><button class="btn" data-verba="'+esc(v.id)+'">Recusar</button></div>'; }).join('')+
         (p.avisos_dono||[]).map(function(a){ return '<div class="linha-pend" style="padding:10px 0;border-bottom:1px solid var(--border)"><b>'+esc(a.negocio)+'</b> · problema técnico ('+esc(a.tipo)+'): '+esc(a.equipe||'')+'<label style="display:block;margin-top:6px"><span class="mu" style="font-size:13px">Recado pro dono (dá pra ajustar)</span><textarea data-texto="'+esc(a.id)+'" rows="2" style="width:100%">'+esc(a.texto||'')+'</textarea></label><div style="display:flex;gap:8px;margin-top:6px"><button class="btn pri" data-aviso="'+esc(a.id)+'" data-ok="1">Mandar pro dono</button><button class="btn" data-aviso="'+esc(a.id)+'">Não mandar</button></div></div>'; }).join('');
       $$('[data-verba]',el).forEach(function(b){ b.onclick=function(){ var ok=!!b.dataset.ok, mot=ok?null:prompt('Motivo (vai pro dono, opcional):'); espera(b,ok?'aprovando…':'recusando…',function(){ return api({acao:'verba_decidir',id:b.dataset.verba,aprova:ok,motivo:mot||null}).then(function(){ toast(ok?'Verba aprovada: o dono foi avisado.':'Pedido recusado: o dono foi avisado.'); return pintaPend(); }); }); }; });
       $$('[data-aviso]',el).forEach(function(b){ b.onclick=function(){ var ok=!!b.dataset.ok, t=$('[data-texto="'+b.dataset.aviso+'"]',el); espera(b,ok?'mandando…':'descartando…',function(){ return api({acao:'aviso_dono_decidir',id:b.dataset.aviso,aprova:ok,texto:t?t.value:null}).then(function(){ toast(ok?'Recado mandado pro dono.':'Recado descartado.'); return pintaPend(); }); }); }; });
@@ -1333,7 +1333,7 @@ function ligaFormNovo(){
   };
 }
 
-var SUBS=[['pecas','Peças','imagem'],['funil','Funil','funil'],['conversa','Conversas','msg'],['numeros','Números','barras'],['campanhas','Campanhas','megafone'],['social','Social','celular'],['base','Base','pessoas'],['estrategia','Estratégia','alvo'],['ligar','Pra ligar','check'],['arquivos','Arquivos','imagem'],['cobranca','Cobrança','dinheiro'],['dados','Dados','arquivo'],['simulador','Simulador','frasco']];
+var SUBS=[['pecas','Peças','imagem'],['funil','Funil','funil'],['conversa','Conversas','msg'],['numeros','Números','barras'],['campanhas','Campanhas','megafone'],['social','Social','celular'],['pautas','Pautas','play'],['base','Base','pessoas'],['estrategia','Estratégia','alvo'],['ligar','Pra ligar','check'],['arquivos','Arquivos','imagem'],['cobranca','Cobrança','dinheiro'],['dados','Dados','arquivo'],['simulador','Simulador','frasco']];
 // 14/11 (lib/maia/recado.ts): o RECADO PRA BASE. A base de contatos do negócio (colar a lista ou subir .csv, quem já comprou,
 // etiquetas, quem saiu) e os recados: criar, ajustar, editar, aprovar (a equipe aprova antes do dono), cancelar e os números.
 // O custo estimado aparece antes de aprovar (contatos x custo por mensagem de marketing: o negócio paga direto pra Meta).
@@ -1527,13 +1527,96 @@ function subCobranca(n,c){
   function carrega(){ return api(q({acao:'cobranca',negocio:n.id})).then(pinta).catch(function(e){ if($('#cob-c')) $('#cob-c').innerHTML=caixaErro(e); }); }
   carrega();
 }
+// 01/12 (lib/maia/pauta-semana.ts + material.ts): a aba PAUTAS. A pauta de gravação da semana (quarta 8h a Maia monta) e o pedido
+// de material pros anúncios (modo performance: 3 dias depois da campanha ligar) esperam a equipe aprovar. Aqui: ver a página que a
+// loja vai receber, editar os itens, refazer (a IA de novo, com o que mudar) ou aprovar e mandar (a mensagem curta com o link).
+function subPautas(n,c){
+  c.innerHTML='<div id="pt-c"><div class="card"><div class="esq" style="height:80px"></div></div></div>';
+  var dm=function(s){ s=String(s||''); return s.slice(8,10)+'/'+s.slice(5,7); };
+  var dt=function(d){ return d?new Date(d).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):''; };
+  var TOM={aprovar_equipe:'aten',segurado_estrategia:'info',aberta:'info',recebida:'bom',atendida:'bom',vencida:'ruim',substituida:'',descartada:'',sem_falta:''};
+  var FORM={video:'vídeo curto',foto:'foto',carrossel:'4 fotos (carrossel)'};
+  var CP=[['titulo','Título'],['o_que_gravar','O que gravar'],['onde','Onde'],['quem','Quem aparece'],['como','Como segurar e filmar'],['duracao','Duração'],['fala','Fala sugerida (vazio: sem fala)'],['luz_som','Luz e som'],['exemplo','Exemplo de como fica'],['porque','Por que esse post']];
+  var CM=[['titulo','Título'],['o_que_mostrar','O que mostrar'],['onde','Onde'],['quem','Quem aparece'],['enquadramento','Enquadramento'],['duracao','Duração'],['exemplo','Exemplo de como fica'],['porque','Por quê']];
+  var LONGO=['o_que_gravar','o_que_mostrar','exemplo','fala','como','enquadramento','luz_som'];
+  var D=null, modo={};   // modo[tipo+id] = 'editar' | 'refazer'
+  function campos(tipo,it){ return (tipo==='pauta'?CP:CM).map(function(k){ var v=it[k[0]]==null?'':it[k[0]], ida='ed-'+tipo+'-'+it.n+'-'+k[0];
+    return '<div class="campo"><label for="'+ida+'">'+esc(k[1])+'</label>'+(LONGO.indexOf(k[0])>=0?'<textarea id="'+ida+'" rows="3" style="width:100%" data-n="'+it.n+'" data-k="'+k[0]+'">'+esc(v)+'</textarea>':'<input id="'+ida+'" style="width:100%" data-n="'+it.n+'" data-k="'+k[0]+'" value="'+esc(v)+'">')+'</div>'; }).join(''); }
+  function itemLeitura(tipo,it){
+    if(tipo==='pauta') return '<div class="lin"><span class="cor '+(it.recebido?'bom':'')+'"></span><span style="min-width:0"><span class="t"><span>'+it.n+') '+esc(diaCurto(it.dia))+' · '+esc(FORM[it.formato]||it.formato)+' · '+esc(it.titulo)+'</span>'+(it.recebido?chip('recebido','bom'):'')+'</span><span class="sub" style="display:block">'+esc(it.o_que_gravar||'')+(it.onde?' Onde: '+esc(it.onde)+'.':'')+(it.fala?' Fala: "'+esc(it.fala)+'"':'')+'</span></span></div>';
+    return '<div class="lin"><span class="cor"></span><span style="min-width:0"><span class="t"><span>'+it.n+') '+(it.tipo==='video'?'vídeo':'foto')+(it.estilo==='teste'?' de teste':' no jeito do que funcionou')+' · '+esc(it.titulo)+'</span></span><span class="sub" style="display:block">'+esc(it.o_que_mostrar||'')+(it.onde?' Onde: '+esc(it.onde)+'.':'')+'</span></span></div>';
+  }
+  function cartao(tipo,p){
+    var pend=p.status==='aprovar_equipe', chave=tipo+p.id, m=modo[chave]||null, itens=p.itens||[];
+    var perf=tipo==='pauta'||p.modo==='performance';
+    var tit=tipo==='pauta'?(p.extra?'Pauta extra desta semana':'Semana de '+dm((p.dias||[])[0])+' a '+dm((p.dias||[]).slice(-1)[0])):(p.modo==='performance'?'Pedido do próximo lote':(p.lote==='implantacao'?'Pedido da implantação':'Lote do dia '+esc(String(p.data_lote||'').slice(8,10))));
+    var info=[];
+    if(tipo==='pauta'){ info.push('montada '+dt(p.criado_em)+(p.por&&p.por!=='rotina'?' por '+esc(p.por):'')); if(p.aprovada_em) info.push('aprovada por '+esc(p.aprovada_por||'?')+' em '+dt(p.aprovada_em)); if(p.prazo) info.push('prazo da loja: '+dm(p.prazo)); if(p.lembrete_em) info.push('lembrete mandado '+dt(p.lembrete_em)); if(p.avisou_atraso) info.push('equipe avisada da falta de aprovação'); }
+    else { info.push('montado '+dt(p.montado_em||p.criado_em)); if(p.base&&p.base.campanha) info.push('campanha "'+esc(p.base.campanha)+'" no ar há '+esc(p.base.dias_no_ar)+' dias'); if(p.aprovado_em) info.push('aprovado por '+esc(p.aprovado_por||'?')+' em '+dt(p.aprovado_em)); if(p.prazo) info.push('prazo: '+dm(p.prazo)); if(p.recebidas&&p.recebidas.length) info.push('chegaram '+p.recebidas.length+' arquivo(s)'); }
+    var h='<div class="card" style="margin-top:14px"><div class="card-cab"><div><h2>'+tit+'</h2><p class="mu peq" style="margin-top:4px">'+info.join(' · ')+'</p></div>'+chip(p.status_nome||p.status,TOM[p.status]||'')+'</div>';
+    if(tipo==='material'&&p.modo==='performance'){
+      var b=p.base||{};
+      h+='<p class="peq" style="margin:0 0 10px">'+(b.vencedor?'<b>O que mais funcionou:</b> "'+esc(b.vencedor.nome)+'" ('+esc(b.vencedor.tipo)+'), '+esc(b.vencedor.porque)+'.':'<b>Ainda sem um anúncio vencedor</b> (sem gasto lido'+(b.simulado?', números simulados':'')+').')+(b.erro?' <span class="mu">Meta: '+esc(b.erro)+'</span>':'')+'</p>';
+      if(p.estrategia&&p.estrategia.acoes&&p.estrategia.acoes.length) h+='<p class="peq" style="margin:0 0 10px"><b>Estratégia aprovada ('+dm(p.estrategia.ciclo_de)+' a '+dm(p.estrategia.ciclo_ate)+'):</b> '+esc(p.estrategia.acoes.slice(0,3).join('; '))+'</p>';
+      if(p.status==='segurado_estrategia') h+='<div class="erro-box" style="margin-bottom:10px">'+ic('alerta')+'<span>Esperando a estratégia ser aprovada (quinzena '+dm(p.estrategia_espera&&p.estrategia_espera.ciclo_de)+' a '+dm(p.estrategia_espera&&p.estrategia_espera.ciclo_ate)+'). Aprova na aba Estratégia: na rodada seguinte o pedido vem pra cá, já com os temas dela.</span></div>';
+    }
+    if(!perf){ h+='<p class="peq" style="margin:0 0 10px;white-space:pre-line">'+esc(p.texto||'Não faltava nada no banco.')+'</p>'; }
+    else if(m==='editar'){
+      h+='<p class="mu peq" style="margin:0 0 8px">Muda o que precisar. A loja vê isso na página.</p>'+itens.map(function(it){ return '<fieldset style="border:1px solid var(--border);border-radius:14px;padding:10px 12px;margin:0 0 10px"><legend class="peq" style="padding:0 6px"><b>'+it.n+')</b> '+(tipo==='pauta'?esc(diaCurto(it.dia))+' · '+esc(FORM[it.formato]||it.formato):(it.tipo==='video'?'vídeo':'foto'))+'</legend>'+campos(tipo,it)+'</fieldset>'; }).join('')+
+        '<div class="btns"><button class="btn ok" data-pt="salvar" data-t="'+tipo+'" data-id="'+esc(p.id)+'">'+ic('check')+'Salvar</button><button class="btn" data-pt="voltar" data-t="'+tipo+'" data-id="'+esc(p.id)+'">Voltar</button></div>';
+    } else {
+      h+=itens.length?'<div class="lista">'+itens.map(function(it){ return itemLeitura(tipo,it); }).join('')+'</div>':'';
+      if(m==='refazer') h+='<div class="campo" style="margin-top:10px"><label for="rf-'+chave+'">O que mudar (opcional)</label><textarea id="rf-'+chave+'" rows="2" style="width:100%" placeholder="ex.: menos fala, mais a vitrine dos bolões"></textarea></div><div class="btns"><button class="btn ok" data-pt="refazer_ja" data-t="'+tipo+'" data-id="'+esc(p.id)+'">'+ic('brilho')+'Refazer agora</button><button class="btn" data-pt="voltar" data-t="'+tipo+'" data-id="'+esc(p.id)+'">Voltar</button></div>';
+    }
+    if(p.mensagem||(!pend&&perf&&p.texto&&tipo==='material')) h+='<p class="mu peq" style="margin:10px 0 0;white-space:pre-line"><b>Mensagem que foi pra loja:</b> '+esc(p.mensagem||p.texto)+'</p>';
+    var bt=[];
+    if(p.link) bt.push('<a class="btn" href="'+esc(p.link)+'" target="_blank" rel="noopener">'+ic('link')+(pend?'Ver a página (prévia)':'Ver a página')+'</a>');
+    if(pend&&!m){ bt.unshift('<button class="btn ok" data-pt="aprovar" data-t="'+tipo+'" data-id="'+esc(p.id)+'">'+ic('enviar')+'Aprovar e mandar pra loja</button>'); bt.push('<button class="btn" data-pt="editar" data-t="'+tipo+'" data-id="'+esc(p.id)+'">Editar</button>'); bt.push('<button class="btn" data-pt="refazer" data-t="'+tipo+'" data-id="'+esc(p.id)+'">Refazer</button>'); bt.push('<button class="btn" data-pt="descartar" data-t="'+tipo+'" data-id="'+esc(p.id)+'">Descartar</button>'); }
+    if(p.status==='segurado_estrategia') bt.push('<button class="btn" data-pt="descartar" data-t="'+tipo+'" data-id="'+esc(p.id)+'">Descartar</button>');
+    if(bt.length&&m!=='editar') h+='<div class="btns" style="margin-top:12px">'+bt.join('')+'</div>';
+    return h+'</div>';
+  }
+  function pinta(d){
+    D=d; var cx=$('#pt-c'); if(!cx) return;
+    var quem=d.operacao?d.operacao+' (quem cuida da operação)':'a loja';
+    var ps=d.pautas||[], pd=d.pedidos||[];
+    var h='<div class="card"><div class="card-cab"><div><h2>Pauta de gravação da semana</h2><p class="mu peq" style="margin-top:4px">Quarta 8h a Maia monta a pauta da semana seguinte e ela espera aqui. Tu vê a página, edita ou pede pra refazer e aprova: só então vai pra '+esc(quem)+' uma mensagem curta com o link. Quinta 12h, se ninguém aprovou, a equipe é avisada. Segunda 10h a loja recebe o lembrete do que falta.'+(d.pauta_ligada?'':' <b>Rotina desligada neste negócio (meta.manha.pauta'+(d.social_ok?'':', e falta ligar página + Instagram')+'): só sai pelo botão.</b>')+'</p></div></div>'+
+      '<div class="btns"><button class="btn" id="pt-prox">'+ic('brilho')+'Montar a da semana que vem</button><button class="btn" id="pt-esta">Montar uma extra desta semana</button></div></div>';
+    var pend=ps.filter(function(p){ return p.status==='aprovar_equipe'; }), resto=ps.filter(function(p){ return p.status!=='aprovar_equipe'; }).slice(0,3);
+    h+=pend.length||resto.length?pend.concat(resto).map(function(p){ return cartao('pauta',p); }).join(''):'<div class="card" style="margin-top:14px">'+vazio('play','Nenhuma pauta ainda','A primeira sai na quarta às 8h (ou no botão acima).')+'</div>';
+    var perfOn=d.captacao_modo==='performance'&&d.captacao;
+    h+='<div class="card" style="margin-top:22px"><div class="card-cab"><div><h2>Pedido de material pros anúncios</h2><p class="mu peq" style="margin-top:4px">'+
+      (perfOn?'Modo por performance: 3 dias depois de uma campanha ligar, a Maia lê o que funcionou e monta o pedido do próximo lote (2 no jeito do anúncio que mais trouxe resultado + 1 de teste). Se a estratégia da quinzena estiver esperando aprovação, o pedido espera ela. Aprovado aqui, vai pra '+esc(quem)+' com o link da página.'
+        :(d.captacao?'Modo dos dias 1 e 12: a Maia compara o banco com o lote de anúncios e pede direto o que falta.':'Desligado neste negócio (meta.captacao = false).')+' O modo por performance liga com meta.captacao_modo = "performance".')+'</p></div></div>'+
+      (perfOn?'<div class="btns"><button class="btn" id="pt-pedido">'+ic('brilho')+'Montar o pedido agora</button></div>':'')+'</div>';
+    h+=pd.length?pd.slice(0,4).map(function(p){ return cartao('material',p); }).join(''):'<div class="card" style="margin-top:14px">'+vazio('imagem','Nenhum pedido ainda',perfOn?'O primeiro sai 3 dias depois da campanha ligar.':'')+'</div>';
+    cx.innerHTML=h;
+    $('#pt-prox').onclick=function(){ espera(this,'a Maia está montando…',function(){ return api({acao:'pauta_semana',negocio_id:n.id,semana:'proxima'}).then(function(r){ toast(r.ja?'Já tem pauta da semana que vem (está abaixo).':r.ok===false?(r.motivo||'Não deu.'):'Pauta montada: confere e aprova.'); return carrega(); }); }); };
+    $('#pt-esta').onclick=function(){ espera(this,'a Maia está montando…',function(){ return api({acao:'pauta_semana',negocio_id:n.id,semana:'esta'}).then(function(r){ toast(r.ja?'Já tem pauta extra desta semana.':r.ok===false?(r.motivo||'Não deu.'):'Pauta extra montada: confere e aprova.'); return carrega(); }); }); };
+    if($('#pt-pedido')) $('#pt-pedido').onclick=function(){ espera(this,'a Maia está montando…',function(){ return api({acao:'pedido_agora',negocio_id:n.id}).then(function(r){ toast(r.segurado?'Montado, mas esperando a estratégia ser aprovada.':'Pedido montado: confere e aprova.'); return carrega(); }); }); };
+    c.querySelectorAll('[data-pt]').forEach(function(bt){ bt.onclick=function(){
+      var a=bt.getAttribute('data-pt'), t=bt.getAttribute('data-t'), id=bt.getAttribute('data-id'), chave=t+id, pre=t==='pauta'?'pauta_':'pedido_';
+      if(a==='editar'||a==='refazer'){ modo[chave]=a; return pinta(D); }
+      if(a==='voltar'){ delete modo[chave]; return pinta(D); }
+      var corpo=null, msg='Feito.';
+      if(a==='aprovar'){ if(!confirm('Aprovar e mandar o link pra loja agora?')) return; corpo={acao:pre+'aprovar',pauta_id:id}; msg='Aprovado: o link foi pra loja.'; }
+      if(a==='descartar'){ if(!confirm('Descartar? A loja não recebe nada.')) return; corpo={acao:pre+'descartar',pauta_id:id}; msg='Descartado.'; }
+      if(a==='refazer_ja'){ var tx=$('#rf-'+chave); corpo={acao:pre+'refazer',pauta_id:id,nota:tx?tx.value.trim():''}; msg='Refeito: confere de novo.'; }
+      if(a==='salvar'){ var itens={}; (bt.closest('.card')||c).querySelectorAll('[data-n][data-k]').forEach(function(el){ var nn=el.getAttribute('data-n'); (itens[nn]=itens[nn]||{n:Number(nn)})[el.getAttribute('data-k')]=el.value; }); corpo={acao:pre+'editar',pauta_id:id,itens:Object.keys(itens).map(function(k){ return itens[k]; })}; msg='Salvo.'; }
+      if(!corpo) return;
+      espera(bt,a==='refazer_ja'?'a Maia está refazendo…':'…',function(){ return api(corpo).then(function(){ delete modo[chave]; toast(msg); return carrega(); }); });
+    }; });
+  }
+  function carrega(){ return api(q({acao:'pautas',negocio:n.id})).then(pinta).catch(function(e){ if($('#pt-c')) $('#pt-c').innerHTML=caixaErro(e); }); }
+  carrega();
+}
 // 13/11 (material.ts): os arquivos do cliente. O banco de fotos e vídeos (o que chegou pelo WhatsApp do dono, pelo painel dele,
 // pela implantação e por aqui), com a descrição da Maia, quantas vezes já foi usado e se serve; "não usar" tira da criação.
 // Em cima, as pautas de captação que a Maia pediu ao dono (dia 1 e 12, ou na implantação pelo botão) e o que chegou.
 function subArquivos(n,c){
   c.innerHTML='<div id="arq-c"><div class="card"><div class="esq" style="height:80px"></div></div></div>';
   var dt=function(d){ return d?new Date(d).toLocaleDateString('pt-BR'):''; };
-  var stP={aberta:['esperando o dono','aten'],atendida:['chegou','bom'],vencida:['não chegou','ruim'],sem_falta:['não faltava nada','']};
+  var stP={aberta:['esperando o dono','aten'],atendida:['chegou','bom'],vencida:['não chegou','ruim'],sem_falta:['não faltava nada',''],aprovar_equipe:['esperando a equipe aprovar (aba Pautas)','aten'],segurado_estrategia:['esperando a estratégia','info'],substituida:['substituído',''],descartada:['descartado','']};
   function linhaPauta(p){
     var t=stP[p.status]||[p.status,''];
     var titulo=(p.lote==='implantacao'?'Implantação':'Lote do dia '+esc(String(p.data_lote||'').slice(8,10)))+' · pedida em '+dt(p.pedida_em||p.criado_em);
@@ -1844,7 +1927,7 @@ function telaNegocio(id,sub,mesmoNeg){
   }
   pintaSubabas(id,sub);
   function abre(n){
-    var f={pecas:subPecas,funil:subFunil,numeros:subNumeros,campanhas:subCampanhas,conversa:subConversa,simulador:subSimulador,dados:subDados,ligar:subLigar,cobranca:subCobranca,arquivos:subArquivos,base:subBase,social:subSocial,estrategia:subEstrategia}[sub]||subPecas;
+    var f={pecas:subPecas,funil:subFunil,numeros:subNumeros,campanhas:subCampanhas,conversa:subConversa,simulador:subSimulador,dados:subDados,ligar:subLigar,cobranca:subCobranca,arquivos:subArquivos,base:subBase,social:subSocial,pautas:subPautas,estrategia:subEstrategia}[sub]||subPecas;
     $('#sub').innerHTML=''; f(n,$('#sub'));
   }
   if(temCab){ abre(S.negAtual); return; }

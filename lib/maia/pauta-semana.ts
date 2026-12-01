@@ -1,7 +1,7 @@
 // Maia: a PAUTA SEMANAL DE GRAVAÇÃO (30/11, Guto pra Lotérica do Zart; vale pra qualquer negócio com página + Instagram ligados).
 // A grade do feed (grade-social.ts: 3 posts por semana, terça, quinta e sábado) só usa foto e vídeo REAL do negócio. Sem material,
 // não tem post. Agora a Maia diz o que gravar:
-//   - QUINTA 9h (fuso do negócio): manda pro dono e pra equipe a pauta da SEMANA SEGUINTE: pra cada post (ter/qui/sáb) o dia, o
+//   - (até 01/12: QUINTA 9h; agora QUARTA 8h e com aprovação da equipe, ver abaixo) a pauta da SEMANA SEGUINTE: pra cada post (ter/qui/sáb) o dia, o
 //     formato (vídeo curto / foto / 4 fotos pra carrossel), o que gravar, como (duração, celular em pé, luz) e o porquê.
 //   - A IA escreve a pauta com o contexto do negócio, as datas do calendário, o HISTÓRICO DO INSTAGRAM (ig-historico.ts: não repete
 //     o que saiu nas últimas 3 semanas, começa pelo que mais engajou, testa formato nunca usado) e as pautas anteriores.
@@ -13,12 +13,24 @@
 //   - Com a pauta ligada, a grade de quinta 10h (gradesDaSemana) não monta a semana inteira desse negócio: a véspera monta.
 // Liga por negócio: meta.manha.pauta = true (desligado por padrão). Na mão: ação 'pauta_semana' da operação
 // ({negocio_id, semana: 'proxima' | 'esta', previa?, forcar?}); 'esta' faz a pauta curta extra só dos dias que ainda vêm.
+// 01/12 (Guto: "a orientação que a Amanda recebeu não dá pra entender; tinha que ser uma página pra eles gravarem, e tem que estar
+// no painel pra eu aprovar antes de enviar"; "vamos enviar quarta-feira e dar ainda mais tempo pra eles"):
+//   - QUARTA 8h a Maia MONTA a pauta da semana seguinte e ela fica "aprovar_equipe" (não vai pra loja). Cada pauta tem uma PÁGINA
+//     pública só de leitura (/maia/pauta/<token>, lib/maia/pagina-gravacao.ts): um cartão por gravação com o que gravar, onde,
+//     quem aparece, celular em pé, duração, a fala sugerida, luz e som e um exemplo.
+//   - A equipe vê no painel (aba Pautas do negócio): pré-visualiza a página, edita os itens, pede pra refazer ou aprova. Só depois
+//     de aprovada a Maia manda pra quem cuida da operação (e pra equipe da loja) uma mensagem curta com o link (equipeAprovaPauta).
+//   - QUINTA 12h sem aprovação: avisa a equipe UMA vez. Nunca manda sem aprovação (nem a feita na mão pelo painel).
+//   - SEGUNDA 10h: o lembrete (só da pauta aprovada e mandada), com o link. A véspera de cada post continua igual.
+import crypto from 'node:crypto'
 import { maiaDb as db } from './db'
 import { emJson } from './ia'
 import { horaLocal, fusoDo } from './horario'
 
 export type Formato = 'video' | 'foto' | 'carrossel'
-export type ItemPauta = { n: number; dia: string; formato: Formato; titulo: string; o_que_gravar: string; como: string; porque: string; pergunta?: string | null; recebido: boolean; midia_ids: string[] }
+export type ItemPauta = { n: number; dia: string; formato: Formato; titulo: string; o_que_gravar: string; como: string; porque: string; pergunta?: string | null; recebido: boolean; midia_ids: string[]
+  // 01/12 (a página da pauta): o roteiro detalhado. Pauta antiga sem estes campos: a página usa o padrão do formato
+  onde?: string; quem?: string; duracao?: string; fala?: string | null; luz_som?: string; exemplo?: string }
 
 const DIA = 86400e3
 const SEMANA = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado']
@@ -32,7 +44,17 @@ const semEmoji = (s: any) => String(s ?? '').replace(/[\p{Extended_Pictographic}
 
 export const pautaLigada = (neg: any) => neg?.meta?.manha?.pauta === true && !!neg?.meta?.page_id && !!neg?.meta?.ig_id && neg?.plano !== 'gestao' && !['cancelado', 'pausado'].includes(neg?.status)
 export const DIAS_DO_FEED = [2, 4, 6]   // terça, quinta e sábado (os dias da grade-social.ts)
-export const HORA_PAUTA = 9, HORA_LEMBRETE = 10, HORA_MONTA = 9
+export const HORA_PAUTA = 8, HORA_LEMBRETE = 10, HORA_MONTA = 9
+export const DIA_PAUTA = 3, DIA_COBRA = 4, HORA_COBRA = 12   // quarta 8h monta; quinta 12h sem aprovação avisa a equipe
+export const STATUS_PAUTA: Record<string, string> = { aprovar_equipe: 'esperando a equipe aprovar', aberta: 'mandada pra loja', recebida: 'tudo recebido', substituida: 'substituída', descartada: 'descartada' }
+export const novoToken = () => crypto.randomBytes(24).toString('base64url')
+export const linkDaPauta = async (token: string) => { const { basePublica } = await import('./painel-dono'); return `${basePublica()}/maia/pauta/${token}` }
+// o padrão de cada formato, pra pauta antiga ou campo que a IA deixou vazio
+export const PADRAO: Record<Formato, { duracao: string; como: string; luz_som: string }> = {
+  video: { duracao: '15 a 30 segundos', como: 'Celular em pé (na vertical), parado, na altura do peito. Se der, apoia num lugar firme.', luz_som: 'De frente pra janela ou com a luz do lugar acesa, nunca contra a luz. Se alguém fala, lugar sem barulho e o celular perto de quem fala.' },
+  foto: { duracao: '1 foto', como: 'Celular em pé (na vertical), parado. O assunto no meio da tela, sem cortar.', luz_som: 'Luz do dia, de frente pra janela. Nada de flash nem contra a luz.' },
+  carrossel: { duracao: '4 fotos em sequência', como: 'Celular em pé (na vertical), do mesmo jeito nas 4 fotos, pra ficarem parecidas.', luz_som: 'Luz do dia, de frente pra janela. Nada de flash nem contra a luz.' },
+}
 
 // hoje no fuso do negócio, a segunda desta semana e os dias do feed de uma semana
 export function hojeDo(neg: any, agora = new Date()) { const h = horaLocal(agora, fusoDo(neg)); return { ...h, x: h.hora + h.minuto / 60 } }
@@ -66,16 +88,23 @@ REGRAS DA PAUTA:
 - Formato NUNCA usado no histórico (ex.: carrossel): testa 1 na semana, quando couber.
 - Quando couber, a legenda termina com uma pergunta simples pro seguidor responder: sugere em "pergunta" (senão null).
 - Usa SÓ o que está em O QUE A MAIA SABE, nas DATAS e no histórico. Não inventa preço, promoção, desconto, prazo, prêmio, número, depoimento nem promessa de ganho ou resultado.
-- Respeita os CUIDADOS DO RAMO e as REGRAS DO NEGÓCIO.`
+- Respeita os CUIDADOS DO RAMO e as REGRAS DO NEGÓCIO.
+O ROTEIRO DE CADA ITEM (vira uma página que a equipe da loja abre no celular pra gravar; escreve como quem explica pra alguém que nunca gravou):
+- "onde": o lugar exato dentro do negócio (ex.: "no balcão, com a vitrine dos bolões atrás").
+- "quem": quem aparece (ex.: "o Rodrigo", "alguém da equipe", "só as mãos"); se ninguém aparece, diz "ninguém, só o produto".
+- "duracao": quanto tempo (vídeo) ou quantas fotos.
+- "fala": a fala sugerida, curta e no jeito do negócio, quando alguém fala; null quando não tem fala.
+- "luz_som": a dica de luz e de som pra esse lugar.
+- "exemplo": um exemplo concreto de como fica, em 1 ou 2 frases (ex.: "Começa com o Rodrigo dizendo X, mostra Y, termina com Z").`
 const SISTEMA_JOGO = `\nNEGÓCIO DE JOGO/APOSTA: só maiores de 18 anos aparecem jogando; prêmio é sempre "prêmio estimado"; nunca "o que mais sai", "o que mais premia", "a sorte está aqui" nem chance maior; nunca diz que a equipe avisa quem ganhou (quem confere é o cliente chamando).`
-const FORMATO_JSON = (dias: string[]) => `Devolve {"itens":[${dias.map(d => `{"dia":"${d}","formato":"video|foto|carrossel","titulo":"...","o_que_gravar":"...","como":"...","porque":"...","pergunta":null}`).join(',')}]}`
+const FORMATO_JSON = (dias: string[]) => `Devolve {"itens":[${dias.map(d => `{"dia":"${d}","formato":"video|foto|carrossel","titulo":"...","o_que_gravar":"...","onde":"...","quem":"...","como":"...","duracao":"...","fala":null,"luz_som":"...","exemplo":"...","porque":"...","pergunta":null}`).join(',')}]}`
 
 // o que não pode sair (a trava antes de mandar): valor em reais que não está no que a Maia sabe, promessa, e as regras de jogo
 export function travaPauta(neg: any, itens: Partial<ItemPauta>[]): string[] {
   const sabe = semAc(JSON.stringify(neg?.contexto || {}))
   const out: string[] = []
   for (const it of itens) {
-    const t = [it.titulo, it.o_que_gravar, it.como, it.porque, it.pergunta].filter(Boolean).join(' ')
+    const t = [it.titulo, it.o_que_gravar, it.como, it.porque, it.pergunta, it.onde, it.quem, it.fala, it.exemplo, it.luz_som].filter(Boolean).join(' ')
     const s = semAc(t)
     for (const m of t.match(/R\$\s?\d(?:[\d.,]*\d)?(\s?(mil|milh[õo]es|bilh[õo]es))?/gi) || []) {
       // o número em si (sem "mil/milhões"), nas formas em que ele pode estar guardado (405,40 · 405.40 · 405.4), como número inteiro
@@ -116,15 +145,20 @@ OS POSTS DA PAUTA: ${dias.map(d => `${SEMANA[dowDe(d)]} ${ddmm(d)} (${d})`).join
   }
 }
 
-export async function escrevePauta(neg: any, dias: string[], agora = new Date()) {
+export async function escrevePauta(neg: any, dias: string[], agora = new Date(), pedidoEquipe = '') {
   const ctx = await contextoDaPauta(neg, dias, agora)
   const sis = SISTEMA + (ehJogo(neg) ? SISTEMA_JOGO : '')
+  // pedidoEquipe: a equipe pediu pra refazer e disse o que mudar (painel)
+  const extra = pedidoEquipe ? `\nA EQUIPE PEDIU PRA REFAZER: ${String(pedidoEquipe).slice(0, 400)}` : ''
   const pede = async (nota = '') => {
-    const r = await emJson<{ itens: any[] }>(sis, ctx.texto + (nota ? `\nCORRIGE: ${nota}` : '') + '\n' + FORMATO_JSON(dias), [], { uso: { tipo: 'pauta_semana', negocio_id: neg.id } })
+    const r = await emJson<{ itens: any[] }>(sis, ctx.texto + extra + (nota ? `\nCORRIGE: ${nota}` : '') + '\n' + FORMATO_JSON(dias), [], { uso: { tipo: 'pauta_semana', negocio_id: neg.id } })
     return dias.map((dia, i) => {
       const x = (r?.itens || []).find((y: any) => y?.dia === dia) || (r?.itens || [])[i] || {}
       const formato: Formato = ['video', 'foto', 'carrossel'].includes(x.formato) ? x.formato : /v[ií]deo|reels/i.test(String(x.formato)) ? 'video' : 'foto'
-      return { n: i + 1, dia, formato, titulo: semEmoji(x.titulo).slice(0, 80), o_que_gravar: semEmoji(x.o_que_gravar), como: semEmoji(x.como), porque: semEmoji(x.porque), pergunta: x.pergunta ? semEmoji(x.pergunta).slice(0, 120) : null, recebido: false, midia_ids: [] as string[] }
+      const P = PADRAO[formato]
+      return { n: i + 1, dia, formato, titulo: semEmoji(x.titulo).slice(0, 80), o_que_gravar: semEmoji(x.o_que_gravar), como: semEmoji(x.como), porque: semEmoji(x.porque), pergunta: x.pergunta ? semEmoji(x.pergunta).slice(0, 120) : null, recebido: false, midia_ids: [] as string[],
+        onde: semEmoji(x.onde).slice(0, 200), quem: semEmoji(x.quem).slice(0, 120), duracao: semEmoji(x.duracao).slice(0, 60) || P.duracao, fala: x.fala ? semEmoji(x.fala).slice(0, 400) : null,
+        luz_som: semEmoji(x.luz_som).slice(0, 300) || P.luz_som, exemplo: semEmoji(x.exemplo).slice(0, 400) }
     })
   }
   let itens = await pede()
@@ -175,7 +209,17 @@ async function mandaPraTodos(neg: any, textoInteiro: string) {
   return out
 }
 
-// gera e manda a pauta. semana 'proxima' (a rotina de quinta) ou 'esta' (a extra, só os dias que vêm). previa: só devolve o texto
+// o prazo que vai na mensagem e na página: a véspera do 1º post (nunca antes de hoje)
+export function prazoDaPauta(itens: ItemPauta[], hoje: string) {
+  const v = itens.length ? somaDias(itens[0].dia, -1) : hoje
+  return v < hoje ? hoje : v
+}
+export const diaPorExtenso = (d: string) => `${SEMANA[dowDe(d)]} (${ddmm(d)})`
+export const textoDoLink = (link: string, prazo: string, extra = false) =>
+  `A pauta de gravação ${extra ? 'do resto desta semana' : 'da semana que vem'} está aqui: ${link}\nGrava até ${diaPorExtenso(prazo)} e manda aqui mesmo.`
+
+// MONTA a pauta (não manda: fica esperando a equipe aprovar). semana 'proxima' (a rotina de quarta) ou 'esta' (a extra, só os dias
+// que vêm). previa: só devolve o texto, não grava
 export async function pautaDaSemana(neg: any, opc: { semana?: 'esta' | 'proxima'; agora?: Date; previa?: boolean; forcar?: boolean; por?: string } = {}) {
   const agora = opc.agora || new Date(), semana = opc.semana || 'proxima', extra = semana === 'esta'
   if (!neg?.meta?.page_id || !neg?.meta?.ig_id) return { ok: false, motivo: 'o negócio não tem página + Instagram ligados (meta.page_id e meta.ig_id)' }
@@ -187,10 +231,87 @@ export async function pautaDaSemana(neg: any, opc: { semana?: 'esta' | 'proxima'
   const { itens, hist } = await escrevePauta(neg, dias, agora)
   const texto = textoDaPauta(itens, extra)
   if (opc.previa) return { ok: true, previa: true, texto, itens, historico: hist ? { lidos: hist.lidos, top5: hist.top5.length } : null }
-  const envios = await mandaPraTodos(neg, texto)
   if (ja) await db.atualiza('eventos', { id: ja.id }, { detalhe: { ...ja.detalhe, status: 'substituida' } })
-  const ev = await db.evento('pauta_semana', neg.id, { semana: seg, extra, dias, itens, texto, enviada_em: agora.toISOString(), envios, status: 'aberta', por: opc.por || 'rotina' })
-  return { ok: true, pauta: ev, texto, envios }
+  const token = novoToken()
+  const ev = await db.evento('pauta_semana', neg.id, { semana: seg, extra, dias, itens, texto, token, montada_em: agora.toISOString(), status: 'aprovar_equipe', por: opc.por || 'rotina' })
+  const { avisaEquipe } = await import('./canal')
+  await avisaEquipe('pauta da semana pra aprovar', `${neg.nome}: a pauta de gravação ${extra ? 'extra desta semana' : `da semana de ${ddmm(dias[0])}`} está no painel (aba Pautas) esperando a aprovação. Prévia: ${await linkDaPauta(token)}`, neg.id).catch(() => null)
+  return { ok: true, pauta: ev, texto, aprovar: true }
+}
+
+// ─────────────── 01/12: a equipe no painel (aprovar, editar, refazer, descartar)
+async function pautaPorId(id: any) {
+  const ev = await db.um('eventos', { id })
+  if (!ev || ev.tipo !== 'pauta_semana') throw new Error('pauta não existe')
+  return ev
+}
+export async function pautaDoToken(token: string) {
+  const t = String(token || '')
+  if (t.length < 20) return null
+  return (await db.lista('eventos', { tipo: 'pauta_semana' }, { ordem: 'criado_em', desc: true, limite: 400 })).find((e: any) => e.detalhe?.token === t) || null
+}
+// aprova e manda pra loja (quem cuida da operação e a equipe do negócio) a mensagem curta com o link da página
+export async function equipeAprovaPauta(id: any, por: string, agora = new Date()) {
+  const ev = await pautaPorId(id)
+  if (ev.detalhe?.status !== 'aprovar_equipe') throw new Error('essa pauta não está esperando aprovação (' + (STATUS_PAUTA[ev.detalhe?.status] || ev.detalhe?.status) + ')')
+  const neg = await db.um('negocios', { id: ev.negocio_id })
+  const d = ev.detalhe
+  const token = d.token || novoToken()
+  const hoje = hojeDo(neg, agora).data
+  const prazo = prazoDaPauta(d.itens || [], hoje)
+  const msg = textoDoLink(await linkDaPauta(token), prazo, !!d.extra)
+  const envios = await mandaPraTodos(neg, msg)
+  const detalhe = { ...d, token, status: 'aberta', aprovada_por: por, aprovada_em: agora.toISOString(), enviada_em: agora.toISOString(), prazo, mensagem: msg, envios }
+  await db.atualiza('eventos', { id: ev.id }, { detalhe })
+  await db.evento('pauta_semana_aprovada', ev.negocio_id, { pauta: ev.id, por })
+  return { ok: true, pauta: { ...ev, detalhe }, mensagem: msg, envios }
+}
+const CAMPOS_EDITAVEIS = ['titulo', 'o_que_gravar', 'onde', 'quem', 'como', 'duracao', 'fala', 'luz_som', 'exemplo', 'porque'] as const
+export async function equipeEditaPauta(id: any, itensNovos: any[], por: string) {
+  const ev = await pautaPorId(id)
+  if (ev.detalhe?.status !== 'aprovar_equipe') throw new Error('só dá pra editar antes de aprovar')
+  const itens = (ev.detalhe.itens as ItemPauta[]).map(i => {
+    const x = (itensNovos || []).find((y: any) => Number(y?.n) === i.n)
+    if (!x) return i
+    const novo: any = { ...i }
+    for (const k of CAMPOS_EDITAVEIS) if (k in x) novo[k] = k === 'fala' && !String(x[k] || '').trim() ? null : String(x[k] ?? '').trim().slice(0, 600)
+    if (['video', 'foto', 'carrossel'].includes(x.formato)) novo.formato = x.formato
+    return novo
+  })
+  if (itens.some(i => !i.titulo || !i.o_que_gravar)) throw new Error('cada gravação precisa de título e do que gravar')
+  const detalhe = { ...ev.detalhe, itens, texto: textoDaPauta(itens, !!ev.detalhe.extra), editada_por: por, editada_em: new Date().toISOString() }
+  await db.atualiza('eventos', { id: ev.id }, { detalhe })
+  return { ok: true, pauta: { ...ev, detalhe } }
+}
+// a IA escreve de novo (com o que a equipe pediu pra mudar); o link continua o mesmo
+export async function refazPauta(id: any, por: string, nota = '', agora = new Date()) {
+  const ev = await pautaPorId(id)
+  if (ev.detalhe?.status !== 'aprovar_equipe') throw new Error('só dá pra refazer antes de aprovar')
+  const neg = await db.um('negocios', { id: ev.negocio_id })
+  const hoje = hojeDo(neg, agora).data
+  const dias = (ev.detalhe.dias as string[]).filter(d => d > hoje)
+  if (!dias.length) throw new Error('os dias dessa pauta já passaram')
+  const { itens } = await escrevePauta(neg, dias, agora, nota)
+  const detalhe = { ...ev.detalhe, dias, itens, texto: textoDaPauta(itens, !!ev.detalhe.extra), refeita_por: por, refeita_em: agora.toISOString(), nota_refazer: nota || null }
+  await db.atualiza('eventos', { id: ev.id }, { detalhe })
+  return { ok: true, pauta: { ...ev, detalhe } }
+}
+export async function descartaPauta(id: any, por: string) {
+  const ev = await pautaPorId(id)
+  if (ev.detalhe?.status !== 'aprovar_equipe') throw new Error('só dá pra descartar antes de aprovar')
+  await db.atualiza('eventos', { id: ev.id }, { detalhe: { ...ev.detalhe, status: 'descartada', descartada_por: por, descartada_em: new Date().toISOString() } })
+  return { ok: true }
+}
+// o painel: as pautas do negócio, a pendente primeiro, com o link da página
+export async function pautasDoPainel(neg: any) {
+  const out = []
+  for (const e of (await pautasDe(neg.id)).slice(0, 8)) {
+    const d = e.detalhe || {}
+    out.push({ id: e.id, criado_em: e.criado_em, semana: d.semana, extra: !!d.extra, dias: d.dias || [], status: d.status, status_nome: STATUS_PAUTA[d.status] || d.status, itens: d.itens || [],
+      link: d.token ? await linkDaPauta(d.token) : null, prazo: d.prazo || null, aprovada_por: d.aprovada_por || null, aprovada_em: d.aprovada_em || null, mensagem: d.mensagem || null,
+      lembrete_em: d.lembrete_em || null, avisou_atraso: d.avisou_atraso || null, por: d.por || null, editada_por: d.editada_por || null, refeita_em: d.refeita_em || null })
+  }
+  return out.sort((a, b) => Number(b.status === 'aprovar_equipe') - Number(a.status === 'aprovar_equipe'))
 }
 
 // ─────────────── chegou mídia: marca o item da pauta
@@ -218,14 +339,15 @@ export async function anotaNaPauta(neg: any, midia: any, agora = new Date()) {
 }
 
 // ─────────────── o lembrete de segunda (uma vez)
-export const textoLembrete = (falta: ItemPauta[]) => `Ó, da pauta desta semana ainda falta:\n${falta.map(i => `• ${nomeDia(i.dia)} ${ddmm(i.dia)}, ${FORMATO_TXT[i.formato]}: ${i.titulo}${i.formato === 'carrossel' && i.midia_ids?.length ? ` (chegaram ${i.midia_ids.length} de 4)` : ''}`).join('\n')}\nManda aqui quando gravar, até a véspera de cada um.`
+export const textoLembrete = (falta: ItemPauta[], link?: string | null) => `Ó, da pauta desta semana ainda falta:\n${falta.map(i => `• ${nomeDia(i.dia)} ${ddmm(i.dia)}, ${FORMATO_TXT[i.formato]}: ${i.titulo}${i.formato === 'carrossel' && i.midia_ids?.length ? ` (chegaram ${i.midia_ids.length} de 4)` : ''}`).join('\n')}\n${link ? `O passo a passo de cada um está aqui: ${link}\n` : ''}Manda aqui quando gravar, até a véspera de cada um.`
 export async function lembraPauta(neg: any, agora = new Date()) {
   const seg = segundaDe(neg, 'esta', agora), hoje = hojeDo(neg, agora).data
   const p = await daSemana(neg.id, seg, false)
+  // só a pauta APROVADA e mandada pra loja (status 'aberta') ganha lembrete
   if (!p || p.detalhe?.status !== 'aberta' || p.detalhe?.lembrete_em) return null
   const falta = (p.detalhe.itens as ItemPauta[]).filter(i => !i.recebido && i.dia > hoje)
   if (!falta.length) return null
-  const envios = await mandaPraTodos(neg, textoLembrete(falta))
+  const envios = await mandaPraTodos(neg, textoLembrete(falta, p.detalhe.token ? await linkDaPauta(p.detalhe.token) : null))
   await db.atualiza('eventos', { id: p.id }, { detalhe: { ...p.detalhe, lembrete_em: agora.toISOString(), envios_lembrete: envios } })
   return { lembrou: falta.length }
 }
@@ -261,7 +383,8 @@ export async function rotinaPauta(relogio = new Date()) {
   for (const neg of (await db.lista('negocios')).filter((n: any) => pautaLigada(n) && !ehDemo(n))) {
     const h = hojeDo(neg, relogio)
     try {
-      if (h.diaSemana === 4 && h.x >= HORA_PAUTA && h.x < 19) {
+      // 01/12: QUARTA 8h monta a pauta da semana seguinte, pra equipe aprovar (antes era quinta 9h, direto pra loja)
+      if (h.diaSemana === DIA_PAUTA && h.x >= HORA_PAUTA && h.x < 19) {
         const seg = segundaDe(neg, 'proxima', relogio)
         const falhou = (await db.lista('eventos', { negocio_id: neg.id, tipo: 'pauta_semana_erro' }, { ordem: 'criado_em', desc: true, limite: 5 })).find((e: any) => e.detalhe?.semana === seg)
         if (!(await daSemana(neg.id, seg, false))) {
@@ -270,6 +393,15 @@ export async function rotinaPauta(relogio = new Date()) {
             if (!falhou) { await db.evento('pauta_semana_erro', neg.id, { semana: seg, erro: String(e?.message || e).slice(0, 300) }); await avisaEquipe('pauta da semana não saiu', `${neg.nome}: ${String(e?.message || e).slice(0, 200)} (a Maia tenta de novo de hora em hora até as 19h)`, neg.id).catch(() => null) }
             feitos.push({ negocio: neg.id, erro: String(e?.message || e).slice(0, 200) })
           }
+        }
+      }
+      // 01/12: QUINTA 12h a pauta da semana seguinte ainda sem aprovação → avisa a equipe UMA vez (nunca manda sozinha)
+      if (h.diaSemana === DIA_COBRA && h.x >= HORA_COBRA && h.x < 20) {
+        const p = await daSemana(neg.id, segundaDe(neg, 'proxima', relogio), false)
+        if (p && p.detalhe?.status === 'aprovar_equipe' && !p.detalhe?.avisou_atraso) {
+          await avisaEquipe('pauta da semana sem aprovação', `${neg.nome}: a pauta de gravação da semana que vem ainda não foi aprovada, e a loja só recebe depois da aprovação. Aprova no painel (aba Pautas): ${p.detalhe.token ? await linkDaPauta(p.detalhe.token) : ''}`, neg.id, true).catch(() => null)
+          await db.atualiza('eventos', { id: p.id }, { detalhe: { ...p.detalhe, avisou_atraso: relogio.toISOString() } })
+          feitos.push({ negocio: neg.id, cobrou_aprovacao: p.id })
         }
       }
       if (h.diaSemana === 1 && h.x >= HORA_LEMBRETE && h.x < 19) { const r = await lembraPauta(neg, relogio); if (r) feitos.push({ negocio: neg.id, ...r }) }
