@@ -233,6 +233,20 @@ export async function soltaFilaDoDono(cv: any) {
   return fila.length
 }
 
+// 01/12 (Lotérica do Zart): o que foi pra fila de uma conversa com a equipe/dono que AINDA está com a janela de 24 h aberta só
+// saía quando a pessoa escrevesse de novo (os stories de resultados ficaram parados). A rotina de hora em hora entrega agora.
+export async function soltaFilasAbertas() {
+  const pend = (await db.lista('eventos', { tipo: 'fila_dono' }, { ordem: 'criado_em', desc: true, limite: 400 })).filter(e => !e.detalhe?.enviado && e.detalhe?.conversa_id)
+  const ids = [...new Set(pend.map(e => String(e.detalhe.conversa_id)))]
+  let soltas = 0
+  for (const id of ids) {
+    const cv = await db.um('conversas', { id })
+    if (!cv || !janelaAberta(cv)) continue
+    soltas += await soltaFilaDoDono(cv).catch(() => 0)
+  }
+  return { conversas: ids.length, mensagens: soltas }
+}
+
 // acha ou cria a conversa (por negócio, canal e telefone)
 export async function conversa(negocio_id: string, canal: 'dono' | 'cliente', telefone: string, extra: { nome?: string | null; lead_id?: string | null } = {}) {
   const tel = fone(telefone)

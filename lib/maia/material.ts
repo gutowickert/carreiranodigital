@@ -120,7 +120,8 @@ export const faltaAlgo = (f: Falta) => f.fotos > 0 || f.videos > 0 || !!f.produt
 
 // a mensagem pro dono: curta, concreta, com o como
 export function textoPauta(neg: any, f: Falta, lote: Lote, dataLote: string | null) {
-  const nome = String(neg?.dono_nome || '').split(' ')[0]
+  // 01/12: vai pra quem cuida da operação (meta.operacao), então o nome é o dela (saiu "Rodrigo" pra Amanda)
+  const nome = String(neg?.meta?.operacao?.whatsapp ? neg?.meta?.operacao?.nome || '' : neg?.dono_nome || '').split(' ')[0]
   const prod = f.produto || produtoDaVez(neg) || 'o teu produto'
   const itens: string[] = []
   if (f.videos > 0) itens.push(`${f.videos} ${f.videos === 1 ? 'vídeo curto' : 'vídeos curtos'} (uns 10 segundos) do dia a dia, mostrando ${prod} sendo feito ou usado, com o celular em pé`)
@@ -190,7 +191,8 @@ export async function confereChegada(neg: any) {
 // pauta ainda aberta → avisa a equipe uma vez e marca vencida (a Maia segue com o melhor que tem)
 export async function rotinaMaterial(relogio = new Date()) {
   const { ehDemo } = await import('./demo-amostra')
-  const negs = (await db.lista('negocios')).filter(n => !ehDemo(n) && (n.status === 'ativo' || n.status === 'implantacao') && n.plano !== 'gestao')
+  // 01/12: meta.captacao === false desliga o pedido de material pros anúncios (Lotérica do Zart: anuncia com os vídeos do Rodrigo e já tem a pauta da semana)
+  const negs = (await db.lista('negocios')).filter(n => !ehDemo(n) && (n.status === 'ativo' || n.status === 'implantacao') && n.plano !== 'gestao' && n.meta?.captacao !== false)
   const feitos: any[] = []
   for (const neg of negs) {
     const h = horaLocal(relogio, fusoDo(neg))

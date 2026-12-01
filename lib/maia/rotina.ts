@@ -137,6 +137,8 @@ export async function roda(opc: { forcarRelatorio?: boolean; relogio?: Date; for
   try { r.chamadas = await contaChamadas() } catch (e: any) { r.chamadas_erro = e.message }
   // 06/11: social media (desde 08/11 no plano único): publica o que venceu, lê os resultados 1x por dia (7h) e a análise do mês no dia 1. Só com MAIA_SOCIAL_LIGADO=1
   try { if (socialLigado()) r.social = await rotinaSocial({ forcar: opc.forcarRelatorio }) } catch (e: any) { r.social_erro = e.message }
+  // 01/12: entrega a fila das conversas com a janela de 24 h aberta (stories, pautas e avisos que esperavam a pessoa escrever)
+  try { const { soltaFilasAbertas } = await import('./canal'); r.filas = await soltaFilasAbertas() } catch (e: any) { r.filas_erro = e.message }
   // 28/11 (stories.ts): 8h os stories de resultados e próximos sorteios (só negócio com meta.stories.ligado)
   try { const { rotinaStories } = await import('./stories'); r.stories = await rotinaStories(relogio) } catch (e: any) { r.stories_erro = e.message; await db.evento('stories_rotina', null, { origem: 'rotina_8h', ok: false, erro: String(e?.message || e).slice(0, 600) }) }
   // 30/11 (pedido-boloes.ts): 7h45 o pedido da lista dos bolões pra equipe, 10h o lembrete (só com meta.manha.bolao)
