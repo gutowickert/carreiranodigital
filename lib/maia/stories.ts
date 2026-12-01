@@ -276,8 +276,8 @@ const loteDoDia = async (negocio_id: string, lote: Lote, data = hojeBR()) =>
 
 export async function pedeAprovacao(neg: any, ev: any) {
   if (neg?.meta?.stories?.direto === true) return publicaLote(neg, ev.id, 'direto')
-  const { conversaDoDono, mandaImagem, mandaBotoes } = await import('./canal')
-  const cv = await conversaDoDono(neg)
+  const { conversaDaOperacao, mandaImagem, mandaBotoes } = await import('./canal')
+  const cv = await conversaDaOperacao(neg)
   for (const im of ev.detalhe.imgs) await mandaImagem(cv, (await db.link(im.caminho, 3 * 86400))!, '')
   const n = ev.detalhe.imgs.length
   const qual = ev.detalhe.lote === 'manha' ? 'Os stories de hoje: resultados e próximos sorteios.' : n > 1 ? `Os ${n} stories do bolão de hoje.` : 'O story do bolão de hoje.'

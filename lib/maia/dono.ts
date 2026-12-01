@@ -68,7 +68,10 @@ export async function descreveVideo(midia_id: string, quadros_b64: string[], dur
 // uma mensagem que chegou do dono. m = a mensagem no formato da Meta; midia = já baixada (simulação) ou baixa da Meta
 export async function recebeDoDono(neg: any, m: any, nome: string | null, midia?: { buf: Buffer; mime: string }) {
   if (m.id && (await db.um('msgs', { wamid: m.id }))) return null   // a Meta repete eventos
-  const cv = await conversaDoDono(neg)
+  // 01/12: quem escreveu é da equipe (não o dono): a mensagem e a resposta ficam na conversa dela (antes iam pra do dono e a
+  // resposta da Maia chegava no celular do dono)
+  const deQuem = m.from ? (await import('./canal')).foneDono(m.from) : ''
+  const cv = deQuem && neg.dono_whatsapp && deQuem !== (await import('./canal')).foneDono(neg.dono_whatsapp) ? await conversa(neg.id, 'dono', deQuem, { nome }) : await conversaDoDono(neg)
   let texto = m.type === 'text' ? m.text?.body || '' : m.type === 'reaction' ? `(reagiu ${m.reaction?.emoji || ''})` : m.type === 'button' ? m.button?.text || '' : m.type === 'interactive' ? m.interactive?.button_reply?.title || '' : ''
   let midia_id: string | null = null
   let fotoBolao: { b64: string; mime: string } | null = null, fotoCaminho: string | null = null   // 28/11 (boloes.ts): a arte dos bolões do dia, pra ler os números

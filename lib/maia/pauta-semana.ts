@@ -158,11 +158,12 @@ export function emPartes(texto: string, max = 3800) {
   return partes.flatMap(p => p.length <= max ? [p] : p.match(new RegExp(`[\\s\\S]{1,${max}}`, 'g')) || [])
 }
 async function mandaPraTodos(neg: any, textoInteiro: string) {
-  const { conversa, conversaDoDono, mandaTexto: mandaUm, foneDono } = await import('./canal')
+  const { conversa, conversaDoDono, mandaTexto: mandaUm, foneDono, foneDaOperacao } = await import('./canal')
   const mandaTexto = async (cv: any, t: string) => { let r: any = null; for (const p of emPartes(t)) r = await mandaUm(cv, p); return r }
   const texto = textoInteiro
-  const dono = neg.dono_whatsapp ? foneDono(neg.dono_whatsapp) : ''
-  const tels = [...new Set<string>([dono, ...(neg.equipe_whatsapp || []).map((t: any) => foneDono(String(t || '')))].filter(t => t && t.length >= 10))]
+  // 01/12: com alguém cuidando da operação (meta.operacao), a pauta vai pra essa pessoa e pra equipe, não pro dono
+  const dono = foneDaOperacao(neg) ? '' : neg.dono_whatsapp ? foneDono(neg.dono_whatsapp) : ''
+  const tels = [...new Set<string>([dono, foneDaOperacao(neg), ...(neg.equipe_whatsapp || []).map((t: any) => foneDono(String(t || '')))].filter(t => t && t.length >= 10))]
   const out: any[] = []
   for (const tel of tels) {
     try {

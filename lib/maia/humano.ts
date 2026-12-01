@@ -4,7 +4,7 @@
 //   - pergunta de cliente que a Maia passou pro dono e ele não respondeu: lembra o dono em 1 h e avisa a equipe em 3 h
 // A rotina de hora em hora chama devolveSozinha e cobraPerguntas. Mensagem pro dono só de dia (horario.ts).
 import { maiaDb as db } from './db'
-import { conversaDoDono, mandaTexto, avisaEquipe } from './canal'
+import { conversaDoDono, conversaDaOperacao, mandaTexto, avisaEquipe } from './canal'
 import { emConfiguracao } from './wa-negocio'
 import { podeFalar } from './horario'
 
@@ -38,7 +38,7 @@ export async function devolveSozinha(relogio = new Date()) {
     if (!podeFalar(neg, relogio)) continue
     await devolve(cv, '24h_sem_humano', 'rotina')
     const esperando = (await db.lista('msgs', { conversa_id: cv.id }, { ordem: 'criado_em', desc: true, limite: 1 }))[0]?.autor === 'cliente'
-    if (neg.dono_whatsapp) await mandaTexto(await conversaDoDono(neg), `A conversa com ${cv.nome || cv.telefone} voltou pra mim: passou 24 h sem ninguém responder por aí. Se quiser seguir tu, é só responder ele pelo celular.`).catch(() => null)
+    if (neg.dono_whatsapp) await mandaTexto(await conversaDaOperacao(neg), `A conversa com ${cv.nome || cv.telefone} voltou pra mim: passou 24 h sem ninguém responder por aí. Se quiser seguir tu, é só responder ele pelo celular.`).catch(() => null)
     if (esperando) await avisaEquipe('cliente esperando resposta', `${neg.nome}: ${cv.nome || cv.telefone} ficou 24 h com o dono sem resposta. A conversa voltou pra Maia.`, neg.id)
     feitos.push({ conversa: cv.id })
   }

@@ -14,7 +14,7 @@
 // Chave: meta.social_token do negócio, ou MAIA_SOCIAL_TOKEN, ou a do tráfego (MAIA_ADS_TOKEN/FB_ADS_TOKEN). Dela sai a chave da página.
 import { maiaDb as db } from './db'
 import { metaReal } from './meta'
-import { conversaDoDono, mandaImagem, mandaVideo, mandaTexto, avisaEquipe } from './canal'
+import { conversaDoDono, conversaDaOperacao, mandaImagem, mandaVideo, mandaTexto, avisaEquipe } from './canal'
 import { donoAprova } from './aprovacao'
 import { comFerramentas, JEITO } from './ia'
 import { tomDoNegocio, textoNoTom } from './tom'
@@ -147,7 +147,7 @@ export async function aprovaEquipe(post_id: string | number, por: string) {
   const peca = await db.um('pecas', { id: post.detalhe.peca_id })
   if (!peca || peca.status !== 'revisao_equipe') throw new Error('o post não está esperando a equipe (' + (peca?.status || '?') + ')')
   const neg = await db.um('negocios', { id: peca.negocio_id })
-  const cv = await conversaDoDono(neg)
+  const cv = await conversaDaOperacao(neg)
   const m = post.detalhe.midias[0]
   const link = m.url || (await db.link(m.caminho))
   const extra = post.detalhe.tipo === 'carrossel' ? ` (carrossel com ${post.detalhe.midias.length}, essa é a 1ª)` : ''

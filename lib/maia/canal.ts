@@ -229,6 +229,21 @@ export async function conversa(negocio_id: string, canal: 'dono' | 'cliente', te
 // a conversa da Maia com o dono de um negócio
 export async function conversaDoDono(neg: any) { return conversa(neg.id, 'dono', neg.dono_whatsapp, { nome: neg.dono_nome }) }
 
+// 01/12 (Lotérica do Zart): o OPERACIONAL (comprovante, cliente querendo fechar, pergunta de cliente, peça pra aprovar, retomada,
+// conversa que voltou) vai pra quem o negócio escolheu em meta.operacao = { whatsapp, nome }. O dono fica só com os resultados
+// (venda nova, estratégia, relatório, verba). Sem meta.operacao, tudo segue indo pro dono, como antes.
+export function foneDaOperacao(neg: any) {
+  const t = foneDono(String(neg?.meta?.operacao?.whatsapp || ''))
+  return t.length >= 12 ? t : ''
+}
+export function nomeDaOperacao(neg: any) {
+  return foneDaOperacao(neg) ? String(neg.meta.operacao.nome || '') : String(neg?.dono_nome || '')
+}
+export async function conversaDaOperacao(neg: any) {
+  const t = foneDaOperacao(neg)
+  return t ? conversa(neg.id, 'dono', t, { nome: neg.meta.operacao.nome || null }) : conversaDoDono(neg)
+}
+
 // o negócio de quem escreveu pro número da Maia (o dono ou alguém da equipe dele), ou null
 // 23/11 (Teste Guto): o fone() do Oito trata 11 dígitos começando com 519 como PERU (51 9…), e é exatamente o celular de Porto
 // Alegre digitado sem o 55: o dono ficava salvo sem o 55 e a Maia não o reconhecia (a mensagem dele caía no agente do Oito e a

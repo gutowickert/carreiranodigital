@@ -15,7 +15,7 @@
 // 5) PROBLEMA TÉCNICO (anúncio reprovado, cartão recusado, WhatsApp caiu): avisa só a equipe; o recado pro dono fica pendente
 //    (maia_eventos 'aviso_dono_pendente') até a equipe aprovar no painel.
 import { maiaDb as db } from './db'
-import { conversaDoDono, mandaTexto, avisaEquipe } from './canal'
+import { conversaDoDono, conversaDaOperacao, nomeDaOperacao, mandaTexto, avisaEquipe } from './canal'
 import { emConfiguracao } from './wa-negocio'
 import { podeFalar } from './horario'
 import { verbaAcimaDoTeto } from './limites'
@@ -116,9 +116,9 @@ export async function cobraDono(relogio = new Date()) {
       return false
     })
     if (!vence.length) continue
-    const nome = primeiro(neg.dono_nome)
+    const nome = primeiro(nomeDaOperacao(neg))
     const texto = `${nome ? nome + ', ' : ''}ainda esperam por ti:\n${textoPendencias(pend)}\n\nCliente quer comprar? Responde ele por aí. Pergunta de cliente: me responde aqui que eu passo pra ele.`
-    await mandaTexto(await conversaDoDono(neg), texto)
+    await mandaTexto(await conversaDaOperacao(neg), texto)
     await db.evento('cobranca_dono', neg.id, { chaves: vence.map(p => p.chave), niveis: vence.map(p => vezes(p.chave).length + 1) })
     for (const p of vence) feitos.push({ negocio: neg.id, chave: p.chave, tipo: p.tipo, nivel: vezes(p.chave).length + 1, ...(p.tipo === 'pergunta' ? { pergunta: p.chave.split(':')[1], lembrou: 'dono' } : {}) })
   }

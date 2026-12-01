@@ -13,7 +13,7 @@ import { vozLigada, audioDaResposta } from './voz'
 import { jeitoAtendimento, tomDoNegocio, noTomDoNegocio } from './tom'
 import { prazoResposta, diasDoNegocio } from './horario'
 import { avisoPrivacidade, respostaJaAvisa } from './lgpd'
-import { conversa, mandaTexto, conversaDoDono, avisaEquipe, soltaFilaDoCliente, mandaAudioCliente } from './canal'
+import { conversa, mandaTexto, conversaDoDono, conversaDaOperacao, avisaEquipe, soltaFilaDoCliente, mandaAudioCliente } from './canal'
 import { novoLead, clienteRespondeu, mudaEtapa, ganhou, perdeu, agendaFollowup, FOLLOWUP_DIAS, type Etapa } from './funil'
 import { anotaClique } from './conversoes'
 import { comPendencias } from './pendencias'
@@ -94,7 +94,7 @@ export async function recebeDoCliente(neg: any, d: { telefone: string; nome?: st
   // comprovante de pagamento: a Maia nunca confirma sozinha. Chama o dono pra conferir (a venda só é marcada quando ele confirma)
   if (comprovante) {
     await db.insere('lead_eventos', { negocio_id: neg.id, lead_id: lead.id, tipo: 'comprovante', autor: 'maia', detalhe: {} }).catch(() => null)
-    const dcv = await conversaDoDono(neg)
+    const dcv = await conversaDaOperacao(neg)
     await mandaTexto(dcv, await comPendencias(neg, `${lead.nome || 'Um cliente'} (${lead.telefone || ''}) mandou um comprovante de pagamento. Confere se caiu e me diz aqui: aí eu marco a venda.`, { lead_id: lead.id })).catch(() => null)
     // 08/11 (teste completo, #20): o comprovante já é a pergunta pro dono (com prazo e lembrete). Se a IA também chamar
     // perguntar_ao_dono sobre o pagamento, não sai um 2º aviso (dedup em perguntar_ao_dono)
@@ -207,7 +207,7 @@ async function passaConversa(neg: any, cv: any, lead: any, ctx: Ctx, motivo: str
   await db.evento('modo_humano', neg.id, { conversa_id: cv.id, por, motivo, ...(fechar ? { tipo: 'fechar' } : {}) })
   if (lead?.id) await db.atualiza('leads', { id: lead.id }, { proximo_followup_em: null }).catch(() => null)
   if (fechar && lead?.id && ['novo', 'conversando', 'interessado'].includes(lead.etapa)) await mudaEtapa(lead, 'proposta', 'maia', { resumo: motivo.slice(0, 160) }).catch(() => null)
-  const dcv = await conversaDoDono(neg)
+  const dcv = await conversaDaOperacao(neg)
   const m = motivo.trim().replace(/[.!?\s]+$/, '')
   // 13/11 (consolidar, pendencias.ts): o aviso leva junto o que mais espera pelo dono, numa mensagem só
   const exceto = { lead_id: lead?.id || null, conversa_id: cv.id }
@@ -223,7 +223,7 @@ export async function passaPraFechar(neg: any, cv: any, lead: any, motivo: strin
   await db.evento('modo_humano', neg.id, { conversa_id: cv.id, por: 'sistema', motivo, tipo: 'fechar' })
   if (lead?.id && ['novo', 'conversando', 'interessado'].includes(lead.etapa)) await mudaEtapa(lead, 'proposta', 'maia', { resumo: motivo.slice(0, 160) }).catch(() => null)
   const m = motivo.trim().replace(/[.!?\s]+$/, '').replace(/^quer fechar:\s*/i, '')
-  await mandaTexto(await conversaDoDono(neg), await comPendencias(neg, `${lead?.nome || 'Um cliente'} (${lead?.telefone || ''}) quer fechar: ${m}. A conversa já está contigo: é só combinar e finalizar. Fechou? Me conta o valor que eu marco a venda.`, { lead_id: lead?.id || null, conversa_id: cv.id }))
+  await mandaTexto(await conversaDaOperacao(neg), await comPendencias(neg, `${lead?.nome || 'Um cliente'} (${lead?.telefone || ''}) quer fechar: ${m}. A conversa já está contigo: é só combinar e finalizar. Fechou? Me conta o valor que eu marco a venda.`, { lead_id: lead?.id || null, conversa_id: cv.id }))
 }
 
 function ferramentas(neg: any, cv: any, lead: any, ctx: Ctx): Ferramenta[] {
@@ -270,7 +270,7 @@ function ferramentas(neg: any, cv: any, lead: any, ctx: Ctx): Ferramenta[] {
         // pagamento, quando já tem comprovante esperando) em 30 min não vai de novo: o cliente ganha o prazo igual
         const jaFoi = await perguntaRepetida(lead, String(pergunta || ''))
         if (jaFoi) return { ok: true, prazo: prazo.texto, obs: 'o dono já foi avisado disso há pouco; não mandei de novo' }
-        const dcv = await conversaDoDono(neg)
+        const dcv = await conversaDaOperacao(neg)
         await mandaTexto(dcv, await comPendencias(neg, `${lead.nome || 'Um cliente'} perguntou: ${String(pergunta).trim().replace(/[.\s]+$/, '')}${/\?$/.test(String(pergunta).trim()) ? '' : '.'} Me responde aqui que eu passo pra ele (prometi resposta ${prazo.texto}). Ou responde direto no painel.`, { lead_id: lead.id }))
         await db.insere('lead_eventos', { negocio_id: neg.id, lead_id: lead.id, tipo: 'pergunta_cliente', autor: 'maia', detalhe: { pergunta, prazo: prazo.quando } })
         return { ok: true, prazo: prazo.texto } } },
@@ -375,7 +375,7 @@ export async function respondeCliente(conversa_id: string) {
     await mandaTexto(cv, t)
     if (aviso) await mandaTexto(cv, aviso)
     if (await avisaUmaVez(neg.id, freio.motivo, freio.motivo === 'ia_do_dia' ? 'teto de IA do dia' : 'enxurrada de contatos novos', freio.equipe)) {
-      const dcv = await conversaDoDono(neg)
+      const dcv = await conversaDaOperacao(neg)
       await mandaTexto(dcv, `Aviso: ${freio.dono}. Os clientes que escreverem agora ficam contigo (eu não respondo esses): aparecem no painel e no teu WhatsApp do negócio. A equipe da Carreira no Digital já foi avisada.`).catch(() => null)
     }
     return { mensagens: aviso ? [t, aviso] : [t], ferramentas: ['freio_' + freio.motivo], etapa: lead.etapa, humano: true, limite: true }

@@ -3,7 +3,7 @@
 //   a equipe pode pedir ajuste (ajuste_equipe → refaz → revisao_equipe) ou descartar; o dono pode pedir ajuste (ajuste_dono → refaz → revisão da equipe de novo)
 // As respostas da Maia na conversa com o dono não passam por aqui: isso é conversa, na hora. Passa por aqui o que é ENTREGA.
 import { maiaDb as db } from './db'
-import { conversaDoDono, mandaImagem, mandaVideo, mandaTexto, avisaEquipe } from './canal'
+import { conversaDoDono, conversaDaOperacao, nomeDaOperacao, mandaImagem, mandaVideo, mandaTexto, avisaEquipe } from './canal'
 import { refaz } from './pecas'
 
 export async function equipeAprova(peca_id: string, por: string) {
@@ -15,7 +15,7 @@ export async function equipeAprova(peca_id: string, por: string) {
   // 15/11: peça da amostra do LANÇAMENTO: só fica aprovada; quem escolhe e entrega é a tela do lançamento (lancamento.html)
   if (neg?.contexto?.demo?.lancamento) { await db.atualiza('pecas', { id: peca.id }, { status: 'aprovada', aprovado_equipe_por: por, aprovado_equipe_em: new Date().toISOString() }); return { ok: true, status: 'aprovada', lancamento: true } }
   if (neg?.contexto?.demo) { const { entregaAmostra } = await import('./demo-amostra'); return entregaAmostra(peca, neg, por) }
-  const cv = await conversaDoDono(neg)
+  const cv = await conversaDaOperacao(neg)
   let r: any
   if (peca.tipo === 'relatorio' || peca.tipo === 'texto') {
     // 07/11: o resumo da semana leva o link do painel do dono (gerado na hora do envio, vale 30 dias)
@@ -53,8 +53,8 @@ export async function pedeJoinha(negocio_id: string) {
   const neg = await db.um('negocios', { id: negocio_id })
   const pend = await db.lista('pecas', { negocio_id, status: 'com_dono' })
   if (!pend.length || !neg) return
-  const cv = await conversaDoDono(neg)
-  const nome = (neg.dono_nome || '').split(' ')[0]
+  const cv = await conversaDaOperacao(neg)
+  const nome = nomeDaOperacao(neg).split(' ')[0]
   await mandaTexto(cv, pend.length === 1
     ? `${nome ? nome + ', ' : ''}esse anúncio tá pronto. Me dá um 👍 que eu deixo engatilhado, ou me diz o que mudar.`
     : `${nome ? nome + ', ' : ''}esses ${pend.length} anúncios tão prontos. Um 👍 aprova todos, ou me diz qual mudar e o quê.`)

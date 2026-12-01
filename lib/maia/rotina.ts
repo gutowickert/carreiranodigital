@@ -4,7 +4,7 @@
 //   - números da Meta: sincroniza o gasto e as conversas do dia
 //   - 06/11: social media (lib/maia/social.ts), atrás de MAIA_SOCIAL_LIGADO=1
 import { maiaDb as db } from './db'
-import { conversa, conversaDoDono, mandaTexto, mandaModeloCliente, mandaBotoes, janelaAbertaCv } from './canal'
+import { conversa, conversaDoDono, conversaDaOperacao, mandaTexto, mandaModeloCliente, mandaBotoes, janelaAbertaCv } from './canal'
 import { atendimentoLigado, emConfiguracao } from './wa-negocio'
 import { contaChamadas } from './chamadas'
 import { followupsVencidos, registraFollowup, encerraSemResposta, FOLLOWUP_DIAS } from './funil'
@@ -56,7 +56,7 @@ export async function retomadas(relogio = new Date()) {
   }
   for (const [negocio_id, nomes] of Object.entries(lembretes)) {
     const neg = await db.um('negocios', { id: negocio_id })
-    const cv = await conversaDoDono(neg)
+    const cv = await conversaDaOperacao(neg)
     await mandaTexto(cv, `Ó, hoje vale chamar de novo: ${nomes.join('; ')}. Quer que eu escreva a mensagem pra cada um?`)
   }
   return feitos
@@ -79,7 +79,7 @@ export async function confirmaVendas(forcar = false, relogio = new Date()) {
     if (!neg || neg.status === 'cancelado' || neg.status === 'pausado') continue
     if (emConfiguracao(neg)) continue   // 28/11: configurando: não pergunta ao dono se fechou
     if (!podeFalar(neg, relogio)) continue   // 07/11: pergunta pro dono só de dia, mesmo forçada
-    const cv = await conversaDoDono(neg)
+    const cv = await conversaDaOperacao(neg)
     const linha = (l: any) => `${l.nome || l.telefone}${l.produto ? ' (' + l.produto + (l.valor ? ', R$ ' + l.valor : '') + ')' : ''}`
     const linhas = leads.slice(0, 6).map(linha)
     // 08/11 (T12): dentro da janela de 24 h, uma pergunta por contato com os botões "Fechou" / "Não fechou" (o clique vira

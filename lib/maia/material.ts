@@ -159,10 +159,10 @@ export async function pedePauta(neg: any, d: { lote: Lote; agora?: Date; por: st
   }
   const texto = textoPauta(neg, falta, d.lote, data_lote)
   // a mensagem sai antes do evento, pra a própria pauta não entrar como "ainda esperando" no mesmo aviso
-  const { conversaDoDono, mandaTexto } = await import('./canal')
+  const { conversaDaOperacao, mandaTexto } = await import('./canal')
   const { comPendencias } = await import('./pendencias')
   let envio: any = null
-  if (neg.dono_whatsapp) envio = await mandaTexto(await conversaDoDono(neg), await comPendencias(neg, texto)).catch((e: any) => ({ ok: false, erro: String(e?.message || e) }))
+  if (neg.dono_whatsapp) envio = await mandaTexto(await conversaDaOperacao(neg), await comPendencias(neg, texto)).catch((e: any) => ({ ok: false, erro: String(e?.message || e) }))
   const ev = await db.evento('pauta_captacao', neg.id, { chave, lote: d.lote, data_lote, status: 'aberta', falta, texto, pedida_em: agora.toISOString(), por: d.por, enviado: !!envio?.ok, na_fila: !!envio?.na_fila, recebidas: [] })
   return { ok: true, pauta: ev, texto }
 }
