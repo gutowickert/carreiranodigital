@@ -107,8 +107,10 @@ export async function criaCampanhaPausada(negocio_id: string, opc: { peca_ids?: 
   if (!neg) throw new Error('negócio não existe')
   const conta = neg.meta?.ad_account_id, pagina = neg.meta?.page_id
   if (!conta || !pagina) throw new Error('falta a conta de anúncio ou a página do negócio (meta.ad_account_id e meta.page_id)')
-  const todas = await db.lista('pecas', { negocio_id, status: 'aprovada' })
-  const pecas = todas.filter(p => (p.tipo === 'anuncio_imagem' || p.tipo === 'anuncio_video') && (!opc.peca_ids?.length || opc.peca_ids.includes(p.id)) && !p.campanha_id)
+  const todas = [...await db.lista('pecas', { negocio_id, status: 'aprovada' }), ...await db.lista('pecas', { negocio_id, status: 'no_ar' })]   // no_ar: peça de campanha pausada que volta numa nova
+  // 01/12: peça cuja campanha foi PAUSADA pode subir de novo numa campanha nova (troca de otimização sem refazer os anúncios)
+  const pausadas = new Set((await db.lista('campanhas', { negocio_id })).filter((c: any) => c.status === 'pausada').map((c: any) => c.id))
+  const pecas = todas.filter(p => (p.tipo === 'anuncio_imagem' || p.tipo === 'anuncio_video') && (!opc.peca_ids?.length || opc.peca_ids.includes(p.id)) && (!p.campanha_id || pausadas.has(p.campanha_id)))
   if (!pecas.length) throw new Error('nenhum anúncio aprovado pelo dono pra subir')
   const verba = Number(opc.verba_dia || neg.verba_dia || 20)
   // 12/11 (limites.ts): verba diária acima do teto do negócio não vira campanha (nem pausada): sobe o teto antes, com o ok do Guto
@@ -126,22 +128,32 @@ export async function criaCampanhaPausada(negocio_id: string, opc: { peca_ids?: 
   const targeting = { geo_locations: { cities: [{ key: cidade.key, radius: opc.raio_km || 25, distance_unit: 'kilometer' }] }, age_min: opc.idade_min || 18, age_max: opc.idade_max || 65, targeting_automation: { advantage_audience: 1 },
       // 01/12 (regra do Guto desde 17/11): só Facebook e Instagram (nada de Audience Network, Messenger, Threads)
       publisher_platforms: ['facebook', 'instagram'] }
-  let camp: any, conj: any
+  let camp: any, conj: any, otimizacaoSite: any = null
   if (site) {
-    // engajamento com o site como destino (visualização da página); se a Meta não aceitar essa combinação, vira tráfego
-    const tenta = async (objetivo: string) => {
+    // 01/12 (Guto): com o pixel do site (meta.pixel_site), a campanha otimiza pra quem CHEGA NO WHATSAPP: o clique no botão do
+    // WhatsApp do site dispara o evento Contact do pixel. Tenta engajamento e depois cadastros (leads) com esse evento; sem pixel
+    // ou se a Meta recusar os dois, cai na visualização da página (tráfego), como era.
+    const pixel = String(neg.meta?.pixel_site || '').trim()
+    const tenta = async (objetivo: string, otimiza: 'contato' | 'pagina') => {
       const c = await post(`${act(conta)}/campaigns`, (enviado.campanha = { name: nome, objective: objetivo, status: 'PAUSED', special_ad_categories: [], is_adset_budget_sharing_enabled: false }))
       try {
         const a = await post(`${act(conta)}/adsets`, (enviado.conjunto = {
-          name: nome + ' · site', campaign_id: c.id, status: 'PAUSED',
-          daily_budget: Math.round(verba * 100), billing_event: 'IMPRESSIONS', optimization_goal: 'LANDING_PAGE_VIEWS', destination_type: 'WEBSITE',
-          bid_strategy: 'LOWEST_COST_WITHOUT_CAP', targeting,
+          name: nome + (otimiza === 'contato' ? ' · chegou no WhatsApp' : ' · site'), campaign_id: c.id, status: 'PAUSED',
+          daily_budget: Math.round(verba * 100), billing_event: 'IMPRESSIONS', destination_type: 'WEBSITE', bid_strategy: 'LOWEST_COST_WITHOUT_CAP', targeting,
+          ...(otimiza === 'contato'
+            ? { optimization_goal: 'OFFSITE_CONVERSIONS', promoted_object: { pixel_id: pixel, custom_event_type: 'CONTACT' } }
+            : { optimization_goal: 'LANDING_PAGE_VIEWS' }),
         }))
-        return { c, a }
+        return { c, a, objetivo, otimiza }
       } catch (e) { await post(c.id, { status: 'DELETED' }).catch(() => null); throw e }
     }
-    let r: any
-    try { r = await tenta('OUTCOME_ENGAGEMENT') } catch (e: any) { enviado.engajamento_recusado = String(e?.message || e).slice(0, 300); r = await tenta('OUTCOME_TRAFFIC') }
+    const tentativas: [string, 'contato' | 'pagina'][] = [...(/^\d{6,}$/.test(pixel) ? [['OUTCOME_ENGAGEMENT', 'contato'], ['OUTCOME_LEADS', 'contato']] as [string, 'contato'][] : []), ['OUTCOME_ENGAGEMENT', 'pagina'], ['OUTCOME_TRAFFIC', 'pagina']]
+    let r: any = null; enviado.recusas = []
+    for (const [obj, ot] of tentativas) {
+      try { r = await tenta(obj, ot); break } catch (e: any) { enviado.recusas.push(`${obj}/${ot}: ${String(e?.message || e).slice(0, 200)}`) }
+    }
+    if (!r) throw new Error('a Meta recusou a campanha de site: ' + enviado.recusas.join(' | '))
+    otimizacaoSite = { objetivo: r.objetivo, otimiza: r.otimiza }
     camp = r.c; conj = r.a
   } else {
     camp = await post(`${act(conta)}/campaigns`, (enviado.campanha = { name: nome, objective: 'OUTCOME_ENGAGEMENT', status: 'PAUSED', special_ad_categories: [], is_adset_budget_sharing_enabled: false }))
@@ -175,7 +187,7 @@ export async function criaCampanhaPausada(negocio_id: string, opc: { peca_ids?: 
     adIds.push(ad.id)
   }
   const c = await db.insere('campanhas', {
-    negocio_id, nome, status: 'criada_pausada', verba_dia: verba, publico: { cidade: cidade.name, raio_km: opc.raio_km || 25, ...(site ? { site } : { whatsapp: numero }) },
+    negocio_id, nome, status: 'criada_pausada', verba_dia: verba, publico: { cidade: cidade.name, raio_km: opc.raio_km || 25, ...(site ? { site, ...(otimizacaoSite ? { otimizacao: otimizacaoSite } : {}) } : { whatsapp: numero }) },
     peca_ids: pecas.map(p => p.id), meta_campaign_id: camp.id, meta_adset_id: conj.id, meta_ad_ids: adIds, simulada: !metaReal(),
   })
   for (const p of pecas) await db.atualiza('pecas', { id: p.id }, { campanha_id: c.id })
