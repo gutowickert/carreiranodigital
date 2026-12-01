@@ -8,6 +8,7 @@
 //   07/11 (painel do dono): POST link_painel_dono, painel_dono_revogar
 //   06/11 (demonstração grátis): GET amostras · POST simular_demo, rodar_demo, teste_demo_sumiu (só no modo de teste)
 //   13/11: GET falta_ligar[&negocio=] (o que falta pra ligar, lib/maia/ligar.ts) · POST conferir_whatsapp
+//   01/12: GET metricas_campanha&campanha_id=&periodo= (números do Facebook da campanha, ao vivo, lib/maia/campanha-numeros.ts)
 import { maiaDb as db } from '@/lib/maia/db'
 import { equipeOk, naoAutorizado } from '@/lib/maia/acesso'
 import { equipeAprova, equipeAjuste, descarta, pedeJoinha } from '@/lib/maia/aprovacao'
@@ -164,6 +165,14 @@ export async function GET(req: Request) {
     if (acao === 'conversas') return ok(await db.lista('conversas', { negocio_id: q('negocio') }, { ordem: 'ultima_msg_em', desc: true }))
     if (acao === 'msgs') return ok(await db.lista('msgs', { conversa_id: q('conversa') }, { ordem: 'criado_em' }))
     if (acao === 'campanhas') return ok(await db.lista('campanhas', { negocio_id: q('negocio') }, { ordem: 'criado_em', desc: true }))
+    // 01/12 (campanha-numeros.ts): os números do Facebook de uma campanha, ao vivo da Meta (só leitura, cache de 5 min)
+    //   ?acao=metricas_campanha&campanha_id=&periodo=hoje|ontem|7d|30d|total[&forcar=1]
+    if (acao === 'metricas_campanha') {
+      const { numerosDaCampanha } = await import('@/lib/maia/campanha-numeros')
+      const id = q('campanha_id') || q('campanha')
+      if (!id) return erro('falta a campanha')
+      return ok(await numerosDaCampanha(id, q('periodo') || '7d', { forcar: q('forcar') === '1' }))
+    }
     if (acao === 'numeros') {
       const ate = q('ate') || new Date().toISOString(), de = q('de') || new Date(Date.now() - 30 * 86400e3).toISOString()
       return ok(await numeros(q('negocio'), de, ate))

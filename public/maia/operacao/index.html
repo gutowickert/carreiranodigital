@@ -446,6 +446,29 @@ details>summary.ver{cursor:pointer;color:var(--text-muted);font-size:13px;min-he
 .camp-dados{display:flex;gap:4px 16px;flex-wrap:wrap;font-size:13.5px;color:var(--text-muted);margin-top:8px}
 .camp-dados b{color:var(--text);font-variant-numeric:tabular-nums}
 
+/* 01/12: números do Facebook de cada campanha (ao vivo da Meta) */
+.fb{margin-top:16px;padding-top:14px;border-top:1px solid var(--border)}
+.fb-cab{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.fb-cab h4{margin:0;font-size:15px;font-weight:800}
+.fb-sit{display:flex;gap:6px 14px;flex-wrap:wrap;align-items:center;font-size:13px;color:var(--text-muted);margin-bottom:12px}
+.fb-nums{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.fb-n{background:var(--card2);border:1px solid var(--border);border-radius:12px;padding:10px 12px;min-width:0}
+.fb-n span{display:block;font-size:11.5px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:var(--text-muted)}
+.fb-n b{display:block;font-size:20px;font-weight:800;font-variant-numeric:tabular-nums;margin-top:3px;overflow-wrap:anywhere}
+.fb-n small{display:block;font-size:12px;color:var(--text-muted);margin-top:2px}
+.fb-n.dest{background:var(--accent-bg);border-color:var(--accent-line)}
+.fb-n.dest b{color:var(--accent-soft)}
+.fb-ex{display:flex;gap:4px 16px;flex-wrap:wrap;font-size:13px;color:var(--text-muted);margin-top:10px}
+.fb-ex b{color:var(--text);font-variant-numeric:tabular-nums}
+.fb-tab{overflow-x:auto;-webkit-overflow-scrolling:touch;margin-top:14px;border:1px solid var(--border);border-radius:12px}
+.fb-tab table{width:100%;border-collapse:collapse;font-size:13.5px;min-width:760px}
+.fb-tab th{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:var(--text-muted);text-align:left;padding:9px 10px;border-bottom:1px solid var(--border);white-space:nowrap;background:var(--card2)}
+.fb-tab td{padding:10px;border-bottom:1px solid var(--border);vertical-align:top}
+.fb-tab tr:last-child td{border-bottom:0}
+.fb-tab .nm{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.fb-tab .an b{display:block;font-weight:700;overflow-wrap:anywhere;min-width:160px}
+.fb-tab .mot{display:block;font-size:12.5px;color:var(--red);margin-top:4px;line-height:1.4;max-width:320px;white-space:normal}
+.fb-pe{font-size:12.5px;color:var(--text-faint);margin-top:10px;display:flex;gap:6px 12px;flex-wrap:wrap;align-items:center}
 /* rotina */
 .tarefas{display:grid}
 .tarefa{display:flex;gap:12px;align-items:flex-start;padding:13px 0;border-top:1px solid var(--border)}
@@ -2129,6 +2152,7 @@ function subNumeros(n,box){
 }
 
 /* --- campanhas --- */
+var FB_OBJ={OUTCOME_ENGAGEMENT:'engajamento',OUTCOME_TRAFFIC:'tráfego',OUTCOME_LEADS:'cadastros',OUTCOME_SALES:'vendas',OUTCOME_AWARENESS:'reconhecimento',MESSAGES:'mensagens',LINK_CLICKS:'cliques'};
 function subCampanhas(n,box){
   box.innerHTML='<div class="aviso">'+ic('info')+'<span>A campanha sobe <b>pausada</b>. Só liga depois do joinha do dono em todas as peças dela'+(n.ativa_sozinha?' (este negócio está configurado pra ligar sozinho com o joinha).':'.')+'</span></div>'+
     '<details class="card dobra" style="margin-top:14px"><summary><span class="mais">'+ic('mais')+'</span>Montar campanha pausada<small>usa os anúncios que o dono já aprovou</small></summary><div class="miolo"><form id="f-camp"><p class="mu peq" style="margin:0 0 12px">Usa os anúncios que o dono já aprovou com o joinha. Precisa do ID da conta de anúncio e da página (na aba “Dados”).</p><div class="grade2">'+
@@ -2138,7 +2162,7 @@ function subCampanhas(n,box){
   f.onsubmit=function(ev){ ev.preventDefault(); var d=Object.fromEntries(new FormData(f).entries());
     espera($('button',f),'montando…',function(){ return api({acao:'criar_campanha',negocio_id:n.id,verba_dia:Number(d.verba_dia),raio_km:Number(d.raio_km)}).then(function(){ S.cart=null; toast('Campanha montada e pausada.'); return carrega(); }); });
   };
-  var conf=null, pecas=[];
+  var conf=null, pecas=[], fbPer={}, fbDados={};
   function carrega(){ return Promise.all([api(q({acao:'campanhas',negocio:n.id})), api(q({acao:'pecas',negocio:n.id})).catch(function(){return [];})]).then(function(r){ S.camps=r[0]||[]; pecas=r[1]||[]; pinta(); }).catch(function(e){ if($('#camp-c')) $('#camp-c').innerHTML=caixaErro(e); }); }
   function pinta(){
     var cs=S.camps||[], c=$('#camp-c'); if(!c) return;
@@ -2153,7 +2177,7 @@ function subCampanhas(n,box){
       return '<div class="card" data-camp="'+esc(k.id)+'"><div class="card-cab" style="margin-bottom:0"><h3 style="overflow-wrap:anywhere;min-width:0;flex:1 1 200px">'+esc(k.nome||'Campanha')+'</h3><div class="tags">'+st(CAMP_ST,k.status)+(k.simulada?chip('simulada','info'):'')+'</div></div>'+
         '<div class="camp-dados"><span><b>'+real(k.verba_dia)+'</b> por dia</span><span><b>'+((k.peca_ids||[]).length)+'</b> anúncio(s)</span>'+(pub.raio_km?'<span>raio <b>'+esc(pub.raio_km)+' km</b></span>':'')+(pub.cidade?'<span>'+esc(pub.cidade)+'</span>':'')+'<span>criada '+haQuanto(k.criado_em)+'</span>'+(k.ativada_em?'<span>ligada '+quando(k.ativada_em)+' por '+esc(k.ativada_por||'?')+'</span>':'')+'</div>'+
         (th?'<div class="camp-th">'+th+'</div>':'')+
-        (k.erro?'<div class="erro-box" style="margin-top:10px">'+ic('alerta')+'<span>'+esc(k.erro)+'</span></div>':'')+(ac?'<div style="margin-top:12px">'+ac+'</div>':'')+'</div>';
+        (k.erro?'<div class="erro-box" style="margin-top:10px">'+ic('alerta')+'<span>'+esc(k.erro)+'</span></div>':'')+(ac?'<div style="margin-top:12px">'+ac+'</div>':'')+fbBloco(k)+'</div>';
     }).join('')+'</div>';
     $$('[data-camp]',c).forEach(function(el){ var id=el.dataset.camp;
       $$('[data-c]',el).forEach(function(b){ b.onclick=function(){ var a=b.dataset.c;
@@ -2161,7 +2185,66 @@ function subCampanhas(n,box){
         if(a==='ligar-sim') return espera(b,'ligando…',function(){ return api({acao:'ativar_campanha',campanha_id:id}).then(function(){ conf=null; S.cart=null; toast('Campanha ligada.'); return carrega(); }); });
         if(a==='pausar') return espera(b,'pausando…',function(){ return api({acao:'pausar_campanha',campanha_id:id}).then(function(){ S.cart=null; toast('Campanha pausada.'); return carrega(); }); });
       }; });
+      $$('[data-fbper]',el).forEach(function(b){ b.onclick=function(){ fbPer[id]=b.dataset.fbper; fbCarrega(id); }; });
+      if(el.querySelector('.fb')) fbCarrega(id);
     });
+  }
+  // 01/12: os números do Facebook de cada campanha, ao vivo da Meta (acao metricas_campanha; o servidor guarda 5 min)
+  var FB_PER=[['hoje','Hoje'],['ontem','Ontem'],['7d','7 dias'],['30d','30 dias'],['total','Tudo']];
+  function fbBloco(k){
+    if(!k.meta_campaign_id) return '';
+    var per=fbPer[k.id]||'7d';
+    return '<div class="fb" data-fb="'+esc(k.id)+'"><div class="fb-cab"><h4>Números do Facebook</h4><div class="periodo" role="group" aria-label="Período dos números">'+
+      FB_PER.map(function(p){ var on=p[0]===per; return '<button type="button" data-fbper="'+p[0]+'" class="'+(on?'on':'')+'" aria-pressed="'+on+'">'+p[1]+'</button>'; }).join('')+
+      '</div></div><div class="fb-c"></div></div>';
+  }
+  function fbBox(id){ var el=$('[data-fb="'+id+'"]'); return el?$('.fb-c',el):null; }
+  function fbCarrega(id,forcar){
+    var el=$('[data-fb="'+id+'"]'); if(!el) return;
+    var per=fbPer[id]||'7d', chave=id+'|'+per, box=$('.fb-c',el);
+    $$('[data-fbper]',el).forEach(function(b){ var on=b.dataset.fbper===per; b.classList.toggle('on',on); b.setAttribute('aria-pressed',String(on)); });
+    if(fbDados[chave]&&!forcar){ box.innerHTML=fbHtml(fbDados[chave]); fbLiga(id); return; }
+    box.innerHTML='<div aria-busy="true"><div class="fb-nums">'+[1,2,3,4,5,6,7,8].map(function(){ return '<div class="fb-n" aria-hidden="true"><div class="esq" style="height:11px;width:60%"></div><div class="esq" style="height:20px;width:75%;margin-top:6px"></div></div>'; }).join('')+'</div><p class="fb-pe">carregando os números da Meta…</p></div>';
+    api(q({acao:'metricas_campanha',campanha_id:id,periodo:per,forcar:forcar?'1':''})).then(function(d){
+      fbDados[chave]=d; var b2=fbBox(id); if(!b2||(fbPer[id]||'7d')!==per) return;
+      b2.innerHTML=fbHtml(d); fbLiga(id);
+    }).catch(function(e){ var b2=fbBox(id); if(!b2||(fbPer[id]||'7d')!==per) return;
+      b2.innerHTML='<div class="erro-box" role="alert">'+ic('alerta')+'<span>Não deu pra buscar os números do Facebook: '+esc(e&&e.message||e)+'</span></div><p class="fb-pe"><button type="button" class="btn peq" data-fbat>Tentar de novo</button></p>'; fbLiga(id); });
+  }
+  function fbLiga(id){ var el=$('[data-fb="'+id+'"]'); var at=el&&$('[data-fbat]',el); if(at) at.onclick=function(){ fbCarrega(id,true); }; }
+  function fbPct(v){ return (Number(v)||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+'%'; }
+  function fbSit(s){ return s&&s.codigo?chip(s.texto,s.tom):chip('—',''); }
+  function fbHtml(d){
+    var t=d.totais||{}, r=d.resultado||{}, h='';
+    if(d.simulado) h+='<div class="dica" style="margin-bottom:12px">'+ic('info')+'<span>'+esc(d.aviso||'Modo simulado: números zerados.')+'</span></div>';
+    else h+='<div class="fb-sit"><span>Campanha '+fbSit(d.situacao&&d.situacao.campanha)+'</span><span>Conjunto '+fbSit(d.situacao&&d.situacao.conjunto)+'</span>'+(d.objetivo?'<span>objetivo: '+esc(FB_OBJ[d.objetivo]||d.objetivo)+'</span>':'')+'</div>';
+    var ruins=(d.anuncios||[]).filter(function(a){ return a.situacao&&a.situacao.tom==='ruim'; });
+    if((d.problemas||[]).length||ruins.length) h+='<div class="erro-box" role="alert" style="margin-bottom:12px">'+ic('alerta')+'<span>'+
+      (d.problemas||[]).map(function(p){ return esc(p); }).concat(ruins.map(function(a){ return '<b>'+esc(a.nome)+'</b>: '+esc(a.situacao.texto)+((a.motivos||[]).length?' — '+esc(a.motivos.join('; ')):''); })).join('<br>')+'</span></div>';
+    function cel(rot,val,pe,dest){ return '<div class="fb-n'+(dest?' dest':'')+'"><span>'+esc(rot)+'</span><b>'+val+'</b>'+(pe?'<small>'+pe+'</small>':'')+'</div>'; }
+    h+='<div class="fb-nums">'+
+      cel(r.rotulo||'Resultado',inteiro(t.resultado||0),'o resultado do objetivo',true)+
+      cel('Custo por resultado',t.custo_resultado!=null?real(t.custo_resultado):'—','',true)+
+      cel('Investido',real(t.investido||0))+
+      cel('Impressões',inteiro(t.impressoes||0),'vezes que o anúncio apareceu')+
+      cel('Alcance',inteiro(t.alcance||0),'pessoas diferentes')+
+      cel('Frequência',(Number(t.frequencia)||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}),'vezes que cada pessoa viu')+
+      cel('Cliques no link',inteiro(t.cliques_link||0),'todos os cliques: '+inteiro(t.cliques||0))+
+      cel('CTR (link)',fbPct(t.ctr_link),'de quem viu, quantos clicaram')+
+      cel('CPC (link)',t.cliques_link?real(t.cpc_link):'—','custo de cada clique')+
+      cel('CPM',t.impressoes?real(t.cpm):'—','custo de mil impressões')+
+      '</div>';
+    var ex=[['conversas','Conversas iniciadas'],['leads','Leads'],['pagina','Visualizações da página'],['contatos','Contatos'],['cadastros','Cadastros'],['compras','Compras'],['video_3s','Visualizações de vídeo (3 s)'],['thruplay','ThruPlay (15 s ou até o fim)'],['video_100','Vídeo assistido até o fim'],['engajamento','Engajamentos']]
+      .filter(function(x){ return Number(t[x[0]])>0&&x[0]!==r.tipo; });
+    if(ex.length) h+='<div class="fb-ex">'+ex.map(function(x){ return '<span>'+esc(x[1])+': <b>'+inteiro(t[x[0]])+'</b></span>'; }).join('')+'</div>';
+    var ads=d.anuncios||[];
+    if(ads.length) h+='<div class="fb-tab"><table><thead><tr><th>Anúncio</th><th>Situação</th><th class="nm">Investido</th><th class="nm">Impressões</th><th class="nm">Cliques no link</th><th class="nm">CTR (link)</th><th class="nm">'+esc(r.rotulo||'Resultado')+'</th><th class="nm">Custo por resultado</th></tr></thead><tbody>'+
+      ads.map(function(a){ var m=a.numeros||{};
+        return '<tr><td class="an"><b>'+esc(a.nome)+'</b></td><td>'+fbSit(a.situacao)+((a.motivos||[]).length?'<span class="mot">'+esc(a.motivos.join('; '))+'</span>':'')+'</td>'+
+          '<td class="nm">'+real(m.investido||0)+'</td><td class="nm">'+inteiro(m.impressoes||0)+'</td><td class="nm">'+inteiro(m.cliques_link||0)+'</td><td class="nm">'+fbPct(m.ctr_link)+'</td><td class="nm">'+inteiro(m.resultado||0)+'</td><td class="nm">'+(m.custo_resultado!=null?real(m.custo_resultado):'—')+'</td></tr>';
+      }).join('')+'</tbody></table></div>';
+    h+='<p class="fb-pe"><span>Período: '+esc(d.periodo_rotulo||d.periodo)+' · buscado às '+hora(d.buscado_em)+(d.do_cache?' (guardado há pouco)':'')+'. A Meta pode levar algumas horas pra fechar os números do dia.</span>'+(d.simulado?'':'<button type="button" class="btn peq" data-fbat>Atualizar</button>')+'</p>';
+    return h;
   }
   carrega();
 }
