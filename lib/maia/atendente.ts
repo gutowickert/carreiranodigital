@@ -90,7 +90,12 @@ export async function recebeDoCliente(neg: any, d: { telefone: string; nome?: st
     return { cv: cvS as any, lead: null as any, responder: false, entregues: 0, saiu: true }
   }
   // 06/11: sem anúncio, o texto pronto do link do perfil ("Vim pelo Instagram") marca a origem (só na 1ª mensagem: lead que já existe fica como está)
-  let lead = await novoLead(neg.id, { telefone: d.telefone, nome: d.nome, origem: rb ? 'base' : d.referral?.source_id ? 'anuncio' : origemDoTexto(d.texto) || 'organico', anuncio_ref: rb ? null : d.referral?.source_id || null, produto: rb?.recado?.titulo || null })
+  // 01/12 (funil-anuncio.ts): o botão do WhatsApp do site do negócio põe o código da visita no fim da mensagem (#Z…). A Maia
+  // confere o código no rastro do site: se a visita veio do anúncio, o lead novo nasce com origem 'anuncio' e o lead ganha o
+  // evento 'site' (é o CONVERSOU do funil do anúncio). Sem código, ou código que o site não viu: segue como antes
+  const doSite = rb || d.referral?.source_id ? null : await import('./funil-anuncio').then(m => m.origemDoSite(neg, d.texto)).catch(() => null)
+  let lead = await novoLead(neg.id, { telefone: d.telefone, nome: d.nome, origem: rb ? 'base' : d.referral?.source_id ? 'anuncio' : doSite?.anuncio ? 'anuncio' : origemDoTexto(d.texto) || 'organico', anuncio_ref: rb ? null : d.referral?.source_id || null, produto: rb?.recado?.titulo || null })
+  if (doSite) await import('./funil-anuncio').then(m => m.marcaSite(neg, lead, doSite)).catch(() => null)
   // 06/11: veio do clique no anúncio: guarda o ctwa_clid e avisa a Meta (LeadSubmitted). Nunca derruba o atendimento.
   if (d.referral?.ctwa_clid) await anotaClique(neg, lead, d.referral).catch(() => null)
   lead = await clienteRespondeu(lead)

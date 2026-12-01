@@ -48,6 +48,12 @@ export async function GET(req: Request) {
   const u = new URL(req.url), acao = u.searchParams.get('acao') || 'tudo'
   try {
     if (acao === 'tudo') return ok(await dadosDoPainel(r.neg))
+    // 01/12 (funil-anuncio.ts): o funil do anúncio que leva pro site: cliques → página → WhatsApp → conversou → comprou
+    //   ?acao=funil&p=hoje|7d|30d|desde (só do negócio do cookie; a Meta fica 5 min guardada no servidor)
+    if (acao === 'funil') {
+      const { funilDoAnuncio } = await import('@/lib/maia/funil-anuncio')
+      return ok(await funilDoAnuncio(r.neg, u.searchParams.get('p') || '7d', { forcar: u.searchParams.get('forcar') === '1' }))
+    }
     if (acao === 'conversa') {
       const c = await conversaDoPainel(r.neg, u.searchParams.get('id') || '')
       return c ? ok(c) : erro('conversa não encontrada', 404)

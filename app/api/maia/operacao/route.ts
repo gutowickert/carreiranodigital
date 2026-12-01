@@ -9,6 +9,7 @@
 //   06/11 (demonstração grátis): GET amostras · POST simular_demo, rodar_demo, teste_demo_sumiu (só no modo de teste)
 //   13/11: GET falta_ligar[&negocio=] (o que falta pra ligar, lib/maia/ligar.ts) · POST conferir_whatsapp
 //   01/12: GET metricas_campanha&campanha_id=&periodo= (números do Facebook da campanha, ao vivo, lib/maia/campanha-numeros.ts)
+//          funil_anuncio&negocio=&p=hoje|7d|30d|desde (cliques → página → WhatsApp → conversou → comprou, lib/maia/funil-anuncio.ts)
 import { maiaDb as db } from '@/lib/maia/db'
 import { equipeOk, naoAutorizado } from '@/lib/maia/acesso'
 import { equipeAprova, equipeAjuste, descarta, pedeJoinha } from '@/lib/maia/aprovacao'
@@ -181,6 +182,13 @@ export async function GET(req: Request) {
       const id = q('campanha_id') || q('campanha')
       if (!id) return erro('falta a campanha')
       return ok(await numerosDaCampanha(id, q('periodo') || '7d', { forcar: q('forcar') === '1' }))
+    }
+    // 01/12 (funil-anuncio.ts): o funil do anúncio que leva pro site (o mesmo do painel do dono)
+    if (acao === 'funil_anuncio') {
+      const n = await db.um('negocios', { id: q('negocio') })
+      if (!n) return erro('negócio não existe', 404)
+      const { funilDoAnuncio } = await import('@/lib/maia/funil-anuncio')
+      return ok(await funilDoAnuncio(n, q('p') || '7d', { forcar: q('forcar') === '1' }))
     }
     if (acao === 'numeros') {
       const ate = q('ate') || new Date().toISOString(), de = q('de') || new Date(Date.now() - 30 * 86400e3).toISOString()

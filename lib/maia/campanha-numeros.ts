@@ -116,7 +116,7 @@ const motivoPt = (chave: string, texto: string) => {
   const t = String(texto || '').trim()
   return m ? (t ? `${m[1]} (Meta: ${t})` : m[1]) : t || chave
 }
-function motivosDoAnuncio(ad: any): string[] {
+export function motivosDoAnuncio(ad: any): string[] {
   const out: string[] = []
   const fb = ad?.ad_review_feedback
   if (fb?.global) for (const [k, v] of Object.entries(fb.global)) out.push(motivoPt(k, String(v || '')))

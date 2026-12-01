@@ -2240,12 +2240,31 @@ function subCampanhas(n,box){
   box.innerHTML='<div class="aviso">'+ic('info')+'<span>A campanha sobe <b>pausada</b>. Só liga depois do joinha do dono em todas as peças dela'+(n.ativa_sozinha?' (este negócio está configurado pra ligar sozinho com o joinha).':'.')+'</span></div>'+
     '<details class="card dobra" style="margin-top:14px"><summary><span class="mais">'+ic('mais')+'</span>Montar campanha pausada<small>usa os anúncios que o dono já aprovou</small></summary><div class="miolo"><form id="f-camp"><p class="mu peq" style="margin:0 0 12px">Usa os anúncios que o dono já aprovou com o joinha. Precisa do ID da conta de anúncio e da página (na aba “Dados”).</p><div class="grade2">'+
     cmp('verba_dia','Verba por dia (R$)','number','',true,n.verba_dia||'')+cmp('raio_km','Raio em km','number','',true,15)+
-    '</div><button class="btn ok larga">'+ic('megafone')+'Montar campanha pausada</button></form></div></details><div id="camp-c" style="margin-top:14px">'+esqBloco(100)+'</div>';
+    '</div><button class="btn ok larga">'+ic('megafone')+'Montar campanha pausada</button></form></div></details><div id="fun-eq" style="margin-top:14px"></div><div id="camp-c" style="margin-top:14px">'+esqBloco(100)+'</div>';
   var f=$('#f-camp');
   f.onsubmit=function(ev){ ev.preventDefault(); var d=Object.fromEntries(new FormData(f).entries());
     espera($('button',f),'montando…',function(){ return api({acao:'criar_campanha',negocio_id:n.id,verba_dia:Number(d.verba_dia),raio_km:Number(d.raio_km)}).then(function(){ S.cart=null; toast('Campanha montada e pausada.'); return carrega(); }); });
   };
   var conf=null, pecas=[], fbPer={}, fbDados={};
+  // 01/12 (funil-anuncio.ts): o funil do anúncio que leva pro site, o mesmo do painel do dono (só aparece se o negócio anuncia pra um site)
+  var funPer='7d', funDados={};
+  function funCarrega(forcar){ var p=funPer, box=$('#fun-eq'); if(!box) return;
+    if(funDados[p]&&!forcar) return funPinta();
+    box.innerHTML='<div class="card"><p class="mu peq" style="margin:0">carregando o funil do anúncio…</p></div>';
+    api(q({acao:'funil_anuncio',negocio:n.id,p:p,forcar:forcar?'1':''})).then(function(d){ funDados[p]=d; if(funPer===p) funPinta(); }).catch(function(e){ var bx=$('#fun-eq'); if(bx) bx.innerHTML=caixaErro(e); });
+  }
+  function funPinta(){ var box=$('#fun-eq'), d=funDados[funPer]; if(!box||!d) return;
+    if(!d.disponivel){ box.innerHTML=''; return; }
+    var t=d.trafego||{}, e=d.etapas||[];
+    var per=[['hoje','Hoje'],['7d','7 dias'],['30d','30 dias'],['desde','Desde o início']].map(function(x){ var on=x[0]===funPer; return '<button type="button" data-funper="'+x[0]+'" class="'+(on?'on':'')+'" aria-pressed="'+on+'">'+x[1]+'</button>'; }).join('');
+    var linhas=e.map(function(x){ return '<tr><td><b>'+esc(x.rotulo)+'</b><br><span class="mu peq">'+esc(x.fonte)+'</span></td><td class="nm">'+(x.n==null?'—':inteiro(x.n))+(x.valor?' · '+real(x.valor):'')+'</td><td class="nm">'+(x.taxa==null?'':(Number(x.taxa)).toLocaleString('pt-BR',{maximumFractionDigits:1})+'% da etapa anterior')+'</td></tr>'; }).join('');
+    box.innerHTML='<div class="card"><div class="fb-cab"><h4>Funil do anúncio (site → WhatsApp)</h4><div class="periodo" role="group" aria-label="Período do funil">'+per+'</div></div>'+
+      '<div class="fb-tab"><table><thead><tr><th>Etapa</th><th class="nm">Quantos</th><th class="nm">Passaram</th></tr></thead><tbody>'+linhas+'</tbody></table></div>'+
+      '<p class="fb-pe"><span>Investido '+(t.investido!=null?real(t.investido):'—')+' · custo por chegada no WhatsApp '+(t.custo_whatsapp!=null?real(t.custo_whatsapp):'—')+' · vendas do anúncio '+inteiro(t.vendas||0)+' ('+real(t.vendido||0)+')'+(t.retorno!=null?' · retorno '+String(t.retorno).replace('.',',')+'×':'')+'. '+esc(d.rotulo||'')+'.'+(d.meta&&d.meta.erro?' Meta: '+esc(d.meta.erro):'')+(d.site_erro?' Site: '+esc(d.site_erro):'')+'</span><button type="button" class="btn peq" data-funat>Atualizar</button></p></div>';
+    $$('[data-funper]',box).forEach(function(bt){ bt.onclick=function(){ funPer=bt.dataset.funper; funCarrega(); }; });
+    var at=$('[data-funat]',box); if(at) at.onclick=function(){ funCarrega(true); };
+  }
+  funCarrega();
   function carrega(){ return Promise.all([api(q({acao:'campanhas',negocio:n.id})), api(q({acao:'pecas',negocio:n.id})).catch(function(){return [];})]).then(function(r){ S.camps=r[0]||[]; pecas=r[1]||[]; pinta(); }).catch(function(e){ if($('#camp-c')) $('#camp-c').innerHTML=caixaErro(e); }); }
   function pinta(){
     var cs=S.camps||[], c=$('#camp-c'); if(!c) return;

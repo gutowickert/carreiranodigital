@@ -215,6 +215,33 @@ h2 small{font-family:'Manrope',sans-serif;font-weight:600;color:var(--text-muted
 .campo input,.campo textarea,.campo select{width:100%;padding:11px 12px;border:1px solid var(--border-strong);border-radius:10px;background:var(--surface-2)}
 .campo textarea{min-height:80px;resize:vertical}
 .toast{position:fixed;left:50%;bottom:86px;transform:translateX(-50%);background:var(--text);color:var(--bg);padding:10px 16px;border-radius:12px;font-weight:700;font-size:14px;z-index:30;max-width:92vw}
+/* 01/12: tráfego e funil do anúncio (aba Anúncios) */
+.tf-per{margin-top:0}
+.tf-kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+.tf-k{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:12px 13px;min-width:0;box-shadow:var(--sombra)}
+.tf-k span{display:block;font-size:12.5px;color:var(--text-muted);font-weight:700;line-height:1.3}
+.tf-k b{display:block;font-family:'Bricolage Grotesque',sans-serif;font-size:25px;font-weight:700;letter-spacing:-.02em;line-height:1.2;margin-top:2px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tf-k small{display:block;font-size:12px;color:var(--text-muted);margin-top:2px}
+.tf-k.dest{background:linear-gradient(160deg,var(--hero-a),var(--hero-b) 70%);border-color:var(--accent-line)}
+.tf-ret{margin-top:10px;padding:12px 14px;border-radius:14px;background:var(--surface);border:1px solid var(--border);font-size:14.5px;color:var(--text-2)}
+.tf-ret b{color:var(--green);font-size:17px}
+.fn{display:grid;gap:4px}
+.fn-l{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:end}
+.fn-l .r{font-weight:800;font-size:14.5px;line-height:1.25}
+.fn-l .r small{display:block;font-weight:600;font-size:12px;color:var(--text-muted)}
+.fn-l .v{font-family:'Bricolage Grotesque',sans-serif;font-weight:700;font-size:22px;font-variant-numeric:tabular-nums;text-align:right;line-height:1.1}
+.fn-l .v small{display:block;font-family:'Manrope',sans-serif;font-size:12.5px;font-weight:700;color:var(--green)}
+.fn-l .tr{grid-column:1/-1;height:12px;border-radius:6px;background:var(--surface-2);overflow:hidden}
+.fn-l .tr i{display:block;height:100%;border-radius:6px;background:var(--accent-2)}
+.fn-l.ult .tr i{background:var(--green)}
+.fn-p{font-size:12.5px;color:var(--text-muted);padding:4px 0 6px 2px;font-weight:700}
+.fn-p b{color:var(--accent-tx)}
+.tf-det{margin-top:12px}
+.tf-det summary{cursor:pointer;font-weight:700;font-size:14px;color:var(--accent-tx);padding:6px 0}
+.tf-det ul{margin:6px 0 0;padding-left:18px;color:var(--text-2);font-size:13.5px}
+.tf-det li{margin:4px 0}
+.mot{display:block;color:var(--red);font-size:12.5px;margin-top:3px;font-weight:700}
+@media (min-width:860px){.tf-kpis{grid-template-columns:repeat(4,minmax(0,1fr))}}
 /* rodapé */
 .rodape{padding-top:6px;padding-bottom:26px;text-align:center}
 .wa{display:flex;align-items:center;justify-content:center;gap:10px;background:#25D366;color:#0b2e17;font-weight:800;font-size:16px;text-decoration:none;border-radius:14px;padding:12px 15px}
@@ -369,6 +396,7 @@ function pinta(){
   pintaTopo();pintaAbas();
   var c=$('#corpo'),f={resumo:secResumo,funil:secFunil,retomadas:secRetomadas,conversas:secConversas,anuncios:secAnuncios,vendas:secVendas,avisos:secAvisos}[S.aba];
   c.innerHTML=f();liga(c);
+  if(S.aba==='anuncios'){tfLiga();tfCarrega();}
   $('#wa').href=wa();
 }
 var ROT_PER={hoje:'hoje',semana:'nos últimos 7 dias',mes:'este mês'}, COMP={hoje:'vs ontem até agora',semana:'vs 7 dias antes',mes:'vs mês passado'};
@@ -549,8 +577,57 @@ function secConversas(){
 var ST_AN={com_dono:['espera teu 👍','c-amar'],aprovada:['aprovado','c-azul'],no_ar:['no ar','c-verde']};
 var ST_CA={ativa:['no ar','c-verde'],criada_pausada:['pronta, pausada','c-amar'],pausada:['pausada','c-cinza'],encerrada:['encerrada','c-cinza'],erro:['com problema','c-verm']};
 function midia(a,cls){var u=a.arquivo_url||'',vid=/video/.test(a.tipo);if(!u)return '';return vid?'<video src="'+esc(u)+'"'+(cls?' muted playsinline preload="metadata"':' controls playsinline preload="metadata"')+'></video>':'<img src="'+esc(u)+'" alt="'+esc(a.gancho||'anúncio')+'" loading="lazy">';}
+// 01/12: o TRÁFEGO e o FUNIL do anúncio que leva pro site (acao=funil): investido, quem chegou no WhatsApp, custo por
+// chegada, vendas do anúncio, o caminho do clique até a venda e a lista por anúncio. Período próprio (a Meta é ao vivo)
+var TF_PER=[['hoje','Hoje'],['7d','7 dias'],['30d','30 dias'],['desde','Desde o início']];
+S.tfPer='7d';S.tf={};
+function tfCarrega(forcar){
+  var p=S.tfPer;
+  if(S.tf[p]&&!forcar){tfPinta();return;}
+  if(forcar){delete S.tf[p];tfPinta();}
+  api('acao=funil&p='+encodeURIComponent(p)+(forcar?'&forcar=1':'')).then(function(d){S.tf[p]=d;if(S.tfPer===p)tfPinta();}).catch(function(e){S.tf[p]={erro:e.message||'não deu'};if(S.tfPer===p)tfPinta();});
+}
+function tfPinta(){var el=$('#tf');if(!el)return;el.innerHTML=tfHtml();tfLiga();}
+function tfLiga(){$$('#tf [data-tfper]').forEach(function(b){b.onclick=function(){S.tfPer=b.dataset.tfper;tfPinta();tfCarrega();};});var at=$('#tf [data-tfat]');if(at)at.onclick=function(){tfCarrega(true);};}
+function tfHtml(){
+  var p=S.tfPer,d=S.tf[p],h='<h2>Teu anúncio'+(d&&d.rotulo?'<small>'+esc(d.rotulo)+'</small>':'')+'</h2>';
+  h+='<div class="per tf-per" role="group" aria-label="Período do anúncio">'+TF_PER.map(function(x){return '<button type="button" data-tfper="'+x[0]+'" aria-pressed="'+(x[0]===p)+'">'+x[1]+'</button>';}).join('')+'</div>';
+  if(!d)return h+'<div class="tf-kpis" aria-busy="true">'+[1,2,3,4].map(function(){return '<div class="esq" style="height:86px;border-radius:16px"></div>';}).join('')+'</div>';
+  if(d.erro)return h+'<div class="card vazio" style="margin-top:12px">Não deu pra buscar os números agora. Tenta de novo em um minuto.</div>';
+  if(!d.disponivel)return '';
+  var t=d.trafego||{},e=d.etapas||[];
+  function k(r,v,pe,dest){return '<div class="tf-k'+(dest?' dest':'')+'"><span>'+r+'</span><b>'+v+'</b>'+(pe?'<small>'+pe+'</small>':'')+'</div>';}
+  h+='<div class="tf-kpis">'+
+    k('Investido no anúncio',t.investido!=null?real2(t.investido):'—',t.investido==null?'o Facebook não respondeu agora':'no período')+
+    k('Chegaram no WhatsApp',int(t.whatsapp),'pessoas que tocaram no botão da página',true)+
+    k('Custo por pessoa no WhatsApp',t.custo_whatsapp!=null?real2(t.custo_whatsapp):'—','investido ÷ quem chegou',true)+
+    k('Vendas do anúncio',real(t.vendido),int(t.vendas)+(t.vendas===1?' venda':' vendas'))+'</div>';
+  if(t.retorno!=null)h+='<div class="tf-ret">Cada R$ 1 no anúncio voltou <b>'+real2(t.retorno)+'</b> em vendas.</div>';
+  else if(t.investido)h+='<div class="tf-ret">Ainda sem venda marcada que veio do anúncio nesse período. Quando a venda for marcada, aqui aparece quanto voltou de cada R$ 1.</div>';
+  var mx=Math.max.apply(null,e.map(function(x){return Number(x.n)||0;}).concat([1]));
+  h+='<h2>Do clique até a venda</h2><div class="card pad"><div class="fn">'+e.map(function(x,i){
+    var pas=i?(x.taxa!=null?'<div class="fn-p">↓ <b>'+pct(Math.min(x.taxa,100))+'</b> passaram pra cá</div>':'<div class="fn-p" aria-hidden="true">↓</div>'):'';
+    var w=x.n==null?0:Math.max(2,Math.round((Number(x.n)||0)/mx*100));
+    return pas+'<div class="fn-l'+(i===e.length-1?' ult':'')+'"><span class="r">'+esc(x.rotulo)+'<small>'+esc(x.fonte)+' · '+esc(x.explica)+'</small></span><span class="v">'+(x.n==null?'—':int(x.n))+(x.valor?'<small>'+real(x.valor)+'</small>':'')+'</span><span class="tr" aria-hidden="true"><i style="width:'+w+'%"></i></span></div>';
+  }).join('')+'</div>'+
+  (e[1]&&e[2]&&e[1].n?'<p class="nota">De cada 10 pessoas que chegaram na página, '+int(Math.round((e[2].n||0)/e[1].n*10))+' tocaram no WhatsApp.</p>':'')+'</div>';
+  var an=t.anuncios||[];
+  if(an.length)h+='<h2>Por anúncio<small>'+an.length+'</small></h2><ul class="lista card">'+an.map(function(a){
+    var cor=a.tom==='bom'?'c-verde':a.tom==='ruim'?'c-verm':a.tom==='aten'?'c-amar':'c-cinza';
+    return '<li><div class="mid"><b>'+esc(a.nome)+'</b><span class="l2">'+real2(a.investido)+' investido · '+int(a.whatsapp)+' no WhatsApp'+(a.fonte==='pelo Facebook'?' (pelo Facebook)':'')+(a.custo_whatsapp!=null?' · '+real2(a.custo_whatsapp)+' cada':'')+'</span>'+(a.motivo&&a.tom==='ruim'?'<span class="mot">'+esc(a.motivo)+'</span>':'')+'</div><div class="dir"><span class="chip '+cor+'">'+esc(a.situacao)+'</span></div></li>';
+  }).join('')+'</ul>';
+  var m=d.meta||{};
+  h+='<details class="tf-det"><summary>Ver detalhes</summary><ul>'+
+    '<li>Cliques no anúncio vêm do Facebook. Quem chegou na página e quem tocou no WhatsApp vêm da própria página (cada pessoa conta uma vez). Conversaram e compraram vêm do WhatsApp da loja, pelo código que a página põe no fim da mensagem.</li>'+
+    (m.erro?'<li>Facebook: '+esc(m.erro)+'</li>':'<li>Pelo Facebook: '+int(m.pagina)+' visitas na página e '+int(m.contatos)+' toques no WhatsApp. O Facebook conta diferente da página, então os números podem não bater.</li>')+
+    (d.custo_conversa!=null?'<li>Custo por conversa no WhatsApp: '+real2(d.custo_conversa)+'.</li>':'')+
+    (d.site?'<li>Página do anúncio: '+esc(d.site)+'</li>':'')+
+    '<li>Buscado às '+hora(d.buscado_em)+'. O Facebook pode levar algumas horas pra fechar os números do dia.</li></ul><button type="button" class="btn" data-tfat>Atualizar agora</button></details>';
+  return h;
+}
 function secAnuncios(){
   var d=S.dados,h='',esp=d.anuncios.filter(function(a){return a.status==='com_dono';}),out=d.anuncios.filter(function(a){return a.status!=='com_dono';});
+  h+='<div id="tf">'+tfHtml()+'</div>';
   h+='<h2>Esperando o teu 👍<small>'+esp.length+'</small></h2>';
   h+=esp.length?'<div class="grade">'+esp.map(function(a){return cardAn(a,true);}).join('')+'</div>':vazioMaia('Nenhum anúncio esperando por ti.'+(d.em_preparo?' '+d.em_preparo+' em preparo com a equipe.':''));
   h+='<h2>Campanhas</h2>'+(d.campanhas.length?'<ul class="lista card">'+d.campanhas.map(function(c){var s=ST_CA[c.status]||[c.status,'c-cinza'];
