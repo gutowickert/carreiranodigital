@@ -199,13 +199,14 @@ export async function recebeDoDono(neg: any, m: any, nome: string | null, midia?
   // 01/12 (Lotérica do Zart): a aprovação do story também vale ESCRITA ("pode postar", "posta", "publica"). Fora da janela de 24 h
   // o pedido sai sem botão (fila), e a Amanda respondeu "Pode postar": a IA não sabia do story e disse que não tinha nada esperando
   if (m.type === 'text') {
-    const { storyAguardando, respostaStory } = await import('./stories')
-    const ev = await storyAguardando(neg).catch(() => null)
+    const { storiesAguardando, respostaTodos } = await import('./stories')
+    const evs = await storiesAguardando(neg).catch(() => [] as any[])
+    const ev = evs.length ? evs[0] : null
     const t = String(texto || '').trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
     if (ev && t.length <= 40) {
-      const sim = /^(pode\s+)?(postar|posta|posto|publica|publicar)\b/.test(t)
+      const sim = /^((os outros|o resto|os demais)\s+)?(pode\s+)?(postar|posta|posto|publica|publicar)\b/.test(t)
       const nao = /^(agora nao|nao posta|nao precisa postar)\b/.test(t)
-      if (sim || nao) { const r = await respostaStory(neg, cv, String(ev.id), sim); if (r) return { cv, texto, responder: false, story: r } }
+      if (sim || nao) { const r = await respostaTodos(neg, cv, sim); if (r) return { cv, texto, responder: false, story: r } }
     }
   }
   return { cv, texto, responder: cv.modo === 'ia' }

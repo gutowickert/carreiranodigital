@@ -133,6 +133,7 @@ async function png(svg: string): Promise<Buffer> {
   const sharp = (await import('sharp')).default
   return sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1920">${svg}</svg>`)).png().toBuffer()
 }
+const nomeDoBolao = (b: any) => [b.jogo, b.numeros_por_jogo ? b.numeros_por_jogo + ' números' : '', typeof b.preco_cota === 'number' ? 'R$ ' + String(b.preco_cota).replace('.', ',') : ''].filter(Boolean).join(' ')
 const valor = (v: any) => (typeof v === 'number' ? reais(v) : String(v || ''))
 
 export async function svgResultados(neg: any, cs: Concurso[], logo: string | null) {
@@ -229,6 +230,18 @@ export async function svgBolaoFoto(neg: any, foto: { uri: string; w: number; h: 
   for (const b of vivos) { s += await cartaoBolao(neg, b, yc, hc); yc += hc + vao }
   return { svg: s + await rodape(neg), qtd: vivos.length }
 }
+// 01/12 (Lotérica do Zart): a equipe manda ARTE PRONTA (vertical, já com logo, prêmio, preço e o aviso dos 18 anos). Ela vira o
+// story do jeito que veio: sem moldura e sem o cartão embaixo (o cartão repetia a arte e chegou a afirmar "cota R$ 25" onde a
+// arte dizia "a partir de R$ 25"). Foto comum (o bilhete na mão, a ficha) segue no padrão aprovado em 28/11.
+export async function artePronta(caminho: string): Promise<Buffer | null> {
+  const sharp = (await import('sharp')).default
+  const buf = await db.baixa(caminho)
+  const m = await sharp(buf).rotate().metadata()
+  const w = (m.orientation && m.orientation >= 5 ? m.height : m.width) || 0, h = (m.orientation && m.orientation >= 5 ? m.width : m.height) || 0
+  if (!w || !h || h / w < 1.6) return null
+  return sharp(buf).rotate().resize({ width: 1080, height: 1920, fit: 'contain', background: '#0B1F5C' }).png().toBuffer()
+}
+
 // a foto do armazenamento, virada certa (EXIF) e reduzida, pra entrar no SVG
 async function fotoDataUri(caminho: string) {
   const sharp = (await import('sharp')).default
@@ -257,16 +270,28 @@ export async function geraLote(neg: any, lote: Lote, opc: { itens?: any[]; concu
     // Foto que já foi postada hoje não volta (a menina manda uma foto por vez: cada uma nova gera só o story dela)
     const fotos = [...new Set(vivos.map(i => i.foto).filter(Boolean))].filter(f => !(opc.jaPostadas || []).includes(f)).slice(0, 6) as string[]
     for (const f of fotos) {
+      const arte = await artePronta(f).catch(() => null)
+      if (arte) {
+        const caminho = `${neg.id}/stories/${data}-bolao-arte-${Math.random().toString(36).slice(2, 6)}.png`
+        await db.sobe(caminho, arte, 'image/png'); imgs.push({ tipo: 'bolao-arte', caminho, foto: f, titulo: vivos.filter(i => i.foto === f).map(nomeDoBolao).join(' e ') } as any)
+        continue
+      }
       const ft = await fotoDataUri(f).catch(() => null)
-      if (ft) await guarda('bolao-foto', (await svgBolaoFoto(neg, ft, vivos.filter(i => i.foto === f), logo)).svg)
+      if (ft) { await guarda('bolao-foto', (await svgBolaoFoto(neg, ft, vivos.filter(i => i.foto === f), logo)).svg); Object.assign(imgs[imgs.length - 1], { foto: f, titulo: vivos.filter(i => i.foto === f).map(nomeDoBolao).join(' e ') }) }
       else vivos.forEach(i => { if (i.foto === f) i.foto = null })   // a foto sumiu: o bolão vai pro story da lista
     }
     const semFoto = vivos.filter(i => !i.foto)
     if (semFoto.length && !(opc.jaPostadas || []).includes('lista:' + semFoto.map(i => i.jogo + i.preco_cota).join('|'))) await guarda('bolao', (await svgBolao(neg, semFoto, logo)).svg)
     if (!imgs.length) return null
-    const det = { data, lote, imgs, status: 'aguardando', fotos, ...(semFoto.length ? { lista: 'lista:' + semFoto.map(i => i.jogo + i.preco_cota).join('|') } : {}) }
-    const ev = await db.evento('story_lote', neg.id, det)
-    return { ...ev, detalhe: det }
+    // 01/12: cada story é um pedido (com os próprios botões): dá pra recusar um e postar os outros
+    const lista = semFoto.length ? 'lista:' + semFoto.map(i => i.jogo + i.preco_cota).join('|') : null
+    const evs: any[] = []
+    for (const im of imgs as any[]) {
+      const det = { data, lote, imgs: [{ tipo: im.tipo, caminho: im.caminho }], status: 'aguardando', fotos: im.foto ? [im.foto] : [], titulo: im.titulo || (im.tipo === 'bolao' ? 'lista dos bolões' : ''), ...(!im.foto && lista ? { lista } : {}) }
+      const ev = await db.evento('story_lote', neg.id, det)
+      evs.push({ ...ev, detalhe: det })
+    }
+    return evs.length === 1 ? evs[0] : { varios: evs }
   }
   const ev = await db.evento('story_lote', neg.id, { data, lote, imgs, status: 'aguardando' })
   return { ...ev, detalhe: { data, lote, imgs, status: 'aguardando' } }
@@ -280,7 +305,7 @@ export async function pedeAprovacao(neg: any, ev: any) {
   const cv = await conversaDaOperacao(neg)
   for (const im of ev.detalhe.imgs) await mandaImagem(cv, (await db.link(im.caminho, 3 * 86400))!, '')
   const n = ev.detalhe.imgs.length
-  const qual = ev.detalhe.lote === 'manha' ? 'Os stories de hoje: resultados e próximos sorteios.' : n > 1 ? `Os ${n} stories do bolão de hoje.` : 'O story do bolão de hoje.'
+  const qual = ev.detalhe.lote === 'manha' ? 'Os stories de hoje: resultados e próximos sorteios.' : n > 1 ? `Os ${n} stories do bolão de hoje.` : ev.detalhe.titulo ? `Story do bolão: ${ev.detalhe.titulo}.` : 'O story do bolão de hoje.'
   await mandaBotoes(cv, `${qual} Posto no Instagram?`, [{ id: `story:${ev.id}:sim`, titulo: 'Postar' }, { id: `story:${ev.id}:nao`, titulo: 'Agora não' }])
   return { pediu: true, lote: ev.id }
 }
@@ -338,8 +363,33 @@ export async function bolaoDoDiaChegou(neg: any) {
   const hoje = (await db.lista('eventos', { negocio_id: neg.id, tipo: 'story_lote' }, { ordem: 'criado_em', desc: true, limite: 30 })).filter((e: any) => e.detalhe?.data === hojeBR() && e.detalhe?.lote === 'bolao')
   for (const e of hoje.filter((e: any) => e.detalhe?.status === 'aguardando')) await db.atualiza('eventos', { id: e.id }, { detalhe: { ...e.detalhe, status: 'substituido' } })
   const jaPostadas = hoje.filter((e: any) => e.detalhe?.status === 'postado').flatMap((e: any) => [...(e.detalhe.fotos || []), ...(e.detalhe.lista ? [e.detalhe.lista] : [])])
-  const ev = await geraLote(neg, 'bolao', { itens, jaPostadas })
-  return ev ? pedeAprovacao(neg, ev) : null
+  const ev: any = await geraLote(neg, 'bolao', { itens, jaPostadas })
+  if (!ev) return null
+  if (ev.varios) { const r: any[] = []; for (const e of ev.varios) r.push(await pedeAprovacao(neg, e)); return { pediu: true, lotes: r.length } }
+  return pedeAprovacao(neg, ev)
+}
+
+// todos os stories de hoje que ainda esperam resposta
+export async function storiesAguardando(neg: any) {
+  const evs = await db.lista('eventos', { negocio_id: neg.id, tipo: 'story_lote' }, { ordem: 'criado_em', desc: true, limite: 40 })
+  return evs.filter((e: any) => e.detalhe?.data === hojeBR() && e.detalhe?.status === 'aguardando')
+}
+// "pode postar" / "os outros pode postar" escrito: posta (ou descarta) todos os que esperam, com uma resposta só
+export async function respostaTodos(neg: any, cv: any, sim: boolean) {
+  const { mandaTexto, avisaEquipe } = await import('./canal')
+  const evs = await storiesAguardando(neg)
+  if (!evs.length) return null
+  let ok = 0; const erros: string[] = []
+  for (const ev of evs) {
+    if (!sim) { await db.atualiza('eventos', { id: ev.id }, { detalhe: { ...ev.detalhe, status: 'descartado' } }); continue }
+    try { const r: any = await publicaLote(neg, ev.id, 'dono_whatsapp'); if (r?.postado) ok++ } catch (e: any) { erros.push(String(e?.message || e).slice(0, 120)) }
+  }
+  if (!sim) await mandaTexto(cv, evs.length > 1 ? `Tá bem, não postei esses ${evs.length}.` : 'Tá bem, não postei esse.')
+  else {
+    await mandaTexto(cv, erros.length ? `Postei ${ok} de ${evs.length}. Os outros não foram: a equipe já foi avisada.` : `Postado nos stories do Instagram: ${ok} ${ok === 1 ? 'story' : 'stories'}.`)
+    if (erros.length) await avisaEquipe('story não postou', `${neg.nome}: ${erros[0]}`, neg.id).catch(() => null)
+  }
+  return { postados: ok, total: evs.length }
 }
 
 // "faltou story": monta de novo com TODOS os bolões de hoje (também os que já saíram num lote incompleto que ainda espera)
