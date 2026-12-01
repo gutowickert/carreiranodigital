@@ -130,7 +130,7 @@ export async function criaCampanhaPausada(negocio_id: string, opc: { peca_ids?: 
   if (site) {
     // engajamento com o site como destino (visualização da página); se a Meta não aceitar essa combinação, vira tráfego
     const tenta = async (objetivo: string) => {
-      const c = await post(`${act(conta)}/campaigns`, (enviado.campanha = { name: nome, objective: objetivo, status: 'PAUSED', special_ad_categories: [] }))
+      const c = await post(`${act(conta)}/campaigns`, (enviado.campanha = { name: nome, objective: objetivo, status: 'PAUSED', special_ad_categories: [], is_adset_budget_sharing_enabled: false }))
       try {
         const a = await post(`${act(conta)}/adsets`, (enviado.conjunto = {
           name: nome + ' · site', campaign_id: c.id, status: 'PAUSED',
@@ -144,7 +144,7 @@ export async function criaCampanhaPausada(negocio_id: string, opc: { peca_ids?: 
     try { r = await tenta('OUTCOME_ENGAGEMENT') } catch (e: any) { enviado.engajamento_recusado = String(e?.message || e).slice(0, 300); r = await tenta('OUTCOME_TRAFFIC') }
     camp = r.c; conj = r.a
   } else {
-    camp = await post(`${act(conta)}/campaigns`, (enviado.campanha = { name: nome, objective: 'OUTCOME_ENGAGEMENT', status: 'PAUSED', special_ad_categories: [] }))
+    camp = await post(`${act(conta)}/campaigns`, (enviado.campanha = { name: nome, objective: 'OUTCOME_ENGAGEMENT', status: 'PAUSED', special_ad_categories: [], is_adset_budget_sharing_enabled: false }))
     conj = await post(`${act(conta)}/adsets`, (enviado.conjunto = {
       name: nome + ' · conversas', campaign_id: camp.id, status: 'PAUSED',
       daily_budget: Math.round(verba * 100), billing_event: 'IMPRESSIONS', optimization_goal: 'CONVERSATIONS', destination_type: 'WHATSAPP',
