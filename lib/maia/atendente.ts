@@ -63,8 +63,20 @@ export function semPedirDetalhes(t: string): string {
 
 // uma mensagem de cliente que chegou no WhatsApp do negócio. referral = o anúncio de onde veio (CTWA), quando vier
 // 07/11 (piloto): d.tipo 'audio' ou 'image' com d.midia (o arquivo já baixado) vira texto: transcrição ou descrição (midia-cliente.ts)
+const fim8 = (t: any) => String(t || '').replace(/\D/g, '').slice(-8)
+export function ehDaEquipe(neg: any, telefone: string) {
+  const alvo = fim8(telefone)
+  if (alvo.length < 8) return false
+  const lista = [neg?.dono_whatsapp, ...(Array.isArray(neg?.equipe_whatsapp) ? neg.equipe_whatsapp : []), neg?.meta?.operacao?.whatsapp, ...(Array.isArray(neg?.meta?.numeros_da_equipe) ? neg.meta.numeros_da_equipe : [])]
+  return lista.some(t => fim8(t) === alvo)
+}
+
 export async function recebeDoCliente(neg: any, d: { telefone: string; nome?: string | null; texto: string; wamid?: string | null; referral?: { source_id?: string; headline?: string; ctwa_clid?: string | null; source_url?: string | null } | null; tipo?: string | null; midia?: MidiaCliente | null; legenda?: string | null }) {
   if (d.wamid && (await db.um('msgs', { wamid: d.wamid }))) return null
+  // 01/12 (Lotérica do Zart): a Amanda mandou fotos de bilhete do celular PESSOAL pro número da loja e virou "cliente" (com
+  // comprovante cobrado depois). Número do dono, da equipe, de quem cuida da operação ou da lista meta.numeros_da_equipe não é
+  // cliente: a mensagem não entra no funil e a Maia não responde
+  if (ehDaEquipe(neg, d.telefone)) return null
   // 14/11 (recado.ts): a resposta a um RECADO PRA BASE. "Não quero receber"/SAIR: sai da lista na hora (sem funil e sem IA);
   // "Quero participar": vai pro funil e o time do negócio fecha (lá embaixo); outra resposta: a Maia atende sabendo do recado
   const rb: any = d.tipo === 'audio' || d.tipo === 'image' ? null : await import('./recado').then(r => r.respostaDaBase(neg, { telefone: d.telefone, texto: d.texto })).catch(() => null)

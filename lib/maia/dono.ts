@@ -198,6 +198,13 @@ export async function recebeDoDono(neg: any, m: any, nome: string | null, midia?
   if (story) { const { respostaStory } = await import('./stories'); const r = await respostaStory(neg, cv, story[1], story[2] === 'sim'); if (r) return { cv, texto, responder: false, story: r } }
   // 01/12 (Lotérica do Zart): a aprovação do story também vale ESCRITA ("pode postar", "posta", "publica"). Fora da janela de 24 h
   // o pedido sai sem botão (fila), e a Amanda respondeu "Pode postar": a IA não sabia do story e disse que não tinha nada esperando
+  // 01/12 (Lotérica do Zart): a Maia respondia cada "ok", "tá bem" e 👍 da Amanda, às vezes em dobro. Confirmação solta não pede resposta
+  {
+    const curto = String(texto || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[.!\s]+$/, '')
+    const soOk = /^(ok|okay|okk+|ta|ta bem|ta bom|ta certo|beleza|blz|certo|fechado|combinado|show|perfeito|obrigad[oa]|obg|valeu|vlw|tranquilo|entendi|otimo|massa|joia)$/.test(curto)
+    const soJoinha = m.type === 'reaction' || /^\(reagiu .{0,4}\)$/.test(String(texto || '').trim())
+    if (soOk || soJoinha) return { cv, texto, responder: false, confirmacao: true }
+  }
   if (m.type === 'text') {
     const { storiesAguardando, respostaTodos } = await import('./stories')
     const evs = await storiesAguardando(neg).catch(() => [] as any[])
