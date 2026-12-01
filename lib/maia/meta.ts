@@ -106,7 +106,9 @@ export async function criaCampanhaPausada(negocio_id: string, opc: { peca_ids?: 
     name: nome + ' · conversas', campaign_id: camp.id, status: 'PAUSED',
     daily_budget: Math.round(verba * 100), billing_event: 'IMPRESSIONS', optimization_goal: 'CONVERSATIONS', destination_type: 'WHATSAPP',
     bid_strategy: 'LOWEST_COST_WITHOUT_CAP', promoted_object: { page_id: pagina, whatsapp_phone_number: numero },
-    targeting: { geo_locations: { cities: [{ key: cidade.key, radius: opc.raio_km || 25, distance_unit: 'kilometer' }] }, age_min: opc.idade_min || 18, age_max: opc.idade_max || 65, targeting_automation: { advantage_audience: 1 } },
+    targeting: { geo_locations: { cities: [{ key: cidade.key, radius: opc.raio_km || 25, distance_unit: 'kilometer' }] }, age_min: opc.idade_min || 18, age_max: opc.idade_max || 65, targeting_automation: { advantage_audience: 1 },
+      // 01/12 (regra do Guto desde 17/11): só Facebook e Instagram (nada de Audience Network, Messenger, Threads)
+      publisher_platforms: ['facebook', 'instagram'] },
   })).catch(e => { throw explicaNumero(e, numero) })
   // confere na hora: se a Meta não guardou o número, para aqui (a campanha fica pausada e sem anúncio)
   await confereNumero(conj.id, numero)
