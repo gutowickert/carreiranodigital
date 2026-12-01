@@ -305,6 +305,40 @@ export async function artePronta(caminho: string): Promise<Buffer | null> {
   return sharp(buf).rotate().resize({ width: 1080, height: 1920, fit: 'contain', background: '#0B1F5C' }).png().toBuffer()
 }
 
+// 01/12: a foto do RECIBO do bolão sem o código do bilhete e sem o rodapé (sequência longa, código repetido, QR code): a IA acha
+// os dois lugares e a foto sai com o código de cima coberto e cortada logo depois de "TOTAL DE N COTAS". Guarda ao lado do
+// original ("-limpa.jpg") pra não pagar a IA de novo. Sem certeza dos dois lugares, devolve null (a foto não vai pro story).
+export async function fotoSemCodigo(neg: any, caminho: string): Promise<string | null> {
+  const destino = String(caminho).replace(/\.[a-z0-9]+$/i, '') + '-limpa.jpg'
+  if (await db.baixa(destino).then(b => !!b?.length).catch(() => false)) return destino
+  const sharp = (await import('sharp')).default
+  const orig = await sharp(await db.baixa(caminho)).rotate().jpeg({ quality: 90 }).toBuffer()
+  const meta = await sharp(orig).metadata()
+  const W = meta.width || 0, H = meta.height || 0
+  if (!W || !H) return null
+  const { emJson } = await import('./ia')
+  const r: any = await emJson(
+    'Tu localizas partes de uma FOTO de um recibo de bolão das Loterias Caixa. Responde só com posições em FRAÇÃO da largura e da altura da foto inteira (0 = esquerda/topo, 1 = direita/baixo). Não inventa: se não enxergar, devolve null.',
+    `Na foto, ache:
+1) "codigo": o retângulo da linha do CÓDIGO do bilhete que fica logo ABAIXO de "COTA n/n" (letras e números com hífen, ex.: A429-E915E4F004D6828911-9). Só essa linha.
+2) "corte": a altura (y) logo ABAIXO da linha "ESTE RECIBO PARTICIPA COM 1 COTA DO TOTAL DE N COTAS" (ou, se ela não aparecer, logo abaixo de "PREÇO TOTAL"). Tudo abaixo disso (sequência longa de números, BOA SORTE, validade, código repetido e QR code) vai sair da foto.
+Devolve {"codigo":{"x1":0.1,"y1":0.2,"x2":0.8,"y2":0.24},"corte":0.7}`,
+    [{ b64: (await sharp(orig).resize({ width: 1200, height: 1600, fit: 'inside' }).jpeg({ quality: 85 }).toBuffer()).toString('base64'), mime: 'image/jpeg' }],
+    { uso: { tipo: 'peca_foto', negocio_id: neg?.id || null } })
+  const c = r?.codigo, corte = Number(r?.corte)
+  const ok = (v: any) => typeof v === 'number' && v >= 0 && v <= 1
+  if (!c || ![c.x1, c.y1, c.x2, c.y2].every(ok) || c.x2 <= c.x1 || c.y2 <= c.y1 || !(corte > 0.35 && corte <= 1) || c.y2 >= corte) return null
+  // folga: a IA erra uns pixels; a faixa do código pega um pouco mais pros lados e pra cima/baixo
+  const x = Math.max(0, Math.floor((c.x1 - 0.04) * W)), y = Math.max(0, Math.floor((c.y1 - 0.015) * H))
+  const w = Math.min(W - x, Math.ceil((c.x2 - c.x1 + 0.08) * W)), h = Math.min(H - y, Math.ceil((c.y2 - c.y1 + 0.03) * H))
+  const alto = Math.min(H, Math.ceil((corte + 0.01) * H))
+  const tampa = await sharp({ create: { width: w, height: h, channels: 3, background: '#e9eaec' } }).png().toBuffer()
+  const buf = await sharp(await sharp(orig).composite([{ input: tampa, left: x, top: y }]).toBuffer())
+    .extract({ left: 0, top: 0, width: W, height: Math.max(alto, y + h + 10) }).jpeg({ quality: 90 }).toBuffer()
+  await db.sobe(destino, buf, 'image/jpeg')
+  return destino
+}
+
 // a foto do armazenamento, virada certa (EXIF) e reduzida, pra entrar no SVG
 async function fotoDataUri(caminho: string) {
   const sharp = (await import('sharp')).default
@@ -344,7 +378,10 @@ export async function geraLote(neg: any, lote: Lote, opc: { itens?: any[]; concu
         await db.sobe(caminho, arte, 'image/png'); imgs.push({ tipo: 'bolao-arte', caminho, foto: f, titulo: vivos.filter(i => i.foto === f).map(nomeDoBolao).join(' e ') } as any)
         continue
       }
-      const ft = await fotoDataUri(f).catch(() => null)
+      // 01/12 (Guto/Amanda): o código do bilhete (em cima, abaixo de "COTA x/y") e o rodapé (sequência longa, código repetido e QR)
+      // não podem ir pro Instagram. A foto vai limpa; se a Maia não conseguir achar os dois lugares, o bolão vai pro story da lista
+      const limpa = await fotoSemCodigo(neg, f).catch(() => null)
+      const ft = limpa ? await fotoDataUri(limpa).catch(() => null) : null
       if (ft) { await guarda('bolao-foto', (await svgBolaoFoto(neg, ft, vivos.filter(i => i.foto === f), logo)).svg); Object.assign(imgs[imgs.length - 1], { foto: f, titulo: vivos.filter(i => i.foto === f).map(nomeDoBolao).join(' e ') }) }
       else vivos.forEach(i => { if (i.foto === f) i.foto = null })   // a foto sumiu: o bolão vai pro story da lista
     }
