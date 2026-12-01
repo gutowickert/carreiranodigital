@@ -24,17 +24,55 @@ const reais = (v: number) => v >= 1e6 ? 'R$ ' + (v / 1e6).toLocaleString('pt-BR'
 export const storiesLigado = (neg: any) => neg?.meta?.stories?.ligado === true
 
 // ---------- os dados da Caixa ----------
-export type Concurso = { api: string; nome: string; cor: string; numero: number; dataApuracao: string; listaDezenas: string[]; acumulado: boolean; dataProximoConcurso: string; valorEstimadoProximoConcurso: number }
-export async function concursosCaixa(): Promise<Concurso[]> {
-  const out: Concurso[] = []
+// 01/12: mais campos da API (conferidos numa chamada real): a faixa 1 (ganhadores e prêmio), o 2º sorteio da Dupla Sena, o mês da
+// sorte / time do coração (vem cheio de \u0000 quando o jogo não tem) e os trevos da +Milionária. Campo que não veio fica de fora.
+export type Concurso = { api: string; nome: string; cor: string; numero: number; dataApuracao: string; listaDezenas: string[]; acumulado: boolean; dataProximoConcurso: string; valorEstimadoProximoConcurso: number
+  numeroProximo?: number; ganhadores1?: number; premio1?: number; segundoSorteio?: string[]; mesOuTime?: string; trevos?: string[] }
+const limpa = (s: any) => String(s || '').replace(/\u0000/g, '').replace(/\s+/g, ' ').replace(/\s*\/\s*/g, '/').trim()
+const leConcurso = (api: string, nome: string, cor: string, j: any): Concurso | null => {
+  if (!j?.numero || !Array.isArray(j.listaDezenas)) return null
+  const f1 = (j.listaRateioPremio || []).find((f: any) => f?.faixa === 1)
+  return { api, nome, cor, numero: j.numero, dataApuracao: j.dataApuracao, listaDezenas: j.listaDezenas, acumulado: !!j.acumulado, dataProximoConcurso: j.dataProximoConcurso, valorEstimadoProximoConcurso: Number(j.valorEstimadoProximoConcurso || 0),
+    numeroProximo: Number(j.numeroConcursoProximo) || j.numero + 1,
+    ...(f1 && typeof f1.numeroDeGanhadores === 'number' ? { ganhadores1: f1.numeroDeGanhadores, premio1: Number(f1.valorPremio || 0) } : {}),
+    ...(Array.isArray(j.listaDezenasSegundoSorteio) && j.listaDezenasSegundoSorteio.length ? { segundoSorteio: j.listaDezenasSegundoSorteio } : {}),
+    ...(limpa(j.nomeTimeCoracaoMesSorte) ? { mesOuTime: limpa(j.nomeTimeCoracaoMesSorte) } : {}),
+    ...(Array.isArray(j.trevosSorteados) && j.trevosSorteados.length ? { trevos: j.trevosSorteados.map(String) } : {}) }
+}
+// 01/12: do servidor da Vercel (EUA) a Caixa não respondia (de um PC no Brasil responde em 0,5 s) e os stories das 8h nunca saíram.
+// Agora: cabeçalhos de navegador, 2 tentativas com tempo limite, e se ainda faltar jogo, pede pra rota /api/maia/caixa, que roda
+// em São Paulo (preferredRegion gru1). `direto` = só a Caixa (é o que a própria rota usa). O motivo da falha fica em ultimaFalhaCaixa.
+export let ultimaFalhaCaixa = ''
+const NAVEGADOR = { Accept: 'application/json, text/plain, */*', 'Accept-Language': 'pt-BR,pt;q=0.9', 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36', Referer: 'https://loterias.caixa.gov.br/', Origin: 'https://loterias.caixa.gov.br' }
+export async function concursosCaixa(opc: { direto?: boolean } = {}): Promise<Concurso[]> {
+  const out: Concurso[] = [], falhas: string[] = []
   await Promise.all(JOGOS.map(async ([api, nome, cor]) => {
-    try {
-      const r = await fetch(CAIXA + api, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(20000) })
-      const j: any = await r.json()
-      if (j?.numero && Array.isArray(j.listaDezenas)) out.push({ api, nome, cor, numero: j.numero, dataApuracao: j.dataApuracao, listaDezenas: j.listaDezenas, acumulado: !!j.acumulado, dataProximoConcurso: j.dataProximoConcurso, valorEstimadoProximoConcurso: Number(j.valorEstimadoProximoConcurso || 0) })
-    } catch { /* um jogo fora do ar não derruba os outros */ }
+    for (let t = 1; t <= 2; t++) {
+      try {
+        const r = await fetch(CAIXA + api, { headers: NAVEGADOR, signal: AbortSignal.timeout(t === 1 ? 8000 : 12000), cache: 'no-store' })
+        if (!r.ok) throw new Error('HTTP ' + r.status)
+        const c = leConcurso(api, nome, cor, await r.json())
+        if (c) { out.push(c); return }
+        throw new Error('resposta sem concurso')
+      } catch (e: any) { if (t === 2) falhas.push(`${api}: ${String(e?.name === 'TimeoutError' ? 'demorou' : e?.message || e).slice(0, 60)}`) }   // um jogo fora do ar não derruba os outros
+    }
   }))
-  return JOGOS.map(([api]) => out.find(o => o.api === api)).filter(Boolean) as Concurso[]
+  let lista = JOGOS.map(([api]) => out.find(o => o.api === api)).filter(Boolean) as Concurso[]
+  ultimaFalhaCaixa = falhas.length ? falhas.join('; ') : ''
+  if (!opc.direto && lista.length < JOGOS.length && process.env.VERCEL) {
+    const host = process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL
+    const chave = process.env.MAIA_ROTINA_CHAVE, cron = process.env.CRON_SECRET
+    if (host && (chave || cron)) {
+      try {
+        const r = await fetch(`https://${host}/api/maia/caixa`, { headers: chave ? { 'x-chave': chave } : { authorization: 'Bearer ' + cron }, signal: AbortSignal.timeout(40000), cache: 'no-store' })
+        const j: any = await r.json().catch(() => null)
+        const daRota: Concurso[] = Array.isArray(j?.concursos) ? j.concursos : []
+        if (daRota.length > lista.length) { lista = daRota; ultimaFalhaCaixa = j?.falha ? 'pela rota de SP: ' + j.falha : '' }
+        else ultimaFalhaCaixa += ` | rota de SP (${r.status}${j?.regiao ? ', ' + j.regiao : ''}): ${j?.falha || j?.erro || 'nada novo'}`
+      } catch (e: any) { ultimaFalhaCaixa += ' | rota de SP: ' + String(e?.message || e).slice(0, 80) }
+    }
+  }
+  return lista
 }
 
 // 28/11: os próximos sorteios no atendimento da lotérica (cache de 1 h: a Caixa muda o prêmio só depois de cada sorteio).
@@ -365,8 +403,17 @@ export async function bolaoDoDiaChegou(neg: any) {
   const jaPostadas = hoje.filter((e: any) => e.detalhe?.status === 'postado').flatMap((e: any) => [...(e.detalhe.fotos || []), ...(e.detalhe.lista ? [e.detalhe.lista] : [])])
   const ev: any = await geraLote(neg, 'bolao', { itens, jaPostadas })
   if (!ev) return null
-  if (ev.varios) { const r: any[] = []; for (const e of ev.varios) r.push(await pedeAprovacao(neg, e)); return { pediu: true, lotes: r.length } }
-  return pedeAprovacao(neg, ev)
+  let r: any
+  if (ev.varios) { const rs: any[] = []; for (const e of ev.varios) rs.push(await pedeAprovacao(neg, e)); r = { pediu: true, lotes: rs.length } }
+  else r = await pedeAprovacao(neg, ev)
+  // 01/12 (Guto): os stories de resultados e próximos sorteios saem JUNTO com os do bolão. Se hoje ainda não tem lote 'manha'
+  // esperando resposta ou postado (a rotina das 8h falhou, ou o bolão chegou antes), gera e pede a aprovação agora
+  try {
+    const manha = (await db.lista('eventos', { negocio_id: neg.id, tipo: 'story_lote' }, { ordem: 'criado_em', desc: true, limite: 40 }))
+      .find((e: any) => e.detalhe?.data === hojeBR() && e.detalhe?.lote === 'manha' && ['aguardando', 'postado'].includes(e.detalhe?.status))
+    if (!manha) r = { ...r, manha: await loteManha(neg, 'bolao') }
+  } catch { /* o story do resultado nunca atrapalha o do bolão */ }
+  return r
 }
 
 // todos os stories de hoje que ainda esperam resposta
@@ -405,12 +452,29 @@ export async function rotinaStories(relogio = new Date(), opc: { forcar?: boolea
   const feitos: any[] = []
   let cs: Concurso[] | null = null
   for (const neg of (await db.lista('negocios')).filter((n: any) => storiesLigado(n) && !['cancelado', 'pausado'].includes(n.status))) {
-    try {
-      if (await loteDoDia(neg.id, 'manha')) continue
-      cs = cs || await concursosCaixa()
-      const ev = await geraLote(neg, 'manha', { concursos: cs })
-      feitos.push({ negocio: neg.id, ...(await pedeAprovacao(neg, ev)) })
-    } catch (e: any) { feitos.push({ negocio: neg.id, erro: String(e?.message || e).slice(0, 200) }) }
+    if (await loteDoDia(neg.id, 'manha').catch(() => null)) continue
+    cs = cs || await concursosCaixa()
+    const r = await loteManha(neg, 'rotina_8h', cs)
+    feitos.push({ negocio: neg.id, ...r })
   }
   return feitos
+}
+
+// 01/12: o lote 'manha' (resultados + próximos sorteios) gerado e mandado pra aprovação, com a marca no banco (evento
+// 'stories_rotina': de onde veio, o que saiu ou o erro e o motivo da Caixa). Antes o erro ficava só no retorno da rotina e
+// ninguém via que os stories das 8h nunca tinham saído.
+async function loteManha(neg: any, origem: string, cs?: Concurso[]) {
+  const t0 = Date.now()
+  try {
+    const concursos = cs || await concursosCaixa()
+    if (!concursos.length) throw new Error('o site da Caixa não respondeu' + (ultimaFalhaCaixa ? ` (${ultimaFalhaCaixa.slice(0, 400)})` : ''))
+    const ev = await geraLote(neg, 'manha', { concursos })
+    const r: any = await pedeAprovacao(neg, ev)
+    await db.evento('stories_rotina', neg.id, { data: hojeBR(), origem, ok: true, lote: ev.id, jogos: concursos.length, ...(ultimaFalhaCaixa ? { caixa: ultimaFalhaCaixa.slice(0, 400) } : {}), ms: Date.now() - t0, ...(r?.postado ? { postado: r.postado } : {}) })
+    return r
+  } catch (e: any) {
+    const erro = String(e?.message || e).slice(0, 600)
+    await db.evento('stories_rotina', neg.id, { data: hojeBR(), origem, ok: false, erro, ms: Date.now() - t0 })
+    return { erro: erro.slice(0, 200) }
+  }
 }
