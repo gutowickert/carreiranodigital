@@ -326,6 +326,22 @@ FORMATO: uma ou duas mensagens, cada uma entre <msg> e </msg>.`
 // texto que é relatório pra equipe e não mensagem pro cliente (fala do cliente na 3ª pessoa, de etapa, de ferramenta)
 const RELATORIO = /\b([Rr]espondi|[Aa]visei|[Mm]andei|[Pp]erguntei|[Dd]isse|[Ee]xpliquei)( pr[ao]| a| o| à)? [A-ZÁÉÍÓÚ][a-zà-ú]+\b|\b[Dd]eixei a conversa\b|\betapa\s*["“']|\b(a|o) cliente\b|\b([Ee]la|[Ee]le) (perguntou|pediu|quer saber)\b|perguntar_ao_dono|mudar_etapa/
 
+// 01/12: serviço da lotérica no texto do cliente (só em negócio que vende bolão). Devolve o nome do serviço pra frase, ou null
+function servicoDaLoterica(neg: any, texto: string): string | null {
+  const c = neg?.contexto || {}
+  if (!/lot[eé]ric/i.test(String(neg?.nicho || '') + ' ' + String(neg?.nome || '')) && !c.servicos) return null
+  const t = semAc(texto)
+  if (/\bboletos?\b/.test(t)) return 'Pagamento de boleto'
+  if (/\bpagar (a |uma |minha |as |minhas )?contas?\b|\bconta de (luz|agua|energia|telefone|internet|gas)\b/.test(t)) return 'Pagamento de conta'
+  if (/\bdeposit\w*/.test(t)) return 'Depósito'
+  if (/\bsaque\b|\bsacar\b/.test(t)) return 'Saque'
+  if (/\bfgts\b|\bbolsa familia\b|\bseguro.desemprego\b|\bpis\b/.test(t)) return 'Esse atendimento'
+  if (/\brecarga\b/.test(t)) return 'Recarga'
+  if (/\bmalote\b/.test(t)) return 'Malote'
+  if (/\btroco\b/.test(t)) return 'Troco'
+  return null
+}
+
 export async function respondeCliente(conversa_id: string) {
   const cv = await db.um('conversas', { id: conversa_id })
   if (!cv || cv.canal !== 'cliente' || cv.modo !== 'ia') return null
@@ -341,6 +357,20 @@ export async function respondeCliente(conversa_id: string) {
   let aviso = primeira ? avisoPrivacidade(neg) : null
   const ultNossa = msgs.map(x => x.autor).lastIndexOf('maia')
   const novas = msgs.slice(ultNossa + 1).filter(x => x.autor === 'cliente')
+  // 01/12 (Lotérica do Zart): duas chamadas seguidas respondiam a mesma pergunta (a 2ª pedia "desculpa a demora"). Se a Maia já
+  // respondeu depois da última mensagem do cliente, não tem nada novo: não responde de novo
+  if (!primeira && !novas.length) return null
+  // 01/12 (Lotérica do Zart): "até que valor de boleto posso pagar aí?" virou lista de bolões 2 vezes. Serviço da lotérica (boleto,
+  // conta, depósito, saque, FGTS, recarga, malote, troco) vai direto pra equipe, sem IA, já na 1ª mensagem
+  const pedidoDeServico = servicoDaLoterica(neg, novas.map(x => String(x.texto || '')).join(' '))
+  if (pedidoDeServico) {
+    const tu = tomDoNegocio(neg).pessoa === 'tu'
+    const t = `${primeira ? `Oi! Aqui é ${doNeg(neg)}. ` : ''}${pedidoDeServico} é com a equipe da lotérica: já passei ${tu ? 'a tua' : 'a sua'} mensagem pra elas e elas ${tu ? 'te' : 'lhe'} respondem aqui mesmo.`
+    await passaConversa(neg, cv, lead, { humano: false } as any, `serviço da lotérica (${pedidoDeServico.toLowerCase()}): "${novas.map(x => x.texto || '').join(' ').slice(0, 140)}"`, 'sistema')
+    await mandaTexto(cv, t)
+    if (aviso) await mandaTexto(cv, aviso)
+    return { mensagens: aviso ? [t, aviso] : [t], ferramentas: ['servico_loterica'], etapa: lead.etapa, humano: true }
+  }
   // 08/11 (T12): mais de 40 respostas da Maia hoje nessa conversa: passa pro dono e avisa a equipe (limite.ts)
   const limite = limiteRespostas(neg)
   if (respostasHoje(msgs) >= limite) {
