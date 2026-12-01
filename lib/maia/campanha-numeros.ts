@@ -37,7 +37,7 @@ const ACOES: Record<string, string[]> = {
 const ROTULO_RESULTADO: Record<string, string> = {
   conversas: 'Conversas iniciadas no WhatsApp', pagina: 'Visualizações da página de destino', cliques_link: 'Cliques no link',
   leads: 'Leads (cadastros)', compras: 'Compras', engajamento: 'Engajamentos com o post', thruplay: 'Vídeos assistidos (ThruPlay)',
-  alcance: 'Pessoas alcançadas', impressoes: 'Impressões',
+  alcance: 'Pessoas alcançadas', impressoes: 'Impressões', contatos: 'Chegaram no WhatsApp (clique no botão do site)',
 }
 
 const n = (v: any) => (v == null || v === '' || isNaN(Number(v)) ? 0 : Number(v))
@@ -49,6 +49,9 @@ const somaVideo = (campo: any) => n((campo || []).find((x: any) => x?.action_typ
 
 // o objetivo vira qual ação é o "resultado" da campanha
 export function qualResultado(optimization_goal: string | null | undefined, publico: any): string {
+  // 01/12 (Guto): campanha que leva pro SITE e de lá pro WhatsApp: o resultado principal é quantos chegaram no WhatsApp
+  // (o clique no botão do WhatsApp do site dispara o pixel Contact), não a visualização da página
+  if (publico?.site) return 'contatos'
   const g = String(optimization_goal || '').toUpperCase()
   if (g === 'CONVERSATIONS') return 'conversas'
   if (g === 'LANDING_PAGE_VIEWS') return 'pagina'
