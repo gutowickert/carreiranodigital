@@ -153,7 +153,7 @@ export async function criaCampanhaPausada(negocio_id: string, opc: { peca_ids?: 
       try { r = await tenta(obj, ot); break } catch (e: any) { enviado.recusas.push(`${obj}/${ot}: ${String(e?.message || e).slice(0, 200)}`) }
     }
     if (!r) throw new Error('a Meta recusou a campanha de site: ' + enviado.recusas.join(' | '))
-    otimizacaoSite = { objetivo: r.objetivo, otimiza: r.otimiza }
+    otimizacaoSite = { objetivo: r.objetivo, otimiza: r.otimiza, ...(enviado.recusas.length ? { recusas: enviado.recusas.map((x: string) => x.slice(0, 220)) } : {}) }   // 01/12: guarda por que a Meta recusou a otimização melhor
     camp = r.c; conj = r.a
   } else {
     camp = await post(`${act(conta)}/campaigns`, (enviado.campanha = { name: nome, objective: 'OUTCOME_ENGAGEMENT', status: 'PAUSED', special_ad_categories: [], is_adset_budget_sharing_enabled: false }))
