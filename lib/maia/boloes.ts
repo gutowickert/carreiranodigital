@@ -18,7 +18,7 @@ const JOGOS = /\b(mega|quina|lotofacil|lotomania|timemania|dupla ?sena|dia de so
 export function ehEsgotou(neg: any, texto: string) {
   if (!vendeBolao(neg)) return false
   const s = semAc(texto)
-  return /\b(esgot\w*|acabou|acabaram|nao tem mais|vendeu tudo)\b/.test(s) && s.length < 200
+  return /\b(esgot\w*|acabou|acabaram|nao tem mais|nao temos mais|nao ha mais|nao tem mais cota|sem cota|vendeu tudo|vendemos tudo|zerou|zeraram)\b/.test(s) && s.length < 200   // 01/12: "não temos mais bolão da Timemania" não tirava da venda
 }
 
 // a lista do dia: texto com bolão + jogo + (cotas ou preço), ou a foto da arte (descrição com bolão/jogo/cota)
@@ -65,7 +65,7 @@ export const textoConfirmacao = (itens: Bolao[]) => {
   return v.length ? `Anotei os bolões de hoje (${v.length}): ${v.map(nomeCurto).join('; ')}. Tá certo? Se algum esgotar, me avisa aqui ("esgotou o de R$ 25").` : 'Não achei bolão à venda nessas artes. Me manda de novo ou escreve em texto.'
 }
 
-const SIS = 'Tu lês a lista de bolões de loteria que a equipe de uma lotérica mandou (texto ou foto da arte). Extrai cada bolão exatamente como está escrito, sem inventar nada. Campo que não aparece fica null. Números em reais viram número (R$ 25 → 25; R$ 405,40 → 405.4). Prêmio estimado fica como texto ("R$ 82 milhões").'
+const SIS = 'Tu lês a lista de bolões de loteria que a equipe de uma lotérica mandou (texto, foto da arte ou foto do RECIBO/BILHETE do bolão). Extrai cada bolão exatamente como está escrito, sem inventar nada. PREÇO DA COTA = o valor que o cliente paga por uma cota, COM a tarifa: num recibo da Caixa é o "PREÇO TOTAL" (valor da cota + tarifa de serviço), NUNCA só o "valor da cota" sem a tarifa (ex.: valor da cota R$ 18,66 + tarifa R$ 6,53 = preço total R$ 25,19 → preco_cota 25.19). Num recibo, cotas = o total de cotas do bolão ("cota 4/17" → 17) e numeros_por_jogo = quantos números tem cada jogo. Campo que não aparece fica null. Números em reais viram número (R$ 25 → 25; R$ 405,40 → 405.4). Prêmio estimado fica como texto ("R$ 82 milhões").'
 const FORMATO = `Devolve {"itens":[{"jogo":"Mega-Sena","concurso":null,"sorteio":"29/11","premio_estimado":"R$ 82 milhões","numeros_por_jogo":10,"jogos":1,"cotas":34,"preco_cota":50,"obs":null}]}`
 
 // 28/11 (Guto: "a menina vai enviar as fotos dos bolões do dia, que precisam ser adicionadas às artes de story"): cada bolão lido de

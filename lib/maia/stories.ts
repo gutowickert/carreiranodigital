@@ -195,6 +195,7 @@ async function png(svg: string): Promise<Buffer> {
   const sharp = (await import('sharp')).default
   return sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1920">${svg}</svg>`)).png().toBuffer()
 }
+const semAcentoStory = (t: string) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
 const nomeDoBolao = (b: any) => [b.jogo, b.numeros_por_jogo ? b.numeros_por_jogo + ' números' : '', typeof b.preco_cota === 'number' ? 'R$ ' + String(b.preco_cota).replace('.', ',') : ''].filter(Boolean).join(' ')
 const valor = (v: any) => (typeof v === 'number' ? reais(v) : String(v || ''))
 
@@ -332,7 +333,12 @@ export async function geraLote(neg: any, lote: Lote, opc: { itens?: any[]; concu
     // Foto que já foi postada hoje não volta (a menina manda uma foto por vez: cada uma nova gera só o story dela)
     const fotos = [...new Set(vivos.map(i => i.foto).filter(Boolean))].filter(f => !(opc.jaPostadas || []).includes(f)).slice(0, 6) as string[]
     for (const f of fotos) {
-      const arte = await artePronta(f).catch(() => null)
+      // 01/12: a foto do BILHETE também é comprida (9:16) e saía crua como se fosse arte. Só é arte pronta quando a descrição da
+      // mídia (o que a IA viu ao chegar) fala em arte/divulgação e não em recibo/bilhete
+      const md: any = await db.um('midias', { path: f }).catch(() => null)
+      const desc = semAcentoStory(String(md?.descricao || ''))
+      const ehArte = /\barte\b|divulga/.test(desc) && !/recibo|bilhete|comprovante de aposta/.test(desc)
+      const arte = ehArte ? await artePronta(f).catch(() => null) : null
       if (arte) {
         const caminho = `${neg.id}/stories/${data}-bolao-arte-${Math.random().toString(36).slice(2, 6)}.png`
         await db.sobe(caminho, arte, 'image/png'); imgs.push({ tipo: 'bolao-arte', caminho, foto: f, titulo: vivos.filter(i => i.foto === f).map(nomeDoBolao).join(' e ') } as any)
@@ -416,6 +422,9 @@ export async function storyAguardando(neg: any) {
 // 30 s: se chegou outro bolão nesse meio tempo, quem monta é a chamada do último, com todos os bolões juntos num lote só
 export async function bolaoDoDiaChegou(neg: any) {
   if (!storiesLigado(neg)) return null
+  // 01/12: a montagem automática e o "faz pra mim" da equipe rodaram juntos e saiu tudo em dobro: se montou há menos de 2 min, não monta de novo
+  const recente = (await db.lista('eventos', { negocio_id: neg.id, tipo: 'story_lote' }, { ordem: 'criado_em', desc: true, limite: 1 }))[0]
+  if (recente && recente.detalhe?.lote === 'bolao' && Date.now() - Date.parse(recente.criado_em) < 120e3) return { ja_montado: true }
   const { boloesDeHoje } = await import('./boloes')
   const b: any = await boloesDeHoje(neg)
   const itens = Array.isArray(b) ? b : b?.itens || []
