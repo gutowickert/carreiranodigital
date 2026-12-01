@@ -16,8 +16,9 @@ export async function GET(req: Request) {
   const cron = process.env.CRON_SECRET || '', rotina = process.env.MAIA_ROTINA_CHAVE || ''
   const segredo = !!cron && igual(req.headers.get('authorization') || '', 'Bearer ' + cron)
   const chave = !!rotina && igual(req.headers.get('x-chave') || '', rotina)
-  if (!segredo && !chave) return Response.json({ erro: 'não autorizado', regiao }, { status: 401 })
   const t0 = Date.now()
   const concursos = await concursosCaixa({ direto: true })
+  // sem a chave: só o diagnóstico (em que região rodou e se a Caixa respondeu daqui), sem os dados
+  if (!segredo && !chave) return Response.json({ regiao, jogos: concursos.length, falha: ultimaFalhaCaixa, ms: Date.now() - t0 })
   return Response.json({ concursos, falha: ultimaFalhaCaixa, regiao, ms: Date.now() - t0 })
 }
