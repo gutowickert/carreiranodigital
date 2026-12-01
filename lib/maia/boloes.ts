@@ -34,10 +34,35 @@ export function ehListaDeBoloes(neg: any, texto: string) {
   return temJogo && temValor && pareceLista
 }
 
-export async function boloesDeHoje(neg: any): Promise<{ data: string; itens: Bolao[]; criado_em?: string } | null> {
-  const evs = await db.lista('eventos', { negocio_id: neg.id, tipo: 'boloes_do_dia' }, { ordem: 'criado_em', desc: true, limite: 5 })
-  const e = evs.find((x: any) => x.detalhe?.data === hojeBR())
-  return e ? { data: e.detalhe.data, itens: e.detalhe.itens || [], criado_em: e.criado_em } : null
+// 01/12 (Lotérica do Zart): a Amanda manda 8 artes de uma vez. Cada foto é lida ao mesmo tempo e cada uma gravava a lista
+// "de antes" sem as outras (a última apagava as anteriores). Agora a lista de hoje é montada com TODOS os eventos do dia, na
+// ordem: foto SOMA (troca o mesmo bolão), lista em texto ou "esgotou" SUBSTITUI a lista inteira.
+export async function boloesDeHoje(neg: any): Promise<{ data: string; itens: Bolao[]; criado_em?: string; evento_id?: any } | null> {
+  const evs = (await db.lista('eventos', { negocio_id: neg.id, tipo: 'boloes_do_dia' }, { ordem: 'criado_em', desc: true, limite: 60 }))
+    .filter((x: any) => x.detalhe?.data === hojeBR()).reverse()
+  if (!evs.length) return null
+  let itens: Bolao[] = []
+  for (const e of evs) {
+    const novos: Bolao[] = e.detalhe?.itens || []
+    if (e.detalhe?.foto) {
+      const daFoto = novos.filter(b => b.foto === e.detalhe.foto)
+      const lidos = daFoto.length ? daFoto : novos
+      const ch = new Set(lidos.map(chave))
+      itens = [...itens.filter(b => !ch.has(chave(b))), ...lidos]
+    } else itens = novos
+  }
+  const ult = evs[evs.length - 1]
+  return { data: ult.detalhe.data, itens, criado_em: ult.criado_em, evento_id: ult.id }
+}
+// o último registro de bolão de hoje (pra saber se chegou outro depois)
+export async function ultimoBolaoId(neg: any) {
+  const e = (await db.lista('eventos', { negocio_id: neg.id, tipo: 'boloes_do_dia' }, { ordem: 'criado_em', desc: true, limite: 1 }))[0]
+  return e?.id ?? null
+}
+// a confirmação de tudo que chegou (uma mensagem só, depois da última foto)
+export const textoConfirmacao = (itens: Bolao[]) => {
+  const v = itens.filter(b => !b.esgotado)
+  return v.length ? `Anotei os bolões de hoje (${v.length}): ${v.map(nomeCurto).join('; ')}. Tá certo? Se algum esgotar, me avisa aqui ("esgotou o de R$ 25").` : 'Não achei bolão à venda nessas artes. Me manda de novo ou escreve em texto.'
 }
 
 const SIS = 'Tu lês a lista de bolões de loteria que a equipe de uma lotérica mandou (texto ou foto da arte). Extrai cada bolão exatamente como está escrito, sem inventar nada. Campo que não aparece fica null. Números em reais viram número (R$ 25 → 25; R$ 405,40 → 405.4). Prêmio estimado fica como texto ("R$ 82 milhões").'

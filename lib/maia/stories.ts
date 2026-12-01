@@ -329,10 +329,6 @@ export async function storyAguardando(neg: any) {
 // 30 s: se chegou outro bolão nesse meio tempo, quem monta é a chamada do último, com todos os bolões juntos num lote só
 export async function bolaoDoDiaChegou(neg: any) {
   if (!storiesLigado(neg)) return null
-  const t0 = Date.now()
-  await new Promise(r => setTimeout(r, 30000))
-  const ultimo = (await db.lista('eventos', { negocio_id: neg.id, tipo: 'boloes_do_dia' }, { ordem: 'criado_em', desc: true, limite: 1 }))[0]
-  if (ultimo && Date.parse(ultimo.criado_em) > t0) return { esperando_o_ultimo: true }
   const { boloesDeHoje } = await import('./boloes')
   const b: any = await boloesDeHoje(neg)
   const itens = Array.isArray(b) ? b : b?.itens || []
@@ -344,6 +340,13 @@ export async function bolaoDoDiaChegou(neg: any) {
   const jaPostadas = hoje.filter((e: any) => e.detalhe?.status === 'postado').flatMap((e: any) => [...(e.detalhe.fotos || []), ...(e.detalhe.lista ? [e.detalhe.lista] : [])])
   const ev = await geraLote(neg, 'bolao', { itens, jaPostadas })
   return ev ? pedeAprovacao(neg, ev) : null
+}
+
+// "faltou story": monta de novo com TODOS os bolões de hoje (também os que já saíram num lote incompleto que ainda espera)
+export async function refazStoriesBolao(neg: any) {
+  if (!storiesLigado(neg)) return null
+  const r = await bolaoDoDiaChegou(neg)
+  return r ? { ok: true, mandei_pra_aprovar: true } : null
 }
 
 // a rotina de hora em hora (rotina.ts): às 8h (Brasília) os resultados e os próximos sorteios, 1 vez por dia

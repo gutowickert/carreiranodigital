@@ -144,10 +144,23 @@ export async function recebeDoDono(neg: any, m: any, nome: string | null, midia?
       const { foneDono } = await import('./canal')
       const de = m.from ? foneDono(m.from) : null
       const quem = de && de !== foneDono(neg.dono_whatsapp || '') ? await conversa(neg.id, 'dono', de, { nome }) : cv
-      await mandaTexto({ ...quem, janela_ate: new Date(Date.now() + 24 * 3600e3).toISOString() }, r.resposta)
-      // @ts-ignore stories.ts (o story do bolão do dia) é feito em paralelo; sem a função exportada, não faz nada
-      // 01/12: o story espera 20 s pra juntar as fotos que chegam em sequência: roda depois da resposta (after), sem segurar o webhook
-      if (r.ok) { const story = () => import('./stories').then((s: any) => s.bolaoDoDiaChegou?.(neg)).catch(() => null); try { const { after } = await import('next/server'); after(story) } catch { await story() } }
+      const quemJ = { ...quem, janela_ate: new Date(Date.now() + 24 * 3600e3).toISOString() }
+      // 01/12: várias fotos de bolão chegam juntas. Cada foto espera 30 s; só a ÚLTIMA confirma a lista inteira (uma mensagem)
+      // e monta os stories de todos os bolões num pedido só. Roda depois da resposta do webhook (after), sem segurar a Meta.
+      if (fotoBolao && r.ok) {
+        const meu = await B.ultimoBolaoId(neg).catch(() => null)
+        const depois = async () => {
+          await new Promise(res => setTimeout(res, 30000))
+          if (meu != null && (await B.ultimoBolaoId(neg).catch(() => meu)) !== meu) return   // chegou outra foto: ela confirma
+          const h = await B.boloesDeHoje(neg)
+          await mandaTexto(quemJ, B.textoConfirmacao(h?.itens || []))
+          await import('./stories').then((s: any) => s.bolaoDoDiaChegou?.(neg)).catch(() => null)
+        }
+        try { const { after } = await import('next/server'); after(depois) } catch { await depois() }
+      } else {
+        await mandaTexto(quemJ, r.resposta)
+        if (r.ok) { const story = () => import('./stories').then((s: any) => s.bolaoDoDiaChegou?.(neg)).catch(() => null); try { const { after } = await import('next/server'); after(story) } catch { await story() } }
+      }
       return { cv, texto, responder: false, boloes: r.itens?.length || 0 }
     }
   }
@@ -317,6 +330,9 @@ function ferramentas(neg: any, ctx: { aprovou: string[]; link?: string; recados?
     { name: 'pedir_conteudo', description: 'O dono pediu um CARROSSEL (post com várias imagens com texto: dica, produto ou notícia) ou um VÍDEO COM LOCUÇÃO (os vídeos dele juntos com uma voz lendo o anúncio, sem ele aparecer falando). Tudo passa pela equipe e volta pra ele aprovar antes de sair. Carrossel de notícia só com o texto da notícia que ele mandou (fonte).',
       input_schema: { type: 'object', properties: { o: { type: 'string', enum: ['carrossel', 'locucao'] }, tema: { type: 'string', description: 'sobre o que é' }, tipo: { type: 'string', enum: ['dica', 'produto', 'noticia'], description: 'só no carrossel' }, fonte: { type: 'string', description: 'o texto da notícia (carrossel de notícia)' }, quando: { type: 'string', description: 'carrossel: data e hora de publicar (AAAA-MM-DDTHH:MM); sem isso, amanhã às 18h' } }, required: ['o'] },
       roda: async (a) => pedeConteudo(neg, a as any, 'dono') },
+    { name: 'refazer_stories', description: 'Monta de novo os stories do bolão de HOJE com todos os bolões que a equipe já mandou e manda pra aprovar (Postar). Usa quando disserem que faltou story de algum bolão ou pedirem os stories de novo.',
+      input_schema: { type: 'object', properties: {} },
+      roda: async () => { const S: any = await import('./stories'); const r = await S.refazStoriesBolao(neg); return r || { erro: 'sem bolão de hoje ou stories desligados' } } },
     { name: 'pecas_com_o_dono', description: 'Lista os anúncios e os posts (Instagram/Facebook) que já foram mandados pro dono e esperam o 👍.',
       input_schema: { type: 'object', properties: {} },
       roda: async () => (await db.lista('pecas', { negocio_id: neg.id, status: 'com_dono' })).map(p => ({ id: p.id, tipo: p.tipo, o_que_e: descrevePeca(p) })) },
@@ -410,7 +426,8 @@ REGRAS:
 - Número só do sistema (ferramenta numeros). Nunca inventa número. Se não tem dado, diz.
 - Quando ele contar uma venda ou uma perda, registra (registrar_venda / registrar_perda) e confirma com o valor.
 - De onde veio o contato: se ele já estava no funil (veio do anúncio, do Instagram etc.), tu JÁ SABE, não pergunta. Só pergunta a origem de contato novo que o dono trouxe agora, e no máximo uma vez.
-- Quando chegar foto ou vídeo, agradece em uma linha. Se já tiver 3 ou mais mídias novas (ou um vídeo bom), pergunta se ele quer que tu já crie os anúncios, ou cria se ele já pediu.
+- Quando chegar foto ou vídeo, agradece em uma linha. Se já tiver 3 ou mais mídias novas (ou um vídeo bom), pergunta se ele quer que tu já crie os anúncios, ou cria se ele já pediu. ISSO SÓ COM O DONO: com alguém da EQUIPE do negócio tu NUNCA oferece nem fala de anúncio se ela não pedir. Arte ou foto de bolão do dia vira STORY, não anúncio.
+- STORIES: falou de story ("faltou story", "faltou o da Timemania", "posta o story", "cadê os stories") → é sobre os stories do dia. Faltou algum → refazer_stories (monta de novo com TODOS os bolões de hoje e manda pra aprovar). Nunca responde story com anúncio.
 - Vídeo bom pra anúncio: 10 a 30 segundos, celular em pé, com luz, mostrando o produto ou o serviço. Dá a dica se ele pedir.
 - Aprende o negócio aos poucos (salvar_contexto): uma pergunta por vez, sem questionário.
 - Reclamação, cancelamento, troca de plano, cobrança ou o que tu não sabe: chamar_equipe e diz que o Guto responde ali mesmo.
@@ -464,7 +481,7 @@ export async function respondeDono(conversa_id: string) {
   const comGente = (await db.lista('conversas', { negocio_id: neg.id, canal: 'cliente', modo: 'humano' })).map(c => c.nome || c.telefone)
   const pedido = `${diasDoNegocio(neg).texto} (data: ${hojeBR()})
 NEGÓCIO: ${neg.nome} · ${neg.nicho || '?'} · ${neg.cidade || '?'} · plano ${neg.plano} · status ${neg.status}
-DONO: ${neg.dono_nome || cv.nome || '?'}
+DONO: ${neg.dono_nome || cv.nome || '?'}${await quemFala(neg, cv)}
 O QUE TU JÁ SABE DO NEGÓCIO: ${JSON.stringify(neg.contexto || {})}${neg.verba_dia ? `\nVERBA COMBINADA: R$ ${neg.verba_dia}/dia` : ''}
 ANÚNCIOS E POSTS ESPERANDO O 👍 DELE (post do Instagram/Facebook não tem gancho, só a legenda: está tudo certo com ele): ${pend.length ? pend.map(p => `${p.id} ${descrevePeca(p)}`).join('; ') : 'nenhum'}${ctx.aprovou.length ? `\n(o 👍 dele já aprovou ${ctx.aprovou.length} anúncio(s) agora: só confirma)` : ''}
 RECADOS PRA BASE ESPERANDO A APROVAÇÃO DELE: ${recPend.length ? recPend.map((x: any) => `"${x.titulo}"`).join('; ') : 'nenhum'}${ctx.recados ? `\n(o 👍 dele já aprovou ${ctx.recados} recado(s) pra base agora: só confirma e diz que o WhatsApp aprova o modelo e ele sai no horário comercial)` : ''}
@@ -494,4 +511,21 @@ Responde a(s) última(s) mensagem(ns) do dono.`
   await db.atualiza('conversas', { id: cv.id }, { ia_respostas: (cv.ia_respostas || 0) + 1, nao_lidas: 0 })
   if (maiaLocal()) for (const u of r.usadas) console.log(`  [ferramenta] ${u.nome} ${JSON.stringify(u.entrada).slice(0, 120)} → ${JSON.stringify(u.saida).slice(0, 160)}`)
   return { mensagens: saida, ferramentas: r.usadas.map(u => u.nome) }
+}
+
+
+// 01/12: quem está falando com a Maia (o dono ou alguém da equipe) e os stories do bolão de hoje, pro prompt
+async function quemFala(neg: any, cv: any): Promise<string> {
+  const { foneDono } = await import('./canal')
+  const ehDono = !neg?.dono_whatsapp || foneDono(String(cv?.telefone || '')) === foneDono(neg.dono_whatsapp)
+  let t = ehDono ? '' : `\nQUEM ESTÁ FALANDO AGORA: ${neg?.meta?.operacao?.nome || cv?.nome || 'alguém'}, da EQUIPE do negócio (não é o dono). Cuida da operação: bolões do dia, stories, Pix, clientes. Não oferece anúncio pra ela; faz o que ela pedir.`
+  try {
+    const B = await import('./boloes'); const h = await B.boloesDeHoje(neg)
+    if (h?.itens?.length) {
+      const evs = (await db.lista('eventos', { negocio_id: neg.id, tipo: 'story_lote' }, { ordem: 'criado_em', desc: true, limite: 10 })).filter((e: any) => e.detalhe?.data === h.data && e.detalhe?.lote === 'bolao')
+      const st = evs.length ? evs.slice(0, 3).map((e: any) => `${e.detalhe.imgs?.length || 0} story(s) ${e.detalhe.status}`).join('; ') : 'nenhum montado ainda'
+      t += `\nBOLÕES DE HOJE: ${h.itens.map(B.nomeCurto).join('; ')}\nSTORIES DO BOLÃO DE HOJE: ${st}`
+    }
+  } catch { /* sem bolões */ }
+  return t
 }
