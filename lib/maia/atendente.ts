@@ -349,13 +349,15 @@ function servicoDaLoterica(neg: any, texto: string): string | null {
   if (!/lot[eé]ric/i.test(String(neg?.nicho || '') + ' ' + String(neg?.nome || '')) && !c.servicos) return null
   const t = semAc(texto)
   if (/\bboletos?\b/.test(t)) return 'Pagamento de boleto'
-  if (/\bpagar (a |uma |minha |as |minhas )?contas?\b|\bconta de (luz|agua|energia|telefone|internet|gas)\b/.test(t)) return 'Pagamento de conta'
+  if (/\bpagar (a |uma |minha |as |minhas )?contas?\b|\bconta de (luz|agua|energia|telefone|internet|gas)\b|\bfaturas?\b/.test(t)) return 'Pagamento de conta'
   if (/\bdeposit\w*/.test(t)) return 'Depósito'
   if (/\bsaque\b|\bsacar\b/.test(t)) return 'Saque'
   if (/\bfgts\b|\bbolsa familia\b|\bseguro.desemprego\b|\bpis\b/.test(t)) return 'Esse atendimento'
   if (/\brecarga\b/.test(t)) return 'Recarga'
   if (/\bmalote\b/.test(t)) return 'Malote'
   if (/\btroco\b/.test(t)) return 'Troco'
+  // 01/12 (Zart, Vick): "tenho quase 400 reais em moedas pra trocar" passou batido e a Maia mandou os bolões
+  if (/\bmoedas?\b|\btrocar (dinheiro|notas?|cedulas?)\b/.test(t)) return 'Troca de moedas'
   return null
 }
 
