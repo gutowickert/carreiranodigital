@@ -49,6 +49,8 @@ export function respostaPassou(t: string, perguntou = false): boolean {
   if (/\b(passar|passei|transferir|transferi|encaminhar|encaminhei)\b (voce|vc|te|o senhor|a senhora)\b[^.?!]{0,6}\b(pra|para|a|com)\b/.test(s)) return true
   if (/\b(uma pessoa|um atendente|uma atendente|alguem da (nossa )?(equipe|loja|empresa)|alguem de verdade|um humano)\b[^.?!]{0,25}\b(vai|ja vai|ira|responde|retorna|entra em contato|fala com)\b/.test(s)) return true
   if (!perguntou && /\b(o dono|a dona|o responsavel|a responsavel|a equipe)\b[^.?!]{0,12}\b(vai|ja vai|ira)\b[^.?!]{0,12}\b(cuidar|atender|entrar em contato|falar com|chamar)/.test(s)) return true
+  // 02/12: a frase nova da passagem ("Já chamei a equipe aqui pra continuar contigo")
+  if (!perguntou && /\b(chamei|vou chamar|ja chamei)\b[^.?!]{0,12}\b(a equipe|o pessoal|o time|alguem da equipe)\b/.test(s)) return true
   // 08/11 (reteste, #17): "Já encaminhei seu pedido de reembolso para o responsável"
   if (!perguntou && /\b(passei|encaminhei|repassei|vou passar|vou encaminhar)\b[^.?!]{0,35}\b(para|pro|pra|ao)\b (o |a )?(responsavel|dono|dona|equipe|gerente)\b/.test(s)) return true
   return false
@@ -394,7 +396,7 @@ export async function respondeCliente(conversa_id: string) {
   const limite = limiteRespostas(neg)
   if (respostasHoje(msgs) >= limite) {
     await passaConversa(neg, cv, lead, { humano: false }, `a conversa passou de ${limite} respostas da Maia hoje`, 'sistema')
-    const t = `Passei a ${tomDoNegocio(neg).pessoa === 'tu' ? 'tua' : 'sua'} conversa pra uma pessoa da equipe, que responde aqui mesmo.`
+    const t = (tomDoNegocio(neg).pessoa === 'tu' ? 'Já chamei a equipe aqui pra continuar contigo. É só aguardar um pouquinho, que te respondem por aqui mesmo.' : 'Já chamei a equipe aqui pra continuar com você. É só aguardar um pouquinho, que te respondem por aqui mesmo.')
     await mandaTexto(cv, t)
     await avisaEquipe('conversa passou do limite', `${neg.nome}: a conversa com ${lead.nome || cv.telefone} passou de ${limite} respostas da Maia hoje. Passei pro dono (modo humano). Vale olhar no painel.`, neg.id)
     return { mensagens: [t], ferramentas: ['limite_respostas'], etapa: lead.etapa, humano: true, limite: true }
@@ -508,7 +510,7 @@ export async function respondeCliente(conversa_id: string) {
   // 08/11 (reteste, #17): na passagem pro dono, nada de pedir detalhes ao cliente (quem responde agora é a pessoa)
   if (enviadas.length && (ctx.humano || gatilho || respostaPassou(enviadas.join(' '), r.usadas.some(u => u.nome === 'perguntar_ao_dono' && u.saida?.ok)))) {
     enviadas = enviadas.map(semPedirDetalhes).filter(Boolean)
-    if (!enviadas.length) enviadas = [`Passei a ${tomDoNegocio(neg).pessoa === 'tu' ? 'tua' : 'sua'} conversa pra uma pessoa da equipe, que responde aqui mesmo.`]
+    if (!enviadas.length) enviadas = [(tomDoNegocio(neg).pessoa === 'tu' ? 'Já chamei a equipe aqui pra continuar contigo. É só aguardar um pouquinho, que te respondem por aqui mesmo.' : 'Já chamei a equipe aqui pra continuar com você. É só aguardar um pouquinho, que te respondem por aqui mesmo.')]
   }
   if (!enviadas.length) {
     await avisaEquipe('Maia sem resposta pro cliente', `A IA não conseguiu escrever uma mensagem pro cliente ${lead.nome || cv.telefone} ${noNeg(neg)}. Ninguém respondeu ainda: olha a conversa no painel.`, neg.id, true)
@@ -539,7 +541,7 @@ export async function respondeCliente(conversa_id: string) {
     await passaConversa(neg, cv, lead, ctx, gatilho ? `${gatilho}: "${textoCliente.slice(0, 160)}"` : deFechar ? `quer fechar: "${textoCliente.slice(0, 160)}"` : `eu disse ao cliente que ia passar pra uma pessoa ("${enviadas.join(' ').slice(0, 120)}")`, 'sistema', deFechar ? 'fechar' : undefined)
     usadas.push('passar_para_o_dono (sistema)')
     const tua = tomDoNegocio(neg).pessoa === 'tu' ? 'tua' : 'sua'
-    if (!disse) { passouExtra = deFechar ? `Vou passar a ${tua} conversa pra uma pessoa da equipe, que fala aqui mesmo pra combinar os detalhes e finalizar.` : `Passei a ${tua} conversa pra uma pessoa da equipe, que responde aqui mesmo.`; await mandaTexto(cv, passouExtra) }
+    if (!disse) { passouExtra = deFechar ? (tua === 'tua' ? 'Que bom! Já chamei a equipe pra combinar os detalhes contigo e finalizar. É só aguardar um pouquinho, que falam contigo por aqui mesmo.' : 'Que bom! Já chamei a equipe pra combinar os detalhes com você e finalizar. É só aguardar um pouquinho, que falam com você por aqui mesmo.') : (tua === 'tua' ? 'Já chamei a equipe aqui pra continuar contigo. É só aguardar um pouquinho, que te respondem por aqui mesmo.' : 'Já chamei a equipe aqui pra continuar com você. É só aguardar um pouquinho, que te respondem por aqui mesmo.'); await mandaTexto(cv, passouExtra) }
   }
   // 08/11 (reteste r3, #20): o cliente pediu "amanhã"/"hoje" num dia em que o negócio NÃO abre e a resposta não disse isso
   // (numa rodada a IA respondeu "vou confirmar se a gente abre"): o sistema avisa com o calendário certo
@@ -549,7 +551,7 @@ export async function respondeCliente(conversa_id: string) {
     const dd = diasDoNegocio(neg), pede = semAc(textoCliente)
     const alvo = /\bamanha\b/.test(pede) && dd.amanha.abre === false ? { d: dd.amanha, quando: 'amanhã' } : /\bhoje\b/.test(pede) && dd.hoje.abre === false ? { d: dd.hoje, quando: 'hoje' } : null
     if (alvo && !/\bnao (abr|funcion|atend|trabalh|vamos estar|estamos|estaremos|da pra|consigo|conseguimos)|\b(esta|estamos|estara|estaremos|fica|ficamos|ficara|ficaremos|vai estar|a loja|o negocio|a gente)\s+(\w+\s+)?fechad/.test(semAc(enviadas.join(' ')))) {
-      diaExtra = `Só um aviso: ${alvo.quando} (${alvo.d.semana}, ${alvo.d.data}) a gente não abre.${dd.proximo ? ` O próximo dia é ${dd.proximo.semana}, ${dd.proximo.data}.` : ''}`
+      diaExtra = `Ah, só pra avisar: ${alvo.quando} (${alvo.d.semana}, ${alvo.d.data}) a gente não abre.${dd.proximo ? ` Mas ${dd.proximo.semana}, ${dd.proximo.data}, estamos aqui de novo.` : ''}`
       await mandaTexto(cv, diaExtra)
     }
   }
@@ -569,7 +571,7 @@ export async function respondeCliente(conversa_id: string) {
   // 08/11 (teste completo, #12): só quando a pergunta foi MESMO pro dono (pergunta recusada pela ferramenta não promete retorno)
   if ((perguntouIA || sistemaPerguntou) && !/até[^.?!]{0,25}\s(as|às) \d{1,2}h/i.test(enviadas.join(' '))) {
     // quem só disse "não tenho essa informação" ganha a frase inteira (vai confirmar + prazo)
-    prazoExtra = sistemaPerguntou && !prometeuConfirmar(enviadas.join(' ')) ? `Vou confirmar isso aqui e te dou o retorno ${prazoResposta(neg).texto}.` : `Te dou o retorno ${prazoResposta(neg).texto}.`
+    prazoExtra = sistemaPerguntou && !prometeuConfirmar(enviadas.join(' ')) ? `Vou ver isso direitinho com a equipe e te volto ${prazoResposta(neg).texto}, tá?` : `Te volto com a resposta ${prazoResposta(neg).texto}, tá?`
     await mandaTexto(cv, prazoExtra)
   }
   if (aviso) await mandaTexto(cv, aviso)

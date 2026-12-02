@@ -65,7 +65,7 @@ export const textoConfirmacao = (itens: Bolao[]) => {
   return v.length ? `Anotei os bolões de hoje (${v.length}): ${v.map(nomeCurto).join('; ')}. Tá certo? Se algum esgotar, me avisa aqui ("esgotou o de R$ 25").` : 'Não achei bolão à venda nessas artes. Me manda de novo ou escreve em texto.'
 }
 
-const SIS = 'Tu lês a lista de bolões de loteria que a equipe de uma lotérica mandou (texto, foto da arte ou foto do RECIBO/BILHETE do bolão). Extrai cada bolão exatamente como está escrito, sem inventar nada. PREÇO DA COTA = o valor que o cliente paga por uma cota, COM a tarifa: num recibo da Caixa é o "PREÇO TOTAL" (valor da cota + tarifa de serviço), NUNCA só o "valor da cota" sem a tarifa (ex.: valor da cota R$ 18,66 + tarifa R$ 6,53 = preço total R$ 25,19 → preco_cota 25.19). Num recibo, cotas = o total de cotas do bolão ("cota 4/17" → 17) e numeros_por_jogo = quantos números tem cada jogo. Campo que não aparece fica null. Números em reais viram número (R$ 25 → 25; R$ 405,40 → 405.4). Prêmio estimado fica como texto ("R$ 82 milhões"). Bolão do concurso ESPECIAL DA VIRADA (sorteio em 31/12, ou o recibo/arte fala em Virada): jogo = "Mega da Virada".'
+const SIS = 'Tu lês a lista de bolões de loteria que a equipe de uma lotérica mandou (texto, foto da arte ou foto do RECIBO/BILHETE do bolão). Extrai cada bolão exatamente como está escrito, sem inventar nada. PREÇO DA COTA = o valor que o cliente paga por uma cota, COM a tarifa: num recibo da Caixa é o "PREÇO TOTAL" (valor da cota + tarifa de serviço), NUNCA só o "valor da cota" sem a tarifa (ex.: valor da cota R$ 18,66 + tarifa R$ 6,53 = preço total R$ 25,19 → preco_cota 25.19). Num recibo, cotas = o total de cotas do bolão ("cota 4/17" → 17) e numeros_por_jogo = quantos números tem cada jogo. Campo que não aparece fica null. Números em reais viram número (R$ 25 → 25; R$ 405,40 → 405.4). Prêmio estimado fica como texto ("R$ 82 milhões"). Bolão do concurso ESPECIAL DA VIRADA (sorteio na virada do ano, 31/12 ou 01/01, ou o recibo/arte fala em Virada): jogo = "Mega da Virada".'
 const FORMATO = `Devolve {"itens":[{"jogo":"Mega-Sena","concurso":null,"sorteio":"29/11","premio_estimado":"R$ 82 milhões","numeros_por_jogo":10,"jogos":1,"cotas":34,"preco_cota":50,"obs":null}]}`
 
 // 28/11 (Guto: "a menina vai enviar as fotos dos bolões do dia, que precisam ser adicionadas às artes de story"): cada bolão lido de
@@ -182,7 +182,7 @@ export async function blocoParaAtender(neg: any) {
   const tf = await temFotos(neg).catch(() => ({ dia: false, virada: false }))
   // 02/12 (vídeo da Amanda): com foto pra mandar, a Maia não escreve a lista: abre em 1 linha e o sistema manda as fotos e pergunta
   const comoMostrar = tf.dia || tf.virada ? `
-COMO MOSTRAR OS BOLÕES (02/12, igual a Amanda faz; VALE MAIS que as instruções de listar acima): quando for mostrar os bolões (cliente chegou, pediu os bolões, perguntou da Virada ou do jogo de hoje), NÃO escreve a lista em texto e NÃO pergunta qual ele quer. Escreve só UMA linha curta de abertura, ex.: "Oi! Aqui é da Lotérica do Zart, de Estrela. Vou te enviar nossas opções de bolões." O sistema manda logo depois as fotos${tf.dia ? " dos bolões de hoje" : ""}${tf.dia && tf.virada ? " e" : ""}${tf.virada ? " da Mega da Virada" : ""}, do menor pro maior preço, e pergunta "Queres alguma?". Se o cliente perguntar de um bolão específico, de preço, de cotas ou de como funciona, aí responde em texto normal e curto.` : ""
+COMO MOSTRAR OS BOLÕES (02/12, igual a Amanda faz; VALE MAIS que as instruções de listar acima): quando for mostrar os bolões (cliente chegou, pediu os bolões, perguntou da Virada ou do jogo de hoje), NÃO escreve a lista em texto e NÃO pergunta qual ele quer. Escreve só UMA linha curta de abertura, ex.: "Oi! Aqui é da Lotérica do Zart, de Estrela. Vou te enviar nossas opções de bolões." O sistema manda logo depois as fotos${tf.dia ? " dos bolões de hoje" : ""}${tf.dia && tf.virada ? " e" : ""}${tf.virada ? " da Mega da Virada" : ""}, do menor pro maior preço, e fecha com "Gostou de algum? Me diz qual que eu já separo a tua cota.". Se o cliente perguntar de um bolão específico, de preço, de cotas ou de como funciona, aí responde em texto normal e curto.` : ""
   return (await blocoDoDia(neg)) + (await blocoVirada(neg)) + comoMostrar
 }
 // 02/12 (Zart): a lista da Virada vai junto, separada da do dia
@@ -279,17 +279,17 @@ export async function mandaFotosDosBoloes(neg: any, cv: any, resposta: string, t
   if (!falouDeBolao) return 0
   const pediuVirada = /virada/.test(c) || (/virada/.test(r) && !/\bhoje\b/.test(c))
   const [dia, virada] = await Promise.all([fotosDoDiaLista(neg).catch(() => [] as Foto[]), fotosViradaLista(neg).catch(() => [] as Foto[])])
-  const grupos: ['dia' | 'virada', string, Foto[]][] = [['dia', 'Pra hoje tenho essas opções:', dia], ['virada', 'Mega da Virada, essas:', virada]]
+  const grupos: ['dia' | 'virada', string, Foto[]][] = [['dia', 'Pra hoje tenho estes bolões:', dia], ['virada', 'E da Mega da Virada tenho estes:', virada]]
   if (pediuVirada) grupos.reverse()
   let n = 0
   for (const [g, t, f] of grupos) n += await mandaGrupo(neg, cv, g, t, f).catch(() => 0)
-  if (n) { const { mandaTexto } = await import('./canal'); await mandaTexto(cv, 'Queres alguma?') }
+  if (n) { const { mandaTexto } = await import('./canal'); await mandaTexto(cv, 'Gostou de algum? Me diz qual que eu já separo a tua cota.') }
   return n
 }
 
 // ── 02/12 (Zart): os bolões da MEGA DA VIRADA, numa lista própria que vale até o sorteio (31/12). A equipe manda as fotos uma vez
 // (com "Virada" na mensagem, ou a IA reconhece o concurso especial); "esgotou a Virada de R$ X" tira da venda.
-export const ehVirada = (b: Bolao) => /virada/.test(semAc(`${b.jogo} ${b.obs || ''} ${b.concurso || ''}`)) || /^31\/12/.test(String(b.sorteio || ''))
+export const ehVirada = (b: Bolao) => /virada/.test(semAc(`${b.jogo} ${b.obs || ''} ${b.concurso || ''}`)) || /^(31\/12|0?1\/0?1)/.test(String(b.sorteio || ''))
 export async function boloesVirada(neg: any): Promise<Bolao[]> {
   const e = (await db.lista('eventos', { negocio_id: neg.id, tipo: 'boloes_virada' }, { ordem: 'criado_em', desc: true, limite: 1 }))[0]
   if (!e) return []
