@@ -31,6 +31,7 @@ const TIPO_LABEL: Record<string, { label: string; cor: string; bg: string }> = {
   // o cliente está com a proposta aberta na tela agora: é a tarefa mais urgente que existe no funil
   proposta_aberta: { label: 'Abriu a proposta — falar agora', cor: 'var(--green)', bg: 'var(--green-bg)' },
   proposta_aceita: { label: '✅ ACEITOU a proposta — dar seguimento', cor: 'var(--green)', bg: 'var(--green-bg)' },
+  responder_disparo: { label: '💬 Respondeu o disparo do time — responder (a IA ficou fora)', cor: 'var(--blue)', bg: 'var(--blue-bg)' },
   // avisos do plantão da IA (lib/plantao-avisos.ts)
   plantao_diretor: { label: 'Plantão: pediu pro "diretor"', cor: 'var(--red)', bg: 'var(--red-bg)' },
   plantao_ligacao: { label: 'Plantão: quer ligação', cor: 'var(--amber)', bg: 'var(--amber-bg)' },

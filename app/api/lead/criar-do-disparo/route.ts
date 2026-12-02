@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { supabaseAdmin as sb } from '@/lib/supabase-admin'
 import { orgDaRequest } from '@/lib/org'
 import { chamadaPermitida } from '@/lib/exigir-login'
+import { disparoDoTime, timeAssumeDoDisparo } from '@/lib/disparo-do-time'
 
 // Cria (ou vincula) um lead a partir de uma conversa da caixa de Disparos (canal oficial).
 // Server-side (service_role) pra não depender da RLS/sessão do navegador — era isso que dava "Erro ao criar lead".
@@ -25,6 +26,9 @@ export async function POST(req: NextRequest) {
       const { data: jaLead } = await sb.from('leads').select('id').eq('org_id', org).ilike('whatsapp', `%${sufixo}`).limit(1).maybeSingle()
       if (jaLead) {
         await sb.from('wa_conversas').update({ lead_id: jaLead.id }).eq('id', conv.id)
+        // respondeu um disparo do time (lib/disparo-do-time.ts): a IA não entra neste lead
+        const dt = await disparoDoTime(org, conv.telefone).catch(() => null)
+        if (dt) await timeAssumeDoDisparo(org, jaLead.id, dt)
         return NextResponse.json({ ok: true, leadId: jaLead.id, vinculado: true })
       }
     }
@@ -44,6 +48,9 @@ export async function POST(req: NextRequest) {
     if (error || !novo) return NextResponse.json({ ok: false, error: error?.message || 'falha ao inserir lead' }, { status: 200 })
 
     await sb.from('wa_conversas').update({ lead_id: novo.id }).eq('id', conv.id)
+    // respondeu um disparo do time (lib/disparo-do-time.ts): o lead já nasce com a IA pausada e a tarefa pra quem disparou
+    const dt = await disparoDoTime(org, conv.telefone).catch(() => null)
+    if (dt) await timeAssumeDoDisparo(org, novo.id, dt)
     return NextResponse.json({ ok: true, leadId: novo.id })
   } catch (e: any) {
     return NextResponse.json({ ok: false, error: e?.message || 'erro' }, { status: 200 })

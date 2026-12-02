@@ -15,6 +15,7 @@ import { tocarCampainha } from '@/lib/campainha'
 import { lerReferral, leadDoAnuncio, ehDeuVenda } from '@/lib/ctwa'
 import { atenderDeuVenda } from '@/lib/ia-deu-venda'
 import { atenderPlantao, leadDoPlantao } from '@/lib/ia-plantao'
+import { disparoDoTime, timeAssumeDoDisparo } from '@/lib/disparo-do-time'
 import { modoPlantao, plantaoLigado } from '@/lib/plantao'
 
 // a IA do fim de semana espera ~45s o lead terminar de escrever antes de agir (lib/ia-fds.ts); a do
@@ -198,7 +199,11 @@ async function registrarRecebida(m: any, value: any) {
   // PLANTÃO DA IA (lib/ia-plantao.ts, 27/10/2026): em sombra ou ligado, quem responde é ele — a IA antiga
   // do Deu Venda e a do fim de semana não rodam junto, pra o lead nunca receber duas respostas.
   const plantao = leadId && msgIns?.id ? await modoPlantao() : 'desligado'
-  if (leadId && msgIns?.id && !iaDesligada && plantao === 'desligado') {
+  // DISPARO DO TIME (02/12/2026, lib/disparo-do-time.ts): respondeu um disparo que é conversa de pessoa (o "análise
+  // grátis" do Rick)? A IA não entra: pausa no lead, tarefa pra quem disparou e aviso. Nenhuma IA roda pra esta mensagem.
+  const doTime = leadId && msgIns?.id ? await disparoDoTime(ORG_CND, tel).catch(() => null) : null
+  if (leadId && doTime) await timeAssumeDoDisparo(ORG_CND, leadId, doTime, texto)
+  if (leadId && msgIns?.id && !iaDesligada && plantao === 'desligado' && !doTime) {
     const { data: lq } = await supabase.from('leads').select('atendido_por, handoff_em, codigo_turma').eq('id', leadId).maybeSingle()
     if (lq && lq.atendido_por === 'ia' && !lq.handoff_em && ehDeuVenda(lq.codigo_turma)) {
       after(async () => { try { await atenderDeuVenda(ORG_CND, conv.id, msgIns.id) } catch { /* melhor esforço */ } })
@@ -219,7 +224,8 @@ async function registrarRecebida(m: any, value: any) {
     try { await classificarTemperatura(leadId, conv.id) } catch { /* não quebra */ }
     // IA DO FIM DE SEMANA (sexta 17h → segunda 5h): tenta marcar a ligação de segunda.
     // Hoje em modo SOMBRA — só registra o que faria (lib/ia-fds.ts, tela /dashboard/ia-fds).
-    if (msgIns?.id && plantao !== 'desligado') after(async () => { try { await atenderPlantao(ORG_CND, conv.id, msgIns.id) } catch { /* melhor esforço */ } })
+    if (doTime) { /* conversa do time: nenhuma IA */ }
+    else if (msgIns?.id && plantao !== 'desligado') after(async () => { try { await atenderPlantao(ORG_CND, conv.id, msgIns.id) } catch { /* melhor esforço */ } })
     else if (msgIns?.id && naJanela()) after(async () => { try { await processarFds(conv.id, msgIns.id) } catch { /* melhor esforço */ } })
   }
 }

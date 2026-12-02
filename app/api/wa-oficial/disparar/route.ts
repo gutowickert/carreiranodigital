@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { supabaseAdmin as supabase } from '@/lib/supabase-admin'
 import { orgDaRequest } from '@/lib/org'
 import { enviarTemplate, foneOficial } from '@/lib/whatsapp-oficial'
-import { chamadaPermitida } from '@/lib/exigir-login'
+import { chamadaPermitida, usuarioLogado } from '@/lib/exigir-login'
 
 // Custo estimado por categoria (Brasil, aprox.)
 function custoCategoria(cat: string): number {
@@ -27,6 +27,8 @@ export async function POST(req: NextRequest) {
         categoria: categoria || 'marketing',
         status: 'enviando',
         total: total || 0,
+        // quem disparou (02/12/2026): a resposta de um "disparo do time" vira tarefa pra essa pessoa (lib/disparo-do-time.ts)
+        criado_por: await usuarioLogado(req).catch(() => null),
       }).select('id').single()
       if (error || !data) return NextResponse.json({ ok: false, error: error?.message || 'erro ao criar' }, { status: 200 })
       return NextResponse.json({ ok: true, disparoId: data.id })
