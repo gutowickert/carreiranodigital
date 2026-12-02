@@ -400,7 +400,16 @@ export async function geraRelatorioMes(neg: any, mes: string, op: { forcar?: boo
   const d = await dadosDoMes(neg, mes)
   const c = await conclusoesDoMes(neg, d, op.ia)
   const texto = C.textoRelatorioWhats(d, c)
-  const peca = await db.insere('pecas', { negocio_id: neg.id, tipo: 'relatorio', status: 'revisao_equipe', titulo: `${C.TITULO_MES} ${mes}`, texto })
+  // 02/12 (Guto): o dono recebe o ENCARTE (imagem) com a legenda curta; o texto longo fica guardado (página e conferência da equipe)
+  let arquivo_path: string | null = null, cta: string | null = null
+  try {
+    const E = await import('./relatorio-encarte')
+    const png = await E.encarteDoMes(d, c)
+    arquivo_path = `${neg.id}/relatorios/mes-${mes}-${Date.now().toString(36)}.png`
+    await db.sobe(arquivo_path, png, 'image/png')
+    cta = E.legendaDoEncarte(d)
+  } catch (e: any) { console.error('relatório do mês: encarte não saiu, vai o texto', String(e?.message || e).slice(0, 200)); arquivo_path = null; cta = null }
+  const peca = await db.insere('pecas', { negocio_id: neg.id, tipo: 'relatorio', status: 'revisao_equipe', titulo: `${C.TITULO_MES} ${mes}`, texto, ...(arquivo_path ? { arquivo_path, cta } : {}) })
   await db.evento('relatorio_mes', neg.id, { mes, peca_id: peca.id, dados: d, conclusoes: c, tom: C.tomDoMes(d) })
   // o relatório do mês passa sempre pela equipe quando tem texto da IA; sem IA, segue a regra do negócio
   if (neg.aprovacao_equipe === false && !c.por_ia) { const { equipeAprova } = await import('./aprovacao'); await equipeAprova(peca.id, 'automatico') }

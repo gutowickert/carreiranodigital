@@ -21,7 +21,9 @@ export async function equipeAprova(peca_id: string, por: string) {
     // 07/11: o resumo da semana leva o link do painel do dono (gerado na hora do envio, vale 30 dias)
     let texto = peca.texto
     // 13/11 (relatorios.ts): a análise dos anúncios com a imagem (o card) vai como IMAGEM com a legenda curta (no cta)
-    const imagem = peca.tipo === 'relatorio' && peca.arquivo_path && /^Análise dos anúncios\b/.test(String(peca.titulo || ''))
+    // 02/12 (Guto: "o relatório do mês pro dono precisa ir num encarte visual, não texto"): o relatório do mês também vai como
+    // IMAGEM (o encarte, relatorio-encarte.ts) com a legenda curta e o link da página completa
+    const imagem = peca.tipo === 'relatorio' && peca.arquivo_path && /^(Análise dos anúncios|Relatório do mês)\b/.test(String(peca.titulo || ''))
     if (imagem && peca.cta) texto = peca.cta
     if (peca.tipo === 'relatorio') {
       try {
@@ -33,10 +35,14 @@ export async function equipeAprova(peca_id: string, por: string) {
     }
     // 22/11 (estrategia.ts): a estratégia de 15 dias que caiu perto do relatório do mês (e a equipe já aprovou) vai na MESMA mensagem
     let juntas: any[] = []
-    if (peca.tipo === 'relatorio' && !imagem) {
-      try { const rel = await import('./relatorios'); if (rel.ehRelatorioMes(peca)) { juntas = await (await import('./estrategia')).juntaAoRelatorio(peca.negocio_id); if (juntas.length) texto += '\n\n' + juntas.map((e: any) => e.texto).join('\n\n') } } catch { juntas = [] }
+    let textoJuntas = ''
+    if (peca.tipo === 'relatorio') {
+      try { const rel = await import('./relatorios'); if (rel.ehRelatorioMes(peca)) { juntas = await (await import('./estrategia')).juntaAoRelatorio(peca.negocio_id); if (juntas.length) textoJuntas = juntas.map((e: any) => e.texto).join('\n\n') } } catch { juntas = [] }
+      if (textoJuntas && !imagem) { texto += '\n\n' + textoJuntas; textoJuntas = '' }
     }
     r = imagem ? await mandaImagem(cv, (await db.link(peca.arquivo_path, 60 * 60 * 24 * 7))!, texto, 'maia', peca.id) : await mandaTexto(cv, texto)
+    // a estratégia que vai junto com o relatório-encarte segue logo depois, em texto (não cabe na legenda da imagem)
+    if (textoJuntas) await mandaTexto(cv, textoJuntas).catch(() => null)
     await db.atualiza('pecas', { id: peca.id }, { status: 'aprovada', aprovado_equipe_por: por, aprovado_equipe_em: new Date().toISOString(), enviado_dono_em: new Date().toISOString(), wamid_envio: r.wamid || null })
     if (juntas.length) await (await import('./estrategia')).foiComORelatorio(juntas.map((e: any) => e.id), r.wamid || null, peca.id)
     return { ok: r.ok, status: 'aprovada', ...(juntas.length ? { estrategias_juntas: juntas.length } : {}) }
