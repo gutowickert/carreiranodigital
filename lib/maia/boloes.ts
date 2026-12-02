@@ -299,7 +299,7 @@ export async function mandaFotosDosBoloes(neg: any, cv: any, resposta: string, t
   const falouDeBolao = /\bbol(ao|oes)\b|\bopco|\bcotas?\b|\bjog(o|os|ar)\b|\bvirada\b|\bmega\b|\bquina\b|lotofacil|milionaria|dupla|timemania/.test(r + ' ' + c)
   if (!falouDeBolao) return 0
   // 02/12 (teste da Virada): se a pessoa já escolheu (a resposta pede nome e CPF, ou fala do Pix), não manda o catálogo de novo
-  if (/nome completo|cpf|chave pix|pix/.test(r)) return 0
+  if (/nome completo|chave pix|\bcnpj\b|\bcpf\b/.test(r) && !/\b(quais|opcoes|mostra|manda as)\b/.test(c)) return 0   // só quando a pessoa não pede pra ver as opções
   const pediuVirada = /virada/.test(c) || (/virada/.test(r) && !/\bhoje\b/.test(c))
   const [dia, virada] = await Promise.all([fotosDoDiaLista(neg).catch(() => [] as Foto[]), fotosViradaLista(neg).catch(() => [] as Foto[])])
   // o primeiro grupo abre sem "E" ("Da Mega da Virada tenho estes:"); o segundo continua ("E pra hoje tenho estes bolões:")
