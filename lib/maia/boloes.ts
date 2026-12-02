@@ -172,11 +172,24 @@ export async function mandaFotosDosBoloes(neg: any, cv: any, resposta: string) {
   if (ja) return 0
   const lotes = (await db.lista('eventos', { negocio_id: neg.id, tipo: 'story_lote' }, { ordem: 'criado_em', desc: false, limite: 60 }))
     .filter((e: any) => e.detalhe?.data === hoje && e.detalhe?.lote === 'bolao' && ['postado', 'aguardando'].includes(e.detalhe?.status) && e.detalhe?.imgs?.[0]?.caminho)
+  // dentro da conversa vai a FOTO do bolão, não o story (o story tem a faixa "Bolões no WhatsApp", sem sentido aqui): a arte pronta
+  // da equipe como veio, ou o bilhete já limpo do código (o -limpa.jpg que o story guardou). Sem nenhum dos dois, vai o story.
   const vistos = new Set<string>(), fotos: { caminho: string; titulo: string }[] = []
   for (const e of lotes) {
-    const chave = (e.detalhe.fotos || [])[0] || e.detalhe.lista || e.detalhe.imgs[0].caminho
+    const f = (e.detalhe.fotos || [])[0] as string | undefined
+    const chave = f || e.detalhe.lista || e.detalhe.imgs[0].caminho
     if (vistos.has(chave)) continue
-    vistos.add(chave); fotos.push({ caminho: e.detalhe.imgs[0].caminho, titulo: e.detalhe.titulo || '' })
+    vistos.add(chave)
+    let caminho = e.detalhe.imgs[0].caminho
+    if (f) {
+      const md: any = await db.um('midias', { path: f }).catch(() => null)
+      const desc = semAc(String(md?.descricao || ''))
+      const ehArte = /\barte\b|divulga/.test(desc) && (!/recibo|bilhete|comprovante de aposta/.test(desc) || /arte (de anuncio|da |do |pronta)|pronta para anuncio|whatsapp|18\+/.test(desc))
+      const limpa = String(f).replace(/\.[a-z0-9]+$/i, '') + '-limpa.jpg'
+      if (ehArte) caminho = f
+      else if (await db.baixa(limpa).then((b: any) => !!b?.length).catch(() => false)) caminho = limpa
+    }
+    fotos.push({ caminho, titulo: e.detalhe.titulo || '' })
   }
   if (!fotos.length) return 0
   const { mandaImagem } = await import('./canal')
