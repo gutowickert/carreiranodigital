@@ -32,7 +32,7 @@ const ICONES: Record<string, LucideIcon> = {
   '/dashboard/produtos': Package, '/dashboard/crm/resultados': Trophy, '/dashboard/turmas-mensagens': CalendarClock,
   '/dashboard/tarefas/leads': ListChecks, '/dashboard/fechamento': ClipboardCheck, '/dashboard/entregas': PackageCheck,
   '/dashboard/orcamentos': FileText,
-  '/dashboard/captacao': Megaphone, '/dashboard/analise-conversao': TrendingUp, '/dashboard/trafego': Activity,
+  '/dashboard/bi': BarChart3, '/dashboard/captacao': Megaphone, '/dashboard/analise-conversao': TrendingUp, '/dashboard/trafego': Activity,
   '/dashboard/entregas/trafego': Activity, '/dashboard/entregas/monitor': Activity, '/dashboard/funil-site': Globe, '/dashboard/velocidade-venda': Gauge, '/dashboard/nps': Smile,
   '/dashboard/turmas': GraduationCap, '/dashboard/chamada': UserCheck, '/dashboard/disparos': Send, '/dashboard/lancamento-maia': Sparkles,
   '/dashboard/agenda-disparos': CalendarRange, '/dashboard/followup-templates': MessageSquareText,
@@ -139,6 +139,8 @@ const grupos: Grupo[] = [
   {
     titulo: 'Números',
     itens: [
+      // 02/12/2026 (pedido do Nando): o painel que junta tudo, com comparação. Só admin (tem dinheiro).
+      { nome: 'Painel BI', href: '/dashboard/bi' },
       { nome: 'Resultados', href: '/dashboard/crm/resultados', juntas: [
         { nome: 'Resultados', href: '/dashboard/crm/resultados' },
         { nome: 'Conversão', href: '/dashboard/analise-conversao' },
@@ -259,6 +261,7 @@ function itemPermitido(href: string, p: Perfil): boolean {
   // se a rota responde pra qualquer um.
   if (href === '/dashboard/instalacoes' || href.startsWith('/dashboard/sistemas/')) return p.papel === 'admin'
   if (href === '/dashboard/arquivo') return p.papel === 'admin'
+  if (href === '/dashboard/bi') return p.papel === 'admin'
   // a caixa do número da Maia: quem atende WhatsApp (igual à caixa da escola)
   if (href === '/dashboard/whatsapp/maia') return p.papel === 'admin' || p.wa_caixa === true
   if (p.papel === 'admin') return true
