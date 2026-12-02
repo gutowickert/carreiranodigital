@@ -530,8 +530,10 @@ async function quemFala(neg: any, cv: any): Promise<string> {
   try {
     const B = await import('./boloes'); const h = await B.boloesDeHoje(neg)
     if (h?.itens?.length) {
-      const evs = (await db.lista('eventos', { negocio_id: neg.id, tipo: 'story_lote' }, { ordem: 'criado_em', desc: true, limite: 10 })).filter((e: any) => e.detalhe?.data === h.data && e.detalhe?.lote === 'bolao')
-      const st = evs.length ? evs.slice(0, 3).map((e: any) => `${e.detalhe.imgs?.length || 0} story(s) ${e.detalhe.status}`).join('; ') : 'nenhum montado ainda'
+      const evs = (await db.lista('eventos', { negocio_id: neg.id, tipo: 'story_lote' }, { ordem: 'criado_em', desc: true, limite: 40 })).filter((e: any) => e.detalhe?.data === h.data && e.detalhe?.lote === 'bolao')
+      // 02/12 (Zart): olhava só os 3 últimos lotes e a Maia disse "saíram 3 stories" quando foram 7. Agora conta todos de hoje
+      const conta = (s: string) => evs.filter((e: any) => e.detalhe?.status === s).reduce((n: number, e: any) => n + (e.detalhe.imgs?.length || 0), 0)
+      const st = evs.length ? `${conta('postado')} postado(s) hoje, ${conta('aguardando')} esperando o Postar (${[...new Set(evs.filter((e: any) => e.detalhe?.status === 'postado').map((e: any) => e.detalhe.titulo).filter(Boolean))].join('; ') || 'sem título'})` : 'nenhum montado ainda'
       t += `\nBOLÕES DE HOJE: ${h.itens.map(B.nomeCurto).join('; ')}\nSTORIES DO BOLÃO DE HOJE: ${st}`
     }
   } catch { /* sem bolões */ }

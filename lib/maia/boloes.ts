@@ -65,7 +65,7 @@ export const textoConfirmacao = (itens: Bolao[]) => {
   return v.length ? `Anotei os bolões de hoje (${v.length}): ${v.map(nomeCurto).join('; ')}. Tá certo? Se algum esgotar, me avisa aqui ("esgotou o de R$ 25").` : 'Não achei bolão à venda nessas artes. Me manda de novo ou escreve em texto.'
 }
 
-const SIS = 'Tu lês a lista de bolões de loteria que a equipe de uma lotérica mandou (texto, foto da arte ou foto do RECIBO/BILHETE do bolão). Extrai cada bolão exatamente como está escrito, sem inventar nada. PREÇO DA COTA = o valor que o cliente paga por uma cota, COM a tarifa: num recibo da Caixa é o "PREÇO TOTAL" (valor da cota + tarifa de serviço), NUNCA só o "valor da cota" sem a tarifa (ex.: valor da cota R$ 18,66 + tarifa R$ 6,53 = preço total R$ 25,19 → preco_cota 25.19). Num recibo, cotas = o total de cotas do bolão ("cota 4/17" → 17) e numeros_por_jogo = quantos números tem cada jogo. Campo que não aparece fica null. Números em reais viram número (R$ 25 → 25; R$ 405,40 → 405.4). Prêmio estimado fica como texto ("R$ 82 milhões").'
+const SIS = 'Tu lês a lista de bolões de loteria que a equipe de uma lotérica mandou (texto, foto da arte ou foto do RECIBO/BILHETE do bolão). Extrai cada bolão exatamente como está escrito, sem inventar nada. PREÇO DA COTA = o valor que o cliente paga por uma cota, COM a tarifa: num recibo da Caixa é o "PREÇO TOTAL" (valor da cota + tarifa de serviço), NUNCA só o "valor da cota" sem a tarifa (ex.: valor da cota R$ 18,66 + tarifa R$ 6,53 = preço total R$ 25,19 → preco_cota 25.19). Num recibo, cotas = o total de cotas do bolão ("cota 4/17" → 17) e numeros_por_jogo = quantos números tem cada jogo. Campo que não aparece fica null. Números em reais viram número (R$ 25 → 25; R$ 405,40 → 405.4). Prêmio estimado fica como texto ("R$ 82 milhões"). Bolão do concurso ESPECIAL DA VIRADA (sorteio em 31/12, ou o recibo/arte fala em Virada): jogo = "Mega da Virada".'
 const FORMATO = `Devolve {"itens":[{"jogo":"Mega-Sena","concurso":null,"sorteio":"29/11","premio_estimado":"R$ 82 milhões","numeros_por_jogo":10,"jogos":1,"cotas":34,"preco_cota":50,"obs":null}]}`
 
 // 28/11 (Guto: "a menina vai enviar as fotos dos bolões do dia, que precisam ser adicionadas às artes de story"): cada bolão lido de
@@ -75,20 +75,44 @@ const FORMATO = `Devolve {"itens":[{"jogo":"Mega-Sena","concurso":null,"sorteio"
 const chave = (b: Bolao) => [semAc(b.jogo).replace(/[^a-z0-9+]/g, ''), b.numeros_por_jogo ?? '', b.preco_cota ?? ''].join('|')
 export async function registraBoloes(neg: any, d: { texto: string; imagem?: { b64: string; mime: string } | null; foto?: string | null }, por: string) {
   const hoje = await boloesDeHoje(neg)
+  // 02/12: "esgotou a Virada de R$ 405": marca na lista da Virada
+  if (ehEsgotou(neg, d.texto) && /virada/.test(semAc(d.texto))) {
+    const v = await boloesVirada(neg)
+    if (v.length) {
+      const r = await emJson<{ indices: number[] }>('Tu marcas quais bolões da Mega da Virada esgotaram, pela mensagem da equipe. Só os que a mensagem indica.',
+        `BOLÕES DA VIRADA:\n${v.map((b, i) => `${i}: ${linha(b)}`).join('\n')}\n\nMENSAGEM DA EQUIPE: ${d.texto}\n\nDevolve {"indices":[0]}`, [], { uso: { tipo: 'dono', negocio_id: neg.id } })
+      const idx = new Set((r.indices || []).filter(i => Number.isInteger(i) && i >= 0 && i < v.length))
+      if (idx.size) {
+        const itens = v.map((b, i) => (idx.has(i) ? { ...b, esgotado: true } : b))
+        await db.evento('boloes_virada', neg.id, { itens, fonte: 'esgotou: ' + d.texto.slice(0, 200), por })
+        return { ok: true, itens: hoje?.itens || [], resposta: `Anotado: ${itens.filter((_, i) => idx.has(i)).map(nomeCurto).join(' e ')} da Virada não ofereço mais.` }
+      }
+    }
+  }
   // "esgotou o de X": marca na lista de hoje, sem ler tudo de novo
   if (ehEsgotou(neg, d.texto) && hoje?.itens?.length) {
     const r = await emJson<{ indices: number[] }>('Tu marcas quais bolões da lista esgotaram, pela mensagem da equipe. Só os que a mensagem indica.',
       `LISTA DE HOJE:\n${hoje.itens.map((b, i) => `${i}: ${linha(b)}`).join('\n')}\n\nMENSAGEM DA EQUIPE: ${d.texto}\n\nDevolve {"indices":[0]}`, [], { uso: { tipo: 'dono', negocio_id: neg.id } })
     const idx = new Set((r.indices || []).filter(i => Number.isInteger(i) && i >= 0 && i < hoje.itens.length))
-    if (!idx.size) return { ok: false, itens: hoje.itens, resposta: 'Não achei qual bolão esgotou na lista de hoje. Me diz o jogo e o preço da cota (ex.: "esgotou a Mega de R$ 50").' }
+    // 02/12 (Zart, Amanda: "não temos mais bolão da Lotofácil", que nem estava na lista): não pergunta de novo, confirma que não oferece
+    if (!idx.size) return { ok: true, itens: hoje.itens, resposta: `Anotado, esse não está na lista de hoje, então não ofereço. Os de hoje seguem: ${hoje.itens.filter(b => !b.esgotado).map(nomeCurto).join('; ') || 'nenhum'}.` }
     const itens = hoje.itens.map((b, i) => (idx.has(i) ? { ...b, esgotado: true } : b))
     await db.evento('boloes_do_dia', neg.id, { data: hojeBR(), itens, fonte: 'esgotou: ' + d.texto.slice(0, 200), por })
     const esg = itens.filter((_, i) => idx.has(i)).map(nomeCurto)
     return { ok: true, itens, esgotou: esg, resposta: `Anotado: ${esg.join(' e ')} ${esg.length > 1 ? 'esgotaram' : 'esgotou'}. Não ofereço mais pra ninguém hoje.` }
   }
   const r = await emJson<{ itens: Bolao[] }>(SIS, `${d.imagem ? 'A foto é a arte dos bolões do dia.' : ''}\nTEXTO DA EQUIPE: ${d.texto}\n\n${FORMATO}`, d.imagem ? [d.imagem] : [], { uso: { tipo: 'dono', negocio_id: neg.id } })
-  const lidos: Bolao[] = (r.itens || []).filter(b => b && b.jogo).map(b => ({ ...b, esgotado: false, foto: d.foto || null }))
-  if (!lidos.length) return { ok: false, itens: [], resposta: 'Não consegui ler os bolões dessa mensagem. Manda em texto, um por linha: jogo, números, cotas e preço da cota.' }
+  const lidosTodos: Bolao[] = (r.itens || []).filter(b => b && b.jogo).map(b => ({ ...b, esgotado: false, foto: d.foto || null }))
+  if (!lidosTodos.length) return { ok: false, itens: [], resposta: 'Não consegui ler os bolões dessa mensagem. Manda em texto, um por linha: jogo, números, cotas e preço da cota.' }
+  // 02/12 (Zart, Amanda e Rodrigo: "a Maia precisa mandar as fotos do bolão da Mega da Virada e dos bolões do dia, separados"):
+  // bolão da VIRADA não entra na lista do dia; vai pra lista da Virada, que vale até o sorteio (31/12) sem precisar mandar todo dia
+  const daVirada = lidosTodos.filter(ehVirada), lidos = lidosTodos.filter(b => !ehVirada(b))
+  let respVirada = ''
+  if (daVirada.length) {
+    const v = await somaVirada(neg, daVirada, d.texto, por)
+    respVirada = `Anotei os bolões da Mega da Virada (${v.filter(b => !b.esgotado).length}): ${v.filter(b => !b.esgotado).map(nomeCurto).join('; ')}. Ficam valendo até o sorteio, sem precisar mandar de novo. Se algum esgotar, me avisa ("esgotou a Virada de R$ 405").`
+    if (!lidos.length) return { ok: true, itens: hoje?.itens || [], virada: v, resposta: respVirada }
+  }
   const antes = hoje?.itens || []
   let itens: Bolao[]
   if (d.foto && antes.length) {
@@ -97,6 +121,7 @@ export async function registraBoloes(neg: any, d: { texto: string; imagem?: { b6
   } else itens = lidos.map(b => ({ ...b, foto: b.foto || antes.find(a => chave(a) === chave(b))?.foto || null }))
   await db.evento('boloes_do_dia', neg.id, { data: hojeBR(), itens, fonte: d.texto.slice(0, 500), por, ...(d.foto ? { foto: d.foto } : {}) })
   const somou = itens.length > lidos.length
+  if (respVirada) return { ok: true, itens, resposta: respVirada + ' ' + (somou ? `A lista de hoje ficou com ${itens.length}: ${itens.map(nomeCurto).join('; ')}.` : `Recebi também ${itens.length} ${itens.length === 1 ? 'bolão' : 'bolões'} de hoje: ${itens.map(nomeCurto).join('; ')}.`) }
   return { ok: true, itens, resposta: somou
     ? `Recebi ${lidos.length === 1 ? 'o bolão' : `${lidos.length} bolões`} dessa foto: ${lidos.map(nomeCurto).join('; ')}. A lista de hoje ficou com ${itens.length}: ${itens.map(nomeCurto).join('; ')}. Tá certo? Se algum esgotar, me avisa aqui ("esgotou o de R$ 50").`
     : `Recebi ${itens.length} ${itens.length === 1 ? 'bolão' : 'bolões'} de hoje: ${itens.map(nomeCurto).join('; ')}. Tá certo? Se algum esgotar, me avisa aqui ("esgotou o de R$ 50").` }
@@ -123,7 +148,12 @@ export async function blocoDoPedido(neg: any, textoCliente: string) {
     const virada = i === 1
     const daLista = h.itens.filter(b => naLista.test(semAc(b.jogo + ' ' + (b.obs || ''))) && !(i === 0 && /virada/.test(semAc(b.jogo))))
     const nome = virada ? 'Mega da Virada' : (daLista[0]?.jogo || textoCliente.match(new RegExp(noCliente.source, 'i'))?.[0] || 'esse jogo')
-    if (virada && !daLista.length) continue   // a Virada mora no cadastro (bolão especial)
+    if (virada && !daLista.length) {
+      // 02/12: a lista da Virada que a equipe mandou (todos, do mais barato pro mais caro); sem ela, a Virada mora no cadastro
+      const v = (await boloesVirada(neg).catch(() => [] as Bolao[])).filter(b => !b.esgotado)
+      if (v.length) linhas.push(`O CLIENTE PERGUNTOU DA MEGA DA VIRADA: estes são TODOS os bolões da Virada, do mais barato pro mais caro. Lista todos, uma linha cada (números e valor da cota), e pergunta qual ele quer (as fotos vão junto): ${v.map(linha).join(' | ')}`)
+      continue
+    }
     const abertos = daLista.filter(b => !b.esgotado), esg = daLista.filter(b => b.esgotado)
     if (abertos.length) linhas.push(`O CLIENTE PERGUNTOU DE ${nome.toUpperCase()}: hoje TEM, e é este (responde com ele primeiro): ${abertos.map(linha).join(' | ')}`)
     else if (esg.length) linhas.push(`O CLIENTE PERGUNTOU DE ${nome.toUpperCase()}: o bolão de hoje (${esg.map(nomeCurto).join('; ')}) ESGOTOU. Diz que esgotou e oferece outro da lista de hoje. Não pergunta à equipe.`)
@@ -149,6 +179,16 @@ export async function respostaDaLista(neg: any, pergunta: string) {
 // o bloco que entra no pedido do atendente (só pra quem vende bolão)
 export async function blocoParaAtender(neg: any) {
   if (!vendeBolao(neg)) return ''
+  return (await blocoDoDia(neg)) + (await blocoVirada(neg))
+}
+// 02/12 (Zart): a lista da Virada vai junto, separada da do dia
+async function blocoVirada(neg: any) {
+  const v = await boloesVirada(neg).catch(() => [] as Bolao[])
+  if (!v.length) return ''
+  const ab = v.filter(b => !b.esgotado), esg = v.filter(b => b.esgotado)
+  return `\nBOLÕES DA MEGA DA VIRADA (lista da equipe; vale até o sorteio e SUBSTITUI os bolões da Virada do cadastro): quando o cliente falar da Virada, lista TODOS, do mais barato pro mais caro, uma linha cada (números e valor da cota), e pergunta qual ele quer. As fotos deles vão junto, separadas das do dia. Não junta com os bolões do dia na mesma lista.\n${ab.map(b => '- ' + linha(b)).join('\n') || '- (todos esgotados)'}${esg.length ? `\nESGOTADOS DA VIRADA: ${esg.map(nomeCurto).join('; ')}` : ''}`
+}
+async function blocoDoDia(neg: any) {
   const h = await boloesDeHoje(neg).catch(() => null)
   if (!h?.itens?.length) return '\nBOLÕES DE HOJE: a equipe ainda não mandou a lista de hoje. NÃO ofereça nem invente bolão de concurso específico (Mega, Quina etc.) que não esteja no cadastro; usa só os bolões fixos do cadastro e diz que confirma com a equipe os bolões de hoje.'
   const abertos = h.itens.filter(b => !b.esgotado), esg = h.itens.filter(b => b.esgotado)
@@ -159,7 +199,7 @@ export async function blocoParaAtender(neg: any) {
 // muita mensagem por escrito, o cliente com pressa não lê". Quando a resposta apresenta os bolões, o sistema manda junto as fotos
 // de hoje (as dos stories do bolão: o bilhete sem o código, com o cartão do bolão; ou a arte pronta da equipe), uma vez por dia
 // em cada conversa. Devolve quantas fotos saíram.
-export async function mandaFotosDosBoloes(neg: any, cv: any, resposta: string) {
+async function fotosDoDia(neg: any, cv: any, resposta: string) {
   if (!vendeBolao(neg)) return 0
   const h = await boloesDeHoje(neg).catch(() => null)
   if (!h?.itens?.length) return 0
@@ -168,7 +208,7 @@ export async function mandaFotosDosBoloes(neg: any, cv: any, resposta: string) {
   if (!citados.length) return 0
   const hoje = h.data
   const ja = (await db.lista('eventos', { negocio_id: neg.id, tipo: 'boloes_fotos_cliente' }, { ordem: 'criado_em', desc: true, limite: 50 }))
-    .some((e: any) => e.detalhe?.conversa_id === cv.id && e.detalhe?.data === hoje)
+    .some((e: any) => e.detalhe?.conversa_id === cv.id && e.detalhe?.data === hoje && (e.detalhe?.grupo || 'dia') === 'dia')
   if (ja) return 0
   const lotes = (await db.lista('eventos', { negocio_id: neg.id, tipo: 'story_lote' }, { ordem: 'criado_em', desc: false, limite: 60 }))
     .filter((e: any) => e.detalhe?.data === hoje && e.detalhe?.lote === 'bolao' && ['postado', 'aguardando'].includes(e.detalhe?.status) && e.detalhe?.imgs?.[0]?.caminho)
@@ -200,6 +240,64 @@ export async function mandaFotosDosBoloes(neg: any, cv: any, resposta: string) {
     const r: any = await mandaImagem(cv, link, f.titulo && f.titulo !== 'lista dos bolões' ? f.titulo : '').catch(() => null)
     if (r !== null) n++
   }
-  if (n) await db.evento('boloes_fotos_cliente', neg.id, { conversa_id: cv.id, data: hoje, fotos: n })
+  if (n) await db.evento('boloes_fotos_cliente', neg.id, { conversa_id: cv.id, data: hoje, fotos: n, grupo: 'dia' })
+  return n
+}
+
+// ── 02/12 (Zart): os bolões da MEGA DA VIRADA, numa lista própria que vale até o sorteio (31/12). A equipe manda as fotos uma vez
+// (com "Virada" na mensagem, ou a IA reconhece o concurso especial); "esgotou a Virada de R$ X" tira da venda.
+export const ehVirada = (b: Bolao) => /virada/.test(semAc(`${b.jogo} ${b.obs || ''} ${b.concurso || ''}`)) || /^31\/12/.test(String(b.sorteio || ''))
+export async function boloesVirada(neg: any): Promise<Bolao[]> {
+  const e = (await db.lista('eventos', { negocio_id: neg.id, tipo: 'boloes_virada' }, { ordem: 'criado_em', desc: true, limite: 1 }))[0]
+  if (!e) return []
+  const ano = String(e.criado_em || '').slice(0, 4)
+  if (ano && hojeBR() > `${ano}-12-31`) return []   // passou o sorteio
+  return e.detalhe?.itens || []
+}
+async function somaVirada(neg: any, novos: Bolao[], fonte: string, por: string) {
+  const antes = await boloesVirada(neg)
+  const ch = new Set(novos.map(chave))
+  const itens = [...antes.filter(b => !ch.has(chave(b))), ...novos.map(b => ({ ...b, jogo: /virada/i.test(b.jogo) ? b.jogo : 'Mega da Virada' }))]
+    .sort((a, b) => (a.preco_cota ?? 1e9) - (b.preco_cota ?? 1e9))
+  await db.evento('boloes_virada', neg.id, { itens, fonte: String(fonte || '').slice(0, 300), por })
+  return itens
+}
+// as fotos da Virada, do mais barato pro mais caro (o bilhete limpo do código, ou a arte pronta da equipe), 1 vez por dia por conversa
+async function fotosVirada(neg: any, cv: any) {
+  const v = (await boloesVirada(neg)).filter(b => !b.esgotado && b.foto)
+  if (!v.length) return 0
+  const hoje = hojeBR()
+  const ja = (await db.lista('eventos', { negocio_id: neg.id, tipo: 'boloes_fotos_cliente' }, { ordem: 'criado_em', desc: true, limite: 50 }))
+    .some((e: any) => e.detalhe?.conversa_id === cv.id && e.detalhe?.data === hoje && e.detalhe?.grupo === 'virada')
+  if (ja) return 0
+  const { mandaImagem } = await import('./canal')
+  const { fotoSemCodigo } = await import('./stories')
+  const vistos = new Set<string>()
+  let n = 0
+  for (const b of v) {
+    const f = String(b.foto)
+    if (vistos.has(f)) continue
+    vistos.add(f)
+    const md: any = await db.um('midias', { path: f }).catch(() => null)
+    const desc = semAc(String(md?.descricao || ''))
+    const ehArte = /\barte\b|divulga/.test(desc) && (!/recibo|bilhete|comprovante de aposta/.test(desc) || /arte (de anuncio|da |do |pronta)|pronta para anuncio|whatsapp|18\+/.test(desc))
+    const caminho = ehArte ? f : await fotoSemCodigo(neg, f).catch(() => null)   // bilhete com o código nunca vai cru
+    if (!caminho) continue
+    const link = await db.link(caminho, 3 * 86400).catch(() => null)
+    if (!link) continue
+    const titulo = v.filter(x => x.foto === f).map(nomeCurto).join(' e ')
+    const r: any = await mandaImagem(cv, link, titulo).catch(() => null)
+    if (r !== null) n++
+    if (n >= 8) break
+  }
+  if (n) await db.evento('boloes_fotos_cliente', neg.id, { conversa_id: cv.id, data: hoje, fotos: n, grupo: 'virada' })
+  return n
+}
+// a resposta mostrou bolões: as fotos vão junto, a da Virada e a do dia separadas (cada grupo só se a resposta falou dele)
+export async function mandaFotosDosBoloes(neg: any, cv: any, resposta: string) {
+  if (!vendeBolao(neg)) return 0
+  let n = 0
+  if (/virada/.test(semAc(resposta))) n += await fotosVirada(neg, cv).catch(() => 0)
+  n += await fotosDoDia(neg, cv, resposta.replace(/mega da virada/gi, '')).catch(() => 0)
   return n
 }
