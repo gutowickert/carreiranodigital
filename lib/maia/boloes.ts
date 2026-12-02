@@ -4,6 +4,7 @@
 // A lista do dia também vira o story do bolão do dia (stories.ts, bolaoDoDiaChegou).
 import { maiaDb as db } from './db'
 import { emJson } from './ia'
+import { horaLocal, fusoDo, podeFalar } from './horario'
 
 export type Bolao = { jogo: string; concurso?: string | null; sorteio?: string | null; premio_estimado?: string | null; numeros_por_jogo?: number | null; jogos?: number | null; cotas?: number | null; preco_cota?: number | null; obs?: string | null; esgotado?: boolean; foto?: string | null }
 
@@ -179,11 +180,31 @@ export async function respostaDaLista(neg: any, pergunta: string) {
 // o bloco que entra no pedido do atendente (só pra quem vende bolão)
 export async function blocoParaAtender(neg: any) {
   if (!vendeBolao(neg)) return ''
-  const tf = await temFotos(neg).catch(() => ({ dia: false, virada: false }))
+  const tf0 = await temFotos(neg).catch(() => ({ dia: false, virada: false }))
+  // 02/12 (áudio do Rodrigo): fora do horário comercial a Maia vende só a Mega da Virada (24 h); os bolões do dia ficam pra manhã
+  const aberto = lotericaAberta(neg)
+  const tf = { dia: tf0.dia && aberto, virada: tf0.virada }
+  const foraHorario = aberto ? '' : `\nAGORA É FORA DO HORÁRIO COMERCIAL DA LOTÉRICA (${String(neg?.contexto?.horario || '').replace(/^Atendimento pelo WhatsApp:\s*/i, '')}). Regra do Rodrigo (02/12), VALE MAIS que as outras: a MEGA DA VIRADA vende normalmente, 24 horas: mostra, tira as dúvidas e, se a pessoa quiser, pede o nome completo e o CPF pra cota e passa o Pix (o comprovante a equipe confere quando a lotérica abrir; diz isso com naturalidade). Os BOLÕES DO DIA não oferece agora: se a pessoa perguntar deles, diz com jeito que amanhã de manhã, quando a lotérica abrir, te mostra também os bolões do dia.`
   // 02/12 (vídeo da Amanda): com foto pra mandar, a Maia não escreve a lista: abre em 1 linha e o sistema manda as fotos e pergunta
-  const comoMostrar = tf.dia || tf.virada ? `
-COMO MOSTRAR OS BOLÕES (02/12, igual a Amanda faz; VALE MAIS que as instruções de listar acima): quando for mostrar os bolões (cliente chegou, pediu os bolões, perguntou da Virada ou do jogo de hoje), NÃO escreve a lista em texto e NÃO pergunta qual ele quer. Escreve só UMA linha curta de abertura, ex.: "Oi! Aqui é da Lotérica do Zart, de Estrela. Vou te enviar nossas opções de bolões." O sistema manda logo depois as fotos${tf.dia ? " dos bolões de hoje" : ""}${tf.dia && tf.virada ? " e" : ""}${tf.virada ? " da Mega da Virada" : ""}, do menor pro maior preço, e fecha com "Gostou de algum? Me diz qual que eu já separo a tua cota.". Se o cliente perguntar de um bolão específico, de preço, de cotas ou de como funciona, aí responde em texto normal e curto.` : ""
-  return (await blocoDoDia(neg)) + (await blocoVirada(neg)) + comoMostrar
+  const comoMostrar = (tf.dia || tf.virada ? `
+COMO MOSTRAR OS BOLÕES (02/12, igual a Amanda faz; VALE MAIS que as instruções de listar acima): quando for mostrar os bolões (cliente chegou, pediu os bolões, perguntou da Virada ou do jogo de hoje), NÃO escreve a lista em texto e NÃO pergunta qual ele quer. Escreve só UMA linha curta de abertura, ex.: "Oi! Aqui é da Lotérica do Zart, de Estrela. Vou te enviar nossas opções de bolões." O sistema manda logo depois as fotos${tf.dia ? " dos bolões de hoje" : ""}${tf.dia && tf.virada ? " e" : ""}${tf.virada ? " da Mega da Virada" : ""}, do menor pro maior preço, e fecha com "Gostou de algum? Me diz qual que eu já separo a tua cota.". Se o cliente perguntar de um bolão específico, de preço, de cotas ou de como funciona, aí responde em texto normal e curto.` : "") + foraHorario
+  return (aberto ? await blocoDoDia(neg) : '') + (await blocoVirada(neg)) + comoMostrar
+}
+
+// 02/12: a lotérica está aberta agora? Lê o horário do cadastro ("segunda a sexta, das 8h45 às 18h; sábado, das 8h45 às 12h;
+// domingo fechado"). Sem horário legível, usa a janela padrão da Maia (podeFalar)
+export function lotericaAberta(neg: any, agora = new Date()) {
+  const txt = semAc(String(neg?.contexto?.horario || ''))
+  const h = horaLocal(agora, fusoDo(neg))
+  const dia = h.diaSemana   // 0 = domingo
+  const min = h.hora * 60 + h.minuto
+  const faixa = (re: RegExp) => { const m = txt.match(re); if (!m) return null; const a = +m[1] * 60 + (+m[2] || 0), b = +m[3] * 60 + (+m[4] || 0); return [a, b] as const }
+  const hm = String.raw`(\d{1,2})h(\d{2})?\s*(?:as|a|ate|-)\s*(\d{1,2})h(\d{2})?`
+  const semana = faixa(new RegExp(String.raw`segunda a sexta[^;.]*?das\s*` + hm))
+  const sabado = faixa(new RegExp(String.raw`sabado[^;.]*?das\s*` + hm))
+  if (!semana) return podeFalar(neg, agora)
+  const f = dia === 0 ? null : dia === 6 ? sabado : semana
+  return !!f && min >= f[0] && min < f[1]
 }
 // 02/12 (Zart): a lista da Virada vai junto, separada da do dia
 async function blocoVirada(neg: any) {
@@ -279,11 +300,19 @@ export async function mandaFotosDosBoloes(neg: any, cv: any, resposta: string, t
   if (!falouDeBolao) return 0
   const pediuVirada = /virada/.test(c) || (/virada/.test(r) && !/\bhoje\b/.test(c))
   const [dia, virada] = await Promise.all([fotosDoDiaLista(neg).catch(() => [] as Foto[]), fotosViradaLista(neg).catch(() => [] as Foto[])])
-  const grupos: ['dia' | 'virada', string, Foto[]][] = [['dia', 'Pra hoje tenho estes bolões:', dia], ['virada', 'E da Mega da Virada tenho estes:', virada]]
-  if (pediuVirada) grupos.reverse()
+  // o primeiro grupo abre sem "E" ("Da Mega da Virada tenho estes:"); o segundo continua ("E pra hoje tenho estes bolões:")
+  const grupos: ['dia' | 'virada', string, Foto[]][] = pediuVirada
+    ? [['virada', 'Da Mega da Virada tenho estes:', virada], ['dia', 'E pra hoje tenho estes bolões:', dia]]
+    : [['dia', 'Pra hoje tenho estes bolões:', dia], ['virada', 'E da Mega da Virada tenho estes:', virada]]
+  // 02/12 (Rodrigo): fora do horário só a Virada vai; os do dia ficam pra manhã (e a Maia avisa, 1 vez)
+  const aberto = lotericaAberta(neg)
   let n = 0
-  for (const [g, t, f] of grupos) n += await mandaGrupo(neg, cv, g, t, f).catch(() => 0)
-  if (n) { const { mandaTexto } = await import('./canal'); await mandaTexto(cv, 'Gostou de algum? Me diz qual que eu já separo a tua cota.') }
+  for (const [g, t, f] of grupos) if (aberto || g === 'virada') n += await mandaGrupo(neg, cv, g, t, f).catch(() => 0)
+  if (n) {
+    const { mandaTexto } = await import('./canal')
+    if (!aberto) await mandaTexto(cv, 'Os bolões do dia eu te mostro de manhã, assim que a lotérica abrir.')
+    await mandaTexto(cv, 'Gostou de algum? Me diz qual que eu já separo a tua cota.')
+  }
   return n
 }
 
