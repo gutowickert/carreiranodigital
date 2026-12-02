@@ -41,7 +41,7 @@ async function transcreveCliente(buf: Buffer, mime: string): Promise<string> {
 export async function textoDaMidia(neg: any, cv: any, tipo: 'audio' | 'image', midia: MidiaCliente | null, legenda?: string | null): Promise<{ texto: string; caminho: string | null; comprovante: boolean; falhou: boolean }> {
   const leg = legenda ? ' ' + String(legenda).slice(0, 500) : ''
   if (!midia) return tipo === 'audio' ? { texto: `(mandou um áudio) ${NAO_OUVIU}`, caminho: null, comprovante: false, falhou: true } : { texto: `(mandou uma foto) ${NAO_VIU}${leg}`, caminho: null, comprovante: false, falhou: true }
-  const sim = maiaLocal() ? midia.simulado || null : null
+  const sim = maiaLocal() || (process.env.MAIA_TESTE_LOCAL === '1' && !process.env.VERCEL) ? midia.simulado || null : null   // 02/12: a bateria de testes também simula
   // guarda o arquivo na pasta do negócio (nunca na biblioteca de fotos dos anúncios)
   let caminho: string | null = null
   try {

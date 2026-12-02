@@ -69,6 +69,7 @@ export async function confirmaVendas(forcar = false, relogio = new Date()) {
   const agora = Date.now(), feitos: any[] = []
   const porNegocio: Record<string, any[]> = {}
   for (const l of await db.lista('leads', { etapa: 'proposta' })) {
+    if (/^55000/.test(String(l.telefone || '')) && process.env.MAIA_TESTE_LOCAL !== '1') continue   // 02/12: contato simulado nunca vira pergunta pro dono de verdade
     if (!forcar && agora - Date.parse(l.atualizado_em || l.criado_em) < 20 * 3600e3) continue
     const perguntas = (await db.lista('lead_eventos', { lead_id: l.id, tipo: 'pergunta_dono' })).filter(e => agora - Date.parse(e.criado_em) < 48 * 3600e3)
     if (perguntas.length) continue

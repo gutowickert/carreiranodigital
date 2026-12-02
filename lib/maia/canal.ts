@@ -261,7 +261,9 @@ export async function conversa(negocio_id: string, canal: 'dono' | 'cliente', te
 }
 
 // a conversa da Maia com o dono de um negócio
-export async function conversaDoDono(neg: any) { return conversa(neg.id, 'dono', neg.dono_whatsapp, { nome: neg.dono_nome }) }
+// 02/12 (bateria de testes no computador): com MAIA_TESTE_LOCAL=1 o aviso pro dono e pra equipe cai numa conversa simulada (nunca no WhatsApp de verdade)
+const foneTeste = () => (process.env.MAIA_TESTE_LOCAL === '1' && !process.env.VERCEL ? '5500000000001' : '')
+export async function conversaDoDono(neg: any) { if (foneTeste()) return conversa(neg.id, 'dono', foneTeste(), { nome: 'teste' }); return conversa(neg.id, 'dono', neg.dono_whatsapp, { nome: neg.dono_nome }) }
 
 // 01/12 (Lotérica do Zart): o OPERACIONAL (comprovante, cliente querendo fechar, pergunta de cliente, peça pra aprovar, retomada,
 // conversa que voltou) vai pra quem o negócio escolheu em meta.operacao = { whatsapp, nome }. O dono fica só com os resultados
@@ -274,6 +276,7 @@ export function nomeDaOperacao(neg: any) {
   return foneDaOperacao(neg) ? String(neg.meta.operacao.nome || '') : String(neg?.dono_nome || '')
 }
 export async function conversaDaOperacao(neg: any) {
+  if (foneTeste()) return conversaDoDono(neg)
   const t = foneDaOperacao(neg)
   return t ? conversa(neg.id, 'dono', t, { nome: neg.meta.operacao.nome || null }) : conversaDoDono(neg)
 }

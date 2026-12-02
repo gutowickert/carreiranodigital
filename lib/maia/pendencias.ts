@@ -40,8 +40,11 @@ export async function pendenciasDoDono(neg: any): Promise<Pendencia[]> {
   ])
   const leadDe = new Map(leads.map(l => [l.id, l]))
   const out: Pendencia[] = []
+  // 02/12 (bateria de testes): conversa e contato SIMULADOS (55000...) nunca viram pendência pro dono/equipe de verdade
+  const deTeste = (tel: any) => /^55000/.test(String(tel || '')) && process.env.MAIA_TESTE_LOCAL !== '1'
   // conversas que a Maia passou e o dono (ou a equipe) ainda não falou depois da passagem
   for (const c of convs) {
+    if (c.simulada || deTeste(c.telefone)) continue
     const ev = eventos.filter(e => e.detalhe?.conversa_id === c.id).slice(-1)[0]
     const desde = ev?.criado_em || c.ultima_msg_em || c.criado_em
     const falou = (await db.lista('msgs', { conversa_id: c.id }, { ordem: 'criado_em', desc: true, limite: 30 })).some(m => (m.autor === 'dono' || m.autor === 'equipe') && m.criado_em > desde)
@@ -57,7 +60,7 @@ export async function pendenciasDoDono(neg: any): Promise<Pendencia[]> {
   for (const e of evs.filter(e => e.tipo === 'pergunta_cliente')) {
     if (evs.some(x => x.tipo === 'pergunta_respondida' && x.lead_id === e.lead_id && x.criado_em > e.criado_em)) continue
     const l = leadDe.get(e.lead_id)
-    if (!l || !ABERTAS.includes(l.etapa) || out.some(p => p.lead_id === l.id && p.tipo === 'pergunta')) continue
+    if (!l || deTeste(l.telefone) || !ABERTAS.includes(l.etapa) || out.some(p => p.lead_id === l.id && p.tipo === 'pergunta')) continue
     out.push({ chave: `pergunta:${e.id}`, tipo: 'pergunta', urgencia: 'alta', desde: e.criado_em, lead_id: l.id, texto: `${l.nome || l.telefone || 'um cliente'} perguntou: ${String(e.detalhe?.pergunta || '?').slice(0, 120)}` })
   }
   // simples: o 👍 nos anúncios, o "fechou?" das 18h, as sugestões da análise
@@ -67,7 +70,7 @@ export async function pendenciasDoDono(neg: any): Promise<Pendencia[]> {
   }
   for (const e of evs.filter(e => e.tipo === 'pergunta_dono' && Date.now() - Date.parse(e.criado_em) < 7 * 86400e3)) {
     const l = leadDe.get(e.lead_id)
-    if (l && l.etapa === 'proposta' && !out.some(p => p.tipo === 'fechou' && p.lead_id === l.id)) out.push({ chave: `fechou:${l.id}`, tipo: 'fechou', urgencia: 'simples', desde: e.criado_em, lead_id: l.id, texto: `${l.nome || l.telefone} fechou? (é só me dizer sim ou não)` })
+    if (l && !deTeste(l.telefone) && l.etapa === 'proposta' && !out.some(p => p.tipo === 'fechou' && p.lead_id === l.id)) out.push({ chave: `fechou:${l.id}`, tipo: 'fechou', urgencia: 'simples', desde: e.criado_em, lead_id: l.id, texto: `${l.nome || l.telefone} fechou? (é só me dizer sim ou não)` })
   }
   // 13/11 (material.ts): a pauta de captação que o dono ainda não mandou
   const pauta = (await db.lista('eventos', { negocio_id: id, tipo: 'pauta_captacao' }, { ordem: 'criado_em', desc: true, limite: 5 })).find(e => e.detalhe?.status === 'aberta')

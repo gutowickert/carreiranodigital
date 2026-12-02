@@ -187,7 +187,8 @@ export async function blocoParaAtender(neg: any) {
   const foraHorario = aberto ? '' : `\nAGORA É FORA DO HORÁRIO COMERCIAL DA LOTÉRICA (${String(neg?.contexto?.horario || '').replace(/^Atendimento pelo WhatsApp:\s*/i, '')}). Regra do Rodrigo (02/12), VALE MAIS que as outras: a MEGA DA VIRADA vende normalmente, 24 horas: mostra, tira as dúvidas e, se a pessoa quiser, pede o nome completo e o CPF pra cota e passa o Pix. Depois do Pix, deixa BEM CLARO (pedido do Rodrigo, 02/12): a cota fica garantida e o vídeo dela, com o nome e o CPF da pessoa, ela recebe assim que a equipe retomar o atendimento, de manhã, quando a lotérica abrir (é quando a equipe confere o comprovante e imprime a cota). Diz isso com naturalidade, sem parecer problema. Os BOLÕES DO DIA não oferece agora: se a pessoa perguntar deles, diz com jeito que amanhã de manhã, quando a lotérica abrir, te mostra também os bolões do dia.`
   // 02/12 (vídeo da Amanda): com foto pra mandar, a Maia não escreve a lista: abre em 1 linha e o sistema manda as fotos e pergunta
   const comoMostrar = (tf.dia || tf.virada ? `
-COMO MOSTRAR OS BOLÕES (02/12, igual a Amanda faz; VALE MAIS que as instruções de listar acima): quando for mostrar os bolões (cliente chegou, pediu os bolões, perguntou da Virada ou do jogo de hoje), NÃO escreve a lista em texto e NÃO pergunta qual ele quer. Escreve só UMA linha curta de abertura, ex.: "Oi! Aqui é da Lotérica do Zart, de Estrela. Vou te enviar nossas opções de bolões." O sistema manda logo depois as fotos${tf.dia ? " dos bolões de hoje" : ""}${tf.dia && tf.virada ? " e" : ""}${tf.virada ? " da Mega da Virada" : ""}, do menor pro maior preço, e fecha com "Gostou de algum? Me diz qual que eu já separo a tua cota.". Se o cliente perguntar de um bolão específico, de preço, de cotas ou de como funciona, aí responde em texto normal e curto.` : "") + foraHorario
+COMO MOSTRAR OS BOLÕES (02/12, igual a Amanda faz; VALE MAIS que as instruções de listar acima): quando for mostrar os bolões (cliente chegou, pediu os bolões, perguntou da Virada ou do jogo de hoje), NÃO escreve a lista em texto e NÃO pergunta qual ele quer. Escreve só UMA linha curta de abertura, ex.: "Oi! Aqui é da Lotérica do Zart, de Estrela. Vou te enviar nossas opções de bolões." O sistema manda logo depois as fotos${tf.dia ? " dos bolões de hoje" : ""}${tf.dia && tf.virada ? " e" : ""}${tf.virada ? " da Mega da Virada" : ""}, do menor pro maior preço, e fecha com "Gostou de algum? Me diz qual que eu já separo a tua cota.". Se o cliente perguntar de um bolão específico, de preço, de cotas ou de como funciona, aí responde em texto normal e curto. Se as fotos já foram mandadas nesta conversa hoje, não oferece mandar de novo.` : "") + foraHorario + `
+NUNCA PROMETE MANDAR MENSAGEM DEPOIS (02/12): tu não escreves pro cliente sozinha. Nada de "amanhã te mando os bolões", "te chamo amanhã", "te aviso quando chegar". Se a pessoa vai pensar ou voltar depois, diz que é só chamar aqui quando quiser (e, fora do horário, que de manhã tem os bolões do dia).`
   return (aberto ? await blocoDoDia(neg) : '') + (await blocoVirada(neg)) + comoMostrar
 }
 
@@ -296,8 +297,18 @@ async function mandaGrupo(neg: any, cv: any, grupo: 'dia' | 'virada', titulo: st
 export async function mandaFotosDosBoloes(neg: any, cv: any, resposta: string, textoCliente = '') {
   if (!vendeBolao(neg)) return 0
   const r = semAc(resposta), c = semAc(textoCliente)
-  const falouDeBolao = /\bbol(ao|oes)\b|\bopco|\bcotas?\b|\bjog(o|os|ar)\b|\bvirada\b|\bmega\b|\bquina\b|lotofacil|milionaria|dupla|timemania/.test(r + ' ' + c)
-  if (!falouDeBolao) return 0
+  // 02/12 (bateria de testes): o catálogo só vai quando a Maia anuncia ("vou te enviar as opções") ou quando o CLIENTE pergunta de
+  // bolão de forma aberta. Não vai: depois de pergunta de endereço/resultado/prêmio, pra quem já citou um bolão específico
+  // (preço), quando a Maia recusou (menor de idade) ou quando a pessoa já está no nome/CPF/Pix.
+  const anunciou = /vou te (enviar|mandar|mostrar) (as |nossas )?(opcoes|bol)|te envio (as |nossas )?opcoes|seguem (as )?opcoes/.test(r)
+  const perguntouBolao = /\bbol(ao|oes)\b|\bopco|\bcotas?\b|\bvirada\b|\bmega\b|\bquina\b|lotofacil|milionaria|dupla sena|timemania/.test(c)
+  const especifico = /r\$\s*\d|\b\d{2,4}(,\d{2})?\s*(reais|real|conto|pila)\b|\bde \d{2,4}\b|\b\d+\s*mil\b|\bquarenta|\btrinta|\bsessenta|\bcinquenta/.test(c)
+  const naoTem = /\bnao tem(os)?\b|infelizmente/.test(r)
+  if (!anunciou && !(perguntouBolao && (!especifico || naoTem))) return 0
+  if (/maiores? de 18|menor de idade|nao posso (te )?vender/.test(r)) return 0
+  // a Maia ofereceu ("quer que eu te envie as opções?"): espera o sim. Pergunta de resultado também não puxa o catálogo
+  if (/quer(es)? que eu te (envie|mande|mostre)|se quiser(es)? ver (as )?(fotos|opcoes)|quer(es)? ver (as )?(fotos|opcoes)/.test(r)) return 0
+  if (!anunciou && /resultado|sorteou|saiu o|numeros sorteados|dezenas sorteadas/.test(c)) return 0
   // 02/12 (teste da Virada): se a pessoa já escolheu (a resposta pede nome e CPF, ou fala do Pix), não manda o catálogo de novo
   if (/nome completo|chave pix|\bcnpj\b|\bcpf\b/.test(r) && !/\b(quais|opcoes|mostra|manda as)\b/.test(c)) return 0   // só quando a pessoa não pede pra ver as opções
   const pediuVirada = /virada/.test(c) || (/virada/.test(r) && !/\bhoje\b/.test(c))
@@ -312,8 +323,9 @@ export async function mandaFotosDosBoloes(neg: any, cv: any, resposta: string, t
   for (const [g, t, f] of grupos) if (aberto || g === 'virada') n += await mandaGrupo(neg, cv, g, t, f).catch(() => 0)
   if (n) {
     const { mandaTexto } = await import('./canal')
-    if (!aberto) await mandaTexto(cv, 'Os bolões do dia eu te mostro de manhã, assim que a lotérica abrir.')
-    await mandaTexto(cv, 'Gostou de algum? Me diz qual que eu já separo a tua cota.')
+    // 02/12 (bateria): não repete o que a resposta já disse
+    if (!aberto && !(/bol(oes|ao) do dia/.test(r) && /manha/.test(r))) await mandaTexto(cv, 'Os bolões do dia eu te mostro de manhã, assim que a lotérica abrir.')
+    if (!/gostou de algum|separo a tua cota/.test(r)) await mandaTexto(cv, 'Gostou de algum? Me diz qual que eu já separo a tua cota.')
   }
   return n
 }

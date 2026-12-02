@@ -226,6 +226,11 @@ async function passaConversa(neg: any, cv: any, lead: any, ctx: Ctx, motivo: str
   await db.evento('modo_humano', neg.id, { conversa_id: cv.id, por, motivo, ...(fechar ? { tipo: 'fechar' } : {}) })
   if (lead?.id) await db.atualiza('leads', { id: lead.id }, { proximo_followup_em: null }).catch(() => null)
   if (fechar && lead?.id && ['novo', 'conversando', 'interessado'].includes(lead.etapa)) await mudaEtapa(lead, 'proposta', 'maia', { resumo: motivo.slice(0, 160) }).catch(() => null)
+  // 02/12 (bateria de testes): o comprovante já avisou a equipe agora há pouco; passar a conversa por causa dele não manda 2º aviso
+  if (lead?.id && !fechar && /comprovante|pix|pagamento|pagou/i.test(motivo)) {
+    const comp = (await db.lista('lead_eventos', { lead_id: lead.id, tipo: 'comprovante' }, { ordem: 'criado_em', desc: true, limite: 1 }).catch(() => []))[0]
+    if (comp && Date.now() - Date.parse(comp.criado_em) < 15 * 60e3) return
+  }
   const dcv = await conversaDaOperacao(neg)
   const m = motivo.trim().replace(/[.!?\s]+$/, '')
   // 13/11 (consolidar, pendencias.ts): o aviso leva junto o que mais espera pelo dono, numa mensagem só
