@@ -568,7 +568,8 @@ function secRetomadas(){
 var ST_CV={maia:['Maia atendendo','c-roxo'],dono:['esperando tu','c-amar'],encerrada:['encerrada','c-cinza']};
 function chipCv(s){var x=ST_CV[s]||ST_CV.maia;return '<span class="chip '+x[1]+'">'+(s==='maia'||!ST_CV[s]?'<img src="'+FOTO+'" alt="" width="16" height="16">':'')+x[0]+'</span>';}
 function secConversas(){
-  var cs=S.dados.conversas,h='<h2>Atendimento<small>'+int(cs.length)+' conversas</small></h2>';
+  // 02/12: estilo WhatsApp, a conversa com a mensagem mais nova em cima
+  var cs=S.dados.conversas.slice().sort(function(a,b){return String(b.ultima_msg_em||'').localeCompare(String(a.ultima_msg_em||''));}),h='<h2>Atendimento<small>'+int(cs.length)+' conversas</small></h2>';
   if(!S.dados.negocio.whatsapp_conectado) h+='<div class="card pad peq mu" style="margin-bottom:10px">O WhatsApp do teu negócio ainda não está ligado na Maia: essas conversas são de teste.</div>';
   if(!cs.length) return h+vazioMaia('Nenhuma conversa ainda.');
   return h+'<ul class="lista card">'+cs.map(function(c){

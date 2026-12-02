@@ -2369,7 +2369,8 @@ function subConversa(n,box){
   var convs=[];
   function carrega(){
     return api(q({acao:'conversas',negocio:n.id})).then(function(cs){
-      convs=(cs||[]).slice().sort(function(a,b){ if(a.canal==='dono'&&b.canal!=='dono') return -1; if(b.canal==='dono'&&a.canal!=='dono') return 1; return String(b.ultima_msg_em||'').localeCompare(String(a.ultima_msg_em||'')); });
+      // 02/12 (Guto: 'estilo WhatsApp, a última sempre no topo'): só pela hora da última mensagem, sem fixar a conversa do dono em cima
+      convs=(cs||[]).slice().sort(function(a,b){ return String(b.ultima_msg_em||'').localeCompare(String(a.ultima_msg_em||'')); });
       var dono=convs.filter(function(c){return c.canal==='dono';})[0]||null;
       if(!S.cvSel || !convs.some(function(c){return c.id===S.cvSel;})) S.cvSel=dono?dono.id:'__dono';
       pintaLista(); return abre();
