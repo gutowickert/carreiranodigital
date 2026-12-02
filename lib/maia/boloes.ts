@@ -152,5 +152,41 @@ export async function blocoParaAtender(neg: any) {
   const h = await boloesDeHoje(neg).catch(() => null)
   if (!h?.itens?.length) return '\nBOLÕES DE HOJE: a equipe ainda não mandou a lista de hoje. NÃO ofereça nem invente bolão de concurso específico (Mega, Quina etc.) que não esteja no cadastro; usa só os bolões fixos do cadastro e diz que confirma com a equipe os bolões de hoje.'
   const abertos = h.itens.filter(b => !b.esgotado), esg = h.itens.filter(b => b.esgotado)
-  return `\nBOLÕES DE HOJE (lista da equipe, use só estes; os esgotados não oferece). PRIORIDADE: os bolões do dia a dia que aparecem no cadastro (Quina, Mega, Lotofácil com cotas de R$ 25 a R$ 150) são EXEMPLOS ANTIGOS e NÃO valem hoje; pra bolão do dia a dia vale SÓ esta lista. Os bolões especiais do cadastro (Mega da Virada) continuam valendo, mas quando o cliente pergunta de um jogo que está nesta lista (ex.: "tem bolão da mega?"), responde PRIMEIRO com o desta lista:\n${abertos.map(b => '- ' + linha(b)).join('\n') || '- (todos esgotados)'}${esg.length ? `\nESGOTADOS HOJE (se perguntarem, diz que esgotou e oferece outro da lista): ${esg.map(nomeCurto).join('; ')}` : ''}\nEsta lista é a COMPLETA de hoje (a equipe mandou de manhã). Se o cliente pedir um jogo que não está nela nem no cadastro, tu JÁ SABE a resposta: hoje não tem bolão desse jogo. Diz isso e oferece os da lista. NÃO pergunta à equipe nem ao dono e NÃO promete retorno sobre isso.`
+  return `\nBOLÕES DE HOJE (lista da equipe, use só estes; os esgotados não oferece). PRIORIDADE: os bolões do dia a dia que aparecem no cadastro (Quina, Mega, Lotofácil com cotas de R$ 25 a R$ 150) são EXEMPLOS ANTIGOS e NÃO valem hoje; pra bolão do dia a dia vale SÓ esta lista. Os bolões especiais do cadastro (Mega da Virada) continuam valendo, mas quando o cliente pergunta de um jogo que está nesta lista (ex.: "tem bolão da mega?"), responde PRIMEIRO com o desta lista:\n${abertos.map(b => '- ' + linha(b)).join('\n') || '- (todos esgotados)'}${esg.length ? `\nESGOTADOS HOJE (se perguntarem, diz que esgotou e oferece outro da lista): ${esg.map(nomeCurto).join('; ')}` : ''}\nCOMO RESPONDER QUANDO MOSTRA OS BOLÕES (02/12, pedido da equipe): o sistema manda JUNTO as fotos dos bolões de hoje, pro cliente ver a numeração. Então escreve CURTO: uma linha por bolão (jogo, números e valor da cota), sem prêmio estimado, sem concurso, sem explicar como funciona a cota nem o título ao portador (isso só se o cliente perguntar), e fecha com uma pergunta curta ("Qual tu queres?"). No máximo 4 linhas no total. Esta lista é a COMPLETA de hoje (a equipe mandou de manhã). Se o cliente pedir um jogo que não está nela nem no cadastro, tu JÁ SABE a resposta: hoje não tem bolão desse jogo. Diz isso e oferece os da lista. NÃO pergunta à equipe nem ao dono e NÃO promete retorno sobre isso.`
+}
+
+// 02/12 (Zart, áudio da Amanda): "a Maia não manda foto dos bolões; a gente sempre manda foto pro cliente ver a numeração, e é
+// muita mensagem por escrito, o cliente com pressa não lê". Quando a resposta apresenta os bolões, o sistema manda junto as fotos
+// de hoje (as dos stories do bolão: o bilhete sem o código, com o cartão do bolão; ou a arte pronta da equipe), uma vez por dia
+// em cada conversa. Devolve quantas fotos saíram.
+export async function mandaFotosDosBoloes(neg: any, cv: any, resposta: string) {
+  if (!vendeBolao(neg)) return 0
+  const h = await boloesDeHoje(neg).catch(() => null)
+  if (!h?.itens?.length) return 0
+  const t = semAc(resposta)
+  const citados = h.itens.filter(b => !b.esgotado && (t.includes(semAc(b.jogo).split(' ')[0]) || (b.preco_cota != null && t.includes(String(b.preco_cota).replace('.', ',')))))
+  if (!citados.length) return 0
+  const hoje = h.data
+  const ja = (await db.lista('eventos', { negocio_id: neg.id, tipo: 'boloes_fotos_cliente' }, { ordem: 'criado_em', desc: true, limite: 50 }))
+    .some((e: any) => e.detalhe?.conversa_id === cv.id && e.detalhe?.data === hoje)
+  if (ja) return 0
+  const lotes = (await db.lista('eventos', { negocio_id: neg.id, tipo: 'story_lote' }, { ordem: 'criado_em', desc: false, limite: 60 }))
+    .filter((e: any) => e.detalhe?.data === hoje && e.detalhe?.lote === 'bolao' && ['postado', 'aguardando'].includes(e.detalhe?.status) && e.detalhe?.imgs?.[0]?.caminho)
+  const vistos = new Set<string>(), fotos: { caminho: string; titulo: string }[] = []
+  for (const e of lotes) {
+    const chave = (e.detalhe.fotos || [])[0] || e.detalhe.lista || e.detalhe.imgs[0].caminho
+    if (vistos.has(chave)) continue
+    vistos.add(chave); fotos.push({ caminho: e.detalhe.imgs[0].caminho, titulo: e.detalhe.titulo || '' })
+  }
+  if (!fotos.length) return 0
+  const { mandaImagem } = await import('./canal')
+  let n = 0
+  for (const f of fotos.slice(0, 6)) {
+    const link = await db.link(f.caminho, 3 * 86400).catch(() => null)
+    if (!link) continue
+    const r: any = await mandaImagem(cv, link, f.titulo && f.titulo !== 'lista dos bolões' ? f.titulo : '').catch(() => null)
+    if (r !== null) n++
+  }
+  if (n) await db.evento('boloes_fotos_cliente', neg.id, { conversa_id: cv.id, data: hoje, fotos: n })
+  return n
 }
