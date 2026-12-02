@@ -2275,6 +2275,8 @@ function subCampanhas(n,box){
         ? '<div class="confirma verde"><p>Ligar agora? Começa a gastar '+real(k.verba_dia)+' por dia.</p><div class="btns"><button class="btn ok" data-c="ligar-sim">'+ic('play')+'Sim, ligar</button><button class="btn" data-c="nao">Voltar</button></div></div>'
         : '<div class="btns"><button class="btn ok" data-c="ligar">'+ic('play')+'Ligar campanha</button></div>';
       if(k.status==='ativa') ac='<div class="btns"><button class="btn perigo" data-c="pausar">'+ic('pausa')+'Pausar</button></div>';
+      var soltas=pecas.filter(function(x){ return x.status==='aprovada'&&!x.campanha_id&&x.aprovado_dono_em&&/^anuncio_/.test(x.tipo||''); });
+      if(soltas.length&&k.status!=='encerrada') ac+='<div class="btns" style="margin-top:8px"><button class="btn ok" data-c="adicionar">'+ic('mais')+'Pôr '+soltas.length+' anúncio(s) aprovado(s) nesta campanha</button></div>';
       var th=(k.peca_ids||[]).map(function(id){ var p=pecas.filter(function(x){return x.id===id;})[0]; return p&&p.arquivo_url&&!ehVideo(p,p.arquivo_url)?'<img src="'+esc(urlArquivo(p.arquivo_url))+'" alt="'+esc(p.gancho||'anúncio')+'" title="'+esc(p.gancho||'')+'" loading="lazy">':''; }).join('');
       return '<div class="card" data-camp="'+esc(k.id)+'"><div class="card-cab" style="margin-bottom:0"><h3 style="overflow-wrap:anywhere;min-width:0;flex:1 1 200px">'+esc(k.nome||'Campanha')+'</h3><div class="tags">'+st(CAMP_ST,k.status)+(k.simulada?chip('simulada','info'):'')+'</div></div>'+
         '<div class="camp-dados"><span><b>'+real(k.verba_dia)+'</b> por dia</span><span><b>'+((k.peca_ids||[]).length)+'</b> anúncio(s)</span>'+(pub.raio_km?'<span>raio <b>'+esc(pub.raio_km)+' km</b></span>':'')+(pub.cidade?'<span>'+esc(pub.cidade)+'</span>':'')+'<span>criada '+haQuanto(k.criado_em)+'</span>'+(k.ativada_em?'<span>ligada '+quando(k.ativada_em)+' por '+esc(k.ativada_por||'?')+'</span>':'')+'</div>'+
@@ -2285,6 +2287,7 @@ function subCampanhas(n,box){
       $$('[data-c]',el).forEach(function(b){ b.onclick=function(){ var a=b.dataset.c;
         if(a==='ligar'){ conf=id; return pinta(); } if(a==='nao'){ conf=null; return pinta(); }
         if(a==='ligar-sim') return espera(b,'ligando…',function(){ return api({acao:'ativar_campanha',campanha_id:id}).then(function(){ conf=null; S.cart=null; toast('Campanha ligada.'); return carrega(); }); });
+        if(a==='adicionar') return espera(b,'subindo…',function(){ return api({acao:'adicionar_na_campanha',campanha_id:id}).then(function(r){ S.cart=null; toast((r&&r.adicionados||0)+' anúncio(s) na campanha'+(r&&r.ativo?', já no ar.':' (pausada).')); return carrega(); }); });
         if(a==='pausar') return espera(b,'pausando…',function(){ return api({acao:'pausar_campanha',campanha_id:id}).then(function(){ S.cart=null; toast('Campanha pausada.'); return carrega(); }); });
       }; });
       $$('[data-fbper]',el).forEach(function(b){ b.onclick=function(){ fbPer[id]=b.dataset.fbper; fbCarrega(id); }; });

@@ -14,7 +14,7 @@ import { maiaDb as db } from '@/lib/maia/db'
 import { equipeOk, naoAutorizado } from '@/lib/maia/acesso'
 import { equipeAprova, equipeAjuste, descarta, pedeJoinha } from '@/lib/maia/aprovacao'
 import { geraAnuncios } from '@/lib/maia/pecas'
-import { criaCampanhaPausada, ativa, pausa, metaReal } from '@/lib/maia/meta'
+import { criaCampanhaPausada, adicionaNaCampanha, ativa, pausa, metaReal } from '@/lib/maia/meta'
 import { novoLead, mudaEtapa, ganhou, perdeu, numeros, type Etapa } from '@/lib/maia/funil'
 import { conversaDoDono, mandaTexto, foneDono } from '@/lib/maia/canal'
 import { comoDono, comoCliente, ESPERA_WEBHOOK_MS } from '@/lib/maia/simula'
@@ -439,6 +439,7 @@ export async function POST(req: Request) {
       case 'descartar_peca': return ok(await descarta(b.peca_id, por))
       case 'pedir_joinha': await pedeJoinha(b.negocio_id); return ok({ ok: true })
       case 'criar_campanha': return ok(await criaCampanhaPausada(b.negocio_id, { peca_ids: b.peca_ids, verba_dia: b.verba_dia, raio_km: b.raio_km, idade_min: b.idade_min, idade_max: b.idade_max, por }))
+      case 'adicionar_na_campanha': return ok(await adicionaNaCampanha(b.campanha_id, { peca_ids: b.peca_ids, por }))   // 02/12: anúncio novo numa campanha que já existe
       case 'ativar_campanha': return ok(await ativa(b.campanha_id, por))
       // 12/11 (limites.ts): o retrato dos tetos de um negócio (verba, IA do dia, contatos novos na hora). Só leitura
       case 'limites': {

@@ -195,6 +195,45 @@ export async function criaCampanhaPausada(negocio_id: string, opc: { peca_ids?: 
   return c
 }
 
+// 02/12 (Zart, vídeo novo do Rodrigo): põe as peças aprovadas que ainda não estão em campanha DENTRO de uma campanha que já
+// existe (mesmo conjunto: não zera o aprendizado). Se a campanha está ativa, o anúncio novo já sobe ativo.
+export async function adicionaNaCampanha(campanha_id: string, opc: { peca_ids?: string[]; por: string }) {
+  const c = await db.um('campanhas', { id: campanha_id })
+  if (!c) throw new Error('campanha não existe')
+  if (!c.meta_adset_id) throw new Error('campanha sem conjunto na Meta')
+  const neg = await db.um('negocios', { id: c.negocio_id })
+  const conta = neg?.meta?.ad_account_id, pagina = neg?.meta?.page_id
+  if (!conta || !pagina) throw new Error('falta a conta de anúncio ou a página do negócio')
+  const pecas = (await db.lista('pecas', { negocio_id: c.negocio_id, status: 'aprovada' }))
+    .filter((p: any) => (p.tipo === 'anuncio_imagem' || p.tipo === 'anuncio_video') && !p.campanha_id && p.aprovado_dono_em && (!opc.peca_ids?.length || opc.peca_ids.includes(p.id)))
+  if (!pecas.length) throw new Error('nenhuma peça aprovada fora de campanha pra adicionar')
+  const site = c.publico?.site || siteDoAnuncio(neg)
+  const ativa = c.status === 'ativa'
+  const novos: string[] = []
+  for (const p of pecas) {
+    const mensagem = [p.gancho, p.texto].map((x: any) => String(x ?? '').trim()).filter((x: string) => x && x !== 'null' && x !== 'undefined').join('\n\n')
+    const cta = site ? { type: 'LEARN_MORE', value: { link: site } } : { type: 'WHATSAPP_MESSAGE', value: { app_destination: 'WHATSAPP' } }
+    let criativo: any
+    if (p.tipo === 'anuncio_video') {
+      const v = await post(`${act(conta)}/advideos`, { file_url: await db.link(p.arquivo_path), name: p.titulo || 'maia' })
+      const capa = await capaDoVideo(p.arquivo_path, v.id)
+      criativo = await post(`${act(conta)}/adcreatives`, { name: `${c.nome} · ${p.titulo}`, object_story_spec: { page_id: pagina, video_data: { video_id: v.id, message: mensagem, call_to_action: cta, title: p.cta, ...(capa ? { image_url: capa } : {}) } } })
+    } else {
+      const arquivo = await db.baixa(p.arquivo_path)
+      if (!arquivo) throw new Error('peça sem arquivo: ' + p.id)
+      const img = await post(`${act(conta)}/adimages`, { bytes: arquivo.toString('base64') })
+      const hash = img.images ? (Object.values(img.images)[0] as any)?.hash : 'sim_hash'
+      criativo = await post(`${act(conta)}/adcreatives`, { name: `${c.nome} · ${p.titulo}`, object_story_spec: { page_id: pagina, link_data: { image_hash: hash, message: mensagem, link: site || 'https://api.whatsapp.com/send', name: p.cta, call_to_action: cta } } })
+    }
+    const ad = await post(`${act(conta)}/ads`, { name: `${c.nome} · ${p.titulo}`, adset_id: c.meta_adset_id, creative: { creative_id: criativo.id }, status: ativa ? 'ACTIVE' : 'PAUSED' })
+    novos.push(ad.id)
+    await db.atualiza('pecas', { id: p.id }, { campanha_id: c.id, ...(ativa ? { status: 'no_ar' } : {}) })
+  }
+  const [nova] = await db.atualiza('campanhas', { id: c.id }, { peca_ids: [...(c.peca_ids || []), ...pecas.map((p: any) => p.id)], meta_ad_ids: [...(c.meta_ad_ids || []), ...novos] })
+  await db.evento('campanha_anuncio_novo', c.negocio_id, { campanha: c.id, pecas: pecas.map((p: any) => p.id), ads: novos, ativo: ativa, por: opc.por })
+  return { campanha: nova, adicionados: pecas.length, ativo: ativa }
+}
+
 // liga a campanha. Só com as peças aprovadas pelo dono; a equipe é quem manda (ou o dono, se o negócio tiver ativa_sozinha)
 export async function ativa(campanha_id: string, por: string) {
   const c = await db.um('campanhas', { id: campanha_id })
