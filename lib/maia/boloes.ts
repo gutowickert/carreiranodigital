@@ -179,7 +179,11 @@ export async function respostaDaLista(neg: any, pergunta: string) {
 // o bloco que entra no pedido do atendente (só pra quem vende bolão)
 export async function blocoParaAtender(neg: any) {
   if (!vendeBolao(neg)) return ''
-  return (await blocoDoDia(neg)) + (await blocoVirada(neg))
+  const tf = await temFotos(neg).catch(() => ({ dia: false, virada: false }))
+  // 02/12 (vídeo da Amanda): com foto pra mandar, a Maia não escreve a lista: abre em 1 linha e o sistema manda as fotos e pergunta
+  const comoMostrar = tf.dia || tf.virada ? `
+COMO MOSTRAR OS BOLÕES (02/12, igual a Amanda faz; VALE MAIS que as instruções de listar acima): quando for mostrar os bolões (cliente chegou, pediu os bolões, perguntou da Virada ou do jogo de hoje), NÃO escreve a lista em texto e NÃO pergunta qual ele quer. Escreve só UMA linha curta de abertura, ex.: "Oi! Aqui é da Lotérica do Zart, de Estrela. Vou te enviar nossas opções de bolões." O sistema manda logo depois as fotos${tf.dia ? " dos bolões de hoje" : ""}${tf.dia && tf.virada ? " e" : ""}${tf.virada ? " da Mega da Virada" : ""}, do menor pro maior preço, e pergunta "Queres alguma?". Se o cliente perguntar de um bolão específico, de preço, de cotas ou de como funciona, aí responde em texto normal e curto.` : ""
+  return (await blocoDoDia(neg)) + (await blocoVirada(neg)) + comoMostrar
 }
 // 02/12 (Zart): a lista da Virada vai junto, separada da do dia
 async function blocoVirada(neg: any) {
@@ -195,52 +199,91 @@ async function blocoDoDia(neg: any) {
   return `\nBOLÕES DE HOJE (lista da equipe, use só estes; os esgotados não oferece). PRIORIDADE: os bolões do dia a dia que aparecem no cadastro (Quina, Mega, Lotofácil com cotas de R$ 25 a R$ 150) são EXEMPLOS ANTIGOS e NÃO valem hoje; pra bolão do dia a dia vale SÓ esta lista. Os bolões especiais do cadastro (Mega da Virada) continuam valendo, mas quando o cliente pergunta de um jogo que está nesta lista (ex.: "tem bolão da mega?"), responde PRIMEIRO com o desta lista:\n${abertos.map(b => '- ' + linha(b)).join('\n') || '- (todos esgotados)'}${esg.length ? `\nESGOTADOS HOJE (se perguntarem, diz que esgotou e oferece outro da lista): ${esg.map(nomeCurto).join('; ')}` : ''}\nCOMO RESPONDER QUANDO MOSTRA OS BOLÕES (02/12, pedido da equipe): o sistema manda JUNTO as fotos dos bolões de hoje, pro cliente ver a numeração. Então escreve CURTO: uma linha por bolão (jogo, números e valor da cota), sem prêmio estimado, sem concurso, sem explicar como funciona a cota nem o título ao portador (isso só se o cliente perguntar), e fecha com uma pergunta curta ("Qual tu queres?"). No máximo 4 linhas no total. Esta lista é a COMPLETA de hoje (a equipe mandou de manhã). Se o cliente pedir um jogo que não está nela nem no cadastro, tu JÁ SABE a resposta: hoje não tem bolão desse jogo. Diz isso e oferece os da lista. NÃO pergunta à equipe nem ao dono e NÃO promete retorno sobre isso.`
 }
 
-// 02/12 (Zart, áudio da Amanda): "a Maia não manda foto dos bolões; a gente sempre manda foto pro cliente ver a numeração, e é
-// muita mensagem por escrito, o cliente com pressa não lê". Quando a resposta apresenta os bolões, o sistema manda junto as fotos
-// de hoje (as dos stories do bolão: o bilhete sem o código, com o cartão do bolão; ou a arte pronta da equipe), uma vez por dia
-// em cada conversa. Devolve quantas fotos saíram.
-async function fotosDoDia(neg: any, cv: any, resposta: string) {
-  if (!vendeBolao(neg)) return 0
+// 02/12 (Zart, vídeo da Amanda): é assim que ela manda pro cliente: uma linha ("vou te enviar nossas opções de bolões"), o álbum
+// dos bolões do dia ("Pra hoje tenho essas opções"), o álbum da Mega da Virada ("Mega da Virada, essas") e "Queres alguma?".
+// Sem lista em texto. As fotos vão do menor pro maior preço: a arte pronta da equipe como veio, ou o bilhete limpo do código.
+// Cada grupo vai 1 vez por dia em cada conversa.
+type Foto = { caminho: string; titulo: string; preco: number; arte: boolean }
+const descArte = (desc: string) => /\barte\b|divulga/.test(desc) && (!/recibo|bilhete|comprovante de aposta/.test(desc) || /arte (de anuncio|da |do |pronta)|pronta para anuncio|whatsapp|18\+/.test(desc))
+async function jaMandou(neg: any, cv: any, grupo: 'dia' | 'virada') {
+  return (await db.lista('eventos', { negocio_id: neg.id, tipo: 'boloes_fotos_cliente' }, { ordem: 'criado_em', desc: true, limite: 80 }))
+    .some((e: any) => e.detalhe?.conversa_id === cv.id && e.detalhe?.data === hojeBR() && (e.detalhe?.grupo || 'dia') === grupo)
+}
+// as fotos do dia: as dos stories de hoje (bilhete limpo ou arte da equipe), com o preço do bolão de cada uma
+async function fotosDoDiaLista(neg: any): Promise<Foto[]> {
   const h = await boloesDeHoje(neg).catch(() => null)
-  if (!h?.itens?.length) return 0
-  const t = semAc(resposta)
-  const citados = h.itens.filter(b => !b.esgotado && (t.includes(semAc(b.jogo).split(' ')[0]) || (b.preco_cota != null && t.includes(String(b.preco_cota).replace('.', ',')))))
-  if (!citados.length) return 0
-  const hoje = h.data
-  const ja = (await db.lista('eventos', { negocio_id: neg.id, tipo: 'boloes_fotos_cliente' }, { ordem: 'criado_em', desc: true, limite: 50 }))
-    .some((e: any) => e.detalhe?.conversa_id === cv.id && e.detalhe?.data === hoje && (e.detalhe?.grupo || 'dia') === 'dia')
-  if (ja) return 0
+  if (!h?.itens?.length) return []
+  const vivos = h.itens.filter(b => !b.esgotado)
   const lotes = (await db.lista('eventos', { negocio_id: neg.id, tipo: 'story_lote' }, { ordem: 'criado_em', desc: false, limite: 60 }))
-    .filter((e: any) => e.detalhe?.data === hoje && e.detalhe?.lote === 'bolao' && ['postado', 'aguardando'].includes(e.detalhe?.status) && e.detalhe?.imgs?.[0]?.caminho)
-  // dentro da conversa vai a FOTO do bolão, não o story (o story tem a faixa "Bolões no WhatsApp", sem sentido aqui): a arte pronta
-  // da equipe como veio, ou o bilhete já limpo do código (o -limpa.jpg que o story guardou). Sem nenhum dos dois, vai o story.
-  const vistos = new Set<string>(), fotos: { caminho: string; titulo: string }[] = []
+    .filter((e: any) => e.detalhe?.data === h.data && e.detalhe?.lote === 'bolao' && ['postado', 'aguardando'].includes(e.detalhe?.status) && e.detalhe?.imgs?.[0]?.caminho)
+  const vistos = new Set<string>(), fotos: Foto[] = []
   for (const e of lotes) {
     const f = (e.detalhe.fotos || [])[0] as string | undefined
-    const chave = f || e.detalhe.lista || e.detalhe.imgs[0].caminho
-    if (vistos.has(chave)) continue
-    vistos.add(chave)
-    let caminho = e.detalhe.imgs[0].caminho
-    if (f) {
-      const md: any = await db.um('midias', { path: f }).catch(() => null)
-      const desc = semAc(String(md?.descricao || ''))
-      const ehArte = /\barte\b|divulga/.test(desc) && (!/recibo|bilhete|comprovante de aposta/.test(desc) || /arte (de anuncio|da |do |pronta)|pronta para anuncio|whatsapp|18\+/.test(desc))
-      const limpa = String(f).replace(/\.[a-z0-9]+$/i, '') + '-limpa.jpg'
-      if (ehArte) caminho = f
-      else if (await db.baixa(limpa).then((b: any) => !!b?.length).catch(() => false)) caminho = limpa
-    }
-    fotos.push({ caminho, titulo: e.detalhe.titulo || '' })
+    if (!f || vistos.has(f)) continue   // o story da lista (sem foto) não vai pra conversa
+    vistos.add(f)
+    const dela = vivos.filter(b => b.foto === f)
+    if (!dela.length) continue   // esgotado ou fora da lista de hoje
+    const md: any = await db.um('midias', { path: f }).catch(() => null)
+    const arte = descArte(semAc(String(md?.descricao || '')))
+    const limpa = String(f).replace(/\.[a-z0-9]+$/i, '') + '-limpa.jpg'
+    const caminho = arte ? f : (await db.baixa(limpa).then((b: any) => !!b?.length).catch(() => false)) ? limpa : e.detalhe.imgs[0].caminho
+    fotos.push({ caminho, titulo: dela.map(nomeCurto).join(' e '), preco: Math.min(...dela.map(b => b.preco_cota ?? 1e9)), arte })
   }
-  if (!fotos.length) return 0
-  const { mandaImagem } = await import('./canal')
+  return fotos.sort((a, b) => a.preco - b.preco)
+}
+// as fotos da Virada (bilhete com o código nunca vai cru: ou é arte, ou passa pelo fotoSemCodigo)
+async function fotosViradaLista(neg: any): Promise<Foto[]> {
+  const v = (await boloesVirada(neg)).filter(b => !b.esgotado && b.foto)
+  if (!v.length) return []
+  const { fotoSemCodigo } = await import('./stories')
+  const vistos = new Set<string>(), fotos: Foto[] = []
+  for (const b of v) {
+    const f = String(b.foto)
+    if (vistos.has(f)) continue
+    vistos.add(f)
+    const md: any = await db.um('midias', { path: f }).catch(() => null)
+    const arte = descArte(semAc(String(md?.descricao || '')))
+    const caminho = arte ? f : await fotoSemCodigo(neg, f).catch(() => null)
+    if (!caminho) continue
+    fotos.push({ caminho, titulo: v.filter(x => x.foto === f).map(nomeCurto).join(' e '), preco: b.preco_cota ?? 1e9, arte })
+  }
+  return fotos.sort((a, b) => a.preco - b.preco)
+}
+// tem foto pra mostrar? (o atendente usa pra saber se escreve a lista ou só a linha de abertura)
+export async function temFotos(neg: any) {
+  if (!vendeBolao(neg)) return { dia: false, virada: false }
+  const [d, v] = await Promise.all([fotosDoDiaLista(neg).catch(() => [] as Foto[]), fotosViradaLista(neg).catch(() => [] as Foto[])])
+  return { dia: d.length > 0, virada: v.length > 0 }
+}
+async function mandaGrupo(neg: any, cv: any, grupo: 'dia' | 'virada', titulo: string, fotos: Foto[]) {
+  if (!fotos.length || await jaMandou(neg, cv, grupo)) return 0
+  const { mandaImagem, mandaTexto } = await import('./canal')
+  await mandaTexto(cv, titulo)
   let n = 0
-  for (const f of fotos.slice(0, 6)) {
+  for (const f of fotos.slice(0, 12)) {
     const link = await db.link(f.caminho, 3 * 86400).catch(() => null)
     if (!link) continue
-    const r: any = await mandaImagem(cv, link, f.titulo && f.titulo !== 'lista dos bolões' ? f.titulo : '').catch(() => null)
+    // a arte já mostra o preço (igual a Amanda manda); o bilhete limpo leva a legenda com o bolão
+    const r: any = await mandaImagem(cv, link, f.arte ? '' : f.titulo).catch(() => null)
     if (r !== null) n++
   }
-  if (n) await db.evento('boloes_fotos_cliente', neg.id, { conversa_id: cv.id, data: hoje, fotos: n, grupo: 'dia' })
+  if (n) await db.evento('boloes_fotos_cliente', neg.id, { conversa_id: cv.id, data: hojeBR(), fotos: n, grupo })
+  return n
+}
+// 02/12: depois da resposta que apresenta os bolões, as fotos vão em grupos (do dia e da Virada), do menor pro maior preço,
+// e no fim "Queres alguma?". Quem perguntou da Virada vê a Virada primeiro. Cada grupo 1 vez por dia por conversa.
+export async function mandaFotosDosBoloes(neg: any, cv: any, resposta: string, textoCliente = '') {
+  if (!vendeBolao(neg)) return 0
+  const r = semAc(resposta), c = semAc(textoCliente)
+  const falouDeBolao = /\bbol(ao|oes)\b|\bopco|\bcotas?\b|\bjog(o|os|ar)\b|\bvirada\b|\bmega\b|\bquina\b|lotofacil|milionaria|dupla|timemania/.test(r + ' ' + c)
+  if (!falouDeBolao) return 0
+  const pediuVirada = /virada/.test(c) || (/virada/.test(r) && !/\bhoje\b/.test(c))
+  const [dia, virada] = await Promise.all([fotosDoDiaLista(neg).catch(() => [] as Foto[]), fotosViradaLista(neg).catch(() => [] as Foto[])])
+  const grupos: ['dia' | 'virada', string, Foto[]][] = [['dia', 'Pra hoje tenho essas opções:', dia], ['virada', 'Mega da Virada, essas:', virada]]
+  if (pediuVirada) grupos.reverse()
+  let n = 0
+  for (const [g, t, f] of grupos) n += await mandaGrupo(neg, cv, g, t, f).catch(() => 0)
+  if (n) { const { mandaTexto } = await import('./canal'); await mandaTexto(cv, 'Queres alguma?') }
   return n
 }
 
@@ -254,50 +297,14 @@ export async function boloesVirada(neg: any): Promise<Bolao[]> {
   if (ano && hojeBR() > `${ano}-12-31`) return []   // passou o sorteio
   return e.detalhe?.itens || []
 }
+// cada foto é um bolão (a Virada tem vários bolões de 20 números com o mesmo preço, cada um com o seu bilhete): junta pela
+// foto; o mesmo bolão sem foto (do texto) é trocado pelo que tem foto
 async function somaVirada(neg: any, novos: Bolao[], fonte: string, por: string) {
   const antes = await boloesVirada(neg)
-  const ch = new Set(novos.map(chave))
-  const itens = [...antes.filter(b => !ch.has(chave(b))), ...novos.map(b => ({ ...b, jogo: /virada/i.test(b.jogo) ? b.jogo : 'Mega da Virada' }))]
+  const fotos = new Set(novos.map(b => b.foto).filter(Boolean)), ch = new Set(novos.map(chave))
+  const fica = antes.filter(b => (b.foto ? !fotos.has(b.foto) : !ch.has(chave(b))))
+  const itens = [...fica, ...novos.map(b => ({ ...b, jogo: /virada/i.test(b.jogo) ? b.jogo : 'Mega da Virada' }))]
     .sort((a, b) => (a.preco_cota ?? 1e9) - (b.preco_cota ?? 1e9))
   await db.evento('boloes_virada', neg.id, { itens, fonte: String(fonte || '').slice(0, 300), por })
   return itens
-}
-// as fotos da Virada, do mais barato pro mais caro (o bilhete limpo do código, ou a arte pronta da equipe), 1 vez por dia por conversa
-async function fotosVirada(neg: any, cv: any) {
-  const v = (await boloesVirada(neg)).filter(b => !b.esgotado && b.foto)
-  if (!v.length) return 0
-  const hoje = hojeBR()
-  const ja = (await db.lista('eventos', { negocio_id: neg.id, tipo: 'boloes_fotos_cliente' }, { ordem: 'criado_em', desc: true, limite: 50 }))
-    .some((e: any) => e.detalhe?.conversa_id === cv.id && e.detalhe?.data === hoje && e.detalhe?.grupo === 'virada')
-  if (ja) return 0
-  const { mandaImagem } = await import('./canal')
-  const { fotoSemCodigo } = await import('./stories')
-  const vistos = new Set<string>()
-  let n = 0
-  for (const b of v) {
-    const f = String(b.foto)
-    if (vistos.has(f)) continue
-    vistos.add(f)
-    const md: any = await db.um('midias', { path: f }).catch(() => null)
-    const desc = semAc(String(md?.descricao || ''))
-    const ehArte = /\barte\b|divulga/.test(desc) && (!/recibo|bilhete|comprovante de aposta/.test(desc) || /arte (de anuncio|da |do |pronta)|pronta para anuncio|whatsapp|18\+/.test(desc))
-    const caminho = ehArte ? f : await fotoSemCodigo(neg, f).catch(() => null)   // bilhete com o código nunca vai cru
-    if (!caminho) continue
-    const link = await db.link(caminho, 3 * 86400).catch(() => null)
-    if (!link) continue
-    const titulo = v.filter(x => x.foto === f).map(nomeCurto).join(' e ')
-    const r: any = await mandaImagem(cv, link, titulo).catch(() => null)
-    if (r !== null) n++
-    if (n >= 8) break
-  }
-  if (n) await db.evento('boloes_fotos_cliente', neg.id, { conversa_id: cv.id, data: hoje, fotos: n, grupo: 'virada' })
-  return n
-}
-// a resposta mostrou bolões: as fotos vão junto, a da Virada e a do dia separadas (cada grupo só se a resposta falou dele)
-export async function mandaFotosDosBoloes(neg: any, cv: any, resposta: string) {
-  if (!vendeBolao(neg)) return 0
-  let n = 0
-  if (/virada/.test(semAc(resposta))) n += await fotosVirada(neg, cv).catch(() => 0)
-  n += await fotosDoDia(neg, cv, resposta.replace(/mega da virada/gi, '')).catch(() => 0)
-  return n
 }

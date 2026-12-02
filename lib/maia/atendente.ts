@@ -526,7 +526,7 @@ export async function respondeCliente(conversa_id: string) {
     if (links) await mandaTexto(cv, [...new Set(links)].join('\n'))
   } else for (const t of enviadas) await mandaTexto(cv, t)
   // 02/12 (Zart, Amanda): mostrou os bolões? As fotos de hoje vão junto (o cliente quer ver a numeração)
-  if (!ctx.humano && !gatilho) await import('./boloes').then(x => x.mandaFotosDosBoloes(neg, cv, enviadas.join(' '))).catch(() => 0)
+  if (!ctx.humano && !gatilho) await import('./boloes').then(x => x.mandaFotosDosBoloes(neg, cv, enviadas.join(' '), textoCliente)).catch(() => 0)
   const usadas = r.usadas.map(u => u.nome)
   // 08/11 (teste completo, #14): o cliente pediu gente (ou reclamou, ou pediu devolução) ou a resposta disse que passou pra uma
   // pessoa, e a IA não chamou a ferramenta: o SISTEMA passa. Se a resposta não falou da passagem, vai uma frase curta dizendo
