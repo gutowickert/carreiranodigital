@@ -46,8 +46,9 @@ export async function disparoNoHistorico(org: string, disparoId: string, textos:
     const pendentes = [...porCanon.entries()].filter(([c]) => !usadas.has(c))
     for (let i = 0; i < pendentes.length; i += 200) {
       await sb.from('webhook_logs').insert(pendentes.slice(i, i + 200).map(([c, t]) => ({
-        org_id: org, origem: 'disparo-texto', evento: 'sem-conversa', status: 'ok',
-        payload: { tel: c, texto: t.texto, wamid: t.wamid, disparo_id: disparoId },
+        org_id: org, // ⚠️ status só aceita processado/ignorado/erro (webhook_logs_status_check): com 'ok' a gravação era recusada calada (02/12)
+        origem: 'disparo-texto', evento: 'sem-conversa', status: 'processado',
+        payload: { tel: c, texto: t.texto, wamid: t.wamid, disparo_id: disparoId, enviado_em: new Date().toISOString() },
       })))
     }
   } catch { /* histórico é complemento; o envio já foi registrado */ }
@@ -61,7 +62,7 @@ export async function anexarDisparoPendente(org: string, conversaId: string, tel
       .eq('payload->>tel', canonBR(telefone)).gte('recebido_em', desde).order('recebido_em', { ascending: false }).limit(1)
     const p: any = data?.[0]?.payload
     if (!p?.texto) return
-    await sb.from('wa_mensagens').insert({ org_id: org, conversa_id: conversaId, zapi_id: p.wamid || null, direcao: 'enviada', tipo: 'texto', texto: p.texto, status: 'enviada', canal: 'oficial', criado_em: data![0].recebido_em })
+    await sb.from('wa_mensagens').insert({ org_id: org, conversa_id: conversaId, zapi_id: p.wamid || null, direcao: 'enviada', tipo: 'texto', texto: p.texto, status: 'enviada', canal: 'oficial', criado_em: p.enviado_em || data![0].recebido_em })
   } catch { /* a resposta da pessoa entra de qualquer jeito */ }
 }
 
