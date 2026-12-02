@@ -371,7 +371,9 @@ export async function geraLote(neg: any, lote: Lote, opc: { itens?: any[]; concu
       // mídia (o que a IA viu ao chegar) fala em arte/divulgação e não em recibo/bilhete
       const md: any = await db.um('midias', { path: f }).catch(() => null)
       const desc = semAcentoStory(String(md?.descricao || ''))
-      const ehArte = /\barte\b|divulga/.test(desc) && !/recibo|bilhete|comprovante de aposta/.test(desc)
+      // 02/12 (Zart): a arte pronta da Amanda mostra o recibo dentro ("Arte da Lotérica do Zart com recibo do bolão...") e saía
+      // remontada na moldura da Maia. Arte com a marca, o WhatsApp ou o 18+ é arte pronta mesmo falando em recibo
+      const ehArte = /\barte\b|divulga/.test(desc) && (!/recibo|bilhete|comprovante de aposta/.test(desc) || /arte (de anuncio|da |do |pronta)|pronta para anuncio|whatsapp|18\+/.test(desc))
       const arte = ehArte ? await artePronta(f).catch(() => null) : null
       if (arte) {
         const caminho = `${neg.id}/stories/${data}-bolao-arte-${Math.random().toString(36).slice(2, 6)}.png`
@@ -420,6 +422,19 @@ export async function publicaLote(neg: any, evento_id: string | number, por: str
   if (!ev) throw new Error('lote de stories não existe')
   if (ev.detalhe?.status === 'postado') return { ja: true }
   if (ev.detalhe?.status === 'substituido') return { substituido: true }   // chegou foto nova e saiu um lote mais novo
+  // 02/12 (Zart): duas montagens rodaram juntas, saíram 2 pedidos da mesma foto e a Amanda aprovou os dois (story repetido no
+  // Instagram). Se a mesma foto (ou a mesma lista) já foi postada hoje, não posta de novo
+  if (ev.detalhe?.lote === 'bolao') {
+    const chaves = [...(ev.detalhe.fotos || []), ...(ev.detalhe.lista ? [ev.detalhe.lista] : [])]
+    if (chaves.length) {
+      const hoje = (await db.lista('eventos', { negocio_id: ev.negocio_id, tipo: 'story_lote' }, { ordem: 'criado_em', desc: true, limite: 40 }))
+        .filter((e: any) => e.id !== ev.id && e.detalhe?.data === ev.detalhe.data && e.detalhe?.lote === 'bolao' && e.detalhe?.status === 'postado')
+      if (hoje.some((e: any) => [...(e.detalhe.fotos || []), ...(e.detalhe.lista ? [e.detalhe.lista] : [])].some((k: string) => chaves.includes(k)))) {
+        await db.atualiza('eventos', { id: ev.id }, { detalhe: { ...ev.detalhe, status: 'repetido' } })
+        return { ja: true }
+      }
+    }
+  }
   const { publicaStoryIG } = await import('./social')
   const ids: string[] = []
   for (const im of ev.detalhe.imgs) ids.push(await publicaStoryIG(neg, (await db.link(im.caminho, 86400))!))
@@ -438,7 +453,7 @@ export async function respostaStory(neg: any, cv: any, evento_id: string, sim: b
   }
   try {
     const r = await publicaLote(neg, ev.id, 'dono_whatsapp')
-    await mandaTexto(cv, r.substituido ? 'Esses foram trocados pelos mais novos (chegou bolão novo). Usa os botões da última mensagem.' : r.ja ? 'Esses já estão no Instagram.' : `Postado nos stories do Instagram ✅`)
+    await mandaTexto(cv, r.substituido ? 'Esses foram trocados pelos mais novos (chegou bolão novo). Usa os botões da última mensagem.' : r.ja ? 'Esses já estão no Instagram.' : 'Postado nos stories do Instagram.')
     return r
   } catch (e: any) {
     await mandaTexto(cv, 'Não consegui postar agora. A equipe já foi avisada e resolve.')
@@ -471,8 +486,26 @@ export async function bolaoDoDiaChegou(neg: any) {
   const hoje = (await db.lista('eventos', { negocio_id: neg.id, tipo: 'story_lote' }, { ordem: 'criado_em', desc: true, limite: 30 })).filter((e: any) => e.detalhe?.data === hojeBR() && e.detalhe?.lote === 'bolao')
   for (const e of hoje.filter((e: any) => e.detalhe?.status === 'aguardando')) await db.atualiza('eventos', { id: e.id }, { detalhe: { ...e.detalhe, status: 'substituido' } })
   const jaPostadas = hoje.filter((e: any) => e.detalhe?.status === 'postado').flatMap((e: any) => [...(e.detalhe.fotos || []), ...(e.detalhe.lista ? [e.detalhe.lista] : [])])
-  const ev: any = await geraLote(neg, 'bolao', { itens, jaPostadas })
+  let ev: any = await geraLote(neg, 'bolao', { itens, jaPostadas })
   if (!ev) return null
+  // 02/12 (Zart): 2 fotos chegaram juntas, as duas montagens passaram pela trava de 2 min ao mesmo tempo e saíram 4 pedidos
+  // (2 de cada foto). Depois de montar, se outra montagem já criou um pedido da mesma foto/lista (id menor), este desiste
+  {
+    const meus = (ev.varios || [ev]) as any[]
+    const ids = new Set(meus.map(e => e.id))
+    const outros = (await db.lista('eventos', { negocio_id: neg.id, tipo: 'story_lote' }, { ordem: 'criado_em', desc: true, limite: 40 }))
+      .filter((e: any) => !ids.has(e.id) && e.detalhe?.data === hojeBR() && e.detalhe?.lote === 'bolao' && ['aguardando', 'postado'].includes(e.detalhe?.status))
+    const chave = (d: any): string[] => [...(d?.fotos || []), ...(d?.lista ? [d.lista] : [])]
+    const ficam: any[] = []
+    for (const m of meus) {
+      const ks = chave(m.detalhe)
+      const repetido = ks.length > 0 && outros.some((o: any) => Number(o.id) < Number(m.id) && chave(o.detalhe).some(k => ks.includes(k)))
+      if (repetido) await db.atualiza('eventos', { id: m.id }, { detalhe: { ...m.detalhe, status: 'repetido' } })
+      else ficam.push(m)
+    }
+    if (!ficam.length) return { ja_montado: true }
+    ev = ficam.length === 1 ? ficam[0] : { varios: ficam }
+  }
   let r: any
   if (ev.varios) { const rs: any[] = []; for (const e of ev.varios) rs.push(await pedeAprovacao(neg, e)); r = { pediu: true, lotes: rs.length } }
   else r = await pedeAprovacao(neg, ev)
