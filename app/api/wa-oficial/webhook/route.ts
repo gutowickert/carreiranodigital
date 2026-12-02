@@ -16,6 +16,7 @@ import { lerReferral, leadDoAnuncio, ehDeuVenda } from '@/lib/ctwa'
 import { atenderDeuVenda } from '@/lib/ia-deu-venda'
 import { atenderPlantao, leadDoPlantao } from '@/lib/ia-plantao'
 import { disparoDoTime, timeAssumeDoDisparo } from '@/lib/disparo-do-time'
+import { anexarDisparoPendente } from '@/lib/disparo-historico'
 import { modoPlantao, plantaoLigado } from '@/lib/plantao'
 
 // a IA do fim de semana espera ~45s o lead terminar de escrever antes de agir (lib/ia-fds.ts); a do
@@ -110,6 +111,8 @@ async function registrarRecebida(m: any, value: any) {
   if (!conv) {
     const { data: nova } = await supabase.from('wa_conversas').insert({ telefone: tel, nome, canal: 'oficial', lead_id: leadMatch?.id || null }).select().single()
     conv = nova
+    // respondeu um disparo sem ter conversa ainda: a nossa mensagem entra antes da resposta (lib/disparo-historico.ts)
+    if (nova?.id) await anexarDisparoPendente(ORG_CND, nova.id, tel)
   } else if (!conv.lead_id && leadMatch) {
     await supabase.from('wa_conversas').update({ lead_id: leadMatch.id }).eq('id', conv.id)
     conv.lead_id = leadMatch.id

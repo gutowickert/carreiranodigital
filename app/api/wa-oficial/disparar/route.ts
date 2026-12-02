@@ -3,6 +3,7 @@ import { supabaseAdmin as supabase } from '@/lib/supabase-admin'
 import { orgDaRequest } from '@/lib/org'
 import { enviarTemplate, foneOficial } from '@/lib/whatsapp-oficial'
 import { chamadaPermitida, usuarioLogado } from '@/lib/exigir-login'
+import { canonBR, disparoNoHistorico, optoutsCanon } from '@/lib/disparo-historico'
 
 // Custo estimado por categoria (Brasil, aprox.)
 function custoCategoria(cat: string): number {
@@ -43,9 +44,8 @@ export async function POST(req: NextRequest) {
       const custo = custoCategoria((categoria || 'marketing').toLowerCase())
 
       // opt-out: não envia pra quem pediu pra sair
-      const fones = contatos.map((c: any) => foneOficial(c.telefone))
-      const { data: outs } = await supabase.from('wa_optout').select('telefone').eq('org_id', org).in('telefone', fones)
-      const optoutSet = new Set((outs || []).map((o: any) => o.telefone))
+      // (02/12/2026) comparado SEM o 9 do celular: o opt-out vem da Meta sem ele, a lista às vezes vem com (lib/disparo-historico)
+      const optoutSet = await optoutsCanon(org)
 
       // 🔒 TRAVA DE PÚBLICO (fixada 2026-08-13): disparo (broadcast) NÃO vai pra lead ATIVO do CRM. Só passa contato
       // SEM lead (lista fria importada) ou lead em PERDA. Protege negociação em andamento de levar mensagem fria —
@@ -64,7 +64,7 @@ export async function POST(req: NextRequest) {
       for (const c of contatos) {
         const tel = foneOficial(c.telefone)
         if (!tel || tel.length < 12) { falhas++; envios.push({ org_id: org, disparo_id: disparoId, telefone: c.telefone, nome: c.nome || null, lead_id: c.lead_id || null, aluno_id: c.aluno_id || null, status: 'falha', erro: 'telefone invalido', atualizado_em: new Date().toISOString() }); continue }
-        if (optoutSet.has(tel)) { falhas++; envios.push({ org_id: org, disparo_id: disparoId, telefone: tel, nome: c.nome || null, lead_id: c.lead_id || null, aluno_id: c.aluno_id || null, status: 'falha', erro: 'opt-out', atualizado_em: new Date().toISOString() }); continue }
+        if (optoutSet.has(canonBR(tel))) { falhas++; envios.push({ org_id: org, disparo_id: disparoId, telefone: tel, nome: c.nome || null, lead_id: c.lead_id || null, aluno_id: c.aluno_id || null, status: 'falha', erro: 'opt-out', atualizado_em: new Date().toISOString() }); continue }
         // 🔒 trava: lead ativo do CRM (não-perda) → não recebe disparo frio
         if (c.lead_id && bloqueado.has(c.lead_id)) { pulados++; envios.push({ org_id: org, disparo_id: disparoId, telefone: tel, nome: c.nome || null, lead_id: c.lead_id, aluno_id: c.aluno_id || null, status: 'pulado', erro: 'lead ativo no CRM (trava de publico)', atualizado_em: new Date().toISOString() }); continue }
 
@@ -113,25 +113,9 @@ export async function POST(req: NextRequest) {
           .eq('org_id', org).in('telefone', enviadosFones).eq('status', 'novo')
       }
 
-      // HISTÓRICO (11/11/2026, pedido do Rick): a mensagem do disparo entra na conversa de quem JÁ tem conversa,
-      // pra o time ver a que o contato está respondendo. Não cria conversa nova (lista fria grande encheria a caixa).
-      // Falha aqui não derruba o disparo: a mensagem já saiu.
-      if (textos.size) {
-        try {
-          const { data: convs } = await supabase.from('wa_conversas').select('id, telefone, ultima_msg_em')
-            .eq('org_id', org).eq('canal', 'oficial').in('telefone', [...textos.keys()])
-            .order('ultima_msg_em', { ascending: false, nullsFirst: false })
-          const agora = new Date().toISOString()
-          const usadas = new Set<string>()
-          for (const cv of convs || []) {
-            if (usadas.has(cv.telefone)) continue // telefone com mais de uma conversa: só a mais recente
-            usadas.add(cv.telefone)
-            const t = textos.get(cv.telefone)!
-            await supabase.from('wa_mensagens').insert({ org_id: org, conversa_id: cv.id, zapi_id: t.wamid, direcao: 'enviada', tipo: 'texto', texto: t.texto, status: 'enviada', canal: 'oficial' })
-            await supabase.from('wa_conversas').update({ ultima_msg: t.texto.slice(0, 200), ultima_msg_em: agora }).eq('id', cv.id)
-          }
-        } catch { /* histórico é complemento; o envio já foi registrado */ }
-      }
+      // HISTÓRICO (11/11/2026, pedido do Rick; 02/12 corrigido o 9 do celular e guardado pra quem ainda não tem conversa):
+      // lib/disparo-historico.ts. Falha aqui não derruba o disparo: a mensagem já saiu.
+      await disparoNoHistorico(org, disparoId, textos)
 
       return NextResponse.json({ ok: true, enviados, falhas, pulados })
     }
