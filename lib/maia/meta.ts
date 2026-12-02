@@ -169,7 +169,7 @@ export async function criaCampanhaPausada(negocio_id: string, opc: { peca_ids?: 
   for (const p of pecas) {
     const arquivo = p.arquivo_path ? await db.baixa(p.arquivo_path) : null
     if (!arquivo) throw new Error('peça sem arquivo: ' + p.id)
-    const mensagem = `${p.gancho}\n\n${p.texto}`
+    const mensagem = [p.gancho, p.texto].map((x: any) => String(x ?? '').trim()).filter((x: string) => x && x !== 'null' && x !== 'undefined').join('\n\n')   // 02/12: peça sem gancho não leva "null" pro anúncio
     const cta = site ? { type: 'LEARN_MORE', value: { link: site } } : { type: 'WHATSAPP_MESSAGE', value: { app_destination: 'WHATSAPP' } }
     let criativo: any
     if (p.tipo === 'anuncio_video') {
