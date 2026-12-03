@@ -4,7 +4,7 @@
 //   cd C:\maia-operacao
 //   npx tsx --env-file=C:/carreiranodigital/.env.local scripts/maia-vitrine-mansinho.mts            (dono = o que já está, ou o Rick)
 //   npx tsx --env-file=C:/carreiranodigital/.env.local scripts/maia-vitrine-mansinho.mts --dono=5551981260498
-//   ... --teste         (dono = 5500000000777, um número simulado: pra testar sem mandar nada pro celular do Rick)
+//   ... --teste         (dono = 5500000000001, o número simulado do teste local: pra testar sem mandar nada pro celular do Rick)
 //   ... --sem-ia        (relatório do mês com as conclusões montadas, sem chamar a IA)
 //   ... --sem-cards     (não pede à oficina a imagem das últimas análises)
 //
@@ -29,7 +29,7 @@ if (db.modo() !== 'supabase') throw new Error('rode com o banco de verdade (MAIA
 const PASTA = 'C:/Users/carre/Desktop/Clientes/Escola/DEMO DEU VENDA'
 const CHAVE = 'mansinho'
 const RICK = '5551981260498'
-const TESTE = '5500000000777'
+const TESTE = '5500000000001'   // o mesmo da conversa simulada do teste local (canal.ts, MAIA_TESTE_LOCAL)
 
 // ───────────── tempo (tudo no dia do Brasil; o servidor é UTC)
 const DIA = 86400e3, H = 3600e3, MIN = 60e3
@@ -83,7 +83,7 @@ const marca = { cores: { primaria: '#19A7A1', secundaria: '#FFC83D', texto: '#2A
 const campos = {
   nome: 'Mansinho Banho & Tosa', nicho: 'banho e tosa (pet shop)', cidade: 'Lajeado', regiao: 'Lajeado e região',
   dono_nome: 'Rick', dono_whatsapp: dono, equipe_whatsapp: [], plano: 'completa', status: 'pausado',
-  contexto, marca, meta: { atendimento: { dias: [2, 3, 4, 5, 6], fuso: 'America/Sao_Paulo' }, vitrine: true }, verba_dia: 33,
+  contexto, marca, meta: { atendimento: { dias: [2, 3, 4, 5, 6], fuso: 'America/Sao_Paulo', tom: { pessoa: 'tu', gaucho: true, estilo: 'leve' } }, vitrine: true }, verba_dia: 36,
   wa_phone_id: null, aprovacao_equipe: true, ativa_sozinha: false,
 }
 
@@ -108,7 +108,7 @@ const sobe = async (local: string, destino: string) => {
   await db.sobe(`${NID}/${destino}`, buf, mime)
   return { caminho: `${NID}/${destino}`, mime }
 }
-const logo = await sobe('3-NO-COMPUTADOR/logo/mansinho-horizontal-fundo-escuro.png', 'marca/logo.png')
+const logo = await sobe('3-NO-COMPUTADOR/logo/mansinho-horizontal-fundo-claro.png', 'marca/logo.png')   // a oficina põe o logo numa caixa branca
 await db.atualiza('negocios', { id: NID }, { marca: { ...marca, logo_path: logo.caminho } })
 neg = await db.um('negocios', { id: NID })
 
@@ -148,7 +148,7 @@ const textoAnuncio = 'Se o último banho dele foi faz uma ou duas semanas, o pr�
 const t0 = em(INICIO, 11)
 const arqP = async (local: string, nome: string) => (await sobe('4-PECAS-PRONTAS/' + local, 'pecas/' + nome)).caminho
 const A1 = await peca({ tipo: 'anuncio_imagem', status: 'no_ar', titulo: 'O relógio (feed)', gancho: 'Teu cachorro fica aqui no máximo duas horas', texto: textoAnuncio, cta: 'Marca pelo WhatsApp', midia_ids: [midiaDe['shihtzu-lacinho-relogio.png']], arquivo_path: await arqP('01-anuncio-relogio-feed.jpg', 'a1-relogio-feed.jpg'), criado_em: iso(t0 - 2 * DIA), aprovado_equipe_em: iso(t0 - 2 * DIA + H), enviado_dono_em: iso(t0 - 2 * DIA + H), aprovado_dono_em: iso(t0 - 2 * DIA + 3 * H) })
-const A2 = await peca({ tipo: 'anuncio_imagem', status: 'no_ar', titulo: 'O relógio (story)', gancho: 'Entrou 12h20, saiu 13h50', texto: textoAnuncio, cta: 'Marca pelo WhatsApp', midia_ids: [midiaDe['shihtzu-lacinho-relogio.png']], arquivo_path: await arqP('02-anuncio-relogio-story.jpg', 'a2-relogio-story.jpg'), criado_em: iso(t0 - 2 * DIA), aprovado_equipe_em: iso(t0 - 2 * DIA + H), enviado_dono_em: iso(t0 - 2 * DIA + H), aprovado_dono_em: iso(t0 - 2 * DIA + 3 * H) })
+const A2 = await peca({ tipo: 'anuncio_imagem', status: 'no_ar', titulo: 'O relógio (story)', gancho: 'A foto dele pronto chega no teu WhatsApp', texto: textoAnuncio, cta: 'Marca pelo WhatsApp', midia_ids: [midiaDe['shihtzu-lacinho-relogio.png']], arquivo_path: await arqP('02-anuncio-relogio-story.jpg', 'a2-relogio-story.jpg'), criado_em: iso(t0 - 2 * DIA), aprovado_equipe_em: iso(t0 - 2 * DIA + H), enviado_dono_em: iso(t0 - 2 * DIA + H), aprovado_dono_em: iso(t0 - 2 * DIA + 3 * H) })
 const A3 = await peca({ tipo: 'anuncio_imagem', status: 'aprovada', titulo: 'A porta de vidro', gancho: 'Tu vê a mesa dele pela porta de vidro', texto: textoAnuncio, cta: 'Marca pelo WhatsApp', midia_ids: [midiaDe['porta-de-vidro.png']], arquivo_path: await arqP('03-anuncio-porta-de-vidro.jpg', 'a3-porta-de-vidro.jpg'), criado_em: iso(t0 - 2 * DIA), aprovado_equipe_em: iso(t0 - 2 * DIA + H), enviado_dono_em: iso(t0 - 2 * DIA + H), aprovado_dono_em: iso(t0 - 2 * DIA + 3 * H) })
 const VIDEO_EM = em(dia(40), 10)
 const A4 = await peca({ tipo: 'anuncio_video', status: 'no_ar', titulo: 'Vídeo · a regra das duas horas', gancho: 'Entrou 12h20. Saiu 13h50.', texto: 'Aqui no Moinhos o teu cachorro fica no máximo duas horas. Um bicho por vez na mesa, secagem na mão com gente do lado, e se tu quiser ficar olhando, a porta é de vidro. Me chama no WhatsApp com o nome dele e o porte, que eu te digo os horários.', cta: 'Marca pelo WhatsApp', arquivo_path: await arqP('videos/1-anuncio-a-regra-das-duas-horas.mp4', 'a4-video-duas-horas.mp4'), criado_em: iso(VIDEO_EM - 2 * DIA), aprovado_equipe_em: iso(VIDEO_EM - 2 * DIA + H), enviado_dono_em: iso(VIDEO_EM - 2 * DIA + H), aprovado_dono_em: iso(VIDEO_EM - DIA) })
@@ -164,7 +164,7 @@ const AD = {
   video: { id: 'mansinho-ad-video', peca: A4, nome: 'Vídeo · a regra das duas horas', custo: 5.9 },
 }
 const PAUSA_PORTA = dia(27)   // a análise sugeriu pausar a porta de vidro (conversa bem mais cara) e o dono topou
-const C1 = await db.insere('campanhas', { negocio_id: NID, nome: 'Primeiro banho · hora marcada', status: 'ativa', verba_dia: 33, publico: { cidade: 'Lajeado', raio_km: 8, idade: '25-60' },
+const C1 = await db.insere('campanhas', { negocio_id: NID, nome: 'Primeiro banho · hora marcada', status: 'ativa', verba_dia: 36, publico: { cidade: 'Lajeado', raio_km: 8, idade: '25-60' },
   peca_ids: [A1.id, A2.id, A4.id], meta_ad_ids: [AD.relogio.id, AD.story.id, AD.video.id], simulada: true, ativada_por: 'equipe', ativada_em: iso(em(INICIO, 11)), criado_em: iso(em(INICIO, 10)) })
 const C2 = await db.insere('campanhas', { negocio_id: NID, nome: 'Teste · a porta de vidro', status: 'pausada', verba_dia: 5, publico: { cidade: 'Lajeado', raio_km: 8, idade: '25-60' },
   peca_ids: [A3.id], meta_ad_ids: [AD.porta.id], simulada: true, ativada_por: 'equipe', ativada_em: iso(em(INICIO, 11)), criado_em: iso(em(INICIO, 10)) })
@@ -175,9 +175,9 @@ await db.insere('eventos', { tipo: 'campanha_pausada', negocio_id: NID, detalhe:
 function verbas(d: string): Record<string, number> {
   const n = Math.round((Date.parse(HOJE) - Date.parse(d)) / DIA)
   if (n > 40) return { relogio: 14, story: 4, porta: 4 }                    // outubro: começo (R$ 22)
-  if (d < PAUSA_PORTA) return { relogio: 11, story: 4, porta: 4, video: 9 } // o vídeo entra (R$ 28)
-  if (n > 8) return { relogio: 11, story: 4, video: 13 }                    // a porta pausa, a verba vai pro vídeo (R$ 28)
-  return { relogio: 12, story: 4, video: 17 }                               // a análise sugeriu subir o vídeo (R$ 33)
+  if (d < PAUSA_PORTA) return { relogio: 12, story: 5, porta: 4, video: 9 } // o vídeo entra (R$ 30)
+  if (n > 8) return { relogio: 12, story: 5, video: 13 }                    // a porta pausa, a verba vai pro vídeo (R$ 30)
+  return { relogio: 13, story: 5, video: 18 }                               // a análise sugeriu subir o vídeo (R$ 36)
 }
 
 // ───────────── 4) os contatos e as conversas
@@ -217,7 +217,7 @@ function novoContato(criado: number, origem: 'anuncio' | 'organico' | 'indicacao
   const pet = um(PETS), raca = um(RACAS[porte]), kg = Math.round(entre(...KG[porte]))
   const tutor = um(TUTORAS), nome = `${tutor} ${um(SOBRENOMES)}`
   const servico = sorteia({ banho: 48, hig: 10, tosa: 14, pacote: 18, leva: 10 })
-  const cena: Cena = origem !== 'anuncio' ? sorteia({ G: 75, GR: 10, PS: 10, PC: 5 }) as Cena : sorteia({ G: 30, GR: 9, PS: 29, PP: 8, PD: 7, PL: 5, PF: 4, PC: 4, PO: 4 }) as Cena
+  const cena: Cena = origem !== 'anuncio' ? sorteia({ G: 75, GR: 10, PS: 10, PC: 5 }) as Cena : sorteia({ G: 27, GR: 8, PS: 31, PP: 9, PD: 7, PL: 5, PF: 4, PC: 4, PO: 5 }) as Cena
   const medo = rnd() < 0.25, perto = servico === 'leva' || rnd() < 0.55
   const bairro = cena === 'PL' ? um(BAIRROS_LONGE.slice(4)) : perto ? um(BAIRROS_PERTO) : um(BAIRROS_LONGE)
   let valor = servico === 'tosa' ? TOSA[porte] : servico === 'pacote' ? PACOTE[porte] : BANHO[porte] + (servico === 'hig' ? 15 : 0)
@@ -385,7 +385,7 @@ for (let off = DIAS - 1; off >= 0; off--) {
   for (const [k, verba] of Object.entries(v)) {
     const ad = (AD as any)[k]
     const gasto = Math.round(verba * entre(0.86, 1.1) * fracao * 100) / 100
-    const conversas = Math.max(0, Math.round(gasto / (ad.custo * entre(0.75, 1.3))))
+    const conversas = Math.max(0, Math.floor(gasto / (ad.custo * entre(0.8, 1.25)) + rnd()))   // arredonda sorteando (verba pequena também conversa)
     gastoDia += gasto; convDia += conversas
     linhas.push({ data: d, ad_id: ad.id, ad_name: ad.nome, campaign_name: k === 'porta' ? C2.nome : C1.nome, gasto, conversas })
     // ~85% das conversas que o anúncio abre viram contato no funil (o resto é repetido ou não responde nada)
@@ -402,7 +402,7 @@ for (let off = DIAS - 1; off >= 0; off--) {
   // fora do anúncio: Instagram e indicação (~1 a cada 3 dias)
   if (rnd() < 0.36) { let ms = em(d, um(HORAS), Math.floor(entre(0, 59))); if (ms < AGORA - 30 * MIN) novoContato(ms, rnd() < 0.5 ? 'organico' : 'indicacao', null) }
   // clientes da casa marcando de novo pelo WhatsApp (a Maia atende e conta essas vendas também)
-  if (rnd() < 0.5) { let ms = em(d, um(HORAS.slice(0, 15)), Math.floor(entre(0, 59))); if (ms < AGORA - 30 * MIN) novoContato(ms, 'organico', null, true) }
+  if (rnd() < 0.25) { let ms = em(d, um(HORAS.slice(0, 15)), Math.floor(entre(0, 59))); if (ms < AGORA - 30 * MIN) novoContato(ms, 'organico', null, true) }
 }
 
 // a pergunta que espera o dono (hoje cedo): a Maia não sabe se atende gato
@@ -464,7 +464,7 @@ console.log('posts:', POSTS.length)
 const avisos = [
   { dia: PAUSA_PORTA, tipo: 'anuncio_queimando', nivel: 'atencao', titulo: 'O anúncio da porta de vidro está caro', texto: 'A conversa dele sai uns R$ 12, quase o dobro do vídeo das duas horas. Sugeri pausar e passar a verba pro vídeo.', acao: 'Pausado com o teu 👍. A verba foi pro vídeo.', status: 'resolvido' },
   { dia: dia(19), tipo: 'proposta_aberta', nivel: 'info', titulo: 'Sábado lotou', texto: 'Sábado chegou em 14 bichos marcados, o máximo das duas mesas. Quem pediu sábado agora recebe terça ou quarta.', acao: 'Nada a fazer: a Maia já oferece os outros dias.', status: 'resolvido' },
-  { dia: dia(9), tipo: 'custo_subiu', nivel: 'info', titulo: 'O vídeo das duas horas é o campeão', texto: 'É o anúncio que traz a conversa mais barata e mais agendamento. Sugeri subir a verba dele de R$ 13 pra R$ 17 por dia.', acao: 'Aprovado. Verba do vídeo em R$ 17/dia.', status: 'resolvido' },
+  { dia: dia(9), tipo: 'custo_subiu', nivel: 'info', titulo: 'O vídeo das duas horas é o campeão', texto: 'É o anúncio que traz a conversa mais barata e mais agendamento. Sugeri subir a verba dele de R$ 13 pra R$ 18 por dia.', acao: 'Aprovado. Verba do vídeo em R$ 18/dia.', status: 'resolvido' },
   { dia: dia(5), tipo: 'quente_parado', nivel: 'atencao', titulo: 'Tutores que vieram uma vez e não voltaram', texto: 'Tem tutor que veio no primeiro banho em outubro e ainda não marcou o segundo. A Maia separou a lista pra um recado com o pacote do mês.', acao: 'Recado pronto pra ti aprovar quando quiser.', status: 'enviado' },
   { dia: dia(0), tipo: 'sem_resposta', nivel: 'urgente', titulo: 'Uma pergunta de cliente espera tua resposta', texto: 'A Bianca quer saber se vocês dão banho em gato (o Frajola, 5 kg). Me responde aqui que eu repasso pra ela.', acao: 'Responder no WhatsApp ou no painel.', status: 'enviado' },
 ]
@@ -480,7 +480,7 @@ try {
     proposta: { acoes: [{ tipo: 'estimular', texto: 'Estimular o vídeo "Entrou 12h20. Saiu 13h50.": é a conversa mais barata e a que mais marca horário' }, { tipo: 'pausar', texto: 'Deixar a porta de vidro pausada (conversa quase no dobro do preço)' }, { tipo: 'testar', texto: 'Oferecer o pacote do mês na foto da saída do primeiro banho' }] } })
   await db.insere('estrategias', { negocio_id: NID, ciclo_de: q2de, ciclo_ate: q2ate, motivo: 'quinzena', status: 'aprovada', criado_por: 'maia', aprovado_equipe_por: 'equipe', aprovado_equipe_em: iso(em(q2de, 10)), aprovado_dono_em: iso(em(q2de, 13)), aprovado_via: 'whatsapp', criado_em: iso(em(q2de, 9)),
     texto: 'Estratégia da quinzena: Natal chegando. Subir o vídeo das duas horas, testar o anúncio do cachorro idoso e preparar o banho de Natal com lacinho a partir de 10/12.',
-    proposta: { acoes: [{ tipo: 'verba', texto: 'Verba do vídeo das duas horas de R$ 13 pra R$ 17 por dia (foi a melhor conversa de novembro)' }, { tipo: 'testar', texto: 'Testar o ângulo do cachorro idoso ("Os mais velhos a gente seca na mão")' }, { tipo: 'data', texto: 'Natal: banho de Natal com lacinho e foto de Natal na saída, anúncio a partir de 10/12; o pacote do mês como presente' }] } })
+    proposta: { acoes: [{ tipo: 'verba', texto: 'Verba do vídeo das duas horas de R$ 13 pra R$ 18 por dia (foi a melhor conversa de novembro)' }, { tipo: 'testar', texto: 'Testar o ângulo do cachorro idoso ("Os mais velhos a gente seca na mão")' }, { tipo: 'data', texto: 'Natal: banho de Natal com lacinho e foto de Natal na saída, anúncio a partir de 10/12; o pacote do mês como presente' }] } })
 } catch (e: any) { console.log('  (estratégia não gravou: ' + String(e?.message).slice(0, 100) + ')') }
 
 // ───────────── 7) as análises de 2 em 2 dias, os resumos da semana e os relatórios do mês (as contas de sempre)
