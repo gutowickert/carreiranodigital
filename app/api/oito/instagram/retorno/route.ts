@@ -12,6 +12,14 @@ export const maxDuration = 30
 export async function GET(req: Request) {
   if (!igDisponivel()) return NextResponse.json({ erro: 'Em breve.' }, { status: 503 })
   const u = new URL(req.url), st = leState(u.searchParams.get('state'))
+  // 02/12: o agendador da Wood (lib/wood/agenda.ts) usa este mesmo endereço de volta; não é cliente do Oito
+  if (st && (st.m as string) === 'wood') {
+    const pagina = (t: string) => new NextResponse(`<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><body style="font:18px system-ui;padding:40px 20px;max-width:520px;margin:auto;color:#16181c;background:#f4f2ec"><h2 style="color:#3c5157">Wood · Instagram</h2><p>${t}</p></body>`, { headers: { 'Content-Type': 'text/html; charset=utf-8' } })
+    const code = u.searchParams.get('code')
+    if (!code) return pagina('A conexão foi cancelada. Se quiser tentar de novo, abra o link outra vez.')
+    try { const r = await (await import('@/lib/wood/agenda')).conectaWood(code); return pagina(`Pronto! O Instagram <b>@${r.usuario}</b> está ligado ao agendador da Wood. Os posts vão sair sozinhos nos dias marcados.`) }
+    catch (e: any) { return pagina('Não deu pra conectar: ' + String(e?.message || e).replace(/</g, '&lt;').slice(0, 200)) }
+  }
   if (!st || !ehMarca(st.m)) return NextResponse.json({ erro: 'Link vencido. Volte pra sua área e toque em Conectar de novo.' }, { status: 400 })
   const volta = (ig: string) => NextResponse.redirect(cfg.url(st.m, `conta.html?c=${st.c}&ig=${ig}`))
   const c = await db.um('clientes', { codigo: st.c })

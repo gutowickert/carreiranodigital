@@ -108,7 +108,7 @@ export async function vistaInstagram(c: any) {
 }
 
 // ---------- chamadas à Meta ----------
-async function igFetch(url: string, opts: any = {}) {
+export async function igFetch(url: string, opts: any = {}) {
   const r = await fetch(url, { ...opts, cache: 'no-store', signal: AbortSignal.timeout(20000) })
   const j: any = await r.json().catch(() => ({}))
   if (!r.ok || j.error || j.error_type) {
