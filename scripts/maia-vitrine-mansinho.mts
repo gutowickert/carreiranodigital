@@ -158,10 +158,10 @@ const A5 = await peca({ tipo: 'anuncio_imagem', status: 'com_dono', titulo: 'Cac
 
 // os anúncios na Meta (ids da demonstração) e quanto cada um custa por conversa
 const AD = {
-  relogio: { id: 'mansinho-ad-relogio', peca: A1, nome: 'O relógio (feed)', custo: 7.4 },
-  story: { id: 'mansinho-ad-relogio-story', peca: A2, nome: 'O relógio (story)', custo: 9.1 },
-  porta: { id: 'mansinho-ad-porta', peca: A3, nome: 'A porta de vidro', custo: 12.6 },
-  video: { id: 'mansinho-ad-video', peca: A4, nome: 'Vídeo · a regra das duas horas', custo: 5.9 },
+  relogio: { id: 'mansinho-ad-foto-saida', peca: A1, nome: 'O relógio (feed)', custo: 7.4 },
+  story: { id: 'mansinho-ad-foto-saida-story', peca: A2, nome: 'O relógio (story)', custo: 9.1 },
+  porta: { id: 'mansinho-ad-porta-de-vidro', peca: A3, nome: 'A porta de vidro', custo: 12.6 },
+  video: { id: 'mansinho-ad-video-duas-horas', peca: A4, nome: 'Vídeo · a regra das duas horas', custo: 5.9 },
 }
 const PAUSA_PORTA = dia(27)   // a análise sugeriu pausar a porta de vidro (conversa bem mais cara) e o dono topou
 const C1 = await db.insere('campanhas', { negocio_id: NID, nome: 'Primeiro banho · hora marcada', status: 'ativa', verba_dia: 36, publico: { cidade: 'Lajeado', raio_km: 8, idade: '25-60' },
