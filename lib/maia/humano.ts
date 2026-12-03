@@ -82,8 +82,13 @@ export async function ecoDoDono(neg: any, e: { to: string; id?: string | null; t
   const cv = await conversa(neg.id, 'cliente', e.to)
   if (e.id && (await db.um('msgs', { wamid: e.id }))) return null
   await db.insere('msgs', { conversa_id: cv.id, negocio_id: neg.id, autor: 'dono', tipo: e.type || 'texto', texto: e.texto, wamid: e.id || null, status: 'enviado' }).catch(() => null)
-  await db.atualiza('conversas', { id: cv.id }, { ultima_msg: e.texto.slice(0, 200), ultima_msg_em: new Date().toISOString() })
-  return { conversa_id: cv.id, perguntas_resolvidas: await donoFalouNaConversa(neg, cv) }
+  // 03/12 (Zart, Rodrigo: "chamei esse cliente hoje cedo, mandei os bolões do dia e agora a Maia está respondendo o cliente"):
+  // a equipe escreveu pro cliente pelo celular = a conversa é dela. A Maia fica quieta nela (modo humano) e volta sozinha depois de
+  // 24 h sem a equipe falar (devolveSozinha), ou quando o dono pede ("devolve pra Maia") ou pelo painel
+  const virouHumano = cv.modo !== 'humano'
+  await db.atualiza('conversas', { id: cv.id }, { ultima_msg: e.texto.slice(0, 200), ultima_msg_em: new Date().toISOString(), ...(virouHumano ? { modo: 'humano' } : {}) })
+  if (virouHumano) await db.evento('modo_humano', neg.id, { conversa_id: cv.id, por: 'equipe', motivo: 'a equipe escreveu pro cliente pelo celular' })
+  return { conversa_id: cv.id, perguntas_resolvidas: await donoFalouNaConversa(neg, cv), virou_humano: virouHumano }
 }
 
 // pergunta de cliente esperando o dono: lembrete pro dono em 1 h (de dia), aviso pra equipe em 3 h
