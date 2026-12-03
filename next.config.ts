@@ -58,6 +58,12 @@ const nextConfig: NextConfig = {
     ]
     return [{ source: '/recado/:path*', has: [{ type: 'host' as const, value: 'carreiranodigital\\.vercel\\.app' }], destination: 'https://recadoencantando.com.br/recado/:path*', permanent: false }, ...recadoSaiu, ...espanholAntigo, ...escola]
   },
+  // 03/12 (Guto): no Google, "carreira no digital" mostrava o endereço técnico do sistema (carreiranodigital.vercel.app).
+  // Esse endereço não pode redirecionar (webhooks, painéis, login do Instagram e crons usam ele), então só pede pros buscadores
+  // não indexarem nada que venha por ele. O site oficial (carreiranodigital.com) continua indexado normal.
+  async headers() {
+    return [{ source: '/:path*', has: [{ type: 'host' as const, value: '.*\\.vercel\\.app' }], headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }] }]
+  },
   // o link que o cliente recebe e /conversa/<codigo> (mais claro que /call); a pagina e a mesma
   async rewrites() {
     // Recado Encantado (frente da escola): quem entra por recadoencantado.com.br vê as páginas de public/recado; a API fica em /api/recado
