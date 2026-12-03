@@ -33,6 +33,18 @@ export async function retomadas(relogio = new Date()) {
     // 13/11: o evento da retomada diz como ela saiu e se foi a despedida (a 3ª escrita pela Maia), pra medir a resposta depois
     const cv = atendimentoLigado(neg) && lead.telefone ? await conversa(neg.id, 'cliente', lead.telefone, { nome: lead.nome, lead_id: lead.id }) : null
     const como = !cv ? 'lembrete_dono' : janelaAbertaCv(cv) ? 'texto' : 'modelo'
+    // 03/12 (Zart, Joel): a equipe assumiu a conversa (mandou áudio e fotos dos bolões) e no outro dia a retomada da Maia leu as
+    // fotos da equipe como se fossem do cliente ("recebi tuas fotos"). Se a equipe falou depois da última mensagem do cliente,
+    // a conversa é dela: a Maia não retoma e a retomada é cancelada (volta só se o cliente escrever de novo)
+    if (cv) {
+      const ms = await db.lista('msgs', { conversa_id: cv.id }, { ordem: 'criado_em' })
+      const ultCliente = [...ms].reverse().find((m: any) => m.autor === 'cliente')?.criado_em || ''
+      if (ms.some((m: any) => m.autor === 'dono' && m.criado_em > ultCliente)) {
+        await db.atualiza('leads', { id: lead.id }, { proximo_followup_em: null })
+        feitos.push({ lead: lead.id, pulada: 'equipe assumiu a conversa' })
+        continue
+      }
+    }
     const tipo = numero >= FOLLOWUP_DIAS.length && como === 'texto' ? 'despedida' : 'retomada'
     // 14/11 (ensaio geral): o texto sai ANTES de contar a tentativa. Com a IA fora do ar, a retomada não conta e sai na próxima
     // rodada (antes contava sem mandar nada e parava as outras da hora; com 3 horas de IA fora o contato era encerrado sem receber nenhuma)
