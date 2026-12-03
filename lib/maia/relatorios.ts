@@ -117,7 +117,7 @@ export async function dadosDaAnalise(neg: any, de: string, ate: string, agora = 
     .filter(e => (e.detalhe?.sugestoes || []).some((s: any) => s.tipo === 'testar'))
   const teste_semana = !testes.length || agora.getTime() - Date.parse(testes[0].criado_em) >= 6.5 * DIA
   const produto = typeof neg?.contexto?.ficha?.produto === 'string' ? neg.contexto.ficha.produto.slice(0, 80) : null
-  const decisao = C.decide({ anuncios, vendas_historico, ciclo: ciclo.dias, teto: tetoVerba(neg), agora: agora.getTime(), secundaria: sec, cpa_meta: C.cpaDo(neg), teste_semana, produto })
+  const decisao = C.decide({ anuncios, vendas_historico, ciclo: ciclo.dias, teto: tetoVerba(neg), agora: agora.getTime(), secundaria: sec, cpa_meta: C.cpaDo(neg), teste_semana, produto, negocio: neg.nome })
   // 22/11 (estrategia.ts, MAIA_ESTRATEGIA_LIGADA=1): quando sugere mudar, a análise também consulta o calendário (sazonalidade.ts)
   // e diz a data que pesa agora, antes da pergunta "Topa testar assim?"
   let sazonal: { id: string; texto: string } | null = null

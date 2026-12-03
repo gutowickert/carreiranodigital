@@ -104,9 +104,29 @@ export type Decisao = {
 const custoConversa = (a: { gasto: number | null; conversas: number | null }) => a.gasto != null && a.conversas ? a.gasto / a.conversas : null
 const idadeDias = (inicio: string | null | undefined, agora: number) => inicio ? Math.max(0, (agora - Date.parse(inicio)) / 86400e3) : null
 
-export function decide(o: { anuncios: AnuncioNum[]; vendas_historico: number; ciclo: number; teto: number; agora: number; secundaria: Secundaria; cpa_meta?: number | null; teste_semana?: boolean; produto?: string | null }): Decisao {
+// 03/12 (Guto: "isso aqui não tá nada profissional"): o dono lia "MAIA · Lotérica do Zart · 2026-12-01 · Bolão de 15 números da Virada"
+// duas vezes. O nome que aparece é só o assunto do anúncio; dois com o mesmo assunto viram "(1)" e "(2)". Muda o nome no próprio
+// objeto (decide, card e legenda usam os mesmos anúncios; tudo que liga uma coisa na outra é pelo id)
+export function nomesLimpos(anuncios: AnuncioNum[], negocio?: string | null) {
+  const limpa = (n: string) => {
+    const partes = String(n || '').split(' · ').map(p => p.trim()).filter(Boolean)
+    const fora = (p: string) => /^maia$/i.test(p) || /^\d{4}-\d{2}-\d{2}$/.test(p) || (!!negocio && p.toLowerCase() === String(negocio).toLowerCase())
+    const sobra = partes.filter(p => !fora(p))
+    return (sobra.length ? sobra : partes).join(' · ') || 'Anúncio'
+  }
+  const base = anuncios.map(a => limpa(a.nome)), conta: Record<string, number> = {}, vez: Record<string, number> = {}
+  base.forEach(b => { conta[b] = (conta[b] || 0) + 1 })
+  anuncios.forEach((a, i) => { const b = base[i]; a.nome = conta[b] > 1 ? `${b} (${(vez[b] = (vez[b] || 0) + 1)})` : b })
+  return anuncios
+}
+// 03/12: com o ciclo de venda curto (lotérica: 1 dia), anúncio de 1 dia já era mandado pausar. Pra julgar, no mínimo 3 dias rodando
+export const DIAS_MIN_PRA_JULGAR = 3
+
+export function decide(o: { anuncios: AnuncioNum[]; vendas_historico: number; ciclo: number; teto: number; agora: number; secundaria: Secundaria; cpa_meta?: number | null; teste_semana?: boolean; produto?: string | null; negocio?: string | null }): Decisao {
   const cpa = o.cpa_meta && o.cpa_meta > 0 ? o.cpa_meta : null
-  const { anuncios, ciclo, teto, agora } = o
+  const { anuncios, teto, agora } = o
+  nomesLimpos(anuncios, o.negocio)
+  const ciclo = Math.max(o.ciclo, DIAS_MIN_PRA_JULGAR)
   const conta = o.secundaria.etapa != null && anuncios.every(a => a.secundaria != null)
   const julga_por: Decisao['julga_por'] = o.vendas_historico >= VENDAS_PRA_JULGAR_POR_VENDA || !conta ? 'vendas' : 'secundaria'
   // médias da conta: custo por conversa (só onde a Meta deu o gasto por anúncio) e a taxa da secundária (por contato)
@@ -133,11 +153,13 @@ export function decide(o: { anuncios: AnuncioNum[]; vendas_historico: number; ci
     // (com 10+ vendas o julgamento é pela venda: aí só o ciclo de venda pausa)
     const secRuim = julga_por === 'secundaria' && taxa != null && a.contatos >= 5 && (taxa === 0 || (mediaSec != null && mediaSec > 0 && taxa < mediaSec * 0.5))
     // anúncio que a Meta quase não entrega (pouco contato) fica ligado; só sai quando já gastou um CPA inteiro sem vender
-    const passouCiclo = idade != null && idade > ciclo && (a.contatos >= 3 || (cpa != null && (a.gasto || 0) >= cpa))
+    // 03/12: as conversas da Meta também contam (o contato nem sempre fica marcado com o anúncio no funil)
+    const vol = Math.max(a.contatos, a.conversas || 0)
+    const passouCiclo = idade != null && idade > ciclo && (vol >= 3 || (cpa != null && (a.gasto || 0) >= cpa))
     if (secRuim || passouCiclo) {
       const motivo = secRuim
-        ? `${plural(a.contatos, 'contato')}, ${a.secundaria ? `só ${a.secundaria} chegou` : 'nenhum chegou'} em "${o.secundaria.nome}"${mediaSec ? ` (a média dos anúncios é ${pct(mediaSec)})` : ''} e nenhuma venda`
-        : `já roda há ${Math.floor(idade!)} dias, passou do tempo normal de venda (${ciclo} dias), com ${plural(a.contatos, 'contato')}${a.gasto ? ` e ${R$(a.gasto)} gastos` : ''} e nenhuma venda`
+        ? `${plural(a.contatos, 'contato')}, ${a.secundaria ? `só ${a.secundaria} chegou` : 'nenhum chegou'} na etapa "${o.secundaria.nome}"${mediaSec ? ` (a média dos anúncios é ${pct(mediaSec)})` : ''} e nenhuma venda`
+        : `${plural(Math.floor(idade!), 'dia')} no ar${a.gasto ? `, ${R$(a.gasto)} investidos` : ''}, ${vol ? plural(vol, 'conversa') : 'nenhuma conversa'} e nenhuma venda`
       sugestoes.push({ tipo: 'pausar', anuncio: a.id, nome: a.nome, motivo, texto: `pausar "${a.nome}" (${motivo})`, campanha_id: a.campanha_id || null })
     } else if (idade == null || idade <= ciclo) {
       em_teste.push({ anuncio: a.id, nome: a.nome, faltam_dias: idade == null ? ciclo : Math.max(1, Math.ceil(ciclo - idade)) })
@@ -169,7 +191,7 @@ export function decide(o: { anuncios: AnuncioNum[]; vendas_historico: number; ci
     const c = custoConversa(melhor)
     const porque = melhor.vendas > 0
       ? `${plural(melhor.vendas, 'venda')}${c != null ? `, conversa a ${R$(c)}` : ''}`
-      : `${melhor.secundaria} de ${plural(melhor.contatos, 'contato')} chegaram em "${o.secundaria.nome}"${c != null ? `, conversa a ${R$(c)}` : ''}`
+      : `${melhor.secundaria} de ${plural(melhor.contatos, 'contato')} chegaram na etapa "${o.secundaria.nome}"${c != null ? `, conversa a ${R$(c)}` : ''}`
     // 30% por vez; se o anúncio custa até 5% do que vendeu em tráfego, dobra (sempre dentro do teto)
     const dobra = melhor.vendas > 0 && melhor.receita > 0 && melhor.gasto != null && melhor.gasto / melhor.receita <= DOBRA_ATE_CUSTO
     if (de != null && folga >= 1) {
@@ -204,7 +226,7 @@ export function decide(o: { anuncios: AnuncioNum[]; vendas_historico: number; ci
   } else if (em_teste.length) {
     conclusao = 'segura'
     const t = em_teste.sort((a, b) => b.faltam_dias - a.faltam_dias)[0]
-    texto = `Segura mais uns dias de teste: ${em_teste.length === 1 ? `o anúncio "${t.nome}" ainda está` : `${em_teste.length} anúncios (como o "${t.nome}") ainda estão`} dentro do tempo normal de venda (${ciclo} dias; falta${t.faltam_dias === 1 ? '' : 'm'} ${plural(t.faltam_dias, 'dia')}). Mexer agora atrapalha o aprendizado do anúncio.`
+    texto = `Segura mais uns dias de teste: ${em_teste.length === 1 ? `o anúncio "${t.nome}" ainda está` : `${em_teste.length} anúncios (como o "${t.nome}") ainda estão`} no período de teste (${plural(ciclo, 'dia')}; falta${t.faltam_dias === 1 ? '' : 'm'} ${plural(t.faltam_dias, 'dia')}). Mexer agora atrapalha o aprendizado do anúncio.`
   } else {
     conclusao = 'segue'
     texto = anuncios.length ? 'Segue como está: os anúncios estão dentro do esperado e não tem nada pra mexer agora.' : 'Segue como está: ainda não tem anúncio com contato suficiente pra mexer.'
@@ -223,11 +245,11 @@ export function custoPorConversa(gasto: number, conversas: number) { return gast
 
 export function textoAnalise(d: DadosAnalise, comConclusao = true) {
   const l: string[] = []
-  l.push(`${TITULO_ANALISE} do ${d.negocio} (${ddmm(d.de)} a ${ddmm(d.ate)})${d.dono ? `, ${d.dono}` : ''}:`)
+  l.push(`${TITULO_ANALISE} · ${d.negocio} (${ddmm(d.de)} a ${ddmm(d.ate)})${d.dono ? `, ${d.dono}` : ''}:`)
   const cpc = custoPorConversa(d.gasto, d.conversas)
   if (d.gasto > 0) l.push(`- Investido: ${R$(d.gasto)} · ${plural(d.conversas, 'conversa')}${cpc != null ? ` · ${R$(cpc)} por conversa` : ''}`)
   else l.push('- Sem gasto de anúncio nesses dias')
-  if (d.sec.etapa && d.secundaria != null) l.push(`- Chegaram em "${d.sec.nome}": ${d.secundaria}${d.contatos ? ` de ${plural(d.contatos, 'contato novo', 'contatos novos')}` : ''}${d.sec.padrao ? ' (a etapa padrão, até a implantação definir a tua)' : ''}`)
+  if (d.sec.etapa && d.secundaria != null) l.push(`- Na etapa "${d.sec.nome}": ${d.secundaria}${d.contatos ? ` de ${plural(d.contatos, 'contato novo', 'contatos novos')}` : ''}${d.sec.padrao ? ' (a etapa padrão, até a implantação definir a tua)' : ''}`)
   else l.push(`- A etapa antes da compra ("${d.sec.nome}") ainda não dá pra medir no funil: por enquanto eu olho conversas e vendas`)
   l.push(`- Vendas: ${d.vendas}${d.vendas ? `, somando ${R$(d.receita)}` : ''}`)
   if (comConclusao) l.push(`Conclusão: ${d.decisao.texto}`)
@@ -245,8 +267,8 @@ export function anuncioDaVez(anuncios: AnuncioNum[], dec: Decisao): (AnuncioNum 
   if (!a) return null
   const cc = a.gasto != null && a.conversas ? a.gasto / a.conversas : null
   const linha = est?.anuncio === a.id ? 'o que mais vende: vale dar mais verba' : pau?.anuncio === a.id ? 'não está trazendo gente pra compra' : dec.em_teste.some(t => t.anuncio === a.id) ? 'em teste, dentro do tempo de venda' : 'o melhor do período'
-  const nums = [plural(a.contatos, 'contato'), a.vendas ? plural(a.vendas, 'venda') : '', cc != null ? `${R$(cc)} por conversa` : ''].filter(Boolean).join(', ')
-  return { ...a, linha: `${maiusc(linha)}. ${nums} (30 dias).` }
+  const nums = [a.contatos ? plural(a.contatos, 'contato') : a.conversas ? plural(a.conversas, 'conversa') : '', a.vendas ? plural(a.vendas, 'venda') : '', cc != null ? `${R$(cc)} por conversa` : ''].filter(Boolean).join(', ')
+  return { ...a, linha: `${maiusc(linha)}.${nums ? ` ${maiusc(nums)} nos últimos 30 dias.` : ''}` }
 }
 export type CardAnalise = ReturnType<typeof cardAnalise>
 export function cardAnalise(d: DadosAnalise, anuncios: AnuncioNum[]) {
@@ -259,7 +281,7 @@ export function cardAnalise(d: DadosAnalise, anuncios: AnuncioNum[]) {
       { valor: d.gasto > 0 ? R$(d.gasto) : 'R$ 0', rotulo: 'investido' },
       { valor: String(d.conversas), rotulo: d.conversas === 1 ? 'conversa' : 'conversas' },
       { valor: cpc != null ? R$(cpc) : '–', rotulo: 'por conversa' },
-      d.sec.etapa && d.secundaria != null ? { valor: d.contatos ? `${d.secundaria} de ${d.contatos}` : String(d.secundaria), rotulo: `chegaram em "${d.sec.nome}"` } : { valor: '–', rotulo: 'etapa antes da compra: ainda sem medida' },
+      d.sec.etapa && d.secundaria != null ? { valor: d.contatos ? `${d.secundaria} de ${d.contatos}` : String(d.secundaria), rotulo: `na etapa "${d.sec.nome}"` } : { valor: '–', rotulo: 'etapa antes da compra: ainda sem medida' },
       { valor: String(d.vendas), rotulo: d.vendas ? `${d.vendas === 1 ? 'venda' : 'vendas'}, somando ${R$(d.receita)}` : 'vendas' },
     ],
     anuncio: ad ? { nome: ad.nome, linha: ad.linha } : null,
@@ -274,7 +296,7 @@ export function legendaAnalise(d: DadosAnalise) {
   const nums = [d.gasto > 0 ? `${R$(d.gasto)} investidos` : 'sem gasto de anúncio', plural(d.conversas, 'conversa') + (cpc != null ? ` (${R$(cpc)} cada)` : ''), plural(d.vendas, 'venda')].join(', ')
   const muda = (s: Sugestao) => s.tipo === 'testar' ? 'testar um anúncio de outro produto' : s.tipo === 'pausar' ? `pausar "${s.nome}"` : s.verba_para && s.verba_de && s.verba_para !== s.verba_de ? `subir "${s.nome}" pra ${R$(s.verba_para)}/dia` : `manter "${s.nome}"`
   const fim = d.decisao.conclusao === 'mudar' ? `${TITULO_CONCLUSAO.mudar}: ${d.decisao.sugestoes.map(muda).join(' e ')}. Topa testar? Me responde aqui.` : `${TITULO_CONCLUSAO[d.decisao.conclusao]}.`
-  return `${TITULO_ANALISE} do ${d.negocio} (${ddmm(d.de)} a ${ddmm(d.ate)}): ${nums}. ${fim}`
+  return `${TITULO_ANALISE} · ${d.negocio} (${ddmm(d.de)} a ${ddmm(d.ate)}): ${nums}. ${fim}`
 }
 
 // ─────────────────────────── o relatório do mês
