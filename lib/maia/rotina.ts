@@ -156,6 +156,12 @@ export async function roda(opc: { forcarRelatorio?: boolean; relogio?: Date; for
   try { const { rotinaStories } = await import('./stories'); r.stories = await rotinaStories(relogio) } catch (e: any) { r.stories_erro = e.message; await db.evento('stories_rotina', null, { origem: 'rotina_8h', ok: false, erro: String(e?.message || e).slice(0, 600) }) }
   // 30/11 (pedido-boloes.ts): 7h45 o pedido da lista dos bolões pra equipe, 10h o lembrete (só com meta.manha.bolao)
   try { const { rotinaPedidoBoloes } = await import('./pedido-boloes'); r.pedido_boloes = await rotinaPedidoBoloes(relogio) } catch (e: any) { r.pedido_boloes_erro = e.message }
+  // 03/12: quem ouviu de noite "os bolões do dia eu te mostro de manhã" recebe os bolões do dia quando a lista chega (boloes.ts)
+  try {
+    const { cumprePromessaDoDia } = await import('./boloes'); const { emConfiguracao } = await import('./wa-negocio')
+    r.promessa_dia = []
+    for (const neg of (await db.lista('negocios')).filter((n: any) => !['cancelado', 'pausado'].includes(n.status) && !emConfiguracao(n))) r.promessa_dia.push(...(await cumprePromessaDoDia(neg, relogio)).map((x: any) => ({ negocio: neg.id, ...x })))
+  } catch (e: any) { r.promessa_dia_erro = e.message }
   // 30/11 (pauta-semana.ts): a pauta de gravação da semana seguinte, segunda 10h o lembrete, e na véspera de cada post
   // (seg/qua/sex 9h) o post com o material que chegou (só com meta.manha.pauta). 01/12: quarta 8h MONTA a pauta e ela espera a
   // equipe aprovar no painel (só aprovada vai pra loja, com o link da página); quinta 12h sem aprovação avisa a equipe

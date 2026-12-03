@@ -330,6 +330,41 @@ export async function mandaFotosDosBoloes(neg: any, cv: any, resposta: string, t
   return n
 }
 
+// 03/12 (Guto, Zart): de noite a Maia mostra só a Virada e diz "os bolões do dia eu te mostro de manhã". Ela precisa CUMPRIR:
+// quando a equipe manda a lista do dia (e as fotos já viraram story), quem ficou esperando recebe os bolões do dia com um bom dia.
+// Só vai pra quem: ouviu a promessa nas últimas 20 h, a conversa segue com a Maia (a equipe não assumiu nem escreveu depois),
+// a janela de 24 h do WhatsApp está aberta e ainda não recebeu as fotos do dia hoje. Espera a lista ficar 15 min parada (a equipe
+// manda foto por foto) e só com a lotérica aberta. A rotina de hora em hora chama.
+export async function cumprePromessaDoDia(neg: any, agora = new Date()) {
+  if (!vendeBolao(neg) || !lotericaAberta(neg, agora)) return []
+  const h = await boloesDeHoje(neg).catch(() => null)
+  if (!h?.itens?.length || h.data !== hojeBR()) return []
+  if (h.criado_em && agora.getTime() - Date.parse(h.criado_em) < 15 * 60e3) return []
+  const fotos = await fotosDoDiaLista(neg).catch(() => [] as Foto[])
+  if (!fotos.length) return []
+  const { janelaAbertaCv } = await import('./canal')
+  const desde = new Date(agora.getTime() - 20 * 3600e3).toISOString()
+  const feitos: any[] = []
+  for (const cv of await db.lista('conversas', { negocio_id: neg.id, canal: 'cliente', modo: 'ia' })) {
+    if (cv.optout || String(cv.telefone || '').startsWith('55000') || !janelaAbertaCv(cv)) continue
+    if (cv.ultima_msg_em && cv.ultima_msg_em < desde) continue
+    const ms = await db.lista('msgs', { conversa_id: cv.id }, { ordem: 'criado_em', desc: true, limite: 40 })
+    const promessa = ms.find((m: any) => m.autor === 'maia' && m.criado_em >= desde && /bol(oes|ao) do dia/.test(semAc(m.texto || '')) && /manha/.test(semAc(m.texto || '')))
+    if (!promessa) continue
+    if (ms.some((m: any) => (m.autor === 'dono' || m.autor === 'equipe') && m.criado_em > promessa.criado_em)) continue   // a equipe já chamou
+    if (await jaMandou(neg, cv, 'dia')) continue
+    const oi = horaLocal(agora, fusoDo(neg)).hora < 12 ? 'Bom dia' : 'Boa tarde'
+    const n = await mandaGrupo(neg, cv, 'dia', `${oi}! Como eu tinha te falado, esses são os bolões de hoje:`, fotos).catch(() => 0)
+    if (n) {
+      const { mandaTexto } = await import('./canal')
+      await mandaTexto(cv, 'Gostou de algum? Me diz qual que eu já separo a tua cota.')
+      feitos.push({ conversa: cv.id, fotos: n })
+    }
+  }
+  if (feitos.length) await db.evento('boloes_promessa_cumprida', neg.id, { data: hojeBR(), conversas: feitos.length })
+  return feitos
+}
+
 // ── 02/12 (Zart): os bolões da MEGA DA VIRADA, numa lista própria que vale até o sorteio (31/12). A equipe manda as fotos uma vez
 // (com "Virada" na mensagem, ou a IA reconhece o concurso especial); "esgotou a Virada de R$ X" tira da venda.
 export const ehVirada = (b: Bolao) => /virada/.test(semAc(`${b.jogo} ${b.obs || ''} ${b.concurso || ''}`)) || /^(31\/12|0?1\/0?1)/.test(String(b.sorteio || ''))
