@@ -42,6 +42,8 @@ const nextConfig: NextConfig = {
       { source: `/:p(${wpAntigo.join('|')})`, has: cnd, destination: '/', permanent: false },
       { source: '/deu-venda', destination: '/deuvenda', permanent: false },
       { source: '/deu-venda.html', destination: '/deuvenda', permanent: false },
+      // 03/12 (Guto): link curto pro WhatsApp da Maia (51 99376-7137, funil do Nando), com a mesma mensagem inicial dos anúncios
+      { source: '/falecomamaia', destination: 'https://wa.me/5551993767137?text=' + encodeURIComponent('Oi! Vi o anúncio da Maia e quero ver como ela funcionaria na minha empresa.'), permanent: false },
     ]
     // 24/11 (Guto: "apenas vídeo avulso"): toda página antiga de venda do Recado (Acordo, Natal com pacotes, Fada, missões, vitrine)
     // leva pra página do vídeo do Papai Noel, com a campanha (?utm) junto. A página da família (obrigado.html), o painel e as APIs
