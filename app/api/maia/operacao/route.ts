@@ -439,7 +439,7 @@ export async function POST(req: Request) {
       case 'ajustar_peca': if (!b.nota) return erro('escreve o ajuste'); return ok(await equipeAjuste(b.peca_id, b.nota, por))
       case 'descartar_peca': return ok(await descarta(b.peca_id, por))
       case 'pedir_joinha': await pedeJoinha(b.negocio_id); return ok({ ok: true })
-      case 'criar_campanha': return ok(await criaCampanhaPausada(b.negocio_id, { peca_ids: b.peca_ids, verba_dia: b.verba_dia, raio_km: b.raio_km, idade_min: b.idade_min, idade_max: b.idade_max, por }))
+      case 'criar_campanha': return ok(await criaCampanhaPausada(b.negocio_id, { peca_ids: b.peca_ids, verba_dia: b.verba_dia, raio_km: b.raio_km, idade_min: b.idade_min, idade_max: b.idade_max, objetivo: b.objetivo === 'vendas' ? 'vendas' : null, por }))
       case 'adicionar_na_campanha': return ok(await adicionaNaCampanha(b.campanha_id, { peca_ids: b.peca_ids, por }))   // 02/12: anúncio novo numa campanha que já existe
       case 'ativar_campanha': return ok(await ativa(b.campanha_id, por))
       // 12/11 (limites.ts): o retrato dos tetos de um negócio (verba, IA do dia, contatos novos na hora). Só leitura

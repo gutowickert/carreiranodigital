@@ -102,7 +102,9 @@ async function capaDoVideo(caminho: string, video_id: string): Promise<string | 
 }
 
 // monta a campanha inteira, PAUSADA: campanha → conjunto (cidade + raio, verba do dia, conversa no WhatsApp) → um anúncio por peça aprovada
-export async function criaCampanhaPausada(negocio_id: string, opc: { peca_ids?: string[]; verba_dia?: number; raio_km?: number; idade_min?: number; idade_max?: number; por: string }) {
+// 03/12 (Guto, Zart): objetivo VENDAS por escolha (opc.objetivo ou meta.anuncio.objetivo = 'vendas'). Sem isso segue engajamento.
+export const objetivoVendas = (neg: any, opc?: { objetivo?: string | null }) => (opc?.objetivo || neg?.meta?.anuncio?.objetivo) === 'vendas'
+export async function criaCampanhaPausada(negocio_id: string, opc: { peca_ids?: string[]; verba_dia?: number; raio_km?: number; idade_min?: number; idade_max?: number; objetivo?: 'vendas' | 'engajamento' | null; por: string }) {
   const neg = await db.um('negocios', { id: negocio_id })
   if (!neg) throw new Error('negócio não existe')
   const conta = neg.meta?.ad_account_id, pagina = neg.meta?.page_id
@@ -147,7 +149,9 @@ export async function criaCampanhaPausada(negocio_id: string, opc: { peca_ids?: 
         return { c, a, objetivo, otimiza }
       } catch (e) { await post(c.id, { status: 'DELETED' }).catch(() => null); throw e }
     }
-    const tentativas: [string, 'contato' | 'pagina'][] = [...(/^\d{6,}$/.test(pixel) ? [['OUTCOME_ENGAGEMENT', 'contato'], ['OUTCOME_LEADS', 'contato']] as [string, 'contato'][] : []), ['OUTCOME_ENGAGEMENT', 'pagina'], ['OUTCOME_TRAFFIC', 'pagina']]
+    // 03/12: com objetivo vendas, tenta primeiro VENDAS otimizando o evento Contact (clique no WhatsApp do site); se a Meta recusar, segue a ordem de antes
+    const vendas = objetivoVendas(neg, opc) && /^\d{6,}$/.test(pixel)
+    const tentativas: [string, 'contato' | 'pagina'][] = [...(vendas ? [['OUTCOME_SALES', 'contato']] as [string, 'contato'][] : []), ...(/^\d{6,}$/.test(pixel) ? [['OUTCOME_ENGAGEMENT', 'contato'], ['OUTCOME_LEADS', 'contato']] as [string, 'contato'][] : []), ['OUTCOME_ENGAGEMENT', 'pagina'], ['OUTCOME_TRAFFIC', 'pagina']]
     let r: any = null; enviado.recusas = []
     for (const [obj, ot] of tentativas) {
       try { r = await tenta(obj, ot); break } catch (e: any) { enviado.recusas.push(`${obj}/${ot}: ${String(e?.message || e).slice(0, 200)}`) }
@@ -156,7 +160,7 @@ export async function criaCampanhaPausada(negocio_id: string, opc: { peca_ids?: 
     otimizacaoSite = { objetivo: r.objetivo, otimiza: r.otimiza, ...(enviado.recusas.length ? { recusas: enviado.recusas.map((x: string) => x.slice(0, 220)) } : {}) }   // 01/12: guarda por que a Meta recusou a otimização melhor
     camp = r.c; conj = r.a
   } else {
-    camp = await post(`${act(conta)}/campaigns`, (enviado.campanha = { name: nome, objective: 'OUTCOME_ENGAGEMENT', status: 'PAUSED', special_ad_categories: [], is_adset_budget_sharing_enabled: false }))
+    camp = await post(`${act(conta)}/campaigns`, (enviado.campanha = { name: nome, objective: objetivoVendas(neg, opc) ? 'OUTCOME_SALES' : 'OUTCOME_ENGAGEMENT', status: 'PAUSED', special_ad_categories: [], is_adset_budget_sharing_enabled: false }))
     conj = await post(`${act(conta)}/adsets`, (enviado.conjunto = {
       name: nome + ' · conversas', campaign_id: camp.id, status: 'PAUSED',
       daily_budget: Math.round(verba * 100), billing_event: 'IMPRESSIONS', optimization_goal: 'CONVERSATIONS', destination_type: 'WHATSAPP',
