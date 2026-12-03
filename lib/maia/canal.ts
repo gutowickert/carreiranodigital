@@ -53,8 +53,10 @@ async function sai(cv: any, s: Saida): Promise<Envio> {
 export async function mandaTexto(cv: any, texto: string, autor: 'maia' | 'equipe' | 'sistema' = 'maia') {
   return registra(cv, autor, texto, await sai(cv, { tipo: 'texto', texto }))
 }
-export async function mandaImagem(cv: any, link: string, legenda: string, autor: 'maia' | 'equipe' = 'maia', peca_id: string | null = null) {
-  return registra(cv, autor, '(imagem) ' + legenda, await sai(cv, { tipo: 'imagem', texto: legenda, link, peca_id }), 'imagem')
+// 03/12: `registro` = o que fica salvo na conversa quando é diferente da legenda (a arte do bolão vai sem legenda, mas fica
+// salva com o nome e o preço: quando o cliente responde em cima da imagem, a Maia sabe qual ele escolheu)
+export async function mandaImagem(cv: any, link: string, legenda: string, autor: 'maia' | 'equipe' = 'maia', peca_id: string | null = null, registro: string | null = null) {
+  return registra(cv, autor, '(imagem) ' + (registro || legenda), await sai(cv, { tipo: 'imagem', texto: legenda, link, peca_id }), 'imagem')
 }
 export async function mandaVideo(cv: any, link: string, legenda: string, autor: 'maia' | 'equipe' = 'maia', peca_id: string | null = null) {
   return registra(cv, autor, '(vídeo) ' + legenda, await sai(cv, { tipo: 'video', texto: legenda, link, peca_id }), 'video')

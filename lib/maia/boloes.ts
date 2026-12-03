@@ -184,12 +184,17 @@ export async function blocoParaAtender(neg: any) {
   // 02/12 (áudio do Rodrigo): fora do horário comercial a Maia vende só a Mega da Virada (24 h); os bolões do dia ficam pra manhã
   const aberto = lotericaAberta(neg)
   const tf = { dia: tf0.dia && aberto, virada: tf0.virada }
-  const foraHorario = aberto ? '' : `\nAGORA É FORA DO HORÁRIO COMERCIAL DA LOTÉRICA (${String(neg?.contexto?.horario || '').replace(/^Atendimento pelo WhatsApp:\s*/i, '')}). Regra do Rodrigo (02/12), VALE MAIS que as outras: a MEGA DA VIRADA vende normalmente, 24 horas: mostra, tira as dúvidas e, se a pessoa quiser, pede o nome completo e o CPF pra cota e passa o Pix. Depois do Pix, deixa BEM CLARO (pedido do Rodrigo, 02/12): a cota fica garantida e o vídeo dela, com o nome e o CPF da pessoa, ela recebe assim que a equipe retomar o atendimento, de manhã, quando a lotérica abrir (é quando a equipe confere o comprovante e imprime a cota). Diz isso com naturalidade, sem parecer problema. Os BOLÕES DO DIA não oferece agora: se a pessoa perguntar deles, diz com jeito que amanhã de manhã, quando a lotérica abrir, te mostra também os bolões do dia.`
+  const foraHorario = aberto ? '' : `\nAGORA É FORA DO HORÁRIO COMERCIAL DA LOTÉRICA (${String(neg?.contexto?.horario || '').replace(/^Atendimento pelo WhatsApp:\s*/i, '')}). Regra do Rodrigo (02/12), VALE MAIS que as outras: a MEGA DA VIRADA vende normalmente, 24 horas: mostra, tira as dúvidas e, se a pessoa quiser, pede o nome completo e o CPF pra cota e, depois que ela mandar, passa o Pix. Depois do Pix, deixa BEM CLARO (pedido do Rodrigo, 02/12): a cota fica garantida e o vídeo dela, com o nome e o CPF da pessoa, ela recebe assim que a equipe retomar o atendimento, de manhã, quando a lotérica abrir (é quando a equipe confere o comprovante e imprime a cota). Diz isso com naturalidade, sem parecer problema. Os BOLÕES DO DIA não oferece agora: se a pessoa perguntar deles, diz com jeito que amanhã de manhã, quando a lotérica abrir, te mostra também os bolões do dia.`
   // 02/12 (vídeo da Amanda): com foto pra mandar, a Maia não escreve a lista: abre em 1 linha e o sistema manda as fotos e pergunta
   const comoMostrar = (tf.dia || tf.virada ? `
 COMO MOSTRAR OS BOLÕES (02/12, igual a Amanda faz; VALE MAIS que as instruções de listar acima): quando for mostrar os bolões (cliente chegou, pediu os bolões, perguntou da Virada ou do jogo de hoje), NÃO escreve a lista em texto e NÃO pergunta qual ele quer. Escreve só UMA linha curta de abertura, ex.: "Oi! Aqui é da Lotérica do Zart, de Estrela. Vou te enviar nossas opções de bolões." O sistema manda logo depois as fotos${tf.dia ? " dos bolões de hoje" : ""}${tf.dia && tf.virada ? " e" : ""}${tf.virada ? " da Mega da Virada" : ""}, do menor pro maior preço, e fecha com "Gostou de algum? Me diz qual que eu já separo a tua cota.". Se o cliente perguntar de um bolão específico, de preço, de cotas ou de como funciona, aí responde em texto normal e curto. Se as fotos já foram mandadas nesta conversa hoje, não oferece mandar de novo.` : "") + foraHorario + `
 NUNCA PROMETE MANDAR MENSAGEM DEPOIS (02/12): tu não escreves pro cliente sozinha. Nada de "amanhã te mando os bolões", "te chamo amanhã", "te aviso quando chegar". Se a pessoa vai pensar ou voltar depois, diz que é só chamar aqui quando quiser (e, fora do horário, que de manhã tem os bolões do dia).`
-  return (aberto ? await blocoDoDia(neg) : '') + (await blocoVirada(neg)) + comoMostrar
+  // 03/12 (venda do Samuel): ele respondeu "Essa" em cima da foto e a Maia perguntou qual era; e ela pediu o CPF e mandou o Pix
+  // juntos, ele pagou sem mandar o CPF e a Amanda teve que pedir
+  const fechamento = `
+QUANDO O CLIENTE RESPONDE EM CIMA DE UMA FOTO (03/12, VALE MAIS que as outras regras): a mensagem dele chega com "(respondendo a: ...)" dizendo qual foto ele marcou. Esse é o bolão que ele escolheu: NÃO pergunta qual foi. Confirma em 1 linha o bolão e o valor e segue pro fechamento.
+ORDEM DO FECHAMENTO (03/12, VALE MAIS que o caminho da venda do cadastro): 1º pede o nome completo e o CPF (explica em 1 linha o porquê). NÃO manda a chave Pix nessa mesma mensagem. 2º Só DEPOIS que a pessoa mandar o nome e o CPF, manda a chave Pix com o valor exato e pede o comprovante aqui. Se ela pedir o Pix antes, passa o Pix e lembra que precisa do nome e do CPF pra cota.`
+  return (aberto ? await blocoDoDia(neg) : '') + (await blocoVirada(neg)) + comoMostrar + fechamento
 }
 
 // 02/12: a lotérica está aberta agora? Lê o horário do cadastro ("segunda a sexta, das 8h45 às 18h; sábado, das 8h45 às 12h;
@@ -286,7 +291,8 @@ async function mandaGrupo(neg: any, cv: any, grupo: 'dia' | 'virada', titulo: st
     const link = await db.link(f.caminho, 3 * 86400).catch(() => null)
     if (!link) continue
     // a arte já mostra o preço (igual a Amanda manda); o bilhete limpo leva a legenda com o bolão
-    const r: any = await mandaImagem(cv, link, f.arte ? '' : f.titulo).catch(() => null)
+    // 03/12: mesmo sem legenda, a conversa guarda qual bolão é (o cliente responde "essa" em cima da foto)
+    const r: any = await mandaImagem(cv, link, f.arte ? '' : f.titulo, 'maia', null, (grupo === 'virada' ? 'Mega da Virada: ' : 'Bolão de hoje: ') + f.titulo).catch(() => null)
     if (r !== null) n++
   }
   if (n) await db.evento('boloes_fotos_cliente', neg.id, { conversa_id: cv.id, data: hojeBR(), fotos: n, grupo })

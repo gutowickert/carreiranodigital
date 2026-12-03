@@ -51,6 +51,17 @@ function textoDe(m: any) {
   return `(${m.type || 'mensagem'})`
 }
 
+// 03/12 (venda do Samuel, Lotérica do Zart): o cliente respondeu "Essa" em cima da foto do bolão e a Maia não sabia qual era.
+// A Meta manda o id da mensagem citada (context.id; na reação, reaction.message_id): junta ao texto o que foi citado
+async function textoComCitacao(m: any) {
+  const t = textoDe(m)
+  const citada = m.context?.id || (m.type === 'reaction' ? m.reaction?.message_id : null)
+  if (!citada) return t
+  const q = await db.um('msgs', { wamid: String(citada) }).catch(() => null)
+  const qt = String(q?.texto || '').trim()
+  return qt ? `(respondendo a: ${qt.slice(0, 220)}) ${t}` : t
+}
+
 export async function POST(req: Request) {
   const corpo = await req.text()
   if (!assinaturaOk(corpo, req.headers.get('x-hub-signature-256'))) return NextResponse.json({ erro: 'assinatura' }, { status: 401 })
@@ -98,7 +109,7 @@ export async function POST(req: Request) {
       // 06/11: o ctwa_clid (o id do clique no anúncio) vai junto: é com ele que a venda volta pra Meta (lib/maia/conversoes.ts)
       const referral = m.referral ? { source_id: m.referral.source_id, headline: m.referral.headline, ctwa_clid: m.referral.ctwa_clid || null, source_url: m.referral.source_url || null } : null
       if ((m.type === 'audio' || m.type === 'image') && !(m.id && (await db.um('msgs', { wamid: m.id }).catch(() => null)))) { comMidia.push({ neg, m, nome, referral }); continue }
-      const r = await recebeDoCliente(neg, { telefone: m.from, nome, texto: textoDe(m), wamid: m.id, referral }).catch(async (e: any) => { await avisaEquipe('erro na entrada de cliente', String(e?.message || e).slice(0, 160), neg.id); return null })
+      const r = await recebeDoCliente(neg, { telefone: m.from, nome, texto: await textoComCitacao(m), wamid: m.id, referral }).catch(async (e: any) => { await avisaEquipe('erro na entrada de cliente', String(e?.message || e).slice(0, 160), neg.id); return null })
       if (!r) continue
       if (atendimentoLigado(neg)) { marcaLidaNeg(waDoNegocio(neg)!, m.id).catch(() => null); if (r.responder) responder.set(r.cv.id, neg.id) }
     }
@@ -114,7 +125,7 @@ export async function POST(req: Request) {
       const w = waDoNegocio(neg), id = m.audio?.id || m.image?.id
       // sem conseguir baixar, segue sem o arquivo: a Maia diz que não conseguiu ouvir/ver (nunca finge)
       const midia = w && id ? await baixaMidiaNeg(w, id).catch(() => null) : null
-      const r = await recebeDoCliente(neg, { telefone: m.from, nome, texto: textoDe(m), wamid: m.id, referral, tipo: m.type, midia, legenda: m.image?.caption || null })
+      const r = await recebeDoCliente(neg, { telefone: m.from, nome, texto: await textoComCitacao(m), wamid: m.id, referral, tipo: m.type, midia, legenda: m.image?.caption || null })
         .catch(async (e: any) => { await avisaEquipe('erro na entrada de cliente', String(e?.message || e).slice(0, 160), neg.id); return null })
       if (!r) continue
       if (atendimentoLigado(neg)) { marcaLidaNeg(waDoNegocio(neg)!, m.id).catch(() => null); if (r.responder) responder.set(r.cv.id, neg.id) }
