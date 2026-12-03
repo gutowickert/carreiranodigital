@@ -42,6 +42,18 @@ async function quem(req: Request) {
 
 export async function GET(req: Request) {
   if (donoBloqueado(req)) return erro('muitas tentativas. Espera 15 minutos.', 429)
+  // 03/12 (vitrine.ts): o link FIXO da demonstração (?acao=vitrine&v=mansinho), pro vendedor abrir o painel na apresentação sem
+  // pedir o link pra Maia. Só vale pra negócio marcado como vitrine (dados simulados); gera um link novo do painel e redireciona
+  {
+    const u0 = new URL(req.url)
+    if (u0.searchParams.get('acao') === 'vitrine') {
+      const { vitrinePorChave } = await import('@/lib/maia/vitrine')
+      const { linkPainel } = await import('@/lib/maia/painel-dono')
+      const n = await vitrinePorChave(u0.searchParams.get('v') || '').catch(() => null)
+      if (!n) { donoErrou(req); return erro('demonstração não encontrada', 404) }
+      return new Response(null, { status: 302, headers: { ...CAB, Location: linkPainel(n, process.env.MAIA_URL_PUBLICA || u0.origin) } })
+    }
+  }
   if (!cookieDe(req)) return erro(SEM_LINK, 401, {}, { motivo: 'sem_link' })
   const r = await quem(req)
   if (!r) return erro(LINK_RUIM, 401, { 'Set-Cookie': tiraCookie() }, { motivo: 'recusado' })
@@ -50,6 +62,8 @@ export async function GET(req: Request) {
     if (acao === 'tudo') return ok(await dadosDoPainel(r.neg))
     // 01/12 (funil-anuncio.ts): o funil do anúncio que leva pro site: cliques → página → WhatsApp → conversou → comprou
     //   ?acao=funil&p=hoje|7d|30d|desde (só do negócio do cookie; a Meta fica 5 min guardada no servidor)
+    // 03/12 (vitrine.ts): na demonstração o funil sai dos números simulados (anúncio direto pro WhatsApp)
+    if (acao === 'funil' && r.neg?.contexto?.demo?.vitrine) return ok(await (await import('@/lib/maia/vitrine')).funilDaVitrine(r.neg, u.searchParams.get('p') || '7d'))
     if (acao === 'funil') {
       const { funilDoAnuncio } = await import('@/lib/maia/funil-anuncio')
       return ok(await funilDoAnuncio(r.neg, u.searchParams.get('p') || '7d', { forcar: u.searchParams.get('forcar') === '1' }))

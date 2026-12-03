@@ -331,6 +331,8 @@ export async function publicaVencidos() {
     if (!ABERTOS.includes(p.detalhe?.status)) continue
     p = await sincroniza(p)
     if (!['agendado', 'processando', 'publicando'].includes(p.detalhe.status) || p.detalhe.quando > agora) continue
+    // 03/12 (vitrine.ts): post do negócio de demonstração nunca vai pras redes
+    if (await import('./vitrine').then(v => v.vitrinePorId(p.negocio_id)).catch(() => false)) continue
     try { const r = await publica(p.id); feitos.push({ post: p.id, status: r.detalhe.status, erro: r.detalhe.erro || undefined }) } catch (e: any) { feitos.push({ post: p.id, erro: e.message }) }
   }
   return feitos
@@ -393,6 +395,7 @@ export async function leResultados(opc: { negocio_id?: string | null } = {}) {
     const d = post.detalhe || {}
     if (d.status !== 'publicado' || !d.publicado_em || d.publicado_em < desde) continue
     const neg = await db.um('negocios', { id: post.negocio_id })
+    if (neg?.contexto?.demo?.vitrine) continue   // 03/12 (vitrine.ts): os resultados da demonstração já vêm simulados (não lê a Meta)
     // 24/11: apagado direto na rede? sai da leitura (e, se sumiu das duas, vira 'apagado')
     const conf = await confereApagados(post, neg).catch(() => post)
     if (conf.detalhe?.status === 'apagado') { feitos.push({ post: post.id, apagado: true }); continue }
@@ -514,7 +517,7 @@ export async function rotinaSocial(opc: { forcar?: boolean; grade?: boolean } = 
     if ((isoBR(new Date()).slice(8, 10) === '01' && h === 9) || opc.forcar) {
       r.analises = []
       const negs = new Set((await posts()).filter(p => p.detalhe?.status === 'publicado').map(p => p.negocio_id))
-      for (const id of negs) { try { r.analises.push({ negocio: id, ...(await analiseDoMes(id)) }) } catch (e: any) { r.analises.push({ negocio: id, erro: e.message }) } }
+      for (const id of negs) { if (await import('./vitrine').then(v => v.vitrinePorId(id)).catch(() => false)) continue; try { r.analises.push({ negocio: id, ...(await analiseDoMes(id)) }) } catch (e: any) { r.analises.push({ negocio: id, erro: e.message }) } }
     }
   } catch (e: any) { r.analises_erro = e.message }
   return r

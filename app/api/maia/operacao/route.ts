@@ -166,7 +166,8 @@ export async function GET(req: Request) {
       const negs = await db.lista('negocios'), nome = (id: string) => negs.find(n => n.id === id)?.nome || '?'
       // 06/11: a peça de amostra da demonstração vai marcada, com o nome do lead
       const demo = (id: string) => { const n = negs.find(x => x.id === id); return ehDemo(n) ? { lead: n!.contexto.demo.lead, telefone: n!.contexto.demo.telefone, entrega: n!.contexto.demo.entrega } : null }
-      const pecas = (await db.lista('pecas', {}, { ordem: 'criado_em' })).filter(p => ['revisao_equipe', 'gerando', 'ajuste_equipe', 'ajuste_dono', 'erro'].includes(p.status) && negs.find(n => n.id === p.negocio_id)?.status !== 'cancelado')
+      // 03/12 (vitrine.ts): as peças do negócio de demonstração não entram na fila da equipe (a revisão lá é simulada)
+      const pecas = (await db.lista('pecas', {}, { ordem: 'criado_em' })).filter(p => ['revisao_equipe', 'gerando', 'ajuste_equipe', 'ajuste_dono', 'erro'].includes(p.status) && negs.find(n => n.id === p.negocio_id)?.status !== 'cancelado' && !negs.find(n => n.id === p.negocio_id)?.contexto?.demo?.vitrine)
       return ok((await comLinks(pecas)).map(p => ({ ...p, negocio_nome: nome(p.negocio_id), demo: demo(p.negocio_id) })))
     }
     if (acao === 'amostras') return ok(await painelAmostras())

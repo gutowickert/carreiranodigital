@@ -60,7 +60,10 @@ export async function POST(req: Request) {
         if (neg) {
           const { recebeDoDono } = await import('@/lib/maia/dono')
           const r = await recebeDoDono(neg, m, nome)
-          if (r) { marcaLida(m.id).catch(() => null); if (r.responder) maiaResponder.add(r.cv.id) }
+          // 03/12 (vitrine.ts): o dono da vitrine é o Rick, que também recebe neste número os avisos das ligações (modelo com o
+          // botão "Ver agora"). O toque no botão do modelo só abre a janela de 24 h: a Maia do Mansinho não responde
+          const soBotao = m.type === 'button' && !!neg?.contexto?.demo?.vitrine
+          if (r) { marcaLida(m.id).catch(() => null); if (r.responder && !soBotao) maiaResponder.add(r.cv.id) }
           continue
         }
       }

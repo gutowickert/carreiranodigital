@@ -717,7 +717,7 @@ function tfHtml(){
   function k(r,v,pe,dest){return '<div class="tf-k'+(dest?' dest':'')+'"><span>'+r+'</span><b>'+v+'</b>'+(pe?'<small>'+pe+'</small>':'')+'</div>';}
   h+='<div class="tf-kpis">'+
     k('Investido no anúncio',t.investido!=null?real2(t.investido):'—',t.investido==null?'o Facebook não respondeu agora':'no período')+
-    k('Chegaram no WhatsApp',int(t.whatsapp),'pessoas que tocaram no botão da página',true)+
+    k('Chegaram no WhatsApp',int(t.whatsapp),t.whatsapp_explica||'pessoas que tocaram no botão da página',true)+
     k('Custo por pessoa no WhatsApp',t.custo_whatsapp!=null?real2(t.custo_whatsapp):'—','investido ÷ quem chegou',true)+
     k('Vendas do anúncio',real(t.vendido),int(t.vendas)+(t.vendas===1?' venda':' vendas'))+'</div>';
   if(t.retorno!=null)h+='<div class="tf-ret">Cada R$ 1 no anúncio voltou <b>'+real2(t.retorno)+'</b> em vendas.</div>';
@@ -728,7 +728,7 @@ function tfHtml(){
     var w=x.n==null?0:Math.max(2,Math.round((Number(x.n)||0)/mx*100));
     return pas+'<div class="fn-l'+(i===e.length-1?' ult':'')+'"><span class="r">'+esc(x.rotulo)+'<small>'+esc(x.fonte)+' · '+esc(x.explica)+'</small></span><span class="v">'+(x.n==null?'—':int(x.n))+(x.valor?'<small>'+real(x.valor)+'</small>':'')+'</span><span class="tr" aria-hidden="true"><i style="width:'+w+'%"></i></span></div>';
   }).join('')+'</div>'+
-  (e[1]&&e[2]&&e[1].n?'<p class="nota">De cada 10 pessoas que chegaram na página, '+int(Math.round((e[2].n||0)/e[1].n*10))+' tocaram no WhatsApp.</p>':'')+'</div>';
+  (d.vitrine?(e[1]&&e[3]&&e[1].n?'<p class="nota">De cada 10 conversas que o anúncio abriu, '+int(Math.round((e[3].n||0)/e[1].n*10))+' marcaram horário.</p>':''):(e[1]&&e[2]&&e[1].n?'<p class="nota">De cada 10 pessoas que chegaram na página, '+int(Math.round((e[2].n||0)/e[1].n*10))+' tocaram no WhatsApp.</p>':''))+'</div>';
   var an=t.anuncios||[];
   if(an.length)h+='<h2>Por anúncio<small>'+an.length+'</small></h2><ul class="lista card">'+an.map(function(a){
     var cor=a.tom==='bom'?'c-verde':a.tom==='ruim'?'c-verm':a.tom==='aten'?'c-amar':'c-cinza';
@@ -736,8 +736,8 @@ function tfHtml(){
   }).join('')+'</ul>';
   var m=d.meta||{};
   h+='<details class="tf-det"><summary>Ver detalhes</summary><ul>'+
-    '<li>Cliques no anúncio vêm do Facebook. Quem chegou na página e quem tocou no WhatsApp vêm da própria página (cada pessoa conta uma vez). Conversaram e compraram vêm do WhatsApp da loja, pelo código que a página põe no fim da mensagem.</li>'+
-    (m.erro?'<li>Facebook: '+esc(m.erro)+'</li>':'<li>Pelo Facebook: '+int(m.pagina)+' visitas na página e '+int(m.contatos)+' toques no WhatsApp. O Facebook conta diferente da página, então os números podem não bater.</li>')+
+    (d.explica?'<li>'+esc(d.explica)+'</li>':'<li>Cliques no anúncio vêm do Facebook. Quem chegou na página e quem tocou no WhatsApp vêm da própria página (cada pessoa conta uma vez). Conversaram e compraram vêm do WhatsApp da loja, pelo código que a página põe no fim da mensagem.</li>')+
+    (d.vitrine?'':m.erro?'<li>Facebook: '+esc(m.erro)+'</li>':'<li>Pelo Facebook: '+int(m.pagina)+' visitas na página e '+int(m.contatos)+' toques no WhatsApp. O Facebook conta diferente da página, então os números podem não bater.</li>')+
     (d.custo_conversa!=null?'<li>Custo por conversa no WhatsApp: '+real2(d.custo_conversa)+'.</li>':'')+
     (d.site?'<li>Página do anúncio: '+esc(d.site)+'</li>':'')+
     '<li>Buscado às '+hora(d.buscado_em)+'. O Facebook pode levar algumas horas pra fechar os números do dia.</li></ul><button type="button" class="btn" data-tfat>Atualizar agora</button></details>';

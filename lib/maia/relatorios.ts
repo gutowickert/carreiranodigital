@@ -47,6 +47,8 @@ async function infoDosAnuncios(neg: any): Promise<Map<string, AdInfo>> {
 // gasto e conversas POR ANÚNCIO (a mesma leitura só-GET da Gestora: banco do tráfego, arquivo no modo local, Graph API).
 // Sem conta de anúncio ou sem leitura: lista vazia (o total do negócio continua vindo de maia_metricas_dia)
 async function linhasPorAnuncio(neg: any) {
+  // 03/12 (vitrine.ts): a demonstração lê as linhas simuladas que o script gravou (nunca a Meta)
+  if (neg?.contexto?.demo?.vitrine) return (await import('./vitrine')).linhasDaVitrine(neg)
   if (!neg?.meta?.ad_account_id) return []
   try { const { lerMeta } = await import('./gestora-crm'); return (await lerMeta(neg)).linhas } catch { return [] }
 }
@@ -156,6 +158,8 @@ export async function geraAnalise(neg: any, op: { agora?: Date; de?: string; ate
 // a análise ficou pronta (com ou sem imagem): equipe aprova, ou vai direto quando o negócio não pede aprovação.
 // "sugiro mudar" passa SEMPRE pela equipe (é verba e anúncio)
 async function analisePronta(neg: any, peca: any, conclusao: string) {
+  // 03/12 (vitrine.ts): na demonstração a equipe "aprova" na hora: a análise vai direto pro dono
+  if (neg?.contexto?.demo?.vitrine) { const { equipeAprova } = await import('./aprovacao'); await equipeAprova(peca.id, 'vitrine (simulado)'); return }
   if (neg.aprovacao_equipe === false && conclusao !== 'mudar') { const { equipeAprova } = await import('./aprovacao'); await equipeAprova(peca.id, 'automatico'); return }
   const ev = (await db.lista('eventos', { negocio_id: neg.id, tipo: 'analise_2dias' }, { ordem: 'criado_em', desc: true, limite: 20 })).find(e => e.detalhe?.peca_id === peca.id)
   const sug = (ev?.detalhe?.sugestoes || []).map((s: any) => s.texto)

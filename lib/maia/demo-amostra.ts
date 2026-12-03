@@ -107,7 +107,8 @@ export const diaTxt = (iso: string) => new Date(iso + 'T12:00:00Z').toLocaleDate
 export const ehDemo = (n: any) => !!n?.contexto?.demo
 // 15/11: as amostras do lançamento (contexto.demo.lancamento) também são "demo" pra sumir do resto do painel, mas não são da
 // demonstração do Oito: ficam fora da fila, das vagas e da lista de amostras (a tela delas é /maia/operacao/lancamento.html)
-export async function negociosDemo() { return (await db.lista('negocios')).filter(n => ehDemo(n) && !n.contexto.demo.lancamento) }
+// 03/12 (vitrine.ts): a vitrine (o negócio de demonstração do vendedor) também tem contexto.demo, mas não é amostra
+export async function negociosDemo() { return (await db.lista('negocios')).filter(n => ehDemo(n) && !n.contexto.demo.lancamento && !n.contexto.demo.vitrine) }
 
 export async function vagasDaSemana(semana = segundaDe()) {
   const usadas = (await negociosDemo()).filter(n => n.contexto.demo.semana === semana).length

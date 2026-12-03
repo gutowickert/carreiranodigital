@@ -14,7 +14,8 @@ export async function equipeAprova(peca_id: string, por: string) {
   // 06/11: amostra da demonstração grátis: aprovada pela equipe, vai direto pro lead pelo número do Oito (sem joinha)
   // 15/11: peça da amostra do LANÇAMENTO: só fica aprovada; quem escolhe e entrega é a tela do lançamento (lancamento.html)
   if (neg?.contexto?.demo?.lancamento) { await db.atualiza('pecas', { id: peca.id }, { status: 'aprovada', aprovado_equipe_por: por, aprovado_equipe_em: new Date().toISOString() }); return { ok: true, status: 'aprovada', lancamento: true } }
-  if (neg?.contexto?.demo) { const { entregaAmostra } = await import('./demo-amostra'); return entregaAmostra(peca, neg, por) }
+  // 03/12 (vitrine.ts): a vitrine também tem contexto.demo, mas segue o caminho de um dono normal (vai pro WhatsApp do dono dela)
+  if (neg?.contexto?.demo && !neg.contexto.demo.vitrine) { const { entregaAmostra } = await import('./demo-amostra'); return entregaAmostra(peca, neg, por) }
   const cv = await conversaDaOperacao(neg)
   let r: any
   if (peca.tipo === 'relatorio' || peca.tipo === 'texto') {
@@ -97,6 +98,8 @@ export async function donoAprova(negocio_id: string, peca_id?: string | null) {
   for (const p of ok) await db.atualiza('pecas', { id: p.id }, { status: 'aprovada', aprovado_dono_em: new Date().toISOString() })
   if (ok.length) {
     const neg = await db.um('negocios', { id: negocio_id })
+    // 03/12 (vitrine.ts): na demonstração o 👍 "liga" uma campanha SIMULADA (nada vai pra Meta): a peça aparece no ar no painel
+    if (neg?.contexto?.demo?.vitrine) { await (await import('./vitrine')).publicaNaVitrine(neg, ok); return ok.map((p: any) => ({ id: p.id, gancho: p.gancho, simulado: true })) }
     await avisaEquipe('dono aprovou 👍', `${neg?.nome}: ${ok.length} peça(s) aprovada(s). A campanha liga quando a equipe ativar.`, negocio_id, true)
     if (neg?.ativa_sozinha) { const { ativaAprovadas } = await import('./meta'); await ativaAprovadas(negocio_id, 'dono') }
   }

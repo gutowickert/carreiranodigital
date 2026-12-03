@@ -136,6 +136,8 @@ export async function pedidosDeVerba(negocio_id?: string | null, status: string 
 export async function pedeVerba(neg: any, valor: number, por: 'dono' | 'dono_painel') {
   const v = Math.round(Number(valor) * 100) / 100
   if (!(v > 0) || v > 100000) return { ok: false as const, erro: 'valor inválido' }
+  // 03/12 (vitrine.ts): na demonstração o pedido é simulado: não vira pendência da equipe e a verba não muda
+  if (neg?.contexto?.demo?.vitrine) { await db.evento('vitrine_pedido_verba', neg.id, { valor: v, por }); return { ok: true as const, pedido: 'simulado', valor: v, simulado: true } }
   const acima = verbaAcimaDoTeto(neg, v)
   if (acima) {
     await avisaEquipe('pedido de verba acima do teto', `${neg.nome}: o dono pediu R$ ${v}/dia e ${acima}. Não virou pedido.`, neg.id)

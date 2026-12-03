@@ -177,7 +177,15 @@ export async function avisaRick(titulo: string, texto: string) {
     await db.atualiza('wa_conversas', { id: cv.id }, { fase: 'equipe', modo: 'humano' }).catch(() => null)
   }
   const curto = String(texto).replace(/\s+/g, ' ').trim().slice(0, 300)
-  const r: any = cv && janelaAberta(cv)
+  // 03/12 (vitrine.ts): o Rick também é o "dono" da demonstração (Mansinho). O que ele escreve neste número vai pra conversa da
+  // Maia com o dono, não pra do Oito: a janela de 24 h aberta por lá também vale (é o mesmo número da Maia)
+  let abertaMaia = false
+  try {
+    const { maiaDb } = await import('./db')
+    const agora = new Date().toISOString()
+    abertaMaia = (await maiaDb.lista('conversas', { canal: 'dono', telefone: RICK.whatsapp })).some(c => !!c.janela_ate && c.janela_ate > agora)
+  } catch { /* segue só com a conversa do Oito */ }
+  const r: any = (cv && janelaAberta(cv)) || abertaMaia
     ? await enviaTexto(RICK.whatsapp, `Maia · ${titulo}\n${texto}`).catch(() => null)
     : await enviaModelo(RICK.whatsapp, process.env.MAIA_MODELO_DONO || 'maia_novidades', 'pt_BR', [RICK.nome, 'Carreira no Digital', curto]).catch(() => null)
   return { ok: !!r?.ok }

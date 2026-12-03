@@ -306,6 +306,8 @@ export async function negocioDoTelefone(telefone: string) {
 export async function avisaEquipe(titulo: string, texto: string, negocio_id: string | null = null, urgente = false) {
   await db.evento('aviso_equipe', negocio_id, { titulo, texto })
   if (maiaLocal() || process.env.MAIA_SEM_AVISO === '1') { console.log(`[aviso equipe] ${titulo}: ${texto}`); return }
+  // 03/12 (vitrine.ts): o negócio de demonstração nunca chama a equipe (fica só o evento)
+  if (negocio_id && await import('./vitrine').then(v => v.vitrinePorId(negocio_id)).catch(() => false)) return
   const { avisaDono } = await import('@/lib/oito/servico')
   avisaDono('Maia · ' + titulo, texto.slice(0, 200), urgente)
 }

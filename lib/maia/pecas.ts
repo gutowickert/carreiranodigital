@@ -207,6 +207,14 @@ export async function oficinaEntregou(tarefa: any, arquivo: { buf?: Buffer; cami
   await avisaEquipe('peça pra aprovar', `${neg?.nome}: ${peca?.gancho || peca?.titulo}`, tarefa.negocio_id)
   // sem a aprovação da equipe (só quando o Guto desligar), já vai pro dono
   if (neg?.aprovacao_equipe === false) { const { equipeAprova } = await import('./aprovacao'); await equipeAprova(tarefa.peca_id, 'automatico') }
+  // 03/12 (vitrine.ts): na demonstração a revisão da equipe é simulada: a peça vai direto pro dono e, quando a última do lote
+  // fica pronta, sai o pedido do 👍 (o mesmo do painel da equipe)
+  else if (neg?.contexto?.demo?.vitrine) {
+    const A = await import('./aprovacao')
+    await A.equipeAprova(tarefa.peca_id, 'vitrine (simulado)')
+    const faltam = (await db.lista('pecas', { negocio_id: neg.id, status: 'gerando' })).filter(p => p.tipo !== 'relatorio').length
+    if (!faltam) await A.pedeJoinha(neg.id)
+  }
 }
 
 // o relatório da semana: a IA escreve com os números do sistema; vai pra revisão da equipe como uma peça

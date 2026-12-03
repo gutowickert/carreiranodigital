@@ -141,6 +141,7 @@ function atendimento(convs: any[], msgs: any[], de: string, ate: string) {
 
 export async function dadosDoPainel(neg: any) {
   const id = neg.id
+  const vitrine = !!neg?.contexto?.demo?.vitrine   // 03/12 (vitrine.ts): o negócio de demonstração do vendedor
   const [leads0, convsTodas0, evs, pecas, camps, avisosTodos] = await Promise.all([
     db.lista('leads', { negocio_id: id }, { ordem: 'atualizado_em', desc: true }),
     db.lista('conversas', { negocio_id: id }, { ordem: 'ultima_msg_em', desc: true }),
@@ -274,7 +275,8 @@ export async function dadosDoPainel(neg: any) {
     const ids = new Set((c.meta_ad_ids || []).map(String))
     const ls = leads.filter(l => l.anuncio_ref && ids.has(String(l.anuncio_ref)))
     const ganhos = ls.filter(l => l.etapa === 'ganho')
-    return { id: c.id, nome: c.nome, status: c.status, verba_dia: c.verba_dia, ativada_em: c.ativada_em, criado_em: c.criado_em, simulada: !!c.simulada, anuncios: (c.peca_ids || []).length,
+    // 03/12 (vitrine.ts): na demonstração tudo é simulado; o painel mostra como negócio de verdade (sem a etiqueta "teste")
+    return { id: c.id, nome: c.nome, status: c.status, verba_dia: c.verba_dia, ativada_em: c.ativada_em, criado_em: c.criado_em, simulada: !!c.simulada && !vitrine, anuncios: (c.peca_ids || []).length,
       contatos: ls.length, vendas: ganhos.length, receita: ganhos.reduce((s, l) => s + (Number(l.valor) || 0), 0) }
   })
 
@@ -285,8 +287,8 @@ export async function dadosDoPainel(neg: any) {
   const avisos = avisosTodos.filter(a => a.status === 'enviado' || a.status === 'resolvido').map(a => ({ id: a.id, dia: a.dia, nivel: a.nivel, titulo: a.titulo, texto: a.texto, acao: a.acao, status: a.status }))
 
   return {
-    negocio: { nome: neg.nome, dono: String(neg.dono_nome || '').split(' ')[0] || null, nicho: neg.nicho, cidade: neg.cidade, plano: neg.plano, status: neg.status, verba_dia: neg.verba_dia ?? null,
-      whatsapp_conectado: !!neg.wa_phone_id, maia_atende: neg?.meta?.wa?.atende === true },
+    negocio: { nome: neg.nome, dono: String(neg.dono_nome || '').split(' ')[0] || null, nicho: neg.nicho, cidade: neg.cidade, plano: neg.plano, status: vitrine ? 'ativo' : neg.status, verba_dia: neg.verba_dia ?? null,
+      whatsapp_conectado: vitrine || !!neg.wa_phone_id, maia_atende: vitrine || neg?.meta?.wa?.atende === true },
     periodos, serie, esperando, retomadas: { agendadas, atrasadas: agendadas.filter(x => x.atrasada).length, feitas, respondidas: feitas.filter(x => x.respondeu).length },
     funil, conversas, anuncios, em_preparo, campanhas, vendas, perdas, avisos,
     // 13/11: os resumos da semana que já foram pro WhatsApp do dono (resumo-semana.ts)
