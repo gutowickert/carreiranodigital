@@ -280,17 +280,34 @@ export async function svgBolao(neg: any, itens: any[], logo: string | null) {
 export async function svgBolaoFoto(neg: any, foto: { uri: string; w: number; h: number }, itens: any[], logo: string | null) {
   const vivos = itens.filter(i => !i.esgotado).slice(0, 3)
   let s = await moldura(neg, vivos.length > 1 ? 'Bolões de hoje' : 'Bolão de hoje', 'Garanta a sua cota', logo)
+  const k = corDoJogo(String(vivos[0]?.jogo || ''), neg)
+  // 03/12 (Guto, Zart): o padrão da arte do bolão tem a faixa do PRÊMIO ESTIMADO em cima da foto ("R$ 2 MILHÕES · SORTEIO HOJE, 03/12").
+  // Com um bolão só e o prêmio conhecido (da equipe ou da Caixa), a faixa entra e o cartão de baixo não repete o prêmio
+  const premio = vivos.length === 1 && vivos[0].premio_estimado ? vivos[0] : null
+  let topoFoto = TOPO_AREA
+  if (premio) {
+    const fy = TOPO_AREA + 10, fh = 230
+    s += `<rect x="90" y="${fy}" width="900" height="${fh}" rx="28" fill="${k.fundo}" stroke="#ffffff" stroke-width="5"/>`
+    s += `<rect x="330" y="${fy - 30}" width="420" height="62" rx="31" fill="#ffffff"/>` + await texto('PRÊMIO ESTIMADO', 540, fy + 14, 36, k.forte || k.fundo, 'extrabold', 'meio', 380)
+    s += await texto(valor(premio.premio_estimado).toUpperCase(), 540, fy + 145, 112, k.tinta, 'extrabold', 'meio', 860)
+    const sd = String(premio.sorteio || '').match(/(\d{1,2})\/(\d{1,2})/), hoje = hojeBR().slice(8, 10) + '/' + hojeBR().slice(5, 7)
+    if (sd) {
+      const dm = sd[1].padStart(2, '0') + '/' + sd[2].padStart(2, '0')
+      const ds = dia(`${dm}/${hojeBR().slice(0, 4)}`)
+      s += await texto(dm === hoje ? `SORTEIO HOJE, ${dm}` : `SORTEIO ${SEMANA[ds.getUTCDay()].toUpperCase()}, ${dm}`, 540, fy + 205, 36, k.tinta, 'semibold', 'meio', 800)
+    }
+    topoFoto = fy + fh + 30
+  }
   const hc = vivos.length <= 1 ? 210 : vivos.length === 2 ? 150 : 120, vao = 16
   const blocoCartoes = vivos.length ? hc * vivos.length + vao * (vivos.length - 1) : 0
   const topoCartoes = FIM_AREA - blocoCartoes
-  const caixaH = topoCartoes - TOPO_AREA - (vivos.length ? 34 : 0) - 24, borda = 12
+  const caixaH = topoCartoes - topoFoto - (vivos.length ? 34 : 0) - 24, borda = 12
   const esc = Math.min((900 - 2 * borda) / foto.w, (caixaH - 2 * borda) / foto.h)
-  const w = foto.w * esc, h = foto.h * esc, x = 540 - w / 2, y = TOPO_AREA + 10 + (caixaH - 2 * borda - h) / 2 + borda
-  const k = corDoJogo(String(vivos[0]?.jogo || ''), neg)
+  const w = foto.w * esc, h = foto.h * esc, x = 540 - w / 2, y = topoFoto + 10 + (caixaH - 2 * borda - h) / 2 + borda
   s += `<rect x="${x - borda}" y="${y - borda}" width="${w + 2 * borda}" height="${h + 2 * borda}" rx="34" fill="${vivos.length === 1 ? k.fundo : '#ffffff'}"${k.borda && vivos.length === 1 ? ` stroke="${k.borda}" stroke-width="5"` : ''}/>`
   s += `<clipPath id="foto"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="24"/></clipPath><image href="${foto.uri}" x="${x}" y="${y}" width="${w}" height="${h}" clip-path="url(#foto)" preserveAspectRatio="xMidYMid slice"/>`
   let yc = topoCartoes
-  for (const b of vivos) { s += await cartaoBolao(neg, b, yc, hc); yc += hc + vao }
+  for (const b of vivos) { s += await cartaoBolao(neg, premio ? { ...b, premio_estimado: null } : b, yc, hc); yc += hc + vao }
   return { svg: s + await rodape(neg), qtd: vivos.length }
 }
 // 01/12 (Lotérica do Zart): a equipe manda ARTE PRONTA (vertical, já com logo, prêmio, preço e o aviso dos 18 anos). Ela vira o
@@ -363,6 +380,21 @@ export async function geraLote(neg: any, lote: Lote, opc: { itens?: any[]; concu
   } else {
     const vivos = (opc.itens || []).filter(i => !i.esgotado)
     if (!vivos.length) throw new Error('sem bolão do dia pra montar o story')
+    // 03/12 (Guto): o prêmio estimado vai na arte. Se a equipe não mandou, vem da Caixa (o próximo concurso do jogo, na data do sorteio
+    // do bolão quando ela veio). Caixa fora do ar: a arte sai sem a faixa, como antes
+    const semPremio = vivos.filter(i => !i.premio_estimado)
+    if (semPremio.length) {
+      const so = (t: string) => semAcentoStory(t).replace(/[^a-z0-9+]/g, '')
+      const cs: Concurso[] = await Promise.resolve(opc.concursos || concursosCaixa()).catch(() => [])
+      for (const i of semPremio) {
+        const c = cs.find(c => so(c.nome) === so(String(i.jogo || '')))
+        if (!c || !c.valorEstimadoProximoConcurso || !c.dataProximoConcurso) continue
+        const sd = String(i.sorteio || '').match(/(\d{1,2})\/(\d{1,2})/)
+        if (sd && !c.dataProximoConcurso.startsWith(sd[1].padStart(2, '0') + '/' + sd[2].padStart(2, '0'))) continue
+        i.premio_estimado = c.valorEstimadoProximoConcurso
+        if (!i.sorteio) i.sorteio = c.dataProximoConcurso.slice(0, 5)
+      }
+    }
     // 28/11: um story por foto que a equipe mandou (a foto + o cartão do bolão); os bolões que vieram só em texto ficam no story da lista.
     // Foto que já foi postada hoje não volta (a menina manda uma foto por vez: cada uma nova gera só o story dela)
     const fotos = [...new Set(vivos.map(i => i.foto).filter(Boolean))].filter(f => !(opc.jaPostadas || []).includes(f)).slice(0, 6) as string[]
