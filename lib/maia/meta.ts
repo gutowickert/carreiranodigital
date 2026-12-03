@@ -143,7 +143,7 @@ export async function criaCampanhaPausada(negocio_id: string, opc: { peca_ids?: 
           name: nome + (otimiza === 'contato' ? ' · chegou no WhatsApp' : ' · site'), campaign_id: c.id, status: 'PAUSED',
           daily_budget: Math.round(verba * 100), billing_event: 'IMPRESSIONS', destination_type: 'WEBSITE', bid_strategy: 'LOWEST_COST_WITHOUT_CAP', targeting,
           ...(otimiza === 'contato'
-            ? { optimization_goal: 'OFFSITE_CONVERSIONS', promoted_object: { pixel_id: pixel, custom_event_type: 'CONTACT' } }
+            ? { optimization_goal: 'OFFSITE_CONVERSIONS', promoted_object: { pixel_id: pixel, custom_event_type: objetivo === 'OUTCOME_SALES' ? 'INITIATED_CHECKOUT' : 'CONTACT' } }   // 03/12: Vendas não aceita Contact; o site dispara InitiateCheckout no mesmo clique do WhatsApp
             : { optimization_goal: 'LANDING_PAGE_VIEWS' }),
         }))
         return { c, a, objetivo, otimiza }
