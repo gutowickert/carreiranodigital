@@ -37,10 +37,21 @@ export const leMeta = get
 export const contaAct = act
 
 // a cidade do negócio vira a chave de cidade da Meta (raio em volta dela)
-async function chaveCidade(cidade: string) {
+// 04/12 (Zart): pegava a 1ª "Estrela" que a Meta devolvia, sem olhar o estado, e o anúncio ia pra fora da região
+// (contatos de DDD 41/42). Agora prefere a cidade do estado do negócio ("Estrela/RS" ou neg.uf) e, sem estado, o RS.
+const UFS: Record<string, string> = { RS: 'Rio Grande do Sul', SC: 'Santa Catarina', PR: 'Paraná', SP: 'São Paulo', RJ: 'Rio de Janeiro', MG: 'Minas Gerais' }
+async function chaveCidade(cidadeBruta: string, ufNeg?: string) {
+  const [nomeCidade, ufTxt] = String(cidadeBruta).split(/\s*[\/\-,]\s*/)
+  const cidade = nomeCidade.trim()
   if (!metaReal()) return { key: 'sim_cidade', name: cidade }
-  const j = await get('search', { type: 'adgeolocation', location_types: '["city"]', q: cidade, country_code: 'BR', limit: '5' })
-  const c = (j.data || [])[0]
+  const uf = String(ufTxt || ufNeg || 'RS').trim().toUpperCase()
+  const estado = UFS[uf] || uf
+  const j = await get('search', { type: 'adgeolocation', location_types: '["city"]', q: cidade, country_code: 'BR', limit: '10' })
+  const lista = j.data || []
+  const sem = (s: any) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+  const c = lista.find((x: any) => sem(x.name) === sem(cidade) && sem(x.region) === sem(estado))
+    || lista.find((x: any) => sem(x.region) === sem(estado))
+    || lista[0]
   if (!c) throw new Error('cidade não encontrada na Meta: ' + cidade)
   return { key: c.key, name: c.name }
 }
@@ -124,7 +135,7 @@ export async function criaCampanhaPausada(negocio_id: string, opc: { peca_ids?: 
   // WhatsApp. A Meta derruba anúncio de lotérica que abre direto no WhatsApp. Sem o site, segue a campanha de conversa no WhatsApp.
   const site = siteDoAnuncio(neg)
   const numero = site ? '' : await numeroDoAnuncio(neg)
-  const cidade = await chaveCidade(neg.cidade || 'Lajeado')
+  const cidade = await chaveCidade(neg.cidade || 'Lajeado', neg.meta?.uf || neg.uf)
   const nome = `MAIA · ${neg.nome} · ${new Date().toISOString().slice(0, 10)}`
   const enviado: any = { campanha: null, conjunto: null, anuncios: [] }
   const targeting = { geo_locations: { cities: [{ key: cidade.key, radius: opc.raio_km || 25, distance_unit: 'kilometer' }] }, age_min: opc.idade_min || 18, age_max: opc.idade_max || 65, targeting_automation: { advantage_audience: 1 },
