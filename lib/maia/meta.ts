@@ -46,6 +46,13 @@ async function chaveCidade(cidadeBruta: string, ufNeg?: string) {
   if (!metaReal()) return { key: 'sim_cidade', name: cidade }
   const uf = String(ufTxt || ufNeg || 'RS').trim().toUpperCase()
   const estado = UFS[uf] || uf
+  // 04/12: a busca da Meta não acha "Estrela" no RS (ela chama de "Estrella"); chaves conferidas na campanha da Bocadinho
+  const CONHECIDAS: Record<string, { key: string; name: string }> = {
+    'estrela|RS': { key: '251678', name: 'Estrella, Rio Grande do Sul' },
+    'lajeado|RS': { key: '257899', name: 'Lajeado, Rio Grande do Sul' },
+  }
+  const conhecida = CONHECIDAS[`${cidade.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()}|${uf}`]
+  if (conhecida) return conhecida
   // a Meta escreve algumas cidades do jeito dela (Estrela/RS = "Estrella"): tenta a grafia normal e a com "ll"
   const sem = (s: any) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/ll/g, 'l')
   const tentativas = [cidade, cidade.replace(/l(?!l)/i, 'll')].filter((v, i, a) => a.indexOf(v) === i)
