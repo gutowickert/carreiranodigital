@@ -150,7 +150,7 @@ export async function criaCampanhaPausada(negocio_id: string, opc: { peca_ids?: 
   const cidade = await chaveCidade(neg.cidade || 'Lajeado', neg.meta?.uf || neg.uf)
   const nome = `MAIA · ${neg.nome} · ${new Date().toISOString().slice(0, 10)}`
   const enviado: any = { campanha: null, conjunto: null, anuncios: [] }
-  const targeting = { geo_locations: { cities: [{ key: cidade.key, radius: opc.raio_km || 25, distance_unit: 'kilometer' }] }, age_min: opc.idade_min || 18, age_max: opc.idade_max || 65, targeting_automation: { advantage_audience: 1 },
+  const targeting = { geo_locations: { cities: [{ key: cidade.key, radius: Math.min(80, Math.max(17, Number(opc.raio_km) || 25)), distance_unit: 'kilometer' }] }, age_min: opc.idade_min || 18, age_max: opc.idade_max || 65, targeting_automation: { advantage_audience: 1 },
       // 01/12 (regra do Guto desde 17/11): só Facebook e Instagram (nada de Audience Network, Messenger, Threads)
       publisher_platforms: ['facebook', 'instagram'] }
   let camp: any, conj: any, otimizacaoSite: any = null
