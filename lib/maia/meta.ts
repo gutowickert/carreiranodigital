@@ -46,13 +46,18 @@ async function chaveCidade(cidadeBruta: string, ufNeg?: string) {
   if (!metaReal()) return { key: 'sim_cidade', name: cidade }
   const uf = String(ufTxt || ufNeg || 'RS').trim().toUpperCase()
   const estado = UFS[uf] || uf
-  const j = await get('search', { type: 'adgeolocation', location_types: '["city"]', q: cidade, country_code: 'BR', limit: '10' })
-  const lista = j.data || []
-  const sem = (s: any) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
-  const c = lista.find((x: any) => sem(x.name) === sem(cidade) && sem(x.region) === sem(estado))
-    || lista.find((x: any) => sem(x.region) === sem(estado))
-    || lista[0]
-  if (!c) throw new Error('cidade não encontrada na Meta: ' + cidade)
+  // a Meta escreve algumas cidades do jeito dela (Estrela/RS = "Estrella"): tenta a grafia normal e a com "ll"
+  const sem = (s: any) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/ll/g, 'l')
+  const tentativas = [cidade, cidade.replace(/l(?!l)/i, 'll')].filter((v, i, a) => a.indexOf(v) === i)
+  let c: any = null
+  for (const q of tentativas) {
+    const j = await get('search', { type: 'adgeolocation', location_types: '["city"]', q, country_code: 'BR', limit: '10' })
+    const noEstado = (j.data || []).filter((x: any) => sem(x.region) === sem(estado))
+    c = noEstado.find((x: any) => sem(x.name) === sem(cidade)) || null
+    if (c) break
+  }
+  // nunca cai numa cidade de outro estado: melhor parar e avisar do que anunciar fora da região
+  if (!c) throw new Error(`cidade não encontrada na Meta no estado ${estado}: ${cidade}`)
   return { key: c.key, name: c.name }
 }
 
