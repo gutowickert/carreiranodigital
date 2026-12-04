@@ -154,8 +154,11 @@ export async function dadosDoPainel(neg: any) {
   // Negócio só de demonstração (tudo simulado) continua mostrando tudo.
   const deTeste = (t: any) => /^55000/.test(String(t || ''))
   const temReal = convsTodas0.some(c => c.canal === 'cliente' && !c.simulada && !deTeste(c.telefone))
-  const leads = temReal ? leads0.filter(l => !deTeste(l.telefone)) : leads0
-  const convsTodas = temReal ? convsTodas0.filter(c => c.canal !== 'cliente' || !(c.simulada || deTeste(c.telefone))) : convsTodas0
+  // 04/12 (Zart): número do dono ou da equipe nunca aparece como atendimento (a conversa da Amanda com o Rodrigo pelo celular da loja)
+  const { ehDaEquipe } = await import('./atendente')
+  const daEquipe = (t: any) => ehDaEquipe(neg, String(t || ''))
+  const leads = (temReal ? leads0.filter(l => !deTeste(l.telefone)) : leads0).filter(l => !daEquipe(l.telefone))
+  const convsTodas = (temReal ? convsTodas0.filter(c => c.canal !== 'cliente' || !(c.simulada || deTeste(c.telefone))) : convsTodas0).filter(c => c.canal !== 'cliente' || !daEquipe(c.telefone))
   const convs = convsTodas.filter(c => c.canal === 'cliente')
   const msgsCli = (await Promise.all(convs.map(c => db.lista('msgs', { conversa_id: c.id }, { ordem: 'criado_em' })))).flat()
   const agora = new Date().toISOString()

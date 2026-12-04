@@ -78,6 +78,10 @@ export async function donoFalouNaConversa(neg: any, cv: any) {
 
 // o eco de uma mensagem que o dono mandou pelo celular, no número do negócio (webhook; e o teste local simula)
 export async function ecoDoDono(neg: any, e: { to: string; id?: string | null; type?: string; texto: string }) {
+  // 04/12 (Zart, Amanda: "tá aparecendo como atendimento minha conversa com o Rodrigo"): a equipe falando com o dono ou com
+  // alguém da equipe pelo celular da loja não é atendimento. O eco pra esses números não abre conversa de cliente
+  const { ehDaEquipe } = await import('./atendente')
+  if (ehDaEquipe(neg, e.to)) return null
   const { conversa } = await import('./canal')
   const cv = await conversa(neg.id, 'cliente', e.to)
   if (e.id && (await db.um('msgs', { wamid: e.id }))) return null
