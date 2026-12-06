@@ -896,7 +896,7 @@ function CorpoLojaInteligente({ cliente, produtoNome, vista, parcela, parcelas, 
       <section className="folha">
         <div className="topo"><span>{cliente} · Proposta</span><span className="secao">Um caso nosso</span></div>
         <h2 className="disp">De loja de brindes a negócio que roda com IA.</h2>
-        <p className="corpo">A Wood Arte a Laser, de Lajeado, era uma empresa de brindes como muitas: pedido no WhatsApp, arte feita na mão, anúncio sem saber o que vendia. Com o nosso sistema, o atendimento passou a responder na hora, a arte é aprovada pelo cliente no próprio WhatsApp, e cada venda é ligada ao anúncio que trouxe o cliente. As decisões de anúncio e de produto passaram a sair dos números.</p>
+        <p className="corpo">A Wood, de Lajeado, era uma empresa de brindes como muitas: pedido no WhatsApp, arte feita na mão, anúncio sem saber o que vendia. Com o nosso sistema, o atendimento passou a responder na hora, a arte é aprovada pelo cliente no próprio WhatsApp, e cada venda é ligada ao anúncio que trouxe o cliente. As decisões de anúncio e de produto passaram a sair dos números.</p>
         <div className="destaque verde">
           <div className="rot">O que mudou na prática</div>
           <p className="corpo">Num teste de anúncios de dezembro, o sistema mostrou, venda por venda, quais anúncios trouxeram cliente que comprou. Os que venderam ficaram no ar; os que não venderam saem. Sem achismo.</p>
