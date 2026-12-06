@@ -132,8 +132,8 @@ export function LinhaDoAceite({ produtoNome, vista, parcela, parcelas, turma, co
   if (ehLojaInteligente(produtoNome)) {
     return (
       <>
-        {produtoNome}{vista ?  : ''}{parcelas ?  : ' · mês a mês, sem fidelidade'}
-        {de \}{condicao ?  : ''}
+        {produtoNome}{vista ? ` · ${vista} por mês` : ''}{parcelas ? ` por ${parcelas} meses` : ' · mês a mês, sem fidelidade'}
+        {` · implantação ${parcela ? `de ${parcela}` : 'isenta'}`}{condicao ? ` · parte variável: ${condicao}` : ''}
         {' '}· o teunegócio OS ligado no sistema da loja só pra leitura, o atendimento no WhatsApp com IA, estoque e compras com o
         pedido sugerido, a gestão dos anúncios, o cartão do dono e a reunião mensal · verba de anúncio e taxa do WhatsApp pagas
         direto pra Meta, no cartão da contratante · quem decide as compras é a contratante · a Carreira no Digital não garante volume de vendas.
