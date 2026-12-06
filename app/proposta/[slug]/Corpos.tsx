@@ -129,6 +129,17 @@ export function LinhaDoAceite({ produtoNome, vista, parcela, parcelas, turma, co
       </>
     )
   }
+  if (ehLojaInteligente(produtoNome)) {
+    return (
+      <>
+        {produtoNome}{vista ?  : ''}{parcelas ?  : ' · mês a mês, sem fidelidade'}
+        {de \}{condicao ?  : ''}
+        {' '}· o teunegócio OS ligado no sistema da loja só pra leitura, o atendimento no WhatsApp com IA, estoque e compras com o
+        pedido sugerido, a gestão dos anúncios, o cartão do dono e a reunião mensal · verba de anúncio e taxa do WhatsApp pagas
+        direto pra Meta, no cartão da contratante · quem decide as compras é a contratante · a Carreira no Digital não garante volume de vendas.
+      </>
+    )
+  }
   if (ehEstrategiaSoftware(produtoNome)) {
     return (
       <>
@@ -889,8 +900,8 @@ function CorpoLojaInteligente({ cliente, produtoNome, vista, parcela, parcelas, 
           <div className="passo"><div className="n">2 · Estoque e compras</div><p className="corpo">Toda segunda de manhã, o pedido de compra sugerido da semana por fornecedor, pronto pra aprovar. Aviso do que vai faltar antes da próxima entrega, o dinheiro parado item por item e o fornecedor que subiu o preço. Quem decide a compra é sempre tu.</p></div>
           <div className="passo"><div className="n">3 · Orçamentos e clientes</div><p className="corpo">Todo orçamento com retorno no prazo. Os pedreiros, construtoras e clientes com conta que pararam de comprar, e o cliente de obra chamado na próxima fase.</p></div>
           <div className="passo"><div className="n">4 · Anúncios na região</div><p className="corpo">A gente cuida dos anúncios, focados no que tem estoque e margem boa, na época certa. Produto que vai faltar sai do anúncio.</p></div>
-          <div className="passo"><div className="n">5 · O cartão do dono</div><p className="corpo">Todo dia no teu WhatsApp: vendas, margem, orçamentos abertos e o que precisa da tua atenção. Todo dia 2, a página do mês.</p></div>
         </div>
+        <div className="destaque verde"><div className="rot">E por cima de tudo: o cartão do dono</div><p className="corpo">Todo dia no teu WhatsApp: vendas, margem, orçamentos abertos e o que precisa da tua atenção. Todo dia 2, a página do mês.</p></div>
         <div className="rodape"><span>Carreira no Digital</span><span>02</span></div>
       </section>
       <section className="folha">
