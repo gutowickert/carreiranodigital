@@ -61,10 +61,13 @@ const ehANL = (nome: string | null) => semAcento(nome).includes('anuncios para n
 const ehImersaoDV = (nome: string | null) => semAcento(nome).includes('imersao deu venda')
 // serviço mensal sem o Sistema CND: a estratégia, o tráfego e o software que o cliente já tem
 const ehEstrategiaSoftware = (nome: string | null) => semAcento(nome).includes('trafego e software')
+// a Loja Inteligente (06/12/2026): teunegócio OS + estoque e compras + tráfego, pra loja com estoque
+const ehLojaInteligente = (nome: string | null) => semAcento(nome).includes('loja inteligente')
 
 /** Escolhe o corpo pelo nome do produto. Sem correspondência, cai no Deu Venda, que é o padrão da casa. */
 export function CorpoDoProduto(p: Props) {
   if (ehMaia(p.produtoNome)) return <CorpoMaia {...p} />
+  if (ehLojaInteligente(p.produtoNome)) return <CorpoLojaInteligente {...p} />
   if (ehEstrategiaSoftware(p.produtoNome)) return <CorpoEstrategiaSoftware {...p} />
   if (ehServicoMensal(p.produtoNome)) return <CorpoSistemaCND {...p} />
   if (ehImersaoDV(p.produtoNome)) return <CorpoImersaoDV {...p} />
@@ -861,6 +864,98 @@ function CorpoEstrategiaSoftware({ cliente, produtoNome, vista, parcela, parcela
             define junto, olhando o teu caixa e o custo de cada assinante. <strong>As ferramentas que o teu software usa</strong>{' '}
             (hospedagem, IA, meio de pagamento) também seguem pagas direto por ti.
           </p>
+        </div>
+        <div className="rodape"><span>Carreira no Digital</span><span>05</span></div>
+      </section>
+    </>
+  )
+}
+
+// A LOJA INTELIGENTE (06/12/2026, pedido do Guto pra reunião com a loja de material de construção):
+// o teunegócio OS implantado numa loja com estoque, ligado no sistema que ela já usa (só leitura),
+// com atendimento no WhatsApp, estoque e compras, orçamentos, tráfego e o cartão do dono. A parte
+// variável (ex.: "+ 10% do lucro bruto que passar do mesmo mês do ano anterior, corrigido pelo IPCA,
+// a partir do 4º mês") vem do orçamento, em contexto.condicao. O caso da Wood é o de transformação
+// que o Guto quer mostrar: empresa de brindes comum que virou um negócio rodando com IA.
+function CorpoLojaInteligente({ cliente, produtoNome, vista, parcela, parcelas, condicao }: Props) {
+  return (
+    <>
+      <section className="folha">
+        <div className="topo"><span>{cliente} · Proposta</span><span className="secao">O que a gente vai fazer</span></div>
+        <h2 className="disp">Um sistema só, ligado no que a tua loja já usa.</h2>
+        <p className="corpo">É o teunegócio OS, o sistema com IA da Carreira no Digital, implantado e acompanhado pelo nosso time. Ele lê o programa que a loja já usa, só pra leitura, e junta atendimento, estoque, orçamentos e anúncios num lugar só. O balcão continua como está no primeiro dia.</p>
+        <div className="passos">
+          <div className="passo"><div className="n">1 · Atendimento no WhatsApp</div><p className="corpo">O WhatsApp de sempre da loja continua no celular da equipe e aparece também no sistema, com tudo registrado. Pros anúncios, um número novo atendido pela IA 24 horas, que consulta estoque e preço antes de responder e passa pro vendedor na hora de fechar.</p></div>
+          <div className="passo"><div className="n">2 · Estoque e compras</div><p className="corpo">Toda segunda de manhã, o pedido de compra sugerido da semana por fornecedor, pronto pra aprovar. Aviso do que vai faltar antes da próxima entrega, o dinheiro parado item por item e o fornecedor que subiu o preço. Quem decide a compra é sempre tu.</p></div>
+          <div className="passo"><div className="n">3 · Orçamentos e clientes</div><p className="corpo">Todo orçamento com retorno no prazo. Os pedreiros, construtoras e clientes com conta que pararam de comprar, e o cliente de obra chamado na próxima fase.</p></div>
+          <div className="passo"><div className="n">4 · Anúncios na região</div><p className="corpo">A gente cuida dos anúncios, focados no que tem estoque e margem boa, na época certa. Produto que vai faltar sai do anúncio.</p></div>
+          <div className="passo"><div className="n">5 · O cartão do dono</div><p className="corpo">Todo dia no teu WhatsApp: vendas, margem, orçamentos abertos e o que precisa da tua atenção. Todo dia 2, a página do mês.</p></div>
+        </div>
+        <div className="rodape"><span>Carreira no Digital</span><span>02</span></div>
+      </section>
+      <section className="folha">
+        <div className="topo"><span>{cliente} · Proposta</span><span className="secao">Um caso nosso</span></div>
+        <h2 className="disp">De loja de brindes a negócio que roda com IA.</h2>
+        <p className="corpo">A Wood Arte a Laser, de Lajeado, era uma empresa de brindes como muitas: pedido no WhatsApp, arte feita na mão, anúncio sem saber o que vendia. Com o nosso sistema, o atendimento passou a responder na hora, a arte é aprovada pelo cliente no próprio WhatsApp, e cada venda é ligada ao anúncio que trouxe o cliente. As decisões de anúncio e de produto passaram a sair dos números.</p>
+        <div className="destaque verde">
+          <div className="rot">O que mudou na prática</div>
+          <p className="corpo">Num teste de anúncios de dezembro, o sistema mostrou, venda por venda, quais anúncios trouxeram cliente que comprou. Os que venderam ficaram no ar; os que não venderam saem. Sem achismo.</p>
+        </div>
+        <div className="destaque azul">
+          <div className="rot">Na tua loja</div>
+          <p className="corpo">O mesmo jeito de trabalhar, com o que a tua loja tem de mais: estoque, orçamento e cliente de obra.</p>
+        </div>
+        <div className="rodape"><span>Carreira no Digital</span><span>03</span></div>
+      </section>
+      <section className="folha">
+        <div className="topo"><span>{cliente} · Proposta</span><span className="secao">A implantação</span></div>
+        <h2 className="disp">30 dias, sem parar a loja.</h2>
+        <div className="passos">
+          <div className="passo"><div className="n">Semana 1</div><p className="corpo"><strong>Conexão e retrato da loja.</strong> Ligamos o sistema no programa da loja, só leitura, e lemos 12 meses de vendas e compras: quanto está parado, o que faltou, quais orçamentos ficaram sem retorno.</p></div>
+          <div className="passo"><div className="n">Semana 2</div><p className="corpo"><strong>WhatsApp e anúncios.</strong> WhatsApp da loja ligado ao sistema, número dos anúncios com a IA atendendo e as primeiras campanhas no ar.</p></div>
+          <div className="passo"><div className="n">Semana 3</div><p className="corpo"><strong>Compras e cartão do dono.</strong> Primeiro pedido sugerido de segunda e o cartão diário funcionando, ajustados contigo.</p></div>
+          <div className="passo"><div className="n">Semana 4</div><p className="corpo"><strong>Equipe treinada</strong> pra usar o sistema e a IA no dia a dia: orçamento, retorno e atendimento.</p></div>
+        </div>
+        <div className="duas">
+          <ul className="lista">
+            <li>Reunião mensal com o estrategista, com os números na mesa</li>
+            <li>Grupo de WhatsApp com o time no dia a dia</li>
+          </ul>
+          <ul className="lista">
+            <li>Margem, dinheiro parado, faltas e orçamentos acompanhados todo mês</li>
+            <li>A cada mês, a próxima jogada pra crescer e ganhar margem</li>
+          </ul>
+        </div>
+        <div className="rodape"><span>Carreira no Digital</span><span>04</span></div>
+      </section>
+      <section className="folha">
+        <div className="topo"><span>{cliente} · Proposta</span><span className="secao">O investimento</span></div>
+        <h2 className="disp">O que custa.</h2>
+        <div className="preco">
+          <div className="topo" style={{ borderBottom: 0, paddingBottom: 0 }}>
+            <span>{produtoNome}{parcelas ? ` · ${parcelas} meses` : ' · mês a mês'}</span>
+          </div>
+          <div className="preco-linha">
+            {parcela && <div className="valor alt"><b>{parcela}</b><span>A ativação</span></div>}
+            {vista && <div className="valor"><b>{vista}</b><span>Por mês</span></div>}
+          </div>
+          {condicao && <p className="corpo"><strong>E a parte variável:</strong> {condicao}. A apuração é todo dia 2, com os números do teu próprio sistema, abertos pra tu conferir. Mês em que o lucro bruto não passa da base não tem parte variável.</p>}
+          <div className="duas" style={{ borderTop: '1px solid var(--linha)', paddingTop: 14 }}>
+            <ul className="lista">
+              <li>O teunegócio OS com IA, ligado no sistema da loja</li>
+              <li>Atendimento no WhatsApp e número dos anúncios com IA</li>
+              <li>Estoque e compras com o pedido sugerido</li>
+            </ul>
+            <ul className="lista">
+              <li>A gestão dos anúncios</li>
+              <li>O cartão do dono e a página do mês</li>
+              <li>A reunião mensal e o suporte</li>
+            </ul>
+          </div>
+        </div>
+        <div className="destaque azul">
+          <div className="rot">Fora do valor</div>
+          <p className="corpo"><strong>A verba dos anúncios</strong> vai direto pra Meta, do cartão da loja, no valor que tu definires. A gente não promete faturamento: entrega o que está nos teus números e o acompanhamento todo mês pra transformar isso em resultado.</p>
         </div>
         <div className="rodape"><span>Carreira no Digital</span><span>05</span></div>
       </section>

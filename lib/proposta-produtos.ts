@@ -31,13 +31,15 @@
 // ("mês a mês") e o campo da implantação vira o 1º MÊS (já com a implantação). Em branco = o 1º mês é igual à mensalidade.
 // As duas ofertas de hoje (lib/maia/vendedora.ts): RS R$ 997/mês; online 1º mês R$ 497 + R$ 797/mês. A IA do plantão
 // continua sem mandar proposta da Maia (lib/ia-plantao.ts): quem manda é o time, por aqui.
-const COM_PROPOSTA = ['deu venda', 'anuncios para negocios locais', 'imersao deu venda', 'sistema cnd', 'trafego e software', 'maia']
+// A LOJA INTELIGENTE (06/12/2026, Guto): teunegócio OS pra loja com estoque (1ª: loja de material de construção),
+// serviço mensal com ativação e a parte variável sobre o crescimento do lucro bruto (vai no contexto.condicao).
+const COM_PROPOSTA = ['deu venda', 'anuncios para negocios locais', 'imersao deu venda', 'sistema cnd', 'trafego e software', 'maia', 'loja inteligente']
 
 const semAcento = (s: string) =>
   (s || '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim()
 
 // SERVIÇO MENSAL: os campos de preço do orçamento mudam de sentido (ver ehServicoMensal).
-const MENSAIS = ['sistema cnd', 'trafego e software', 'maia']
+const MENSAIS = ['sistema cnd', 'trafego e software', 'maia', 'loja inteligente']
 
 /**
  * É serviço por mês (e não pagamento único)?
@@ -109,6 +111,20 @@ const RESUMOS: { chave: string; texto: string }[] = [
 - NÃO instala o Sistema CND.
 - O valor é por mês. A condição exata vem do orçamento: não escreva valor, prazo nem porcentagem.
 - NÃO prometa volume de vendas, número de assinantes nem faturamento.`,
+  },
+  {
+    // LOJA INTELIGENTE (06/12/2026): teunegócio OS + módulo de estoque e compras + tráfego, pra loja com estoque
+    chave: 'loja inteligente',
+    texto: `É um SERVIÇO MENSAL com ativação, não curso nem turma: a Carreira no Digital implanta e acompanha o teunegócio OS, o sistema com IA da escola, numa loja com estoque (o primeiro caso é loja de material de construção). Um sistema só, ligado no programa que a loja já usa, só pra leitura:
+- ATENDIMENTO: o WhatsApp de sempre da loja continua no celular da equipe e aparece também no sistema; pros anúncios, um número novo atendido pela IA 24 horas, que consulta estoque e preço e passa pro vendedor na hora de fechar.
+- ESTOQUE E COMPRAS: toda segunda o pedido de compra sugerido por fornecedor, pronto pro dono aprovar; aviso do que vai faltar; dinheiro parado item por item; fornecedor que subiu preço. Quem decide a compra é sempre o dono.
+- ORÇAMENTOS E CLIENTES: retorno de todo orçamento no prazo; pedreiros, construtoras e clientes com conta que pararam de comprar; cliente de obra chamado na próxima fase.
+- ANÚNCIOS na região, geridos pela escola, focados no que tem estoque e margem.
+- CARTÃO DO DONO no WhatsApp todo dia e a página do mês todo dia 2. Reunião mensal com o estrategista (Guto Wickert).
+- Implantação em 30 dias, sem parar a loja; o balcão segue no sistema de hoje no começo; treinamento da equipe.
+- A verba de anúncio vai direto pra Meta, do cartão da loja.
+- O valor, a ativação e a parte variável vêm do orçamento: não escreva valor, prazo nem porcentagem.
+- NÃO prometa faturamento, lucro nem volume de vendas.`,
   },
   {
     chave: 'sistema cnd',
