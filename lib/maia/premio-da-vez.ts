@@ -499,6 +499,8 @@ async function baixaVerbaBase(neg: any) {
   }
   const n: any = (await db.um('negocios', { id: neg.id })) || neg
   await db.atualiza('negocios', { id: neg.id }, { meta: { ...n.meta, premio_da_vez: { ...(n.meta?.premio_da_vez || {}), verba_base_feita: new Date().toISOString() } } })
+  // 07/12 (Guto: "tá marcando errado na Maia o tráfego"): a verba nova vale também no cadastro da campanha, senão o painel segue mostrando a antiga
+  await db.atualiza('campanhas', { negocio_id: neg.id, meta_campaign_id: base }, { verba_dia: alvo }).catch(() => null)
   await db.evento('premio_da_vez_verba_base', neg.id, { ...feito, para: alvo, campanha: base })
   return feito
 }
