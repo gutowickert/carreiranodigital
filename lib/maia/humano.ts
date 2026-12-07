@@ -92,7 +92,27 @@ export async function ecoDoDono(neg: any, e: { to: string; id?: string | null; t
   const virouHumano = cv.modo !== 'humano'
   await db.atualiza('conversas', { id: cv.id }, { ultima_msg: e.texto.slice(0, 200), ultima_msg_em: new Date().toISOString(), ...(virouHumano ? { modo: 'humano' } : {}) })
   if (virouHumano) await db.evento('modo_humano', neg.id, { conversa_id: cv.id, por: 'equipe', motivo: 'a equipe escreveu pro cliente pelo celular' })
-  return { conversa_id: cv.id, perguntas_resolvidas: await donoFalouNaConversa(neg, cv), virou_humano: virouHumano }
+  const venda = await vendaPelaCota(neg, cv, e.type).catch(() => null)
+  return { conversa_id: cv.id, perguntas_resolvidas: await donoFalouNaConversa(neg, cv), virou_humano: virouHumano, ...(venda ? { venda } : {}) }
+}
+
+// 07/12 (Guto, Zart: "a maia só marca essas 3 vendas"): na lotérica a venda fecha no WhatsApp: o cliente manda o comprovante do
+// Pix e a equipe responde com a foto/vídeo da cota impressa. Esse par (comprovante do cliente nas últimas 48 h + foto ou vídeo da
+// equipe depois dele) é a venda: marca ganho na hora, sem esperar a pergunta das 18h (que a equipe não respondia)
+const ARQUIVO_CLIENTE = /^\(mandou (um arquivo|uma foto|um documento|um pdf)/i
+export async function vendaPelaCota(neg: any, cv: any, tipo: string | undefined) {
+  if (!/lot[eé]rica/i.test(String(neg?.nicho || ''))) return null
+  if (!/^(image|imagem|video|vídeo|document|documento)$/i.test(String(tipo || ''))) return null
+  const lead = cv.lead_id ? await db.um('leads', { id: cv.lead_id }) : await db.um('leads', { negocio_id: neg.id, telefone: cv.telefone })
+  if (!lead || lead.etapa === 'ganho' || lead.etapa === 'perdido') return null
+  const desde = new Date(Date.now() - 48 * 3600e3).toISOString()
+  const msgs = (await db.lista('msgs', { conversa_id: cv.id }, { ordem: 'criado_em', desc: true, limite: 60 })).filter(m => m.criado_em >= desde)
+  const comprovante = msgs.find(m => m.autor === 'cliente' && (/^(image|imagem|document|documento)$/i.test(String(m.tipo)) || ARQUIVO_CLIENTE.test(String(m.texto || '').trim())))
+  if (!comprovante) return null
+  const { ganhou } = await import('./funil')
+  await ganhou(lead, lead.valor, lead.produto, 'equipe')
+  await db.evento('venda_pela_cota', neg.id, { lead_id: lead.id, conversa_id: cv.id, valor: lead.valor ?? null, produto: lead.produto || null })
+  return { lead_id: lead.id, valor: lead.valor ?? null }
 }
 
 // pergunta de cliente esperando o dono: lembrete pro dono em 1 h (de dia), aviso pra equipe em 3 h
