@@ -43,6 +43,10 @@
     {
       "path": "/api/maia/manha",
       "schedule": "45 10 * * 1-6"
+    },
+    {
+      "path": "/api/maia/rick-dia",
+      "schedule": "0 12 * * *"
     }
   ]
 }
