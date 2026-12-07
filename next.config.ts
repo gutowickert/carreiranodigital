@@ -134,6 +134,9 @@ const nextConfig: NextConfig = {
         // 06/12: + lotericas (o botão vai direto pro WhatsApp da Maia com #LOTERICA, o funil lotérica da vendedora); /maia/loterica também
         { source: '/maia/:n(oficinas|serralheria|estetica-automotiva|lotericas)', destination: '/maia/nichos/:n/index.html' },
         { source: '/maia/:n(oficinas|serralheria|estetica-automotiva|lotericas)/', destination: '/maia/nichos/:n/index.html' },
+        // 07/12: material de implantação da Maia pra lotérica (o Rick manda depois da chamada)
+        { source: '/maia/lotericas/implantacao', destination: '/maia/nichos/lotericas/implantacao/index.html' },
+        { source: '/maia/lotericas/implantacao/', destination: '/maia/nichos/lotericas/implantacao/index.html' },
         { source: '/maia/loterica', destination: '/maia/nichos/lotericas/index.html' },
         { source: '/maia/oficina', destination: '/maia/nichos/oficinas/index.html' },
         { source: '/maia/estetica', destination: '/maia/nichos/estetica-automotiva/index.html' },
