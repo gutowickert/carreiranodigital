@@ -151,7 +151,7 @@ export async function escrevePauta(neg: any, dias: string[], agora = new Date(),
   // pedidoEquipe: a equipe pediu pra refazer e disse o que mudar (painel)
   const extra = pedidoEquipe ? `\nA EQUIPE PEDIU PRA REFAZER: ${String(pedidoEquipe).slice(0, 400)}` : ''
   const pede = async (nota = '') => {
-    const r = await emJson<{ itens: any[] }>(sis, ctx.texto + extra + (nota ? `\nCORRIGE: ${nota}` : '') + '\n' + FORMATO_JSON(dias), [], { uso: { tipo: 'pauta_semana', negocio_id: neg.id } })
+    const r = await emJson<{ itens: any[] }>(sis, ctx.texto + extra + (nota ? `\nCORRIGE: ${nota}` : '') + '\n' + FORMATO_JSON(dias), [], { max_tokens: 12000, uso: { tipo: 'pauta_semana', negocio_id: neg.id } })
     return dias.map((dia, i) => {
       const x = (r?.itens || []).find((y: any) => y?.dia === dia) || (r?.itens || [])[i] || {}
       const formato: Formato = ['video', 'foto', 'carrossel'].includes(x.formato) ? x.formato : /v[ií]deo|reels/i.test(String(x.formato)) ? 'video' : 'foto'
@@ -401,7 +401,7 @@ export async function rotinaPauta(relogio = new Date()) {
         const segEsta = segundaDe(neg, 'esta', relogio)
         if (!(await daSemana(neg.id, segEsta, false)) && !(await daSemana(neg.id, segEsta, true))) {
           try { const r: any = await pautaDaSemana(neg, { semana: 'esta', agora: relogio, por: 'rotina_sem_pauta' }); if (r.ok && !r.ja) feitos.push({ negocio: neg.id, pauta_extra: segEsta }) }
-          catch (e: any) { feitos.push({ negocio: neg.id, erro_extra: String(e?.message || e).slice(0, 200) }) }
+          catch (e: any) { feitos.push({ negocio: neg.id, erro_extra: String(e?.message || e).slice(0, 200) }); await db.evento('pauta_semana_erro', neg.id, { semana: segEsta, extra: true, erro: String(e?.message || e).slice(0, 300) }).catch(() => null) }
         }
       }
       // 01/12: QUINTA 12h a pauta da semana seguinte ainda sem aprovação → avisa a equipe UMA vez (nunca manda sozinha)
