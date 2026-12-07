@@ -164,13 +164,15 @@ export async function marcaLigacao(d: { inicio: string; nome: string; negocio?: 
   return { ok: true as const, id: ev.id, horario: h, titulo, descricao }
 }
 
-// ---------- o aviso pro Rick no WhatsApp ----------
-export async function avisaRick(titulo: string, texto: string) {
-  try { const { escola } = await import('./vendedora'); await (await escola()).push('Maia · ' + titulo, texto) } catch { /* push é extra */ }
-  if (process.env.MAIA_SEM_AVISO === '1' || process.env.OITO_LOCAL === '1') { console.log(`[aviso Rick] ${titulo}: ${texto}`); return { ok: true, simulado: true } }
+// ---------- o aviso pro Rick (e pro Guto) no WhatsApp ----------
+// 07/12 (Guto: "avisa eu e o rick de cada reunião marcada"): o corpo do aviso virou avisaPessoa, igual pra qualquer pessoa do time.
+// Janela de 24 h aberta (no Oito ou na conversa de dono da Maia) = texto inteiro; fechada = modelo aprovado maia_novidades com o resumo.
+type Pessoa = { whatsapp: string; nome: string; rotulo: string }
+export async function avisaPessoa(p: Pessoa, titulo: string, texto: string) {
+  if (process.env.MAIA_SEM_AVISO === '1' || process.env.OITO_LOCAL === '1') { console.log(`[aviso ${p.nome}] ${titulo}: ${texto}`); return { ok: true, simulado: true } }
   const { enviaTexto, enviaModelo, conversaDe, janelaAberta } = await import('@/lib/oito/wa')
-  const cv: any = await conversaDe(RICK.whatsapp, { nome: 'Rick (equipe CND)' }).catch(() => null)
-  // a conversa do Rick no número da Maia é do time: nem a vendedora nem o agente do Oito respondem (ele toca "Ver agora" e
+  const cv: any = await conversaDe(p.whatsapp, { nome: p.rotulo }).catch(() => null)
+  // a conversa do time no número da Maia é do time: nem a vendedora nem o agente do Oito respondem (a pessoa toca "Ver agora" e
   // só abre a janela de 24 h, aí os próximos avisos chegam com o texto inteiro)
   if (cv && (cv.fase !== 'equipe' || cv.modo !== 'humano')) {
     const { oitoDb: db } = await import('@/lib/oito/db')
@@ -183,12 +185,47 @@ export async function avisaRick(titulo: string, texto: string) {
   try {
     const { maiaDb } = await import('./db')
     const agora = new Date().toISOString()
-    abertaMaia = (await maiaDb.lista('conversas', { canal: 'dono', telefone: RICK.whatsapp })).some(c => !!c.janela_ate && c.janela_ate > agora)
+    abertaMaia = (await maiaDb.lista('conversas', { canal: 'dono', telefone: p.whatsapp })).some(c => !!c.janela_ate && c.janela_ate > agora)
   } catch { /* segue só com a conversa do Oito */ }
-  const r: any = (cv && janelaAberta(cv)) || abertaMaia
-    ? await enviaTexto(RICK.whatsapp, `Maia · ${titulo}\n${texto}`).catch(() => null)
-    : await enviaModelo(RICK.whatsapp, process.env.MAIA_MODELO_DONO || 'maia_novidades', 'pt_BR', [RICK.nome, 'Carreira no Digital', curto]).catch(() => null)
-  return { ok: !!r?.ok }
+  const aberta = !!(cv && janelaAberta(cv)) || abertaMaia
+  const r: any = aberta
+    ? await enviaTexto(p.whatsapp, `Maia · ${titulo}\n${texto}`).catch(() => null)
+    : await enviaModelo(p.whatsapp, process.env.MAIA_MODELO_DONO || 'maia_novidades', 'pt_BR', [p.nome, 'Carreira no Digital', curto]).catch(() => null)
+  return { ok: !!r?.ok, janela: aberta }
+}
+
+export async function avisaRick(titulo: string, texto: string) {
+  try { const { escola } = await import('./vendedora'); await (await escola()).push('Maia · ' + titulo, texto) } catch { /* push é extra */ }
+  return avisaPessoa({ whatsapp: RICK.whatsapp, nome: RICK.nome, rotulo: 'Rick (equipe CND)' }, titulo, texto)
+}
+
+// o WhatsApp do Guto vem do perfil dele na escola (usuarios_perfil), como em lib/oito/entrada.ts; MAIA_GUTO_WHATS troca
+let gutoCache: { em: number; w: string | null } | null = null
+export async function whatsGuto(): Promise<string | null> {
+  const so = (x: any) => String(x || '').replace(/\D/g, '')
+  if (process.env.MAIA_GUTO_WHATS) return so(process.env.MAIA_GUTO_WHATS)
+  if (gutoCache && Date.now() - gutoCache.em < 10 * 60e3) return gutoCache.w
+  let w: string | null = null
+  try {
+    const { supabaseAdmin } = await import('@/lib/supabase-admin')
+    const { data } = await supabaseAdmin.from('usuarios_perfil').select('whatsapp').eq('email', 'guto.wickert@gmail.com').limit(1)
+    const d = so(data?.[0]?.whatsapp); if (d) w = d.length <= 11 ? '55' + d : d
+  } catch { /* modo local sem banco */ }
+  gutoCache = { em: Date.now(), w }
+  return w
+}
+export async function avisaGutoMaia(titulo: string, texto: string) {
+  if (process.env.MAIA_SEM_AVISO === '1' || process.env.OITO_LOCAL === '1') return avisaPessoa({ whatsapp: '0', nome: 'Guto', rotulo: 'Guto' }, titulo, texto)
+  const w = await whatsGuto()
+  if (!w) return { ok: false, erro: 'sem WhatsApp do Guto no perfil' }
+  return avisaPessoa({ whatsapp: w, nome: 'Guto', rotulo: 'Guto (escola)' }, titulo, texto)
+}
+
+// 07/12: ligação marcada ou remarcada (regional e lotérica) vai pro Rick E pro Guto, o mesmo texto (o push vai junto do Rick)
+export async function avisaLigacaoMarcada(titulo: string, texto: string) {
+  const rick = await avisaRick(titulo, texto).catch((e: any) => ({ ok: false, erro: String(e?.message || e) }))
+  const guto = await avisaGutoMaia(titulo, texto).catch((e: any) => ({ ok: false, erro: String(e?.message || e) }))
+  return { rick, guto }
 }
 
 // rotina de hora em hora: lembra o Rick das ligações que começam na próxima 1 h e meia (uma vez por ligação)

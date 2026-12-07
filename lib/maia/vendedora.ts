@@ -13,7 +13,7 @@
 import { oitoDb as db } from '@/lib/oito/db'
 import { enviaTexto, registraSaida, ehSimulado } from '@/lib/oito/wa'
 import { OFERTA_QUIZ, telefoneBR, TURMA_QUIZ, reaisQuiz as reais } from './quiz/quiz'
-import { RICK, horariosLivres, horariosNoPedido, marcaLigacao, avisaRick, rotulo } from './ligacao-rick'
+import { RICK, horariosLivres, horariosNoPedido, marcaLigacao, avisaRick, avisaLigacaoMarcada, rotulo } from './ligacao-rick'
 
 export const vendedoraLigada = () => process.env.MAIA_VENDEDORA_LIGADA === '1'
 const MODELO = () => process.env.MAIA_MODELO || 'claude-sonnet-5-5'
@@ -510,7 +510,9 @@ async function fechaRegional(x: { E: Escola; cv: any; id: string; lead: any; q: 
       : 'A Maia começou a conversar no WhatsApp (funil regional).'
     await E.andamento(lead.id, `${nota} ${resumo}`.trim(), ETAPA_FUNIL[etapa] || null).catch(() => null)
   }
-  if (o.acao === 'ligacao' && ligacao) await avisaRick('ligação marcada', `${ligacao.horario.rotulo}: ${quem}, fone ${String(cv.telefone).replace(/\D/g, '')}. ${resumo}`)
+  // 07/12 (Guto): o mesmo aviso vai pro Rick E pro Guto; se já tinha uma ligação marcada noutro horário, é "remarcada"
+  const antes = ligacao && q.maia_ligacao?.inicio && q.maia_ligacao.inicio !== ligacao.horario.inicio ? q.maia_ligacao.inicio : null
+  if (o.acao === 'ligacao' && ligacao) await avisaLigacaoMarcada(antes ? 'ligação remarcada' : 'ligação marcada', `${ligacao.horario.rotulo}${antes ? ' (antes: ' + rotulo(antes) + ')' : ''}: ${quem}, fone ${String(cv.telefone).replace(/\D/g, '')}. ${resumo}`)
   if (o.acao === 'comecar') await avisaRick('quer assinar já', `${quem}, fone ${String(cv.telefone).replace(/\D/g, '')}. Mandar a assinatura (R$ ${OFERTA_REGIONAL.mensal}/mês). ${resumo}`)
   if (humano) await avisaRick('passa pro time', `${quem}, fone ${String(cv.telefone).replace(/\D/g, '')}: ${o.motivo || 'pediu uma pessoa'}. ${resumo}`)
   if (o.acao === 'ligacao' && ligacao || o.acao === 'comecar' || humano) await avisaTime(o.acao === 'comecar' ? 'quer assinar (regional) 💰' : o.acao === 'ligacao' ? 'ligação marcada com o Rick' : 'passa pro time (regional)', `${quem}: ${resumo}`, false)
@@ -552,7 +554,9 @@ async function fechaLoterica(x: { E: Escola; cv: any; id: string; lead: any; q: 
     await E.andamento(lead.id, `${nota} ${resumo}`.trim(), ETAPA_FUNIL[etapa] || null).catch(() => null)
   }
   const fone = String(cv.telefone).replace(/\D/g, '')
-  if (o.acao === 'ligacao' && ligacao) await avisaRick('ligação marcada (lotérica)', `${ligacao.horario.rotulo}: ${quem}, fone ${fone}. Condição: implantação pela metade até 12/12. ${resumo}`)
+  // 07/12 (Guto): o mesmo aviso vai pro Rick E pro Guto; na lotérica a Maia marca outra se o dono pede pra trocar ("remarcada")
+  const antes = ligacao && q.maia_ligacao?.inicio && q.maia_ligacao.inicio !== ligacao.horario.inicio ? q.maia_ligacao.inicio : null
+  if (o.acao === 'ligacao' && ligacao) await avisaLigacaoMarcada(antes ? 'ligação remarcada (lotérica)' : 'ligação marcada (lotérica)', `${ligacao.horario.rotulo}${antes ? ' (antes: ' + rotulo(antes) + ')' : ''}: ${quem}, fone ${fone}. Condição: implantação pela metade até 12/12. ${resumo}`)
   if (humano) await avisaRick('passa pro time (lotérica)', `${quem}, fone ${fone}: ${o.motivo || 'pediu uma pessoa'}. ${resumo}`)
   if (o.acao === 'ligacao' && ligacao || humano) await avisaTime(o.acao === 'ligacao' ? 'lotérica: ligação marcada com o Rick' : 'lotérica: passa pro time', `${quem}: ${resumo}`, false)
   return { ok: true, acao: o.acao, etapa, lead_id: lead.id, enviadas: o.mensagens.length, oferta: 'loterica', ligacao: ligacao ? ligacao.horario.inicio : null, simulado: ehSimulado(cv.telefone) }
