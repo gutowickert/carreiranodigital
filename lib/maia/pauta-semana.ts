@@ -395,6 +395,15 @@ export async function rotinaPauta(relogio = new Date()) {
           }
         }
       }
+      // 07/12 (Guto: "não enviamos semana passada"): a semana começou SEM pauta nenhuma (a de quarta não saiu) → de segunda a
+      // quinta, a partir das 10h, monta a pauta extra desta semana (só os dias que ainda vêm). Vai pra aprovação como as outras.
+      if (h.diaSemana >= 1 && h.diaSemana <= 4 && h.x >= 10 && h.x < 19) {
+        const segEsta = segundaDe(neg, 'esta', relogio)
+        if (!(await daSemana(neg.id, segEsta, false)) && !(await daSemana(neg.id, segEsta, true))) {
+          try { const r: any = await pautaDaSemana(neg, { semana: 'esta', agora: relogio, por: 'rotina_sem_pauta' }); if (r.ok && !r.ja) feitos.push({ negocio: neg.id, pauta_extra: segEsta }) }
+          catch (e: any) { feitos.push({ negocio: neg.id, erro_extra: String(e?.message || e).slice(0, 200) }) }
+        }
+      }
       // 01/12: QUINTA 12h a pauta da semana seguinte ainda sem aprovação → avisa a equipe UMA vez (nunca manda sozinha)
       if (h.diaSemana === DIA_COBRA && h.x >= HORA_COBRA && h.x < 20) {
         const p = await daSemana(neg.id, segundaDe(neg, 'proxima', relogio), false)
