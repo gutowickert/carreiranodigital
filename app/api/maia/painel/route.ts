@@ -10,7 +10,7 @@
 import { maiaDb as db } from '@/lib/maia/db'
 import { donoBloqueado, donoErrou } from '@/lib/maia/acesso'
 import { negocioDoToken, dadosDoPainel, conversaDoPainel, COOKIE } from '@/lib/maia/painel-dono'
-import { achaLead, ganhou, perdeu } from '@/lib/maia/funil'
+import { achaLead, ganhou, perdeu, dataCombinada } from '@/lib/maia/funil'
 import { donoAprova, donoAjuste } from '@/lib/maia/aprovacao'
 
 export const dynamic = 'force-dynamic'
@@ -113,6 +113,9 @@ export async function POST(req: Request) {
         if (!l) return erro('contato não encontrado', 404)
         const motivo = String(b.motivo || '').trim().slice(0, 160)
         if (!motivo) return erro('escreve o motivo')
+        // 06/12 (Zart, Mauro): ele disse "até o dia 20 volto a confirmar" e foi marcado "sumiu". Quem combinou uma data não sumiu
+        const combinou = /sumiu|parou de responder/i.test(motivo) ? await dataCombinada(l) : null
+        if (combinou && l.proximo_followup_em) return erro(`Esse contato combinou de voltar em ${new Date(Date.parse(combinou) - 3 * 3600e3).toISOString().slice(5, 10).split('-').reverse().join('/')}: a Maia chama ele nesse dia. Se ele desistiu mesmo, escolhe outro motivo.`)
         const p = await perdeu(l, motivo, 'dono')
         await db.evento('painel_dono_acao', neg.id, { acao: 'perda', lead: l.id, motivo })
         return ok({ ok: true, etapa: p?.etapa })

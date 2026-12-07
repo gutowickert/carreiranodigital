@@ -14,7 +14,7 @@ import { jeitoAtendimento, tomDoNegocio, noTomDoNegocio } from './tom'
 import { prazoResposta, diasDoNegocio } from './horario'
 import { avisoPrivacidade, respostaJaAvisa } from './lgpd'
 import { conversa, mandaTexto, conversaDoDono, conversaDaOperacao, avisaEquipe, soltaFilaDoCliente, mandaAudioCliente } from './canal'
-import { novoLead, clienteRespondeu, mudaEtapa, ganhou, perdeu, agendaFollowup, FOLLOWUP_DIAS, type Etapa } from './funil'
+import { novoLead, clienteRespondeu, mudaEtapa, ganhou, perdeu, agendaFollowup, agendaRetomada, adiaComData, FOLLOWUP_DIAS, type Etapa } from './funil'
 import { anotaClique } from './conversoes'
 import { comPendencias } from './pendencias'
 import { respostaFixa } from './fixas'
@@ -176,8 +176,48 @@ export function querFechar(t: string, neg: any = null): boolean {
   if (querComprar(t, neg)) return true
   if (/\b(quero|queria|vou|posso|gostaria de|da pra|como (faco|eu faco) (pra|para)|bora|vamos)\s+(te\s+)?(pagar|fechar|comprar|agendar|marcar|reservar|encomendar|fazer o pedido|fazer a encomenda|fazer o pix|garantir)\b/.test(s)) return true
   if (/\b(manda|mande|passa|passe|qual (e |eh )?(a |o )?)\s*(a |o )?(chave( do)? pix|pix|link (de|do|pra) pagamento|dados (pra|para|do) (o )?pagamento)\b/.test(s)) return true
+  if (pedePix(t)) return true   // 06/12: "ou manda chave" também é pedir o Pix
   if (/\b(tem|teria)\s+(um\s+)?(horario|vaga|hora)\s+(livre|disponivel|amanha|hoje|segunda|terca|quarta|quinta|sexta|sabado|domingo|pra|na|no|essa|esta|semana)\b|\bpode ser (amanha|hoje|segunda|terca|quarta|quinta|sexta|sabado|domingo|as \d|dia \d)/.test(s)) return true
   return /^\s*(fechado|vamos fechar|bora fechar)[\s.!]*$/.test(s)
+}
+
+// a resposta em cima de uma foto chega com "(respondendo a: (imagem) ...)": não é o que o cliente escreveu
+const semCitacao = (t: string) => String(t || '').replace(/\(respondendo a:(?:[^()]|\([^()]*\))*\)/gi, ' ')
+// 06/12 (Zart, Elis): "Ou manda chave" e a Maia respondeu "se quiser pagar por Pix é só me avisar". O cliente pediu o Pix (a chave,
+// "pix", "quero pagar"): com o fechamento na Maia, a chave vai NA HORA com o valor (o sistema garante, mais abaixo)
+export function pedePix(t: string): boolean {
+  const s = semAc(semCitacao(t))
+  if (/\bnao (precisa|quero|vou)\b[^.?!]{0,25}\b(chave|pix)\b/.test(s)) return false
+  if (/\b(ja paguei|paguei|pix feito|fiz o pix)\b/.test(s)) return false
+  return /\b(manda|mande|me manda|passa|passe|me passa|envia|envie|me envia|me da|me de|qual (e |eh )?)\s*(a |o |tua |sua |teu |seu )?(chave|pix)\b/.test(s)
+    || /\bchave( do| de)? pix\b/.test(s)
+    || /\b(pagar|pago|pagamento|pagar no|pagar pelo) (no |pelo |via |por |com )?pix\b/.test(s)
+    || /\b(quero|vou|posso|como (faco|eu faco) (pra|para)) (fazer o pix|pagar)\b(?![^.?!/]{0,25}\b(no caixa|na loja|ai|la|pessoalmente|na hora|amanha|depois|no balcao|quando)\b)/.test(s)
+    || /^\s*pix\s*[?!.]*\s*$/.test(s)
+}
+export const chavePixDo = (neg: any): string | null => { const c = neg?.contexto || {}; const v = c.pix ?? c.chave_pix; return typeof v === 'string' && v.trim() ? v.trim() : typeof v === 'number' ? String(v) : null }
+// 06/12 (Zart, Elis): "Obg", "ok", "certo", emoji, "kkk" sozinhos. A Maia respondia cada um e repetia o horário e "teus dados estão
+// anotados". Isso é confirmação, não pergunta ("fechado" não entra: pode ser o sim de uma compra)
+export function soConfirmacao(t: string): boolean {
+  const s = semAc(semCitacao(t)).trim()
+  if (!s) return false
+  const sem = s.replace(/[\p{Extended_Pictographic}\p{Emoji_Modifier}‍️⃣]/gu, ' ').replace(/[.!,;:\s]+/g, ' ').trim()
+  if (!sem) return true   // só emoji
+  return /^((muito )?(ok|okay|okk+|ta|ta bem|ta bom|ta certo|beleza|blz|certo|certinho|combinado|show|perfeito|obrigad[oa]s?|obg|obgd|brigad[oa]|valeu|vlw|tranquilo|entendi|otimo|massa|joia|top|maravilha|amem|deus abencoe|boa noite|bom dia|boa tarde|ate amanha|ate mais|ate logo|tchau|k{2,}|(ha){2,}|rs(rs)*|he(he)+|uhum|aham)( (entao|mesmo|viu|ta|tudo))? ?)+$/.test(sem)
+}
+// 06/12 (Zart, Ivone): quem já conversou mandou de novo o texto pronto do anúncio ("Oi! Vi o anúncio do bolão...") e recebeu a
+// saudação e o cardápio inteiro de novo
+export const textoDoAnuncio = (t: string) => /\bvi (o|seu|teu|um|esse|este|a) (anuncio|propaganda|post)\b|\bvim (pelo|do) anuncio\b|#z[a-z0-9]{4,}\b/.test(semAc(t))
+const soOi = (t: string) => /^(oi+|ola|opa|e ai|bom dia|boa tarde|boa noite)[\s!.,]*$/.test(semAc(t).trim())
+// 06/12 (Zart, Elis): "vale confirmar se amanhã a gente está abrindo": o horário está na ficha e o calendário no pedido. A dúvida
+// do próprio horário sai da resposta (só o pedaço da dúvida; o resto da frase fica)
+const DUVIDA_HORARIO = /[,;]?\s*(?:ent[aã]o\s+|mas\s+|e\s+|por isso\s+|s[oó]\s+)?(?:vale(?: a pena)?|[eé] melhor|[eé] bom|conv[eé]m|recomendo|sugiro)\s+(?:a gente\s+|voc[eê]s?\s+|tu\s+|ele\s+|ela\s+)?(?:confirmar|conferir|checar|verificar|ligar)\b[^.!?]*[.!?]?/gi
+export function semDuvidaDoHorario(t: string): string {
+  return String(t || '').replace(DUVIDA_HORARIO, (m, off: number, todo: string) => {
+    if (!/\b(abr\w*|abert[oa]s?|funcion\w*|atend\w*|expediente|hor[aá]rio)\b/i.test(m)) return m
+    const antes = todo.slice(0, off).trim()
+    return antes && !/[.!?]$/.test(antes) ? '.' : ''
+  }).replace(/\s+\./g, '.').replace(/\.{2,}/g, '.').replace(/\s{2,}/g, ' ').trim()
 }
 
 // 08/11 (teste completo, #19): o motivo da passagem tem que dizer alguma coisa ("Não" não é motivo)
@@ -273,6 +313,8 @@ function ferramentas(neg: any, cv: any, lead: any, ctx: Ctx): Ferramenta[] {
       // 08/11 (teste completo, #12 Marina): só marca perdido se o CLIENTE recusou com todas as letras
       roda: async (q) => {
         if (!recusou(ctx.textoCliente || '')) return { erro: 'não marcado: o cliente não disse que não quer. Pergunta sobre algo que o negócio não faz NÃO é perda: diz o que tem e segue em conversando.' }
+        // 06/12 (Zart, Mauro): "volto dia 20 pra confirmar" é adiamento com data, não perda
+        if (adiaComData(ctx.textoCliente || '')) return { erro: 'não marcado: o cliente disse QUANDO volta (adiou com data). Isso não é perda: usa retomar_depois pra essa data e segue na etapa.' }
         lead = await perdeu(lead, q.motivo, 'maia'); return { ok: true } } },
     { name: 'retomar_depois', description: 'O cliente pediu pra falar depois ("vou ver e te aviso", "semana que vem"). Agenda a retomada.',
       input_schema: { type: 'object', properties: { em_dias: { type: 'number' }, motivo: { type: 'string' } }, required: ['em_dias'] },
@@ -336,6 +378,12 @@ COMO ATENDER:
   · "vou pensar", "te aviso", "semana que vem" → retomar_depois.
 - SEMPRE escreve a resposta pro cliente, mesmo quando usa ferramenta.
 - Nunca insiste depois de um não. Nunca promete o que o negócio não disse que faz.
+- NUNCA REPETE o que já foi dito nesta conversa (por ti ou pela equipe): horário, endereço, "teus dados estão anotados", por que precisa do CPF, como recebe o produto, o convite "se quiser ver mais é só dizer". Já disse uma vez: não diz de novo. Responde só o que é novo.
+- O cliente só agradeceu ou confirmou ("obrigado", "ok", "certo", um emoji, "kkk") e o próximo passo já está combinado: no máximo UMA frase curta de despedida, sem pergunta e sem repetir nada. Se tu já te despediste, não precisa responder de novo.
+- Já te apresentaste nesta conversa: não te apresenta de novo nem manda tudo de novo. Se o cliente voltou, continua de onde parou ("Oi de novo! ...").
+- ADIOU COM DATA ("volto dia 20", "quando receber, dia 10, eu confirmo"): NÃO é perda. Responde que tá combinado e chama retomar_depois pra essa data (o cliente segue na etapa em que está).${fechamentoDo(neg) === 'maia' ? `
+- PEDIU O PIX ("manda a chave", "pix", "quero pagar", "qual o pix"): manda a chave Pix NA HORA, nesta resposta, com o valor exato do que ele escolheu, e pede o comprovante aqui. Nunca responde "se quiser é só avisar que eu passo a chave".` : ''}
+- HORÁRIO DO NEGÓCIO: tu SABES o horário (está no que tu sabe) e o calendário (HOJE e AMANHÃ vêm no pedido). Afirma com certeza ("amanhã, segunda, a gente abre às 9h", com o horário que está no que tu sabe). Nunca diz "vale confirmar se a gente abre" nem duvida do próprio horário.
 - DIA E HORÁRIO: o pedido traz HOJE e AMANHÃ (dia da semana e data) e se o negócio abre. Retirada, entrega, visita ou encomenda só num dia em que o negócio abre e respeitando a antecedência que está no que tu sabe. O cliente pediu pra um dia em que não abre (ou sem a antecedência): diz que nesse dia não dá e oferece o próximo dia que dá. Nunca aceita dia fechado. "Amanhã", "sábado" etc.: confere no calendário do pedido antes de responder.
 - Nunca diz que vai confirmar ou verificar algo sem chamar perguntar_ao_dono NESSA MESMA resposta.
 - Nunca responde só "não tenho essa informação" ou "não sei": se é coisa do negócio que tu não sabe (parcelamento, ingrediente, prazo, um produto), chama perguntar_ao_dono e diz que confirma até o PRAZO DE RESPOSTA.
@@ -391,7 +439,7 @@ export async function respondeCliente(conversa_id: string) {
   const pedidoDeServico = servicoDaLoterica(neg, novas.map(x => String(x.texto || '')).join(' '))
   if (pedidoDeServico) {
     const tu = tomDoNegocio(neg).pessoa === 'tu'
-    const t = `${primeira ? `Oi! Aqui é ${doNeg(neg)}. ` : ''}${pedidoDeServico} é com a equipe da lotérica: já passei ${tu ? 'a tua' : 'a sua'} mensagem pra elas e elas ${tu ? 'te' : 'lhe'} respondem aqui mesmo.`
+    const t = `${primeira ? `Oi! Aqui é ${doNeg(neg)}. ` : ''}${pedidoDeServico} é com a equipe da lotérica: já passei ${tu ? 'a tua' : 'a sua'} mensagem pra equipe, que ${tu ? 'te' : 'lhe'} responde aqui mesmo.`
     await passaConversa(neg, cv, lead, { humano: false } as any, `serviço da lotérica (${pedidoDeServico.toLowerCase()}): "${novas.map(x => x.texto || '').join(' ').slice(0, 140)}"`, 'sistema')
     await mandaTexto(cv, t)
     if (aviso) await mandaTexto(cv, aviso)
@@ -445,8 +493,49 @@ export async function respondeCliente(conversa_id: string) {
     await db.atualiza('conversas', { id: cv.id }, { ia_respostas: (cv.ia_respostas || 0) + 1, nao_lidas: 0 })
     return { mensagens: aviso ? [t, aviso] : [t], ferramentas: [] as string[], etapa: lead.etapa, midia_falhou: true }
   }
+  // 06/12 (Zart, Elis): depois de "Obg", "ok", emoji, a Maia seguia respondendo e repetia o horário e "teus dados estão anotados".
+  // Só confirmação (sem nada novo) e a nossa última leva não deixou pergunta no ar: UMA frase curta de despedida, sem IA. Se a
+  // gente já se despediu (ou a confirmação anterior já foi respondida), não responde de novo
+  if (!primeira && novas.length && novas.every(x => (x.tipo || 'texto') === 'texto' && soConfirmacao(x.texto))) {
+    const ateNossa = msgs.slice(0, ultNossa + 1)
+    const iCliAntes = ateNossa.map(x => x.autor).lastIndexOf('cliente')
+    const nossaLeva = ateNossa.slice(iCliAntes + 1).filter(x => x.autor === 'maia' && !/^\(imagem\)/.test(String(x.texto || '')))
+    const levaCliAntes: any[] = []
+    for (let i = iCliAntes; i >= 0 && ateNossa[i].autor === 'cliente'; i--) levaCliAntes.unshift(ateNossa[i])
+    const perguntaNoAr = nossaLeva.some(x => /\?/.test(String(x.texto || '')))
+    if (!perguntaNoAr) {
+      const jaDespediu = nossaLeva.some(x => /\b(qualquer coisa,? (e|eh) so (me )?chamar|boa sorte|ate (amanha|mais|logo)|fico (a|à) disposic)/.test(semAc(x.texto)))
+        || (levaCliAntes.length > 0 && levaCliAntes.every(x => soConfirmacao(x.texto)))
+      const fim = async () => {
+        lead = await db.um('leads', { id: lead!.id })
+        if (lead &&!['ganho', 'perdido'].includes(lead.etapa) && !lead.proximo_followup_em) await agendaRetomada(lead)
+      }
+      if (jaDespediu) {
+        await db.atualiza('conversas', { id: cv.id }, { nao_lidas: 0 })
+        await fim()
+        return { mensagens: [], ferramentas: ['so_confirmacao (sem resposta)'], etapa: lead?.etapa, silencio: true }
+      }
+      const txt = semAc(novas.map(x => semCitacao(x.texto)).join(' '))
+      const t = /obrigad|\bobg|brigad|valeu|\bvlw|abencoe/.test(txt) ? 'Imagina! Qualquer coisa, é só chamar aqui.' : /\b(ok|okay|certo|certinho|combinado|beleza|blz|ta|entendi|perfeito|show)\b/.test(txt) ? 'Combinado! Qualquer coisa, é só chamar aqui.' : 'Que bom! Qualquer coisa, é só chamar aqui.'
+      await mandaTexto(cv, t)
+      await db.atualiza('conversas', { id: cv.id }, { ia_respostas: (cv.ia_respostas || 0) + 1, nao_lidas: 0 })
+      await fim()
+      return { mensagens: [t], ferramentas: ['so_confirmacao'], etapa: lead?.etapa }
+    }
+  }
+  // 06/12 (Zart, Ivone): quem já conversou com a gente nas últimas 72 h mandou de novo o texto pronto do anúncio. Não reapresenta
+  // nem manda o cardápio inteiro: continua de onde parou
+  if (!primeira && ultNossa >= 0 && Date.now() - Date.parse(msgs[ultNossa].criado_em) < 72 * 3600e3
+    && novas.length && novas.some(x => textoDoAnuncio(x.texto)) && novas.every(x => textoDoAnuncio(x.texto) || soOi(x.texto))) {
+    const t = 'Oi de novo! Quer que eu te mostre de novo as opções ou já escolheu alguma?'
+    await mandaTexto(cv, t)
+    await db.atualiza('conversas', { id: cv.id }, { ia_respostas: (cv.ia_respostas || 0) + 1, nao_lidas: 0 })
+    lead = await db.um('leads', { id: lead.id })
+    if (lead && !['ganho', 'perdido'].includes(lead.etapa) && !lead.proximo_followup_em) await agendaRetomada(lead)
+    return { mensagens: [t], ferramentas: ['voltou_do_anuncio'], etapa: lead?.etapa }
+  }
   const textoCliente = (novas.length ? novas : msgs.filter(x => x.autor === 'cliente').slice(-1)).map(x => x.texto).join(' / ')
-  const ctx: Ctx = { humano: false, comprovante: msgs.slice(-12).some(x => x.autor === 'cliente' && ehComprovante(x.texto)), textoCliente }
+  const ctx: Ctx ={ humano: false, comprovante: msgs.slice(-12).some(x => x.autor === 'cliente' && ehComprovante(x.texto)), textoCliente }
   const ferrs = ferramentas(neg, cv, lead, ctx)
   // 08/11 (teste completo): pedido de pessoa, reclamação, devolução ou apagar dados: a IA já sabe que é passagem (e o sistema garante)
   const gatilho = gatilhoHumano(textoCliente)
@@ -454,18 +543,22 @@ export async function respondeCliente(conversa_id: string) {
   const fechar = !gatilho && !ctx.comprovante && fechamentoDo(neg) === 'time' && querFechar(textoCliente, neg)
   // 12/11 (custo): só perguntou o Pix, o endereço, o horário ou o frete, e isso está na ficha: resposta fixa, sem IA (fixas.ts).
   // Na 1ª mensagem não (ela se apresenta e vai o aviso de privacidade), nem com comprovante ou pedido de pessoa
-  const fixa = !primeira && !gatilho && !ctx.comprovante ? respostaFixa(neg, textoCliente) : null
+  // 06/12 (Zart, Elis): pediu o Pix com o fechamento na Maia: a chave vai nesta resposta, com o valor (a IA escreve; o sistema garante)
+  const chavePix = fechamentoDo(neg) === 'maia' ? chavePixDo(neg) : null
+  const pixAgora = !!chavePix && !gatilho && !ctx.comprovante && pedePix(textoCliente)
+  const fixa = !primeira && !gatilho && !ctx.comprovante && !pixAgora ? respostaFixa(neg, textoCliente) : null
   if (fixa) {
     await mandaTexto(cv, fixa.texto)
     await db.evento('resposta_fixa', neg.id, { conversa_id: cv.id, assunto: fixa.assunto })
-    if (!['ganho', 'perdido'].includes(lead.etapa) && !lead.proximo_followup_em) await agendaFollowup(lead)
+    if (!['ganho', 'perdido'].includes(lead.etapa) && !lead.proximo_followup_em) await agendaRetomada(lead)
     await db.atualiza('conversas', { id: cv.id }, { ia_respostas: (cv.ia_respostas || 0) + 1, nao_lidas: 0 })
     return { mensagens: [fixa.texto], ferramentas: ['resposta_fixa'], etapa: lead.etapa, fixa: fixa.assunto }
   }
   // 08/11 (regra fixa da casa): perguntou o preço → primeiro o valor (o que ganha), logo depois o número
   const precoAgora = perguntaPreco(textoCliente) ? '\nO CLIENTE PERGUNTOU O PREÇO (regra fixa: valor antes do preço). Depois da apresentação, a ordem é: 1º) uma ou duas frases curtas do que ele ganha (o que vem, o que inclui, o resultado), só com o que tu sabe do negócio; 2º) o preço, na mesma mensagem, logo em seguida. A frase com "R$" NUNCA vem antes da frase do valor.\nOrdem certa (exemplo de outro negócio): "A pizza grande tem 8 fatias e vem com a borda recheada. Ela sai R$ 59."\nOrdem errada: "A pizza grande sai R$ 59. Ela tem 8 fatias e vem com a borda recheada."\nSe o que tu sabe do negócio só tem o preço (nada do que inclui ou do resultado), diz o preço direto e não inventa benefício.' + (precoPersonalizadoDo(neg).length ? '\nSe a pergunta é de um serviço com PREÇO PERSONALIZADO, não tem número: o que ele ganha, por que depende de cada caso e o caminho (a avaliação, com o preço dela se estiver no que tu sabe).' : '') : ''
   // 13/11 (fechamento no time): a resposta prepara e avisa da passagem; quem combina pagamento/horário é a pessoa da equipe
-  const fecharAgora = fechar ? `\nATENÇÃO: o cliente quer fechar. Responde o que ele perguntou (se perguntou algo) e diz que uma pessoa da equipe vai falar com ele por aqui mesmo pra combinar o pagamento ou o horário e finalizar. Chama passar_para_o_dono com o motivo "quer fechar: <o que ele quer>". NÃO manda chave Pix nem dados de pagamento, NÃO marca horário e NÃO confirma o pedido.` : ''
+  const fecharAgora = (fechar ? `\nATENÇÃO: o cliente quer fechar. Responde o que ele perguntou (se perguntou algo) e diz que uma pessoa da equipe vai falar com ele por aqui mesmo pra combinar o pagamento ou o horário e finalizar. Chama passar_para_o_dono com o motivo "quer fechar: <o que ele quer>". NÃO manda chave Pix nem dados de pagamento, NÃO marca horário e NÃO confirma o pedido.` : '')
+    + (pixAgora ? `\nATENÇÃO: o cliente PEDIU A CHAVE PIX. Manda AGORA, nesta resposta, a chave Pix (${chavePix}) com o valor exato do que ele escolheu${lead.valor ? ` (no funil: R$ ${lead.valor})` : ''} e pede o comprovante aqui. NÃO diz "se quiser é só avisar" nem deixa pra depois. Se ainda falta algum dado que o negócio precisa pro pedido (ex.: nome completo e CPF), pede junto, sem segurar a chave.` : '')
 
   // 14/11 (recado.ts): o cliente respondeu um recado pra base: a Maia sabe qual
   const doRecado = await import('./recado').then(x => x.contextoDoRecado(neg, cv.telefone)).catch(() => '')
@@ -478,7 +571,7 @@ export async function respondeCliente(conversa_id: string) {
     // 08/11 (T11): modelo misto (misto.ts): decisão de venda ou passagem pro dono é refeita no modelo forte. MAIA_MODELO_MISTO=0 desliga
     // 28/11 (boloes.ts): cliente perguntou de um jogo e o sistema já conferiu na lista do dia: vai no modelo forte (o barato
     // às vezes ignorava a lista e prometia "confirmar com a equipe")
-    { tipo: 'cliente', negocio_id: neg.id, conversa_id: cv.id }, !!gatilho || fechar || !!bolaoAgora)
+    { tipo: 'cliente', negocio_id: neg.id, conversa_id: cv.id }, !!gatilho || fechar || !!bolaoAgora || pixAgora)
 
   // 06/11: no teste, depois de usar as ferramentas a IA às vezes escreveu um RELATÓRIO ("Pronto, respondi a Carla e deixei na etapa...")
   // em vez da mensagem pro cliente. Isso nunca sai: só vale o que vem entre <msg>, e relatório é barrado.
@@ -493,6 +586,8 @@ export async function respondeCliente(conversa_id: string) {
   }
   // 08/11 (teste completo): confere o tom do negócio antes de mandar (fora do tom: reescreve; quase nunca acontece aqui)
   let enviadas = await Promise.all(partes.slice(0, 2).map(m => noTomDoNegocio(neg, m, { negocio_id: neg.id, conversa_id: cv.id })))
+  // 06/12 (Zart, Elis): a dúvida do próprio horário ("vale confirmar se amanhã a gente está abrindo") sai
+  enviadas = enviadas.map(semDuvidaDoHorario).filter(Boolean)
   // 08/11 (regra fixa da casa, conferência depois da resposta): perguntou o preço e a frase com o R$ veio antes do valor?
   // Reescreve mudando só a ordem (preco.ts). O preço nunca some nem vai pra outra mensagem
   let reordenou = false
@@ -532,6 +627,21 @@ export async function respondeCliente(conversa_id: string) {
     const links = enviadas.join(' ').match(/https?:\/\/\S+/g)
     if (links) await mandaTexto(cv, [...new Set(links)].join('\n'))
   } else for (const t of enviadas) await mandaTexto(cv, t)
+  // 06/12 (Zart, Elis): pediu o Pix e a resposta não trouxe a chave: o sistema manda (com o valor do funil, se tiver)
+  let pixExtra: string | null = null
+  if (pixAgora && !ctx.humano) {
+    // o campo pode ter texto junto ("CNPJ 12.345.678/0001-90 (...); só os números: 12345678000190"): vale qualquer número de chave dele
+    const numeros = (chavePix!.match(/\d[\d.\/\-]{9,}\d/g) || []).map(x => x.replace(/\D/g, '')).filter(x => x.length >= 10)
+    const email = chavePix!.match(/[\w.+-]+@[\w-]+\.[\w.]+/)?.[0]
+    const dig = enviadas.join(' ').replace(/\D/g, '')
+    const veio = numeros.some(n => dig.includes(n)) || (!!email && enviadas.join(' ').includes(email)) || enviadas.join(' ').includes(chavePix!)
+    if (!veio) {
+      const v = Number((await db.um('leads', { id: lead.id }).catch(() => null))?.valor || lead.valor) || 0
+      const chave = chavePix!.match(/\d[\d.\/\-]{9,}\d/)?.[0] || email || chavePix
+      pixExtra = `A chave Pix é: ${chave}${v ? `\nValor: R$ ${v.toFixed(2).replace('.', ',')}` : ''}\nAssim que pagar, é só mandar o comprovante aqui.`
+      await mandaTexto(cv, pixExtra)
+    }
+  }
   // 02/12 (Zart, Amanda): mostrou os bolões? As fotos de hoje vão junto (o cliente quer ver a numeração)
   if (!ctx.humano && !gatilho) await import('./boloes').then(x => x.mandaFotosDosBoloes(neg, cv, enviadas.join(' '), textoCliente)).catch(() => 0)
   const usadas = r.usadas.map(u => u.nome)
@@ -582,15 +692,22 @@ export async function respondeCliente(conversa_id: string) {
   if (aviso) await mandaTexto(cv, aviso)
   // a bola ficou com o cliente: se ele sumir, a retomada já está marcada
   lead = await db.um('leads', { id: lead.id })
-  const firme = recusaFirme(textoCliente)
-  if (!ctx.humano && lead && ['novo', 'conversando', 'interessado', 'proposta'].includes(lead.etapa) && firme && !r.usadas.some(u => u.nome === 'venda_perdida')) {
+  // 06/12 (Zart, Mauro): adiou com data ("até o dia 20 volto a confirmar"): segue na etapa e a retomada vai pra essa data
+  const adiou = adiaComData(textoCliente)
+  const firme = adiou ? null : recusaFirme(textoCliente)
+  if (!ctx.humano && lead && adiou && ['novo', 'conversando', 'interessado', 'proposta'].includes(lead.etapa)) {
+    if (['novo', 'conversando'].includes(lead.etapa)) lead = await mudaEtapa(lead, 'interessado', 'maia', { resumo: textoCliente.slice(0, 160) })
+    const dm = new Date(Date.parse(adiou) - 3 * 3600e3).toISOString().slice(5, 10).split('-').reverse().join('/')
+    lead = await agendaFollowup(lead, adiou, `o cliente disse que volta em ${dm}: "${textoCliente.slice(0, 120)}"`)
+    usadas.push('retomar_depois (sistema)')
+  } else if (!ctx.humano && lead && ['novo', 'conversando', 'interessado', 'proposta'].includes(lead.etapa) && firme && !r.usadas.some(u => u.nome === 'venda_perdida')) {
     lead = await perdeu(lead, firme, 'maia'); usadas.push('venda_perdida (sistema)')
   } else if (!ctx.humano && lead && ['novo', 'conversando', 'interessado'].includes(lead.etapa) && querComprar(textoCliente, neg) && !r.usadas.some(u => ['venda_fechada', 'venda_perdida'].includes(u.nome) || (u.nome === 'mudar_etapa' && u.entrada?.etapa === 'proposta'))) {
     lead = await mudaEtapa(lead, 'proposta', 'maia', { resumo: textoCliente.slice(0, 160) }); usadas.push('mudar_etapa proposta (sistema)')
   }
-  if (!ctx.humano && lead && !['ganho', 'perdido'].includes(lead.etapa) && !lead.proximo_followup_em) await agendaFollowup(lead)
+  if (!ctx.humano && lead && !['ganho', 'perdido'].includes(lead.etapa) && !lead.proximo_followup_em) await agendaRetomada(lead)
   await db.atualiza('conversas', { id: cv.id }, { ia_respostas: (cv.ia_respostas || 0) + 1, nao_lidas: 0 })
-  return { mensagens: [...enviadas, ...(passouExtra ? [passouExtra] : []), ...(diaExtra ? [diaExtra] : []), ...(prazoExtra ? [prazoExtra] : []), ...(aviso ? [aviso] : [])], ferramentas: usadas, etapa: lead?.etapa, aviso_privacidade: !!aviso, humano: ctx.humano, modelo: modeloIA, refez, audio: envioAudio?.ok ? caminhoAudio : null, reordenou_preco: reordenou }
+  return { mensagens: [...enviadas, ...(pixExtra ? [pixExtra] : []), ...(passouExtra ? [passouExtra] : []), ...(diaExtra ? [diaExtra] : []), ...(prazoExtra ? [prazoExtra] : []), ...(aviso ? [aviso] : [])], ferramentas: usadas, etapa: lead?.etapa, aviso_privacidade: !!aviso, humano: ctx.humano, modelo: modeloIA, refez, audio: envioAudio?.ok ? caminhoAudio : null, reordenou_preco: reordenou }
 }
 
 // a retomada de quem parou de responder: escrita pela IA, curta, sem pressão. Sem canal do negócio, vira lembrete pro dono.

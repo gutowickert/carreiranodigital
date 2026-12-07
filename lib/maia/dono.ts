@@ -7,7 +7,7 @@ import { comFerramentas, emJson, JEITO, type Ferramenta } from './ia'
 import { soltaFilaDoDono, conversaDoDono, conversa, mandaTexto, mandaRespostaCliente, avisaEquipe } from './canal'
 import { donoAprova, donoAjuste, pecaDaMensagem } from './aprovacao'
 import { geraAnuncios } from './pecas'
-import { achaLead, novoLead, ganhou, perdeu, mudaEtapa, agendaFollowup, numeros, type Etapa } from './funil'
+import { achaLead, novoLead, ganhou, perdeu, mudaEtapa, agendaFollowup, numeros, dataCombinada, type Etapa } from './funil'
 import { baixaMidia } from '@/lib/oito/wa'
 import { descreveTom, tomDoNegocio } from './tom'
 import { diasDoNegocio } from './horario'
@@ -358,7 +358,12 @@ function ferramentas(neg: any, ctx: { aprovou: string[]; link?: string; recados?
       roda: async (q) => { let l = await lead(q); const jaTinha = !!l; if (!l) l = await novoLead(neg.id, { nome: q.nome, telefone: q.telefone, produto: q.produto, origem: q.veio_do_anuncio === true ? 'anuncio' : q.veio_do_anuncio === false ? 'dono' : 'outro' }, 'dono'); const g = await ganhou(l, q.valor, q.produto, 'dono'); return { ok: true, lead: g.id, nome: g.nome, valor: g.valor, origem: g.origem, ja_estava_no_funil: jaTinha } } },
     { name: 'registrar_perda', description: 'O dono contou que um contato não vai comprar. Marca PERDIDO com o motivo (preço, sumiu, comprou no concorrente, sem orçamento, outro).',
       input_schema: { type: 'object', properties: { nome: { type: 'string' }, telefone: { type: 'string' }, motivo: { type: 'string' } }, required: ['motivo'] },
-      roda: async (q) => { const l = await lead(q); if (!l) return { erro: 'não achei esse contato. Pergunta o nome ou o telefone.' }; await perdeu(l, q.motivo, 'dono'); return { ok: true } } },
+      roda: async (q) => {
+        const l = await lead(q); if (!l) return { erro: 'não achei esse contato. Pergunta o nome ou o telefone.' }
+        // 06/12 (Zart, Mauro): quem combinou de voltar numa data não "sumiu": avisa o dono em vez de marcar
+        const combinou = /sumiu|parou de responder|nao respond/i.test(String(q.motivo || '').normalize('NFD').replace(/[̀-ͯ]/g, '')) ? await dataCombinada(l) : null
+        if (combinou && l.proximo_followup_em) return { erro: `não marcado: esse contato combinou de voltar em ${new Date(Date.parse(combinou) - 3 * 3600e3).toISOString().slice(5, 10).split('-').reverse().join('/')} e eu chamo ele nesse dia. Conta isso pro dono; se ele desistiu mesmo, marca com o motivo que o dono disser.` }
+        await perdeu(l, q.motivo, 'dono'); return { ok: true } } },
     { name: 'novo_contato', description: 'Registra um contato que chegou por fora (indicação, loja, Instagram) pra entrar no funil.',
       input_schema: { type: 'object', properties: { nome: { type: 'string' }, telefone: { type: 'string' }, produto: { type: 'string' }, origem: { type: 'string', enum: ['anuncio', 'organico', 'indicacao', 'dono', 'outro'] }, etapa: { type: 'string', enum: ['novo', 'conversando', 'interessado', 'proposta'] } }, required: ['nome'] },
       roda: async (q) => { const l = await novoLead(neg.id, q, 'dono'); if (q.etapa && q.etapa !== 'novo') await mudaEtapa(l, q.etapa as Etapa, 'dono'); return { ok: true, lead: l.id } } },

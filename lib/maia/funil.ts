@@ -135,6 +135,40 @@ export async function registraFollowup(lead: any, extra: Record<string, any> = {
 }
 export async function encerraSemResposta(lead: any) { return perdeu(lead, 'parou de responder depois das retomadas', 'maia') }
 
+// 06/12 (Zart, Mauro): "Até o dia 20 qd recebo volto a confirmar a cota" é adiamento COM DATA, não perda: fica na etapa e a
+// retomada vai pra essa data. Devolve a data (10h de Brasília do dia) ou null. Só com o dia escrito ("dia 20", "20/12")
+// e uma palavra de voltar/confirmar/receber/pagar
+const MESES = ['janeiro', 'fevereiro', 'marco', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
+export function adiaComData(texto: string, agora = new Date()): string | null {
+  const s = String(texto || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+  if (/\?/.test(s)) return null   // pergunta ("o sorteio é dia 31, quando recebo?") não é adiamento
+  if (!/\b(volto|voltarei|retorno|confirmo|te (chamo|falo|aviso|procuro|confirmo|retorno|respondo)|falo contigo|falo com voce|recebo|receber|receb\w+|pago|pagarei|compro|fecho|passo (ai|la)|decido|aviso|chamo|entro em contato)\b/.test(s)) return null
+  const m = s.match(/\bdia (\d{1,2})(?:\s*(?:\/\s*(\d{1,2})|de (janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)))?\b/) || s.match(/\b(\d{1,2})\/(\d{1,2})\b()/)
+  if (!m) return null
+  const d = +m[1]
+  const mesDito = m[2] ? +m[2] : m[3] ? MESES.indexOf(m[3]) + 1 : null
+  if (d < 1 || d > 31 || (mesDito != null && (mesDito < 1 || mesDito > 12))) return null
+  const br = new Date(agora.getTime() - 3 * 3600e3)
+  let ano = br.getUTCFullYear(), mes = mesDito ?? br.getUTCMonth() + 1
+  if (mesDito == null && d < br.getUTCDate()) mes += 1
+  if (mesDito != null && (mesDito < br.getUTCMonth() + 1 || (mesDito === br.getUTCMonth() + 1 && d < br.getUTCDate()))) ano += 1
+  if (mes > 12) { mes -= 12; ano += 1 }
+  const alvo = Date.UTC(ano, mes - 1, d, 13, 0)
+  if (alvo <= agora.getTime() || alvo - agora.getTime() > 120 * 86400e3) return null
+  return new Date(alvo).toISOString()
+}
+// 06/12: a data que o cliente combinou pra voltar (a nota mais nova com a data, se ainda está pela frente, a mais de 1 dia)
+export async function dataCombinada(lead: any): Promise<string | null> {
+  if (!lead?.id) return null
+  const ev = (await db.lista('lead_eventos', { lead_id: lead.id, tipo: 'nota' }, { ordem: 'criado_em', desc: true, limite: 1 }).catch(() => [] as any[]))[0]
+  const em = ev?.detalhe?.followup_em
+  return em && Date.parse(em) > Date.now() + 26 * 3600e3 ? String(em) : null
+}
+// a retomada de sempre, mas respeitando a data que o cliente combinou (um "obrigado" depois de "volto dia 20" não muda a data)
+export async function agendaRetomada(lead: any) {
+  return agendaFollowup(lead, (await dataCombinada(lead)) || undefined)
+}
+
 // os números do negócio num período (o dono pergunta, o relatório usa, o painel mostra)
 export async function numeros(negocio_id: string, de: string, ate: string) {
   const leads = await db.lista('leads', { negocio_id })

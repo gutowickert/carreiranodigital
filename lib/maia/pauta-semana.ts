@@ -91,11 +91,11 @@ REGRAS DA PAUTA:
 - Respeita os CUIDADOS DO RAMO e as REGRAS DO NEGÓCIO.
 O ROTEIRO DE CADA ITEM (vira uma página que a equipe da loja abre no celular pra gravar; escreve como quem explica pra alguém que nunca gravou):
 - "onde": o lugar exato dentro do negócio (ex.: "no balcão, com a vitrine dos bolões atrás").
-- "quem": quem aparece (ex.: "o Rodrigo", "alguém da equipe", "só as mãos"); se ninguém aparece, diz "ninguém, só o produto".
+- "quem": quem aparece (ex.: "o dono", "alguém da equipe", "só as mãos"); se ninguém aparece, diz "ninguém, só o produto".
 - "duracao": quanto tempo (vídeo) ou quantas fotos.
 - "fala": a fala sugerida, curta e no jeito do negócio, quando alguém fala; null quando não tem fala.
 - "luz_som": a dica de luz e de som pra esse lugar.
-- "exemplo": um exemplo concreto de como fica, em 1 ou 2 frases (ex.: "Começa com o Rodrigo dizendo X, mostra Y, termina com Z").`
+- "exemplo": um exemplo concreto de como fica, em 1 ou 2 frases (ex.: "Começa com o dono dizendo X, mostra Y, termina com Z").`
 const SISTEMA_JOGO = `\nNEGÓCIO DE JOGO/APOSTA: só maiores de 18 anos aparecem jogando; prêmio é sempre "prêmio estimado"; nunca "o que mais sai", "o que mais premia", "a sorte está aqui" nem chance maior; nunca diz que a equipe avisa quem ganhou (quem confere é o cliente chamando).`
 const FORMATO_JSON = (dias: string[]) => `Devolve {"itens":[${dias.map(d => `{"dia":"${d}","formato":"video|foto|carrossel","titulo":"...","o_que_gravar":"...","onde":"...","quem":"...","como":"...","duracao":"...","fala":null,"luz_som":"...","exemplo":"...","porque":"...","pergunta":null}`).join(',')}]}`
 
