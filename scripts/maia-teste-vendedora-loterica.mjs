@@ -55,7 +55,15 @@ const cv = await conversa('5500011987650001', 'Sérgio')
 let r = await passo(cv, 'Oi! Tenho uma lotérica e quero ver a Maia vendendo bolão no meu WhatsApp. #LOTERICA',
   () => '<msg>Oi, Sérgio! Aqui é a Maia. Ainda dá tempo de vender a Mega da Virada: até sábado, 12/12, a implantação sai pela metade do preço.</msg><msg>Pra eu te mostrar do jeito certo: de que cidade e estado é a lotérica?</msg><acao>nenhuma</acao><resumo>dono de lotérica, chegou pelo site</resumo>')
 let p = pedidos.slice(-1)[0]
-confere(/DONOS DE LOTÉRICA/.test(p.system) && /metade do preço/.test(p.system) && !/R\$\s?\d/.test(p.system), 'usa o treinamento da lotérica, com a condição de 12/12 e SEM nenhum valor em R$')
+confere(/DONOS DE LOTÉRICA/.test(p.system) && /metade do preço/.test(p.system), 'usa o treinamento da lotérica, com a condição de 12/12')
+// os valores da MAIA (a frase do número): só 997 e 497; os outros R$ do treinamento são a comparação com pessoas
+const fraseNumero = (p.system.match(/3\) o número: "([^"]+)"/) || [])[1] || ''
+const precos = (fraseNumero.match(/R\$\s?[\d.]+/g) || []).map(x => x.replace(/\D/g, ''))
+confere(precos.length >= 3 && precos.every(v => ['997', '497'].includes(v)) && /R\$ 997 por mês, 24 horas/.test(fraseNumero) && /R\$ 997, sai por R\$ 497 até sábado, 12\/12/.test(fraseNumero) && /sem fidelidade/.test(fraseNumero), 'preços do Guto: R$ 997 por mês, implantação R$ 997 por R$ 497 até 12/12, sem fidelidade, nenhum outro valor', fraseNumero)
+confere(/2\) quanto custaria com pessoas/.test(p.system) && /atendente/.test(p.system) && /madrugada nem no domingo/.test(p.system) && /R\$ 5 mil a R\$ 8 mil/.test(p.system) && p.system.indexOf('quanto custaria com pessoas') < p.system.indexOf('3) o número'), 'a comparação com pessoas (atendente, anúncios, posts; em média R$ 5 a 8 mil) vem antes do preço da Maia')
+confere(/POR QUE IR PRO ONLINE/.test(p.system) && /23%/.test(p.system) && /app Loterias Caixa vende cota de bolão/.test(p.system) && /sem promessa de faturamento/.test(p.system), 'tem o "por que ir pro online", com dado de fonte e sem promessa')
+const V2 = V.REGRAS_LOTERICA(new Date('2026-12-13T10:00:00-03:00'))
+confere(/implantação é R\$ 997/.test(V2) && !/R\$ 497/.test(V2) && !/metade do preço/.test(V2), 'depois de 12/12 a implantação volta a R$ 997 e a condição some')
 confere(/5 PERGUNTAS/.test(p.system) && /anúncio pago/.test(p.system) && /HOJE ou AMANHÃ/.test(p.system), 'as 5 perguntas do Guto e a prioridade de hoje ou amanhã estão no treinamento')
 confere(/HORÁRIOS LIVRES DO RICK/.test(p.pedido) && /<anuncia>/.test(p.pedido), 'o pedido leva os horários livres do Rick e o campo do anúncio pago')
 const lead = leads[0]
@@ -65,8 +73,9 @@ r = await passo(cv, 'Lotérica Boa Sorte, de Campinas, SP', () => '<msg>Que bom!
 r = await passo(cv, 'Vendemos, mas a gente demora pra responder', () => '<msg>Eu atendo o WhatsApp da lotérica 24 horas: mostro os bolões, explico a cota, peço nome e CPF, mando a chave Pix e passo o comprovante pra sua equipe conferir.</msg><msg>Mais ou menos quantas mensagens chegam por dia?</msg><acao>nenhuma</acao><vende_whats>sim, mas demora pra responder</vende_whats><resumo>-</resumo>')
 r = await passo(cv, 'Umas 60, na Virada passa de 150', () => '<msg>Vocês postam no Instagram, stories dos resultados e dos bolões?</msg><acao>nenhuma</acao><msgs_dia>60 (Virada 150+)</msgs_dia><resumo>-</resumo>')
 r = await passo(cv, 'Quase nunca, não dá tempo', () => '<msg>Entendi. E vocês fazem anúncio pago, no Facebook ou Instagram?</msg><acao>nenhuma</acao><posta_insta>quase nunca</posta_insta><resumo>-</resumo>')
-r = await passo(cv, 'Não, nunca fizemos. Quanto custa?', () => '<msg>O valor o Rick te passa na ligação: depende do tamanho da lotérica. São 15 minutos.</msg><msg>Tenho hoje mais tarde ou amanhã cedo. Qual fica melhor?</msg><acao>nenhuma</acao><anuncia>nunca fez</anuncia><nota>quente</nota><resumo>-</resumo>')
-confere(!/R\$\s?\d/.test((await saidas(cv)).join(' ')), 'perguntou o preço e nenhuma mensagem da Maia tem valor em R$')
+r = await passo(cv, 'Não, nunca fizemos. Quanto custa?', () => '<msg>A Maia é a agência inteira da lotérica: anuncia o bolão, atende e vende no WhatsApp com Pix e comprovante pra equipe, chama de volta quem sumiu e posta os stories todo dia.</msg><msg>Com pessoas, seria um atendente (uns R$ 3 mil com encargos, sem madrugada nem domingo), mais anúncios e posts: em média de R$ 5 mil a R$ 8 mil por mês. A Maia faz tudo isso por R$ 997 por mês, 24 horas. A implantação, que é R$ 997, sai por R$ 497 até sábado, 12/12. Preço fixo, sem fidelidade.</msg><msg>Quer ver como fica na sua lotérica com o Rick? Tenho hoje mais tarde ou amanhã cedo.</msg><acao>nenhuma</acao><anuncia>nunca fez</anuncia><nota>quente</nota><resumo>-</resumo>')
+const ditas = (await saidas(cv)).slice(-3).join(' ')
+confere(/PREÇO \(valor antes do preço; perguntou, responda direto/.test(pedidos.slice(-1)[0].system) && ditas.indexOf('agência inteira') < ditas.indexOf('R$') && /R\$ 497/.test(ditas) && /12\/12/.test(ditas), 'perguntou o preço: valor antes do preço, depois R$ 997 por R$ 497 até 12/12 e mensalidade R$ 997, e convida pro Rick')
 let escolhido = ''
 r = await passo(cv, 'Pode ser o primeiro horário', (ped) => {
   escolhido = (ped.match(/\[(\d{4}-[^\]]+)\]/) || [])[1] || ''

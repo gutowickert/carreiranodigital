@@ -131,8 +131,10 @@ const nextConfig: NextConfig = {
         // 13/11: o relatório do mês do dono (abre pelo link que vai no WhatsApp; lib/maia/relatorios.ts)
         { source: '/maia/relatorio', destination: '/maia/relatorio/index.html' },
         // 18/11: as páginas de venda da Maia por nicho (venda online, Brasil todo). Os botões vão pelo /wa com a mensagem do nicho
-        { source: '/maia/:n(oficinas|serralheria|estetica-automotiva)', destination: '/maia/nichos/:n/index.html' },
-        { source: '/maia/:n(oficinas|serralheria|estetica-automotiva)/', destination: '/maia/nichos/:n/index.html' },
+        // 06/12: + lotericas (o botão vai direto pro WhatsApp da Maia com #LOTERICA, o funil lotérica da vendedora); /maia/loterica também
+        { source: '/maia/:n(oficinas|serralheria|estetica-automotiva|lotericas)', destination: '/maia/nichos/:n/index.html' },
+        { source: '/maia/:n(oficinas|serralheria|estetica-automotiva|lotericas)/', destination: '/maia/nichos/:n/index.html' },
+        { source: '/maia/loterica', destination: '/maia/nichos/lotericas/index.html' },
         { source: '/maia/oficina', destination: '/maia/nichos/oficinas/index.html' },
         { source: '/maia/estetica', destination: '/maia/nichos/estetica-automotiva/index.html' },
         // 21/10: curso Vídeo com IA (porta de entrada, R$ 497), prévia
