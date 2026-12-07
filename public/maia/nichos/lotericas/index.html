@@ -546,7 +546,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
   var hit={};window.addEventListener('scroll',function(){var h=document.documentElement,max=(h.scrollHeight-h.clientHeight)||1,pct=(h.scrollTop||document.body.scrollTop)/max*100;if(pct>=50&&!hit[50]){hit[50]=1;track('scroll_50');}if(pct>=90&&!hit[90]){hit[90]=1;track('scroll_90');}},{passive:true});
   [].forEach.call(document.querySelectorAll('a[data-wa]'),function(a){
     a.setAttribute('href',url);a.setAttribute('target','_blank');a.setAttribute('rel','noopener');
-    a.addEventListener('click',function(){var o=a.getAttribute('data-wa');track('clique_wa',{botao:o,nicho:'Lotérica'});try{if(window.fbq)fbq('track','Contact',{content_name:'Maia',content_category:'Lotérica',origem:o});}catch(e){}});
+    a.addEventListener('click',function(){var o=a.getAttribute('data-wa');track('clique_wa',{botao:o,nicho:'Lotérica'});try{if(window.fbq)fbq('track','Contact',{content_name:'Maia',content_category:'Lotérica',origem:o});fbq('track','InitiateCheckout',{content_name:'Maia',content_category:'Lotérica',currency:'BRL',value:497});}catch(e){}});
   });
   // ---- barra de baixo no celular ----
   var b=document.getElementById('barra');function f(){b.classList.toggle('on',(window.scrollY||0)>520)}window.addEventListener('scroll',f,{passive:true});f();
