@@ -36,6 +36,11 @@ export function gatilhoHumano(texto: string): string | null {
   if (/\b(dinheiro de volta|reembolso|reembolsar|estorno|estornar|devolucao|devolver (o|meu) dinheiro|quero devolver|cancelar (o|meu) pedido)\b/.test(s)) return 'o cliente pediu devolução ou reembolso'
   if (/\b(veio|chegou|recebi)\b[^.?!]{0,20}\b(errad|estragad|quebrad|faltando|amassad|mofad|vencid)|\b(nao chegou|nao entregaram|ninguem entregou|atrasou|que absurdo|absurdo|reclama\w*|pessim\w*|horrivel|decepcion\w*|procon|nunca mais compro|falta de respeito|descaso)\b/.test(s)) return 'reclamação do cliente'
   if (/\b(apag\w*|exclu\w*|delet\w*|remov\w*)\b[^.?!]{0,25}\b(meus dados|meu numero|meu telefone|meu cadastro|minhas mensagens|minhas informacoes|meu contato)\b/.test(s)) return 'o cliente pediu pra apagar os dados dele'
+  // 07/12 (Zart, Samuel: "Confere meu bolao" e a Maia ofereceu mais cotas): conferência de bolão/aposta/prêmio é com a equipe, na hora
+  // "ver os bolões" é venda (não entra): só conta com "conferir", ou "ver/olhar" + MEU/MINHA
+  if (/\b(confer\w*|checa\w*)\b[^.?!]{0,15}\b(bolao|boloes|cota|cotas|jogo|jogos|aposta|apostas|bilhete|premio|resultado)\b/.test(s)
+    || /\b(ve|ver|olha|olhar|da uma olhada)\b[^.?!]{0,10}\b(meu|minha|meus|minhas)\s+(bolao|boloes|cota|cotas|jogo|jogos|aposta|apostas|bilhete)\b/.test(s)
+    || /\b(ganhei|ganhamos|acertei|acertamos|fiz a quina|fiz a quadra|fiz \d+ pontos|saiu (algum |o )?premio|deu premio|tem premio)\b/.test(s)) return 'o cliente pediu pra conferir o bolão ou o prêmio'
   return null
 }
 
