@@ -192,6 +192,8 @@ export async function escolhePremio(neg: any, agora = new Date(), opc: { concurs
     const so = soLetras(c.nome)
     const bolaoHoje = bol.temListaHoje ? bol.hoje.has(so) : null
     const jaFezBolao = bol.mes.size ? bol.mes.has(so) : null
+    // 07/12 (Guto: "confirme que tem os bolões anunciados"): com so_com_bolao, só anuncia jogo que está na lista de bolões de hoje
+    if (c0.so_com_bolao && bolaoHoje !== true) { fora.push({ jogo: c.nome, motivo: bolaoHoje === null ? 'a lista de bolões de hoje ainda não chegou' : 'não tem bolão desse jogo na lista de hoje' }); continue }
     // A NOTA (0 a 10). Pesos escolhidos em 07/12 (ajustáveis):
     //   5 pontos: fora da curva = percentil do prêmio de hoje nos últimos 2 anos daquele jogo
     //   3 pontos: tamanho do prêmio (R$ 1 milhão = 0, R$ 100 milhões ou mais = 3, em escala de log): prêmio grande chama mais
@@ -379,7 +381,7 @@ export async function publicaPremio(neg: any, c: Candidato, imagens: ImagemGuard
   })
   const criativo = (nome: string, texto: string, hFeed: string, hStories: string) => ({
     name: nome,
-    object_story_spec: { page_id: pagina },
+    object_story_spec: { page_id: pagina, ...(neg?.meta?.ig_id ? { instagram_user_id: String(neg.meta.ig_id) } : {}) },   // 07/12: a Meta exige o Instagram no anúncio
     asset_feed_spec: {
       images: [{ hash: hFeed, adlabels: [{ name: 'feed' }] }, { hash: hStories, adlabels: [{ name: 'vertical' }] }],
       bodies: [{ text: texto }], titles: [{ text: t.titulo }], descriptions: [{ text: t.descricao }],
@@ -416,7 +418,9 @@ export async function publicaPremio(neg: any, c: Candidato, imagens: ImagemGuard
   const b = (conjs.data || []).find((x: any) => x.effective_status === 'ACTIVE') || (conjs.data || [])[0]
   if (!b?.targeting) throw new Error('não consegui ler a segmentação da campanha base ' + base)
   const targeting = segmentacaoSoFbIg(b.targeting)
-  const camp = campExistente || (await post(`${contaAct(conta)}/campaigns`, { name: nomeCamp, objective: 'OUTCOME_SALES', status: 'ACTIVE', special_ad_categories: [], is_adset_budget_sharing_enabled: false })).id
+  // 07/12: uma rodada que falhou no meio já criou a campanha na Meta: reaproveita pelo nome em vez de criar outra
+  const campMeta = campExistente ? null : ((await get(`${contaAct(conta)}/campaigns`, { fields: 'id,name,effective_status', limit: '50' }).catch(() => ({ data: [] }))).data || []).find((x: any) => x.name === nomeCamp && !['DELETED', 'ARCHIVED'].includes(x.effective_status))?.id
+  const camp = campExistente || campMeta || (await post(`${contaAct(conta)}/campaigns`, { name: nomeCamp, objective: 'OUTCOME_SALES', status: 'ACTIVE', special_ad_categories: [], is_adset_budget_sharing_enabled: false })).id
   const conj = await post(`${contaAct(conta)}/adsets`, conjunto(camp, targeting, b.promoted_object, b.optimization_goal || 'OFFSITE_CONVERSIONS'))
   const adIds: string[] = []
   try {
@@ -526,7 +530,12 @@ export async function rotinaPremioDaVez(agora = new Date(), opc: { negocio_id?: 
       }
       const detalhe = { status: 'aguardando', chave, jogo: p.nome, estimado: p.estimado, dataSorteio: p.dataSorteio, janela: p.janela, verba_dia: Number(cfg(neg).verba_dia || 15), candidato: p, imagens, textos, top: esc.top.map(c => ({ jogo: c.nome, nota: c.nota, porque: c.porque })), avisos: esc.avisos }
       const ev: any = await db.evento('premio_da_vez', neg.id, detalhe)
-      const r = cfg(neg).aprovacao === false ? await publicaPremio(neg, p, imagens, { por: 'rotina' }) : await pedeAprovacaoPremio(neg, { ...ev, detalhe })
+      // 07/12: erro na publicação automática marca o evento como 'erro' (senão ficava 'aguardando' e a rotina nunca tentava de novo)
+      let r: any
+      if (cfg(neg).aprovacao === false) {
+        try { r = await publicaPremio(neg, p, imagens, { por: 'rotina' }); await db.atualiza('eventos', { id: ev.id }, { detalhe: { ...detalhe, status: r.seco ? 'simulado' : 'no_ar' } }) }
+        catch (e) { await db.atualiza('eventos', { id: ev.id }, { detalhe: { ...detalhe, status: 'erro' } }); throw e }
+      } else r = await pedeAprovacaoPremio(neg, { ...ev, detalhe })
       // os avisos pra Amanda (bolão do jogo) só vão no resultado na Fase 1; não manda nada pra ela
       feitos.push({ negocio: neg.id, novo: chave, evento: ev?.id, r, avisos: esc.avisos })
     } catch (e: any) {
