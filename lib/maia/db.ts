@@ -160,6 +160,28 @@ export const maiaDb = {
     return caminhos.length
   },
 
+  // 07/12 (Guto: "excluir os stories passados pra não deixar muito lixo"): os arquivos de uma pasta cujo NOME passa no filtro.
+  // Nunca apaga a pasta do negócio inteiro (mínimo 2 níveis: <negocio>/<pasta>). Devolve quantos apagou.
+  async apagaArquivosDaPasta(prefixo: string, filtro: (nome: string) => boolean): Promise<number> {
+    const p = prefixo.replace(/^\/+|\/+$/g, '')
+    if (!p || p.split('/').length < 2) throw new Error('pasta curta demais pra apagar')
+    if (maiaLocal()) {
+      const dir = path.join(PASTA(), 'arquivos', p)
+      if (!fs.existsSync(dir)) return 0
+      const nomes = fs.readdirSync(dir).filter(filtro)
+      for (const n of nomes) fs.rmSync(path.join(dir, n), { force: true })
+      return nomes.length
+    }
+    const l = await fetch(`${U()}/storage/v1/object/list/maia`, { method: 'POST', headers: H(), body: JSON.stringify({ prefix: p, limit: 1000, offset: 0 }) })
+    if (!l.ok) throw new Error('storage ' + l.status)
+    const itens: any[] = await l.json()
+    const caminhos = itens.filter(i => i?.name && i.id && filtro(i.name)).map(i => `${p}/${i.name}`)
+    if (!caminhos.length) return 0
+    const r = await fetch(`${U()}/storage/v1/object/maia`, { method: 'DELETE', headers: H(), body: JSON.stringify({ prefixes: caminhos }) })
+    if (!r.ok) throw new Error('storage ' + r.status + ': ' + (await r.text()).slice(0, 200))
+    return caminhos.length
+  },
+
   evento(tipo: string, negocio_id: string | null, detalhe: any = {}) {
     return maiaDb.insere('eventos', { tipo, negocio_id, detalhe }).catch(() => null)
   },

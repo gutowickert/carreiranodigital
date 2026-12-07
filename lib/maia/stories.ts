@@ -582,12 +582,23 @@ export async function refazStoriesBolao(neg: any) {
   return r ? { ok: true, mandei_pra_aprovar: true } : null
 }
 
+// 07/12 (Guto: "excluir os stories passados pra não deixar muito lixo"): as artes geradas ficam em
+// <negocio>/stories/AAAA-MM-DD-....png. Apaga as de antes de (hoje - dias). As fotos que a equipe mandou (pasta midias) ficam,
+// e o registro do story no banco também
+export async function limpaStoriesAntigos(neg: any, relogio = new Date(), dias = 2) {
+  const corte = hojeBR(new Date(relogio.getTime() - dias * 86400e3))
+  const n = await db.apagaArquivosDaPasta(`${neg.id}/stories`, nome => /^\d{4}-\d{2}-\d{2}/.test(nome) && nome.slice(0, 10) < corte)
+  if (n) await db.evento('stories_limpos', neg.id, { antes_de: corte, arquivos: n })
+  return n
+}
+
 // a rotina de hora em hora (rotina.ts): às 8h (Brasília) os resultados e os próximos sorteios, 1 vez por dia
 export async function rotinaStories(relogio = new Date(), opc: { forcar?: boolean } = {}) {
   if (!opc.forcar && horaBR(relogio) !== 8) return []
   const feitos: any[] = []
   let cs: Concurso[] | null = null
   for (const neg of (await db.lista('negocios')).filter((n: any) => storiesLigado(n) && !['cancelado', 'pausado'].includes(n.status))) {
+    await limpaStoriesAntigos(neg, relogio).catch(() => null)   // 07/12: a limpeza diária das artes antigas
     if (await loteDoDia(neg.id, 'manha').catch(() => null)) continue
     cs = cs || await concursosCaixa()
     const r = await loteManha(neg, 'rotina_8h', cs)
