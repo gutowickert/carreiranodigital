@@ -474,6 +474,31 @@ export async function respostaPremio(neg: any, cv: any, evento_id: string, sim: 
   }
 }
 
+// 07/12: baixa a verba da campanha base (a da Virada) quando o prêmio da vez entra, pra dividir a verba do cliente.
+// Vê onde está a verba (na campanha ou no único conjunto ativo) e põe meta.premio_da_vez.verba_base. Marca verba_base_feita pra não repetir.
+async function baixaVerbaBase(neg: any) {
+  const { escreveMeta: post, leMeta: get, metaReal } = await import('./meta')
+  const c0 = cfg(neg), alvo = Number(c0.verba_base || 0)
+  if (!alvo || c0.verba_base_feita || !metaReal()) return null
+  const base = String(c0.campanha_base || CAMPANHA_BASE_PADRAO)
+  const camp: any = await get(base, { fields: 'daily_budget,status' })
+  let feito: any
+  if (Number(camp.daily_budget) > 0) {
+    await post(base, { daily_budget: Math.round(alvo * 100) })
+    feito = { onde: 'campanha', de: Number(camp.daily_budget) / 100 }
+  } else {
+    const conjs: any = await get(`${base}/adsets`, { fields: 'id,daily_budget,effective_status', limit: '25' })
+    const ativos = (conjs.data || []).filter((x: any) => x.effective_status === 'ACTIVE' && Number(x.daily_budget) > 0)
+    if (ativos.length !== 1) throw new Error(`campanha base com ${ativos.length} conjuntos ativos com verba: não mexo sozinha`)
+    await post(ativos[0].id, { daily_budget: Math.round(alvo * 100) })
+    feito = { onde: 'conjunto ' + ativos[0].id, de: Number(ativos[0].daily_budget) / 100 }
+  }
+  const n = await db.um('negocios', { id: neg.id })
+  await db.atualiza('negocios', { id: neg.id }, { meta: { ...n.meta, premio_da_vez: { ...(n.meta?.premio_da_vez || {}), verba_base_feita: new Date().toISOString() } } })
+  await db.evento('premio_da_vez_verba_base', neg.id, { ...feito, para: alvo, campanha: base })
+  return feito
+}
+
 // a rotina (cron 8h e 14h de Brasília): escolhe, e se o prêmio da vez mudou, gera as imagens e pede a aprovação (ou publica)
 export async function rotinaPremioDaVez(agora = new Date(), opc: { negocio_id?: string; previa?: boolean } = {}) {
   const negs = (await db.lista('negocios')).filter((n: any) => (opc.negocio_id ? n.id === opc.negocio_id : premioLigado(n)) && !['cancelado', 'pausado'].includes(n.status))
@@ -482,6 +507,8 @@ export async function rotinaPremioDaVez(agora = new Date(), opc: { negocio_id?: 
   for (const neg of negs) {
     try {
       concursos = concursos || await concursosCaixa()
+      // 07/12 (Guto: "quero que tu baixe a verba"): a campanha base cai pra meta.premio_da_vez.verba_base (R$/dia), uma vez só
+      if (premioLigado(neg) && !opc.previa) await baixaVerbaBase(neg).catch((e: any) => db.evento('premio_da_vez_erro', neg.id, { erro: 'verba base: ' + String(e?.message || e).slice(0, 300) }))
       const esc = await escolhePremio(neg, agora, { concursos })
       const p = esc.top[0]
       if (!p) { feitos.push({ negocio: neg.id, nada: true, fora: esc.fora }); continue }
