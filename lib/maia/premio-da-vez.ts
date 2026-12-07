@@ -493,7 +493,7 @@ async function baixaVerbaBase(neg: any) {
     await post(ativos[0].id, { daily_budget: Math.round(alvo * 100) })
     feito = { onde: 'conjunto ' + ativos[0].id, de: Number(ativos[0].daily_budget) / 100 }
   }
-  const n = await db.um('negocios', { id: neg.id })
+  const n: any = (await db.um('negocios', { id: neg.id })) || neg
   await db.atualiza('negocios', { id: neg.id }, { meta: { ...n.meta, premio_da_vez: { ...(n.meta?.premio_da_vez || {}), verba_base_feita: new Date().toISOString() } } })
   await db.evento('premio_da_vez_verba_base', neg.id, { ...feito, para: alvo, campanha: base })
   return feito
