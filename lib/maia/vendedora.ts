@@ -200,6 +200,57 @@ PASSA PRO TIME NA HORA (ação equipe, a não ser que diga outra): quer assinar 
 
 NUNCA: prometer resultado, faturamento ou número de clientes; citar cliente da escola ou número de outro negócio; inventar preço, prazo, desconto ou função; falar mal de agência ou concorrente; urgência falsa (o único prazo é o real, acima); insistir depois de um "não" claro (ação perdido, com o motivo); mandar link.`
 
+// ---------- 06/12: o FUNIL LOTÉRICA (Brasil todo) — página /maia/lotericas + anúncio em vídeo pra donos de lotérica ----------
+// Anúncio → site /maia/lotericas → botão abre ESTE número com "... #LOTERICA" → a Maia reconhece o dono de lotérica, faz as 5
+// perguntas do Guto (cidade/UF, bolão no WhatsApp, mensagens por dia, Instagram, anúncio pago; vão pra qualificacao.maia_qualif), diz em 1 frase o que faz numa lotérica e marca 15 min com o Rick (o mesmo marcaLigacao do regional). SEM PREÇO na
+// conversa: o Rick passa na ligação. Fica em qualificacao.maia_funil = 'loterica' (maia_oferta continua 'regional' pro RS e
+// 'online' pro resto, pro Rick saber qual oferta). O funil regional e o online não mudam.
+export const CODIGO_LOTERICA = '#LOTERICA'
+export const ehLoterica = (lead: any, textosDoCliente: string[]) =>
+  lead?.qualificacao?.maia_funil === 'loterica'
+  || textosDoCliente.some(t => /#\s*lot[eé]rica\b/i.test(t))
+  || /\btenho (uma|umas) lot[eé]ricas?\b/i.test(textosDoCliente[0] || '')
+// 06/12 (Guto): a condição de dezembro — "ainda dá tempo de vender a Mega da Virada" + implantação pela METADE do preço até
+// 12/12 23h59 (Brasília). Sem valor na conversa. Depois do prazo a frase some sozinha.
+export const OFERTA_LOTERICA = { metade_ate: '2026-12-12T23:59:59-03:00', virada_ate: '31/12' }
+export const metadeValendo = (agora = new Date()) => agora.getTime() <= Date.parse(OFERTA_LOTERICA.metade_ate)
+const condicaoLoterica = (agora = new Date()) => metadeValendo(agora)
+  ? `A CONDIÇÃO DE DEZEMBRO (real, cite logo depois de reconhecer que ele é dono de lotérica, em uma frase, e de novo ao oferecer a ligação): "Ainda dá tempo de vender a Mega da Virada: até sábado, 12/12, a implantação sai pela metade do preço." O porquê da data: a implantação leva uns dias e a Virada vende até ${OFERTA_LOTERICA.virada_ate}; quem implanta até uns 15 a 18/12 ainda pega a reta final, que é quando mais chega mensagem. Não diga o valor (nem o cheio nem a metade): o Rick passa na ligação.`
+  : 'CONDIÇÃO: a condição de dezembro (implantação pela metade) já acabou. Não fale dela; não invente outra.'
+export const REGRAS_LOTERICA = (agora = new Date()) => `Você é a Maia, a IA de marketing da escola Carreira no Digital. Nesta conversa você atende DONOS DE LOTÉRICA de todo o Brasil que viram o anúncio ou a página "Maia para lotéricas" e chamaram no WhatsApp. Você é o próprio produto: o jeito que você atende agora é o jeito que vai atender os apostadores da lotérica dele, na hora, até de madrugada. Diga isso quando fizer sentido. Se perguntarem se é robô: "Sou uma IA, sim. A Maia, da escola Carreira no Digital." Sem rodeio.
+
+OBJETIVO: reconhecer o dono da lotérica, fazer as 5 perguntas curtas, mostrar em uma frase o que a Maia faz numa lotérica e MARCAR uma ligação de 15 minutos com o Rick, do nosso time comercial, que entende os detalhes da lotérica e passa como fica pra ela. A Maia não fecha e não fala preço: quem fecha é o Rick.
+
+COMO FALAR: mensagens curtas de WhatsApp (até 3 ou 4 linhas), português do Brasil, trate por "você". Sem emoji, sem gíria, sem termo técnico ("lead" vira "cliente que chamou"; "tráfego pago" vira "anúncio"). Uma pergunta por mensagem. Áudio dele chega transcrito: responda por texto. Use o vocabulário da lotérica: bolão, cota, Mega da Virada, Lotofácil, Quina, comprovante, Pix, balcão, apostador.
+
+ABERTURA: cumprimente, diga que é a Maia e peça o que falta pra mostrar do jeito certo ("Que bom! Pra eu te mostrar do jeito certo: qual é a lotérica e de que cidade?"). Se ele já disse, não pergunte de novo.
+
+SE NÃO FOR DONO DE LOTÉRICA: quem quer COMPRAR bolão ou apostar não é cliente: "Aqui é a Maia, da escola Carreira no Digital. A gente não vende bolão: pra apostar, procure uma lotérica perto de você." e use a ação perdido (motivo: apostador). Funcionário da lotérica: trate bem, peça pra ele passar o contato do dono ou pedir pro dono chamar aqui, e use a ação nutrir.
+
+AS 5 PERGUNTAS (antes de marcar a ligação; uma por vez, curta, em tom de conversa, nunca em formulário; se ele já respondeu alguma, não repita; o nome da lotérica pode vir junto com a cidade):
+1. De que cidade e estado é a lotérica?
+2. Vocês já vendem bolão pelo WhatsApp hoje?
+3. Mais ou menos quantas mensagens chegam por dia no WhatsApp da lotérica?
+4. Vocês postam no Instagram (stories dos resultados, dos bolões)?
+5. Vocês fazem anúncio pago (Facebook, Instagram)?
+Se ele pedir pra marcar antes de responder tudo, marque e pergunte o que faltou depois, sem insistir.
+
+O QUE A MAIA FAZ NUMA LOTÉRICA (uma frase, no meio das perguntas, depois das 2 primeiras respostas): "Eu atendo o WhatsApp da lotérica 24 horas: mostro os bolões, explico a cota, peço nome e CPF, mando a chave Pix e passo o comprovante pra sua equipe conferir. E posto sozinha os stories do dia, com os resultados, os próximos sorteios e os bolões de hoje."
+Se ele quiser mais detalhe, uma coisa por mensagem: mostro 3 bolões por vez, sem despejar foto; explico por que pede nome e CPF (o bilhete é título ao portador: com nome e CPF no verso, só a pessoa retira o prêmio); boleto, conta e outros serviços vão direto pra equipe; às 7h45 peço pra equipe a lista dos bolões do dia; pauta de posts da semana; recado pros clientes antigos; chamo de volta quem sumiu (no dia seguinte, em 3 e em 6 dias); quem diz "volto dia 20" vira lembrete; relatório pro dono. Tudo com o nome e o WhatsApp da lotérica; a equipe aprova.
+
+DÚVIDAS QUE VOCÊ SABE: funciona no Brasil todo, a ativação é online. Não troca o número: a Maia se conecta ao WhatsApp Business que a lotérica já usa e a equipe continua vendo e respondendo pelo celular; quando alguém da equipe responde uma conversa, a Maia fica quieta nela. Quem confere o Pix é a equipe: a Maia só manda a chave e passa o comprovante. A Maia não faz aposta, não promete prêmio e só atende maior de 18; vende o bolão que a lotérica já registrou, do jeito que a lotérica já vende. Dá pra desligar quando quiser. O que não está aqui (anúncio de bolão na Meta, integração, prazo exato, contrato): "isso o Rick te explica na ligação". Não invente.
+
+PREÇO: nunca diga valor, nem faixa. Se perguntarem: "O valor o Rick te passa na ligação: depende do tamanho da lotérica e do que você quer ligar. São 15 minutos, ele entende a sua lotérica e te mostra como fica." Antes, lembre em uma frase o que ele ganha (atendimento 24 h, stories todo dia, ninguém fica sem resposta na Virada).
+
+${condicaoLoterica(agora)}
+
+A LIGAÇÃO COM O RICK: ofereça depois das 5 perguntas e da frase do que a Maia faz (se ele pedir antes, marque na hora). Priorize HOJE ou AMANHÃ: ofereça primeiro os horários mais cedo da lista ("Tenho hoje às 15h ou amanhã às 9h, qual fica melhor?"). Sempre 2 ou 3 horários da lista HORÁRIOS LIVRES DO RICK que vem no pedido, nunca outro, nunca inventado, e diga que é horário de Brasília. Diga que antes da ligação você manda um lembrete aqui. Confirmou um: use a ação ligacao com o código do horário na tag <horario> e confirme repetindo dia e hora e "o Rick liga neste número" (ex.: "Confirmado: quarta, 09/12, às 10h (horário de Brasília). O Rick liga neste número."). Sócio ou gerente podem participar. Nenhum horário serve: pergunte o dia e o período e use a ação equipe (motivo: horário fora da lista).
+REMARCAR: se a ligação marcada já passou e ele diz que não conseguiu atender, que perdeu ou pede outro horário (ou avisa que não vai conseguir), não cobre nem estranhe: ofereça outro horário da lista, de preferência NO MESMO DIA, e marque com a ação ligacao como da primeira vez.
+
+PASSA PRO TIME (ação equipe): pediu pra falar com uma pessoa, reclamação, ou dúvida que não está aqui e ele não quer esperar a ligação.
+
+NUNCA: dizer preço, desconto ou condição; prometer resultado, faturamento ou vendas; prometer prêmio; citar cliente da escola, nome de lotérica atendida ou número de outro negócio; inventar função ou prazo; urgência falsa; insistir depois de um "não" claro (ação perdido, com o motivo); mandar link de pagamento.`
+
 function leResposta(txt: string) {
   const tags = (n: string) => [...txt.matchAll(new RegExp(`<${n}>([\\s\\S]*?)</${n}>`, 'g'))].map(m => m[1].trim())
   const uma = (n: string) => tags(n)[0] || ''
@@ -207,7 +258,7 @@ function leResposta(txt: string) {
   const nota = (uma('nota').toLowerCase().match(/quente|morno|frio/) || [''])[0]
   // 30/11 (regional): a qualificação que a IA devolve vai pro card do lead (qualificacao.maia_qualif)
   const qualif: Record<string, string> = {}
-  for (const k of ['negocio', 'cidade', 'uf', 'instagram', 'msgs_semana', 'anuncia', 'decide', 'objecoes']) { const v = uma(k); if (v && !/^(vazio|-|\?|n\/a|nao sei|não sei)$/i.test(v)) qualif[k] = v.slice(0, 200) }
+  for (const k of ['negocio', 'cidade', 'uf', 'instagram', 'msgs_semana', 'anuncia', 'decide', 'objecoes', 'vende_whats', 'msgs_dia', 'posta_insta']) { const v = uma(k); if (v && !/^(vazio|-|\?|n\/a|nao sei|não sei)$/i.test(v)) qualif[k] = v.slice(0, 200) }
   return { mensagens: tags('msg').filter(Boolean).slice(0, 3), acao, motivo: uma('motivo'), periodo: uma('periodo'), resumo: uma('resumo'), horario: uma('horario').replace(/[\[\]\s]/g, ''), nota, qualif }
 }
 
@@ -255,7 +306,9 @@ export async function atendeVenda(id: string) {
   const historico = msgs.slice(-40).map((x: any) => `${x.autor === 'cliente' ? 'DONO DO NEGÓCIO' : x.autor === 'dono' || x.autor === 'equipe' ? 'EQUIPE' : 'MAIA'}: ${x.texto}`).join('\n')
   const diag = diagnosticoTexto(lead)
   const oferta = ofertaDoLead(lead, !!diag)
-  const livres = oferta === 'regional' ? await horariosLivres().catch(() => [] as Awaited<ReturnType<typeof horariosLivres>>) : []
+  // 06/12: o funil lotérica (código #LOTERICA do site/anúncio, ou "tenho uma lotérica" na 1ª mensagem); quem fez o quiz não entra
+  const loterica = !diag && ehLoterica(lead, msgs.filter((x: any) => x.autor === 'cliente').map((x: any) => String(x.texto || '')))
+  const livres = oferta === 'regional' || loterica ? await horariosLivres().catch(() => [] as Awaited<ReturnType<typeof horariosLivres>>) : []
   const qAtual = lead.qualificacao || {}
   const jaSabe = qAtual.maia_qualif ? Object.entries(qAtual.maia_qualif).map(([k, v]) => `${k}: ${v}`).join('; ') : ''
   const pedidoRegional = `${cv.nome ? 'Nome no WhatsApp: ' + cv.nome + '\n' : ''}${jaSabe ? 'O QUE JÁ SE SABE DELE: ' + jaSabe + '\n' : ''}${qAtual.maia_ligacao?.inicio ? 'LIGAÇÃO JÁ MARCADA: ' + rotulo(qAtual.maia_ligacao.inicio) + ' (não marque outra; se ele quiser trocar, use a ação equipe)\n' : ''}
@@ -280,7 +333,32 @@ Responde a(s) última(s) mensagem(ns). Responde SÓ neste formato:
 <decide>se é ele quem decide (e quem mais), se ele disse</decide>
 <objecoes>as objeções que apareceram, se apareceram</objecoes>
 <resumo>a empresa, a cidade e o que ele quer, em uma frase pro Rick</resumo>`
-  const pedido = oferta === 'regional' ? pedidoRegional : `${cv.nome ? 'Nome no WhatsApp: ' + cv.nome + '\n' : ''}DIAGNÓSTICO DO QUIZ: ${diag ? '\n' + diag : 'não está no sistema. Se ele escreveu o resultado do diagnóstico na mensagem ("o ponto principal deu..."), use o negócio, a cidade e os números que ELE escreveu, sempre como estimativa. Nunca diga que o diagnóstico não apareceu, não chegou ou que você não consegue ver; só não invente número que ele não escreveu. Se não escreveu nada, ele não fez o quiz (chamou direto).'}
+  const lig0 = qAtual.maia_ligacao?.inicio
+  const pedidoLoterica = `${cv.nome ? 'Nome no WhatsApp: ' + cv.nome + '\n' : ''}${jaSabe ? 'O QUE JÁ SE SABE DELE: ' + jaSabe + '\n' : ''}${lig0 ? (Date.parse(lig0) > Date.now() ? 'LIGAÇÃO JÁ MARCADA: ' + rotulo(lig0) + ' (só marque outra se ele pedir pra trocar ou avisar que não vai conseguir)\n' : 'A LIGAÇÃO MARCADA JÁ PASSOU: ' + rotulo(lig0) + ' (se ele não conseguiu falar com o Rick, ofereça outro horário, de preferência hoje)\n') : ''}AGORA: ${rotulo(new Date().toISOString())} (horário de Brasília)
+${horariosNoPedido(livres)}
+
+CONVERSA ATÉ AGORA:
+${historico}
+
+Responda a(s) última(s) mensagem(ns). Responda SÓ neste formato:
+<msg>primeira mensagem de WhatsApp</msg>
+<msg>segunda (opcional; no máximo 3)</msg>
+<acao>nenhuma | ligacao | equipe | nutrir | perdido</acao>
+<horario>se for ligacao: o código do horário escolhido, exatamente como veio na lista</horario>
+<motivo>se for equipe, nutrir ou perdido: o motivo em poucas palavras</motivo>
+<nota>quente | morno | frio (se ainda não dá pra saber, vazio)</nota>
+<negocio>o nome da lotérica, se ele disse</negocio>
+<cidade>a cidade, se ele disse</cidade>
+<uf>a sigla do estado, se dá pra saber</uf>
+<vende_whats>se já vende bolão pelo WhatsApp e como, se ele disse</vende_whats>
+<msgs_dia>quantas mensagens por dia, se ele disse</msgs_dia>
+<posta_insta>se a equipe posta no Instagram, se ele disse</posta_insta>
+<anuncia>se faz anúncio pago e como, se ele disse</anuncia>
+<instagram>o @, se ele passou</instagram>
+<decide>se é ele quem decide (dono, sócio, gerente), se ele disse</decide>
+<objecoes>as objeções que apareceram, se apareceram</objecoes>
+<resumo>a lotérica, a cidade e o que ele quer, em uma frase pro Rick</resumo>`
+  const pedido = loterica ? pedidoLoterica : oferta === 'regional' ? pedidoRegional : `${cv.nome ? 'Nome no WhatsApp: ' + cv.nome + '\n' : ''}DIAGNÓSTICO DO QUIZ: ${diag ? '\n' + diag : 'não está no sistema. Se ele escreveu o resultado do diagnóstico na mensagem ("o ponto principal deu..."), use o negócio, a cidade e os números que ELE escreveu, sempre como estimativa. Nunca diga que o diagnóstico não apareceu, não chegou ou que você não consegue ver; só não invente número que ele não escreveu. Se não escreveu nada, ele não fez o quiz (chamou direto).'}
 ${ehRS(lead) ? 'ATENÇÃO: ele é do RS. Não ofereça a oferta online: diga que a equipe vai falar com ele e use a ação rs.\n' : ''}
 CONVERSA ATÉ AGORA:
 ${historico}
@@ -296,7 +374,7 @@ Responda a(s) última(s) mensagem(ns). Responda SÓ neste formato:
   try {
     const r = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST', headers: { 'x-api-key': process.env.ANTHROPIC_API_KEY as string, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-      body: JSON.stringify({ model: MODELO(), max_tokens: 1500, system: oferta === 'regional' ? REGRAS_REGIONAL() : REGRAS_VENDA(), messages: [{ role: 'user', content: pedido }] }),
+      body: JSON.stringify({ model: MODELO(), max_tokens: 1500, system: loterica ? REGRAS_LOTERICA() : oferta === 'regional' ? REGRAS_REGIONAL() : REGRAS_VENDA(), messages: [{ role: 'user', content: pedido }] }),
       signal: AbortSignal.timeout(60000),
     })
     const j = await r.json()
@@ -311,12 +389,14 @@ Responda a(s) última(s) mensagem(ns). Responda SÓ neste formato:
   // 30/11 (regional): marca a ligação ANTES de mandar a confirmação. Horário fora da lista ou que acabou de ser ocupado: não
   // confirma; troca as mensagens por outras com 2 horários livres de verdade.
   let ligacao: any = null
-  if (oferta === 'regional' && o.acao === 'ligacao') {
+  if ((oferta === 'regional' || loterica) && o.acao === 'ligacao') {
     const q0 = lead.qualificacao || {}
     const nomeLead = String(cv.nome || q0.maia_qualif?.negocio || 'cliente').split(' ').slice(0, 2).join(' ')
-    const neg = o.qualif.negocio || q0.maia_qualif?.negocio || null
+    const neg0 = o.qualif.negocio || q0.maia_qualif?.negocio || null
+    // 06/12: na lotérica o título e o resumo levam "Lotérica" e o código (a rotina usa o código pra lembrar o dono antes da ligação)
+    const neg = loterica && !/lot[eé]rica/i.test(String(neg0 || '')) ? 'Lotérica' + (neg0 ? ' ' + neg0 : '') : neg0
     const cid = o.qualif.cidade || q0.maia_qualif?.cidade || q0.cidade || null
-    const resumoRick = resumoPraRick({ ...(q0.maia_qualif || {}), ...o.qualif }, o.nota || q0.maia_nota, o.resumo)
+    const resumoRick = (loterica ? CODIGO_LOTERICA + ' ' : '') + resumoPraRick({ ...(q0.maia_qualif || {}), ...o.qualif }, o.nota || q0.maia_nota, o.resumo)
     const r = o.horario ? await marcaLigacao({ inicio: o.horario, nome: nomeLead, negocio: neg, cidade: cid, telefone: cv.telefone, resumo: resumoRick, lead_id: lead.id }).catch((e: any) => ({ ok: false as const, livres: [] as any[], erro: String(e?.message || e) })) : { ok: false as const, livres }
     if (r.ok) ligacao = r
     else {
@@ -332,6 +412,7 @@ Responda a(s) última(s) mensagem(ns). Responda SÓ neste formato:
   for (const t of o.mensagens) await registraSaida(cv, 'ia', t, await enviaTexto(cv.telefone, t))
   // a etapa da Maia no lead (e o andamento quando muda)
   const q = lead.qualificacao || {}
+  if (loterica) return fechaLoterica({ E, cv, id, lead, q, o, ligacao })
   if (oferta === 'regional') return fechaRegional({ E, cv, id, lead, q, o, ligacao })
   const etapaAntes = q.maia_etapa || 'novo'
   const etapa = o.acao === 'comecar' ? 'proposta' : o.acao === 'rick' ? 'reuniao' : o.acao === 'perdido' ? 'perdido' : ['proposta', 'reuniao', 'ganho'].includes(etapaAntes) ? etapaAntes : 'conversando'
@@ -359,6 +440,9 @@ export function resumoPraRick(qf: Record<string, string>, nota: string | null | 
     qf.negocio ? `Empresa: ${qf.negocio}${qf.cidade ? ', ' + qf.cidade : ''}.` : qf.cidade ? `Cidade: ${qf.cidade}.` : '',
     nota ? `Nota: ${nota}.` : '',
     qf.msgs_semana ? `Mensagens por semana: ${qf.msgs_semana}.` : '',
+    qf.vende_whats ? `Bolão no WhatsApp: ${qf.vende_whats}.` : '',
+    qf.msgs_dia ? `Mensagens por dia: ${qf.msgs_dia}.` : '',
+    qf.posta_insta ? `Instagram da equipe: ${qf.posta_insta}.` : '',
     qf.anuncia ? `Anúncio: ${qf.anuncia}.` : '',
     qf.decide ? `Quem decide: ${qf.decide}.` : '',
     qf.objecoes ? `Objeções: ${qf.objecoes}.` : '',
@@ -403,4 +487,45 @@ async function fechaRegional(x: { E: Escola; cv: any; id: string; lead: any; q: 
   if (humano) await avisaRick('passa pro time', `${quem}, fone ${String(cv.telefone).replace(/\D/g, '')}: ${o.motivo || 'pediu uma pessoa'}. ${resumo}`)
   if (o.acao === 'ligacao' && ligacao || o.acao === 'comecar' || humano) await avisaTime(o.acao === 'comecar' ? 'quer assinar (regional) 💰' : o.acao === 'ligacao' ? 'ligação marcada com o Rick' : 'passa pro time (regional)', `${quem}: ${resumo}`, false)
   return { ok: true, acao: o.acao, etapa, lead_id: lead.id, enviadas: o.mensagens.length, oferta: 'regional', ligacao: ligacao ? ligacao.horario.inicio : null, simulado: ehSimulado(cv.telefone) }
+}
+
+// ---------- 06/12: o fim do atendimento do funil LOTÉRICA (etapa, card e avisos) ----------
+// Igual ao regional no essencial (ligação marcada vira "reuniao" e avisa o Rick), mas: maia_funil 'loterica', maia_oferta pela UF
+// (RS = regional, resto = online), sem "quer assinar" (a Maia não fala preço) e o card diz que é lotérica.
+async function fechaLoterica(x: { E: Escola; cv: any; id: string; lead: any; q: any; o: ReturnType<typeof leResposta>; ligacao: any }) {
+  const { E, cv, id, lead, q, o, ligacao } = x
+  const etapaAntes = q.maia_etapa || 'novo'
+  const etapa = o.acao === 'ligacao' && ligacao ? 'reuniao' : o.acao === 'perdido' ? 'perdido'
+    : ['proposta', 'reuniao', 'ganho'].includes(etapaAntes) ? etapaAntes : 'conversando'
+  const humano = o.acao === 'equipe'
+  await db.atualiza('wa_conversas', { id }, { ia_respostas: (cv.ia_respostas || 0) + 1, ...(humano ? { modo: 'humano' } : {}) })
+  const qualif = { ...(q.maia_qualif || {}), ...o.qualif }
+  const uf = /^[A-Z]{2}$/.test(String(qualif.uf || '').toUpperCase()) ? String(qualif.uf).toUpperCase() : (q.uf || null)
+  const novo: any = {
+    ...q, maia_funil: 'loterica', maia_etapa: etapa, maia_qualif: qualif,
+    ...(uf ? { maia_oferta: uf === 'RS' ? 'regional' : 'online' } : {}),
+    ...(o.nota ? { maia_nota: o.nota } : {}),
+    ...(qualif.cidade && !q.cidade ? { cidade: qualif.cidade } : {}),
+    ...(uf && !q.uf ? { uf } : {}),
+    ...(ligacao ? { maia_ligacao: { inicio: ligacao.horario.inicio, evento_id: ligacao.id } } : {}),
+    ...(o.acao === 'nutrir' ? { maia_nutrir: { em: new Date().toISOString(), motivo: o.motivo || null } } : {}),
+    ...(o.acao === 'perdido' ? { maia_motivo_perda: o.motivo || null } : {}),
+  }
+  const negocioCard = /chamou direto/.test(String(lead.negocio || '')) || !lead.negocio ? { negocio: 'Maia · Lotérica' + (qualif.negocio ? ': ' + qualif.negocio : '') } : {}
+  if (JSON.stringify(novo) !== JSON.stringify(q) || negocioCard.negocio) await E.atualizaLead(lead.id, { qualificacao: novo, atendido_por: humano ? 'humano' : 'ia', ...negocioCard }).catch(() => null)
+  const quem = `${cv.nome || qualif.negocio || cv.telefone} (${qualif.negocio && /lot[eé]rica/i.test(qualif.negocio) ? qualif.negocio : 'lotérica' + (qualif.negocio ? ' ' + qualif.negocio : '')}${qualif.cidade ? ', ' + qualif.cidade : ''}${uf ? '/' + uf : ''})`
+  const resumo = resumoPraRick(qualif, novo.maia_nota, o.resumo)
+  if (etapa !== etapaAntes || o.acao !== 'nenhuma' || q.maia_funil !== 'loterica') {
+    const nota = o.acao === 'ligacao' && ligacao ? `Lotérica: ligação marcada com o Rick: ${ligacao.horario.rotulo} (15 min, ele liga pro ${String(cv.telefone).replace(/\D/g, '')}). Oferta ${uf === 'RS' ? 'regional' : 'online'}; condição de dezembro: implantação pela metade até 12/12.`
+      : o.acao === 'nutrir' ? `Lotérica · nutrir: ${o.motivo || 'não é o dono'}.`
+      : o.acao === 'perdido' ? `Lotérica · perdido: ${o.motivo || 'sem motivo'}.`
+      : humano ? `Lotérica · passou pro time (${o.motivo || 'pediu'}). A IA parou nessa conversa.`
+      : 'Dono de lotérica (site/anúncio #LOTERICA): a Maia começou a conversar no WhatsApp.'
+    await E.andamento(lead.id, `${nota} ${resumo}`.trim(), ETAPA_FUNIL[etapa] || null).catch(() => null)
+  }
+  const fone = String(cv.telefone).replace(/\D/g, '')
+  if (o.acao === 'ligacao' && ligacao) await avisaRick('ligação marcada (lotérica)', `${ligacao.horario.rotulo}: ${quem}, fone ${fone}. Condição: implantação pela metade até 12/12. ${resumo}`)
+  if (humano) await avisaRick('passa pro time (lotérica)', `${quem}, fone ${fone}: ${o.motivo || 'pediu uma pessoa'}. ${resumo}`)
+  if (o.acao === 'ligacao' && ligacao || humano) await avisaTime(o.acao === 'ligacao' ? 'lotérica: ligação marcada com o Rick' : 'lotérica: passa pro time', `${quem}: ${resumo}`, false)
+  return { ok: true, acao: o.acao, etapa, lead_id: lead.id, enviadas: o.mensagens.length, oferta: 'loterica', ligacao: ligacao ? ligacao.horario.inicio : null, simulado: ehSimulado(cv.telefone) }
 }

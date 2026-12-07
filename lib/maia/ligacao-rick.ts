@@ -205,7 +205,24 @@ export async function lembraLigacoes(agora = new Date()) {
     await db.insere('estado', { chave, valor: { em: agora.toISOString() } }).catch(() => null)
     const quando = new Date(Date.parse(l.inicio) + BR).toISOString().slice(11, 16)
     await avisaRick(`ligação às ${hora(quando)}`, `${l.titulo.replace(/^Ligação Maia · /, '')}. ${String(l.descricao || '').replace(/\n/g, ' ')}`)
+    // 06/12 (funil lotérica): o dono da lotérica também recebe o lembrete, com a porta aberta pra trocar de horário no mesmo dia
+    if (/#LOTERICA/.test(String(l.descricao || ''))) await lembraDono(l, hora(quando)).catch(() => null)
     n++
   }
   return n
+}
+
+// 06/12 (funil lotérica): o lembrete pro DONO antes da ligação, no número da Maia. Só com a janela de 24 h aberta (ele conversou
+// com a Maia há pouco, o normal quando marca pra hoje ou amanhã); fechada, não manda nada (texto livre não sai) e avisa só o Rick.
+export async function lembraDono(l: { descricao: string | null }, quando: string) {
+  const fone = (String(l.descricao || '').match(/Ligar para (\d{10,16})/) || [])[1]
+  if (!fone) return { ok: false, motivo: 'sem telefone' }
+  const texto = `Oi! Passando pra lembrar: o Rick te liga hoje às ${quando} (horário de Brasília), neste número, pra conversar sobre a Maia na sua lotérica. São 15 minutos. Se não for dar, me avisa aqui que eu te passo outro horário ainda hoje.`
+  if (process.env.MAIA_SEM_AVISO === '1' || process.env.OITO_LOCAL === '1') { console.log(`[lembrete dono ${fone}] ${texto}`); return { ok: true, simulado: true, texto } }
+  const { enviaTexto, conversaDe, janelaAberta, registraSaida } = await import('@/lib/oito/wa')
+  const cv: any = await conversaDe(fone).catch(() => null)
+  if (!cv || !janelaAberta(cv)) return { ok: false, motivo: 'janela fechada' }
+  const r = await enviaTexto(fone, texto)
+  await registraSaida(cv, 'ia', texto, r).catch(() => null)
+  return { ok: !!r?.ok }
 }
