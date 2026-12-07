@@ -1,4 +1,4 @@
-// Maia: o anúncio do PRÊMIO DA VEZ (07/12, lib/maia/premio-da-vez.ts). Cron da Vercel às 11 e 17 UTC (8h e 14h de Brasília).
+// Maia: o anúncio do PRÊMIO DA VEZ (07/12, lib/maia/premio-da-vez.ts). Cron da Vercel às 11, 13 e 17 UTC (8h, 10h e 14h de Brasília).
 // Só faz algo nos negócios com meta.premio_da_vez.ligado = true (desligado por padrão). Authorization: Bearer CRON_SECRET (ou x-chave = MAIA_ROTINA_CHAVE).
 //   ?previa=1&negocio=<id>          devolve a escolha (top 3, nota, porquê, janela), os textos e os avisos, sem gerar nada e sem enviar
 //   ?previa=1&negocio=<id>&img=A-feed (ou A-stories, B-feed, B-stories)   devolve a PNG da prévia do 1º colocado (precisa de meta.premio_da_vez.fotos)
