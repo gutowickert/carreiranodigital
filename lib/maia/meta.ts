@@ -34,6 +34,8 @@ async function get(caminho: string, params: Record<string, string> = {}) {
 
 // 06/11 (demonstração): só leitura, pros números da campanha do teste (demo-amostra.ts)
 export const leMeta = get
+// 07/12 (premio-da-vez.ts): a escrita também, com a mesma trava (sem MAIA_META_REAL=1 só simula)
+export const escreveMeta = post
 export const contaAct = act
 
 // a cidade do negócio vira a chave de cidade da Meta (raio em volta dela)

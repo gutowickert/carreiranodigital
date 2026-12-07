@@ -113,6 +113,7 @@ export async function blocoCaixa(): Promise<string> {
 }
 
 // ---------- o desenho (texto vira contorno com a Poppins: não depende de fonte instalada no servidor) ----------
+// 07/12: texto e logoDataUri exportados pro anúncio do prêmio da vez (lib/maia/premio-da-vez.ts), que usa o mesmo desenho
 let fontes: Record<string, any> | null = null
 async function fonte(peso: 'semibold' | 'bold' | 'extrabold') {
   if (!fontes) {
@@ -123,7 +124,7 @@ async function fonte(peso: 'semibold' | 'bold' | 'extrabold') {
   }
   return fontes[peso]
 }
-async function texto(t: string, x: number, y: number, tam: number, cor: string, peso: 'semibold' | 'bold' | 'extrabold' = 'bold', alinha: 'inicio' | 'meio' | 'fim' = 'inicio', larguraMax = 0) {
+export async function texto(t: string, x: number, y: number, tam: number, cor: string, peso: 'semibold' | 'bold' | 'extrabold' = 'bold', alinha: 'inicio' | 'meio' | 'fim' = 'inicio', larguraMax = 0) {
   const f = await fonte(peso)
   let w = f.getAdvanceWidth(t, tam)
   if (larguraMax && w > larguraMax) { tam = tam * larguraMax / w; w = larguraMax }
@@ -178,7 +179,7 @@ async function rodape(neg: any) {
   s += await texto('Proibido para menores de 18 anos. Jogue com responsabilidade.', 540, 1858, 31, azul, 'semibold', 'meio', 940)
   return s
 }
-async function logoDataUri(neg: any): Promise<string | null> {
+export async function logoDataUri(neg: any): Promise<string | null> {
   const escuro = neg?.marca?.logo_fundo_escuro || neg?.marca?.logo_escuro
   const p = escuro || neg?.marca?.logo_horizontal || neg?.marca?.logo
   if (!p) return null

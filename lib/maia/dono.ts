@@ -196,6 +196,9 @@ export async function recebeDoDono(neg: any, m: any, nome: string | null, midia?
   // 28/11 (stories.ts): o clique em "Postar" / "Agora não" dos stories do dia
   const story = /^story:([\w-]+):(sim|nao)$/.exec(String(m.interactive?.button_reply?.id || m.button?.payload || ''))
   if (story) { const { respostaStory } = await import('./stories'); const r = await respostaStory(neg, cv, story[1], story[2] === 'sim'); if (r) return { cv, texto, responder: false, story: r } }
+  // 07/12 (premio-da-vez.ts): o clique em "Pode rodar" / "Agora não" do anúncio do prêmio da vez (só chega se o teste estiver ligado)
+  const premio = /^premio:([\w-]+):(sim|nao)$/.exec(String(m.interactive?.button_reply?.id || m.button?.payload || ''))
+  if (premio) { const { respostaPremio } = await import('./premio-da-vez'); const r = await respostaPremio(neg, cv, premio[1], premio[2] === 'sim'); if (r) return { cv, texto, responder: false, premio: r } }
   // 01/12 (Lotérica do Zart): a aprovação do story também vale ESCRITA ("pode postar", "posta", "publica"). Fora da janela de 24 h
   // o pedido sai sem botão (fila), e a Amanda respondeu "Pode postar": a IA não sabia do story e disse que não tinha nada esperando
   // 01/12 (Lotérica do Zart): a Maia respondia cada "ok", "tá bem" e 👍 da Amanda, às vezes em dobro. Confirmação solta não pede resposta

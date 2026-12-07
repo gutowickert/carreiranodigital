@@ -19,6 +19,7 @@ import { anotaClique } from './conversoes'
 import { comPendencias } from './pendencias'
 import { respostaFixa } from './fixas'
 import { origemDoTexto } from './social'
+import { codigoPremio } from './premio-codigo'   // 07/12: o código do anúncio do prêmio da vez (#PREMIO-<JOGO>-<CONCURSO>)
 import { textoDaMidia, midiaFalhou, ehComprovante, COMPROVANTE, NAO_OUVIU, NAO_VIU, type MidiaCliente } from './midia-cliente'
 import { textoRegrasAprendidas } from './aprendizado'   // 13/11 (aprendizado): as regras que a equipe aprovou
 import { regrasDoCadastro, regrasDaRetomada, fichaParaAtender, motivoDoCadastro, descontoAcima, semFrasesDeDesconto, limitesDoCadastro, fechamentoDo, regraDoFechamento, precoPersonalizadoDo } from './cadastro'
@@ -96,8 +97,12 @@ export async function recebeDoCliente(neg: any, d: { telefone: string; nome?: st
   // confere o código no rastro do site: se a visita veio do anúncio, o lead novo nasce com origem 'anuncio' e o lead ganha o
   // evento 'site' (é o CONVERSOU do funil do anúncio). Sem código, ou código que o site não viu: segue como antes
   const doSite = rb || d.referral?.source_id ? null : await import('./funil-anuncio').then(m => m.origemDoSite(neg, d.texto)).catch(() => null)
-  let lead = await novoLead(neg.id, { telefone: d.telefone, nome: d.nome, origem: rb ? 'base' : d.referral?.source_id ? 'anuncio' : doSite?.anuncio ? 'anuncio' : origemDoTexto(d.texto) || 'organico', anuncio_ref: rb ? null : d.referral?.source_id || null, produto: rb?.recado?.titulo || null })
+  // 07/12 (premio-codigo.ts): a mensagem do site traz #PREMIO-<JOGO>-<CONCURSO> quando a pessoa veio do anúncio do prêmio da vez:
+  // o lead novo nasce com origem 'anuncio', anuncio_ref 'premio-da-vez:<jogo>-<concurso>' e o jogo no produto; o evento fica no lead
+  const premio = rb ? null : codigoPremio(d.texto)
+  let lead = await novoLead(neg.id, { telefone: d.telefone, nome: d.nome, origem: rb ? 'base' : d.referral?.source_id ? 'anuncio' : doSite?.anuncio || premio ? 'anuncio' : origemDoTexto(d.texto) || 'organico', anuncio_ref: rb ? null : d.referral?.source_id || premio?.ref || null, produto: rb?.recado?.titulo || (premio ? `${premio.nome} ${premio.concurso}` : null) })
   if (doSite) await import('./funil-anuncio').then(m => m.marcaSite(neg, lead, doSite)).catch(() => null)
+  if (premio) await import('./premio-codigo').then(m => m.marcaPremio(neg, lead, premio)).catch(() => null)
   // 06/11: veio do clique no anúncio: guarda o ctwa_clid e avisa a Meta (LeadSubmitted). Nunca derruba o atendimento.
   if (d.referral?.ctwa_clid) await anotaClique(neg, lead, d.referral).catch(() => null)
   lead = await clienteRespondeu(lead)
@@ -526,7 +531,8 @@ export async function respondeCliente(conversa_id: string) {
   // 06/12 (Zart, Ivone): quem já conversou com a gente nas últimas 72 h mandou de novo o texto pronto do anúncio. Não reapresenta
   // nem manda o cardápio inteiro: continua de onde parou
   if (!primeira && ultNossa >= 0 && Date.now() - Date.parse(msgs[ultNossa].criado_em) < 72 * 3600e3
-    && novas.length && novas.some(x => textoDoAnuncio(x.texto)) && novas.every(x => textoDoAnuncio(x.texto) || soOi(x.texto))) {
+    && novas.length && novas.some(x => textoDoAnuncio(x.texto)) && novas.every(x => textoDoAnuncio(x.texto) || soOi(x.texto))
+    && !novas.some(x => codigoPremio(x.texto))) {   // 07/12: veio de um anúncio de prêmio novo: não é "o mesmo anúncio de novo", abre pelo jogo dele
     const t = 'Oi de novo! Quer que eu te mostre de novo as opções ou já escolheu alguma?'
     await mandaTexto(cv, t)
     await db.atualiza('conversas', { id: cv.id }, { ia_respostas: (cv.ia_respostas || 0) + 1, nao_lidas: 0 })
@@ -565,7 +571,9 @@ export async function respondeCliente(conversa_id: string) {
   // 28/11 (boloes.ts): a lotérica atende com a lista de bolões que a equipe mandou hoje (sem lista, não inventa bolão)
   // 28/11 (stories.ts): os próximos sorteios e o prêmio estimado da Caixa (só lotérica), pra não perguntar isso ao dono
   const doBolao = (await import('./boloes').then(x => x.blocoParaAtender(neg)).catch(() => '')) + (await import('./boloes').then(x => x.vendeBolao(neg) ? import('./stories').then(y => y.blocoCaixa()) : '').catch(() => ''))
-  const bolaoAgora = await import('./boloes').then(x => x.blocoDoPedido(neg, textoCliente)).catch(() => '')
+  // 07/12 (premio-codigo.ts): veio do anúncio do prêmio da vez: abre pelos bolões daquele jogo (vai no modelo forte, como o bolaoAgora)
+  const doPremio = await import('./premio-codigo').then(x => x.blocoDoPremio(neg, msgs)).catch(() => '')
+  const bolaoAgora = (await import('./boloes').then(x => x.blocoDoPedido(neg, textoCliente)).catch(() => '')) + doPremio
   const { r, modelo: modeloIA, refez } = await respondeMisto(regras(neg) + (doBolao ? '\n' + doBolao : ''), `CLIENTE: ${lead.nome || cv.nome || 'sem nome'} · etapa ${lead.etapa}${lead.anuncio_ref ? ' · veio do anúncio ' + lead.anuncio_ref : ''}${doRecado}${doBolao}\n${diasDoNegocio(neg).texto}\nPRAZO DE RESPOSTA (se precisar perguntar ao dono): ${prazoResposta(neg).texto}${gatilho ? `\nATENÇÃO: ${gatilho}. Chama passar_para_o_dono AGORA com esse motivo e diz ao cliente que passou a conversa pra uma pessoa da equipe, que responde por aqui mesmo. NÃO pede detalhes nem pergunta o que aconteceu: quem conversa com ele agora é a pessoa.` : ''}${fecharAgora}${precoAgora}${bolaoAgora}\n\nCONVERSA:\n${hist}\n\nResponde a(s) última(s) mensagem(ns) do cliente.`, ferrs,
     // 06/11: o atendimento do cliente roda no modelo menor (custo-benefício). MAIA_MODELO_CLIENTE troca
     // 08/11 (T11): modelo misto (misto.ts): decisão de venda ou passagem pro dono é refeita no modelo forte. MAIA_MODELO_MISTO=0 desliga

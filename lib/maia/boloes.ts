@@ -6,6 +6,7 @@ import { maiaDb as db } from './db'
 import { emJson } from './ia'
 import { doNeg } from './artigo'
 import { horaLocal, fusoDo, podeFalar } from './horario'
+import { premioDasMsgs, doJogo } from './premio-codigo'
 
 export type Bolao = { jogo: string; concurso?: string | null; sorteio?: string | null; premio_estimado?: string | null; numeros_por_jogo?: number | null; jogos?: number | null; cotas?: number | null; preco_cota?: number | null; obs?: string | null; esgotado?: boolean; foto?: string | null }
 
@@ -403,7 +404,13 @@ export async function mandaFotosDosBoloes(neg: any, cv: any, resposta: string, t
   const pediuVirada = /virada/.test(c) || (/virada/.test(r) && !/\bhoje\b/.test(c)) || (!!pediu && !INTERESSE_DIA.test(c))
   const [dia, virada] = await Promise.all([fotosDoDiaLista(neg).catch(() => [] as Foto[]), fotosViradaLista(neg).catch(() => [] as Foto[])])
   // o primeiro grupo abre sem "E" ("Da Mega da Virada tenho estes:"); o segundo continua ("E pra hoje tenho estes bolões:")
-  const grupos: ['dia' | 'virada', string, Foto[]][] = pediuVirada
+  // 07/12 (premio-codigo.ts): veio do anúncio do prêmio da vez (#PREMIO-...) e não pediu a Virada nem "mais opções": vão só as
+  // fotos dos bolões DESSE jogo. Sem bolão desse jogo hoje, segue como antes (a resposta já disse que não tem e ofereceu os outros)
+  const premio = !pediu && !/virada/.test(c) ? premioDasMsgs(ms) : null
+  const doPremio = premio ? dia.filter(f => doJogo(premio, f.titulo)) : []
+  const grupos: ['dia' | 'virada', string, Foto[]][] = premio && doPremio.length
+    ? [['dia', `${premio.artigo === 'do' ? 'Do' : 'Da'} ${premio.nome}, pra hoje tenho estes:`, doPremio]]
+    : pediuVirada
     ? [['virada', 'Da Mega da Virada tenho estes:', virada], ['dia', 'E pra hoje tenho estes bolões:', dia]]
     : [['dia', 'Pra hoje tenho estes bolões:', dia], ['virada', 'E da Mega da Virada tenho estes:', virada]]
   // 02/12 (Rodrigo): fora do horário só a Virada vai; os do dia ficam pra manhã

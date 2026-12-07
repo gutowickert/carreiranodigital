@@ -51,6 +51,10 @@
     {
       "path": "/api/maia/funil-loterica",
       "schedule": "0 3,9,15,21 * * *"
+    },
+    {
+      "path": "/api/maia/premio-da-vez",
+      "schedule": "0 11,17 * * *"
     }
   ]
 }
