@@ -293,7 +293,9 @@ async function fotosDoDiaLista(neg: any): Promise<Foto[]> {
   const h = await boloesDeHoje(neg).catch(() => null)
   if (!h?.itens?.length) return []
   const vivos = h.itens.filter(b => !b.esgotado)
-  const lotes = (await db.lista('eventos', { negocio_id: neg.id, tipo: 'story_lote' }, { ordem: 'criado_em', desc: false, limite: 60 }))
+  // 07/12 (Zart: "a Maia só oferece a Virada hoje"): lia os 60 stories MAIS ANTIGOS; com 70 no banco, os de hoje ficavam de fora e
+  // os bolões do dia sumiam da conversa. Agora lê os 200 mais novos e põe em ordem de chegada
+  const lotes = (await db.lista('eventos', { negocio_id: neg.id, tipo: 'story_lote' }, { ordem: 'criado_em', desc: true, limite: 200 })).reverse()
     .filter((e: any) => e.detalhe?.data === h.data && e.detalhe?.lote === 'bolao' && ['postado', 'aguardando'].includes(e.detalhe?.status) && e.detalhe?.imgs?.[0]?.caminho)
   const vistos = new Set<string>(), fotos: Foto[] = []
   for (const e of lotes) {
