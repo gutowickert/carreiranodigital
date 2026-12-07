@@ -29,6 +29,9 @@ const ACOES: Record<string, string[]> = {
   cliques_link: ['link_click'],
   leads: ['lead', 'onsite_conversion.lead_grouped', 'offsite_conversion.fb_pixel_lead'],
   contatos: ['contact_total', 'offsite_conversion.fb_pixel_contact', 'contact'],
+  // 07/12: o clique no WhatsApp do site dispara Contact E InitiateCheckout; campanha de Vendas otimiza (e a Meta atribui) o
+  // InitiateCheckout, então "chegaram no WhatsApp" vale o maior dos dois (o Zart mostrava 0 com 42 cliques no pixel)
+  checkout: ['initiate_checkout', 'omni_initiated_checkout', 'offsite_conversion.fb_pixel_initiate_checkout'],
   cadastros: ['complete_registration', 'offsite_conversion.fb_pixel_complete_registration'],
   compras: ['purchase', 'omni_purchase', 'offsite_conversion.fb_pixel_purchase'],
   engajamento: ['post_engagement'],
@@ -72,7 +75,7 @@ function numeros(d: any, resultado: string) {
     investido: n(d?.spend), impressoes: n(d?.impressions), alcance: n(d?.reach), frequencia: n(d?.frequency),
     cliques: n(d?.clicks), cliques_link: n(d?.inline_link_clicks) || acao(a, ACOES.cliques_link),
     ctr: n(d?.ctr), ctr_link: n(d?.inline_link_click_ctr), cpc: n(d?.cpc), cpc_link: n(d?.cost_per_inline_link_click), cpm: n(d?.cpm),
-    conversas: acao(a, ACOES.conversas), pagina: acao(a, ACOES.pagina), leads: acao(a, ACOES.leads), contatos: acao(a, ACOES.contatos),
+    conversas: acao(a, ACOES.conversas), pagina: acao(a, ACOES.pagina), leads: acao(a, ACOES.leads), contatos: Math.max(acao(a, ACOES.contatos), acao(a, ACOES.checkout)),
     cadastros: acao(a, ACOES.cadastros), compras: acao(a, ACOES.compras), engajamento: acao(a, ACOES.engajamento),
     video_3s: acao(a, ACOES.video_3s), thruplay: somaVideo(d?.video_thruplay_watched_actions),
     video_25: somaVideo(d?.video_p25_watched_actions), video_50: somaVideo(d?.video_p50_watched_actions),
