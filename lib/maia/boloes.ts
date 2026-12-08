@@ -296,18 +296,20 @@ async function fotosDoDiaLista(neg: any): Promise<Foto[]> {
   // 07/12 (Zart: "a Maia só oferece a Virada hoje"): lia os 60 stories MAIS ANTIGOS; com 70 no banco, os de hoje ficavam de fora e
   // os bolões do dia sumiam da conversa. Agora lê os 200 mais novos e põe em ordem de chegada
   const lotes = (await db.lista('eventos', { negocio_id: neg.id, tipo: 'story_lote' }, { ordem: 'criado_em', desc: true, limite: 200 })).reverse()
-    .filter((e: any) => e.detalhe?.data === h.data && e.detalhe?.lote === 'bolao' && ['postado', 'aguardando'].includes(e.detalhe?.status) && e.detalhe?.imgs?.[0]?.caminho)
+    .filter((e: any) => e.detalhe?.data === h.data && e.detalhe?.lote === 'bolao' && ['postado', 'postando', 'aguardando'].includes(e.detalhe?.status) && e.detalhe?.imgs?.[0]?.caminho)
+  // 08/12 (stories.ts): o lote do bolão agora leva várias imagens (uma por foto, com im.foto); lote antigo: uma imagem e fotos[0]
+  const pares: [string, string][] = lotes.flatMap((e: any) => (e.detalhe.imgs || []).map((im: any) => [im.foto || ((e.detalhe.imgs || []).length === 1 ? (e.detalhe.fotos || [])[0] : null), im.caminho]))
+    .filter(([f, c]: any) => f && c)
   const vistos = new Set<string>(), fotos: Foto[] = []
-  for (const e of lotes) {
-    const f = (e.detalhe.fotos || [])[0] as string | undefined
-    if (!f || vistos.has(f)) continue   // o story da lista (sem foto) não vai pra conversa
+  for (const [f, img] of pares) {
+    if (vistos.has(f)) continue   // o story da lista (sem foto) não vai pra conversa
     vistos.add(f)
     const dela = vivos.filter(b => b.foto === f)
     if (!dela.length) continue   // esgotado ou fora da lista de hoje
     const md: any = await db.um('midias', { path: f }).catch(() => null)
     const arte = descArte(semAc(String(md?.descricao || '')))
     const limpa = String(f).replace(/\.[a-z0-9]+$/i, '') + '-limpa.jpg'
-    const caminho = arte ? f : (await db.baixa(limpa).then((b: any) => !!b?.length).catch(() => false)) ? limpa : e.detalhe.imgs[0].caminho
+    const caminho = arte ? f : (await db.baixa(limpa).then((b: any) => !!b?.length).catch(() => false)) ? limpa : img
     fotos.push({ caminho, titulo: dela.map(nomeCurto).join(' e '), preco: Math.min(...dela.map(b => b.preco_cota ?? 1e9)), arte })
   }
   return semRepetidas(fotos.sort((a, b) => a.preco - b.preco))

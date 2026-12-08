@@ -132,12 +132,16 @@ export async function contextoDaPauta(neg: any, dias: string[], agora = new Date
   const { posts } = await import('./social')
   const feitos = (await posts(neg.id)).filter((p: any) => p.detalhe?.status === 'publicado').slice(0, 8)
     .map((p: any) => `- ${ddmm(String(p.detalhe?.publicado_em || p.detalhe?.quando || '').slice(0, 10))} ${p.detalhe?.tipo}: ${p.detalhe?.tema || 'sem tema'}${p.detalhe?.resultado?.ig ? ` (alcance ${p.detalhe.resultado.ig.reach ?? '?'}, curtidas ${p.detalhe.resultado.ig.likes ?? '?'})` : ''}`)
-  const regras = [c.regras, c.regras_aprendidas, c.nunca_prometer, c.estilo].filter(Boolean)
+  // 08/12 (lotéricas): as regras de atendimento (regras_aprendidas) enchiam os 1.200 caracteres e as de conteúdo ficavam cortadas.
+  // Agora só o que vale pra conteúdo: o que a loja pediu pra evitar + as regras de criação + as fixas de bolão (regras-conteudo.ts)
+  const regras = [c.regras, c.nunca_prometer, c.estilo].filter(Boolean)
+  const { regrasDeConteudo } = await import('./regras-conteudo')
+  const conteudo = regrasDeConteudo(neg, agora).trim()
   return {
     hist,
     texto: `NEGÓCIO: ${neg.nome} (${neg.nicho || 'nicho não informado'}), ${neg.cidade || ''}.
 O QUE A MAIA SABE: ${JSON.stringify({ ...c, pecas_aprovadas: undefined, regras_aprendidas: undefined, estilo: undefined }).slice(0, 3500)}
-${c.provas ? 'PROVAS: ' + JSON.stringify(c.provas).slice(0, 600) + '\n' : ''}${c.pecas_aprovadas ? 'PEÇAS QUE O DONO JÁ APROVOU (o estilo que ele gosta): ' + JSON.stringify(c.pecas_aprovadas).slice(0, 800) + '\n' : ''}${regras.length ? 'REGRAS DO NEGÓCIO: ' + JSON.stringify(regras).slice(0, 1200) + '\n' : ''}CUIDADOS DO RAMO: ${datas.cuidados.join('; ') || 'nenhum especial'}
+${c.provas ? 'PROVAS: ' + JSON.stringify(c.provas).slice(0, 600) + '\n' : ''}${c.pecas_aprovadas ? 'PEÇAS QUE O DONO JÁ APROVOU (o estilo que ele gosta): ' + JSON.stringify(c.pecas_aprovadas).slice(0, 800) + '\n' : ''}${regras.length ? 'REGRAS DO NEGÓCIO: ' + JSON.stringify(regras).slice(0, 1200) + '\n' : ''}${conteudo ? conteudo + '\n' : ''}CUIDADOS DO RAMO: ${datas.cuidados.join('; ') || 'nenhum especial'}
 DATAS DO CALENDÁRIO (perto): ${[...datas.pesam, ...datas.radar].slice(0, 5).map(x => fraseDaData(x, hoje)).join(' | ') || 'nenhuma forte'}
 ${textoDoHistorico(hist)}
 ${feitos.length ? 'POSTS QUE A MAIA JÁ PUBLICOU:\n' + feitos.join('\n') + '\n' : ''}${anteriores.length ? 'PAUTAS ANTERIORES (não repetir):\n' + anteriores.join('\n') + '\n' : ''}HOJE: ${SEMANA[dowDe(hoje)]}, ${ddmm(hoje)}.

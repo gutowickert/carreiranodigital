@@ -190,6 +190,8 @@ export async function roda(opc: { forcarRelatorio?: boolean; relogio?: Date; for
   try { const { soltaFilasAbertas } = await import('./canal'); r.filas = await soltaFilasAbertas() } catch (e: any) { r.filas_erro = e.message }
   // 28/11 (stories.ts): 8h os stories de resultados e próximos sorteios (só negócio com meta.stories.ligado)
   try { const { rotinaStories } = await import('./stories'); r.stories = await rotinaStories(relogio) } catch (e: any) { r.stories_erro = e.message; await db.evento('stories_rotina', null, { origem: 'rotina_8h', ok: false, erro: String(e?.message || e).slice(0, 600) }) }
+  // 08/12 (stories-numeros.ts): de hora em hora, os números dos stories publicados nas últimas 24 h (somem do Instagram depois disso)
+  try { const { leNumerosStories } = await import('./stories-numeros'); r.stories_numeros = await leNumerosStories(relogio) } catch (e: any) { r.stories_numeros_erro = e.message }
   // 30/11 (pedido-boloes.ts): 7h45 o pedido da lista dos bolões pra equipe, 10h o lembrete (só com meta.manha.bolao)
   try { const { rotinaPedidoBoloes } = await import('./pedido-boloes'); r.pedido_boloes = await rotinaPedidoBoloes(relogio) } catch (e: any) { r.pedido_boloes_erro = e.message }
   // 03/12: quem ouviu de noite "os bolões do dia eu te mostro de manhã" recebe os bolões do dia quando a lista chega (boloes.ts)

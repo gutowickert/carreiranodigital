@@ -7,6 +7,9 @@
 // dono no WhatsApp com os botões "Postar" / "Agora não". Postar publica como story no Instagram do negócio. Com meta.stories.direto = true
 // publica sem perguntar. Só roda com meta.stories.ligado = true (desligado por padrão) e o Instagram ligado (meta.page_id + meta.ig_id).
 // Se quiserem mais stories, a equipe faz à mão (Guto, 28/11).
+// 08/12: com meta.stories.manha_direto = true o lote da manhã (dado da Caixa) sai sem perguntar e a operação recebe um aviso curto;
+// os stories do bolão do dia vão num pedido só ("Postar tudo" / "Agora não"). Os números de cada story publicado (alcance, toques,
+// saídas, respostas) são lidos do Instagram antes de ele sumir (24 h): lib/maia/stories-numeros.ts.
 import fs from 'node:fs'
 import path from 'node:path'
 import { maiaDb as db } from './db'
@@ -22,6 +25,10 @@ const SEMANA = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 's�
 const reais = (v: number) => v >= 1e6 ? 'R$ ' + (v / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + (v < 2e6 ? ' milhão' : ' milhões') : 'R$ ' + Number(v || 0).toLocaleString('pt-BR', Number.isInteger(Number(v)) ? { maximumFractionDigits: 0 } : { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
 export const storiesLigado = (neg: any) => neg?.meta?.stories?.ligado === true
+// 08/12 (Guto, as duas lotéricas): o lote da MANHÃ (resultados + próximos sorteios, dado da Caixa) sai direto, sem botão, e a Maia
+// avisa a operação depois ("Postei os stories da manhã: N imagens."). Só o lote da manhã: o do bolão continua pedindo o "Postar".
+// meta.stories.manha_direto = true liga (meta.stories.direto = true continua valendo pra tudo, como antes)
+export const manhaDireto = (neg: any) => neg?.meta?.stories?.manha_direto === true
 
 // ---------- os dados da Caixa ----------
 // 01/12: mais campos da API (conferidos numa chamada real): a faixa 1 (ganhadores e prêmio), o 2º sorteio da Dupla Sena, o mês da
@@ -247,7 +254,8 @@ export async function svgResultados(neg: any, cs: Concurso[], logo: string | nul
   return { svg: s + await rodape(neg), data: ultimo, jogos: res.map(c => c.nome) }
 }
 export async function svgProximos(neg: any, cs: Concurso[], logo: string | null) {
-  const prox = cs.filter(c => c.dataProximoConcurso).sort((a, b) => +dia(a.dataProximoConcurso) - +dia(b.dataProximoConcurso) || b.valorEstimadoProximoConcurso - a.valorEstimadoProximoConcurso)
+  // 08/12 (regra da loja: nunca falar de sorteio que já passou): concurso com a data do próximo sorteio no passado é dado velho e sai
+  const prox = cs.filter(c => c.dataProximoConcurso && dia(c.dataProximoConcurso).toISOString().slice(0, 10) >= hojeBR()).sort((a, b) => +dia(a.dataProximoConcurso) - +dia(b.dataProximoConcurso) || b.valorEstimadoProximoConcurso - a.valorEstimadoProximoConcurso)
   let s = await moldura(neg, 'Próximos sorteios', 'Prêmios estimados pela Caixa', logo)
   const vao = 16, h = Math.min(170, (FIM_AREA - TOPO_AREA - vao * (prox.length - 1)) / Math.max(1, prox.length))
   let y = TOPO_AREA + Math.max(0, (FIM_AREA - TOPO_AREA - (h * prox.length + vao * (prox.length - 1))) / 2)
@@ -379,7 +387,14 @@ async function fotoDataUri(caminho: string) {
 
 // ---------- gera, guarda e pede a aprovação ----------
 type Lote = 'manha' | 'bolao'
-export async function geraLote(neg: any, lote: Lote, opc: { itens?: any[]; concursos?: Concurso[]; jaPostadas?: string[] } = {}) {
+// 08/12: cada imagem do lote do bolão leva a CHAVE do que ela mostra (o caminho da foto que a equipe mandou, ou "lista:..." pros
+// bolões só em texto). Lote antigo (antes de 08/12, uma imagem por lote) não tem a chave na imagem: vem das fotos/lista do lote
+export const chaveDaImg = (ev: any, im: any): string | null => im?.chave || im?.foto || ((ev?.detalhe?.imgs || []).length === 1 ? (ev.detalhe.fotos?.[0] || ev.detalhe.lista || null) : null)
+// tudo que um lote do bolão já cobre (as chaves das imagens, as fotos, a lista e as fotos que foram parar na lista)
+export const chavesDoLote = (ev: any): string[] => [...new Set([...(ev?.detalhe?.imgs || []).map((im: any) => chaveDaImg(ev, im)), ...(ev?.detalhe?.fotos || []), ...(ev?.detalhe?.fotos_na_lista || []), ev?.detalhe?.lista].filter(Boolean) as string[])]
+// opc.prontas: as imagens de um pedido anterior que ainda não foi respondido (chave → imagem). Se o bolão é o mesmo, a imagem é
+// reaproveitada (não monta de novo e não manda de novo pra operação: vai marcada ja_mostrada)
+export async function geraLote(neg: any, lote: Lote, opc: { itens?: any[]; concursos?: Concurso[]; jaPostadas?: string[]; prontas?: Map<string, any> } = {}) {
   const logo = await logoDataUri(neg)
   const data = hojeBR(), imgs: { tipo: string; caminho: string }[] = []
   const guarda = async (tipo: string, svg: string) => {
@@ -392,7 +407,9 @@ export async function geraLote(neg: any, lote: Lote, opc: { itens?: any[]; concu
     await guarda('resultados', (await svgResultados(neg, cs, logo)).svg)
     await guarda('proximos', (await svgProximos(neg, cs, logo)).svg)
   } else {
-    const vivos = (opc.itens || []).filter(i => !i.esgotado)
+    // 08/12 (regra da loja: nunca falar de sorteio que já passou): bolão com a data do sorteio no passado não entra no story
+    const { sorteioPassou } = await import('./regras-conteudo')
+    const vivos = (opc.itens || []).filter(i => !i.esgotado && !sorteioPassou(i))
     if (!vivos.length) throw new Error('sem bolão do dia pra montar o story')
     // 03/12 (Guto): o prêmio estimado vai na arte. Se a equipe não mandou, vem da Caixa (o próximo concurso do jogo, na data do sorteio
     // do bolão quando ela veio). Caixa fora do ar: a arte sai sem a faixa, como antes
@@ -414,7 +431,12 @@ export async function geraLote(neg: any, lote: Lote, opc: { itens?: any[]; concu
     // 28/11: um story por foto que a equipe mandou (a foto + o cartão do bolão); os bolões que vieram só em texto ficam no story da lista.
     // Foto que já foi postada hoje não volta (a menina manda uma foto por vez: cada uma nova gera só o story dela)
     const fotos = [...new Set(vivos.map(i => i.foto).filter(Boolean))].filter(f => !(opc.jaPostadas || []).includes(f)).slice(0, 6) as string[]
+    const naLista: string[] = []
     for (const f of fotos) {
+      // 08/12: a mesma foto, com os mesmos bolões, já estava no pedido anterior (ainda sem resposta): reaproveita a imagem
+      const titulo = vivos.filter(i => i.foto === f).map(nomeDoBolao).join(' e ')
+      const pr = opc.prontas?.get(f)
+      if (pr?.caminho && pr.titulo === titulo) { imgs.push({ tipo: pr.tipo, caminho: pr.caminho, foto: f, titulo, chave: f, ja_mostrada: true } as any); continue }
       // 01/12: a foto do BILHETE também é comprida (9:16) e saía crua como se fosse arte. Só é arte pronta quando a descrição da
       // mídia (o que a IA viu ao chegar) fala em arte/divulgação e não em recibo/bilhete
       const md: any = await db.um('midias', { path: f }).catch(() => null)
@@ -425,28 +447,35 @@ export async function geraLote(neg: any, lote: Lote, opc: { itens?: any[]; concu
       const arte = ehArte ? await artePronta(f).catch(() => null) : null
       if (arte) {
         const caminho = `${neg.id}/stories/${data}-bolao-arte-${Math.random().toString(36).slice(2, 6)}.png`
-        await db.sobe(caminho, arte, 'image/png'); imgs.push({ tipo: 'bolao-arte', caminho, foto: f, titulo: vivos.filter(i => i.foto === f).map(nomeDoBolao).join(' e ') } as any)
+        await db.sobe(caminho, arte, 'image/png'); imgs.push({ tipo: 'bolao-arte', caminho, foto: f, titulo, chave: f } as any)
         continue
       }
       // 01/12 (Guto/Amanda): o código do bilhete (em cima, abaixo de "COTA x/y") e o rodapé (sequência longa, código repetido e QR)
       // não podem ir pro Instagram. A foto vai limpa; se a Maia não conseguir achar os dois lugares, o bolão vai pro story da lista
       const limpa = await fotoSemCodigo(neg, f).catch(() => null)
       const ft = limpa ? await fotoDataUri(limpa).catch(() => null) : null
-      if (ft) { await guarda('bolao-foto', (await svgBolaoFoto(neg, ft, vivos.filter(i => i.foto === f), logo)).svg); Object.assign(imgs[imgs.length - 1], { foto: f, titulo: vivos.filter(i => i.foto === f).map(nomeDoBolao).join(' e ') }) }
-      else vivos.forEach(i => { if (i.foto === f) i.foto = null })   // a foto sumiu: o bolão vai pro story da lista
+      if (ft) { await guarda('bolao-foto', (await svgBolaoFoto(neg, ft, vivos.filter(i => i.foto === f), logo)).svg); Object.assign(imgs[imgs.length - 1], { foto: f, titulo, chave: f }) }
+      else { vivos.forEach(i => { if (i.foto === f) i.foto = null }); naLista.push(f) }   // a foto sumiu: o bolão vai pro story da lista
     }
     const semFoto = vivos.filter(i => !i.foto)
-    if (semFoto.length && !(opc.jaPostadas || []).includes('lista:' + semFoto.map(i => i.jogo + i.preco_cota).join('|'))) await guarda('bolao', (await svgBolao(neg, semFoto, logo)).svg)
-    if (!imgs.length) return null
-    // 01/12: cada story é um pedido (com os próprios botões): dá pra recusar um e postar os outros
     const lista = semFoto.length ? 'lista:' + semFoto.map(i => i.jogo + i.preco_cota).join('|') : null
-    const evs: any[] = []
-    for (const im of imgs as any[]) {
-      const det = { data, lote, imgs: [{ tipo: im.tipo, caminho: im.caminho }], status: 'aguardando', fotos: im.foto ? [im.foto] : [], titulo: im.titulo || (im.tipo === 'bolao' ? 'lista dos bolões' : ''), ...(!im.foto && lista ? { lista } : {}) }
-      const ev = await db.evento('story_lote', neg.id, det)
-      evs.push({ ...ev, detalhe: det })
+    if (lista && !(opc.jaPostadas || []).includes(lista)) {
+      const pr = opc.prontas?.get(lista)
+      if (pr?.caminho) imgs.push({ tipo: 'bolao', caminho: pr.caminho, titulo: 'lista dos bolões', chave: lista, ja_mostrada: true } as any)
+      else { await guarda('bolao', (await svgBolao(neg, semFoto, logo)).svg); Object.assign(imgs[imgs.length - 1], { titulo: 'lista dos bolões', chave: lista }) }
     }
-    return evs.length === 1 ? evs[0] : { varios: evs }
+    if (!imgs.length) return null
+    // 08/12 (Guto: "64 pedidos em 8 dias"): antes cada story era um pedido (com os próprios botões). Agora TODOS os stories do bolão
+    // do dia vão num pedido só, com "Postar tudo" / "Agora não". Bolão que chega depois de aprovado vira um pedido só com ele
+    // (os já postados ficam de fora: jaPostadas); o que chega antes da resposta troca o pedido (bolaoDoDiaChegou)
+    const comLista = imgs.some((im: any) => im.chave === lista)
+    const det = {
+      data, lote, imgs, status: 'aguardando', fotos: imgs.map((im: any) => im.foto).filter(Boolean),
+      ...(naLista.length ? { fotos_na_lista: naLista } : {}), ...(comLista && lista ? { lista } : {}),
+      titulo: imgs.map((im: any) => im.titulo).filter(Boolean).join('; '),
+    }
+    const ev = await db.evento('story_lote', neg.id, det)
+    return { ...ev, detalhe: det }
   }
   const ev = await db.evento('story_lote', neg.id, { data, lote, imgs, status: 'aguardando' })
   return { ...ev, detalhe: { data, lote, imgs, status: 'aguardando' } }
@@ -456,38 +485,85 @@ const loteDoDia = async (negocio_id: string, lote: Lote, data = hojeBR()) =>
 
 export async function pedeAprovacao(neg: any, ev: any) {
   if (neg?.meta?.stories?.direto === true) return publicaLote(neg, ev.id, 'direto')
+  if (ev.detalhe?.lote === 'manha' && manhaDireto(neg)) return postaManhaDireto(neg, ev)
   const { conversaDaOperacao, mandaImagem, mandaBotoes } = await import('./canal')
   const cv = await conversaDaOperacao(neg)
-  for (const im of ev.detalhe.imgs) await mandaImagem(cv, (await db.link(im.caminho, 3 * 86400))!, '')
-  const n = ev.detalhe.imgs.length
-  const qual = ev.detalhe.lote === 'manha' ? 'Os stories de hoje: resultados e próximos sorteios.' : n > 1 ? `Os ${n} stories do bolão de hoje.` : ev.detalhe.titulo ? `Story do bolão: ${ev.detalhe.titulo}.` : 'O story do bolão de hoje.'
-  await mandaBotoes(cv, `${qual} Posto no Instagram?`, [{ id: `story:${ev.id}:sim`, titulo: 'Postar' }, { id: `story:${ev.id}:nao`, titulo: 'Agora não' }])
-  return { pediu: true, lote: ev.id }
+  // 08/12: a imagem que já foi no pedido anterior (trocado por este) não vai de novo: só as novas
+  const imgs: any[] = ev.detalhe.imgs || [], novas = imgs.filter(im => !im.ja_mostrada)
+  for (const im of novas) await mandaImagem(cv, (await db.link(im.caminho, 3 * 86400))!, '')
+  const n = imgs.length, k = novas.length
+  const qual = ev.detalhe.lote === 'manha' ? 'Os stories de hoje: resultados e próximos sorteios.'
+    : k < n ? `Chegou mais ${k === 1 ? '1 bolão' : k + ' bolões'}. Com ${n - k === 1 ? 'o de antes' : `os ${n - k} de antes`}, são ${n} stories do bolão esperando.`
+    : n > 1 ? `Os ${n} stories do bolão de hoje.` : ev.detalhe.titulo ? `Story do bolão: ${ev.detalhe.titulo}.` : 'O story do bolão de hoje.'
+  await mandaBotoes(cv, `${qual} ${n > 1 ? 'Posto todos no Instagram?' : 'Posto no Instagram?'}`, [{ id: `story:${ev.id}:sim`, titulo: n > 1 ? 'Postar tudo' : 'Postar' }, { id: `story:${ev.id}:nao`, titulo: 'Agora não' }])
+  return { pediu: true, lote: ev.id, imagens: n, novas: k }
+}
+
+// 08/12: o lote da manhã sem botão (meta.stories.manha_direto). Posta e avisa a operação curto. Deu erro: o lote fica 'erro', a
+// equipe é avisada e, quando o bolão do dia chegar, a Maia tenta de novo esse mesmo lote (bolaoDoDiaChegou)
+async function postaManhaDireto(neg: any, ev: any) {
+  const { conversaDaOperacao, mandaTexto, avisaEquipe } = await import('./canal')
+  try {
+    const r: any = await publicaLote(neg, ev.id, 'direto_manha')
+    if (r?.postado) {
+      const cv = await conversaDaOperacao(neg)
+      await mandaTexto(cv, `Postei os stories da manhã: ${r.postado} ${r.postado === 1 ? 'imagem' : 'imagens'}.`).catch(() => null)
+    }
+    return { ...r, direto: true }
+  } catch (e: any) {
+    const erro = String(e?.message || e).slice(0, 300)
+    const atual = await db.um('eventos', { id: ev.id }).catch(() => null)
+    await db.atualiza('eventos', { id: ev.id }, { detalhe: { ...(atual?.detalhe || ev.detalhe), status: 'erro', erro } }).catch(() => null)
+    await avisaEquipe('story da manhã não postou', `${neg.nome}: ${erro}`, neg.id).catch(() => null)
+    return { erro, direto: true }
+  }
 }
 
 export async function publicaLote(neg: any, evento_id: string | number, por: string) {
   const ev = await db.um('eventos', { id: evento_id, tipo: 'story_lote' })
   if (!ev) throw new Error('lote de stories não existe')
-  if (ev.detalhe?.status === 'postado') return { ja: true }
-  if (ev.detalhe?.status === 'substituido') return { substituido: true }   // chegou foto nova e saiu um lote mais novo
+  const st = ev.detalhe?.status
+  if (st === 'postado' || st === 'repetido') return { ja: true }
+  if (st === 'substituido') return { substituido: true }   // chegou foto nova e saiu um lote mais novo
+  // 08/12: o "Postar" clicado duas vezes (ou o botão e o "pode postar" escrito juntos): o lote que está saindo não sai de novo
+  if (st === 'postando' && Date.now() - Date.parse(ev.detalhe.postando_em || 0) < 5 * 60e3) return { ja: true, postando: true }
+  // 08/12 (regra da loja: nunca falar de sorteio que já passou): lote de outro dia não sai (o resultado e o bolão de ontem falam
+  // de sorteio que já passou). Fica 'vencido'
+  if (ev.detalhe?.data && ev.detalhe.data !== hojeBR()) {
+    await db.atualiza('eventos', { id: ev.id }, { detalhe: { ...ev.detalhe, status: 'vencido' } })
+    return { vencido: true }
+  }
   // 02/12 (Zart): duas montagens rodaram juntas, saíram 2 pedidos da mesma foto e a Amanda aprovou os dois (story repetido no
-  // Instagram). Se a mesma foto (ou a mesma lista) já foi postada hoje, não posta de novo
+  // Instagram). 08/12: com o lote do dia num pedido só, olha imagem por imagem: a foto (ou a lista) que já saiu hoje fica de fora
+  const imgs: any[] = (ev.detalhe.imgs || []).map((im: any) => ({ ...im }))
   if (ev.detalhe?.lote === 'bolao') {
-    const chaves = [...(ev.detalhe.fotos || []), ...(ev.detalhe.lista ? [ev.detalhe.lista] : [])]
-    if (chaves.length) {
-      const hoje = (await db.lista('eventos', { negocio_id: ev.negocio_id, tipo: 'story_lote' }, { ordem: 'criado_em', desc: true, limite: 40 }))
-        .filter((e: any) => e.id !== ev.id && e.detalhe?.data === ev.detalhe.data && e.detalhe?.lote === 'bolao' && e.detalhe?.status === 'postado')
-      if (hoje.some((e: any) => [...(e.detalhe.fotos || []), ...(e.detalhe.lista ? [e.detalhe.lista] : [])].some((k: string) => chaves.includes(k)))) {
-        await db.atualiza('eventos', { id: ev.id }, { detalhe: { ...ev.detalhe, status: 'repetido' } })
-        return { ja: true }
-      }
+    const hoje = (await db.lista('eventos', { negocio_id: ev.negocio_id, tipo: 'story_lote' }, { ordem: 'criado_em', desc: true, limite: 60 }))
+      .filter((e: any) => String(e.id) !== String(ev.id) && e.detalhe?.data === ev.detalhe.data && e.detalhe?.lote === 'bolao' && ['postado', 'postando'].includes(e.detalhe?.status))
+    const saiu = new Set(hoje.flatMap(chavesDoLote))
+    for (const im of imgs) { const k = chaveDaImg(ev, im); if (!im.ig_id && k && saiu.has(k)) im.pulada = 'já postada hoje' }
+    if (imgs.every(im => im.pulada)) {
+      await db.atualiza('eventos', { id: ev.id }, { detalhe: { ...ev.detalhe, status: 'repetido' } })
+      return { ja: true }
     }
   }
   const { publicaStoryIG } = await import('./social')
-  const ids: string[] = []
-  for (const im of ev.detalhe.imgs) ids.push(await publicaStoryIG(neg, (await db.link(im.caminho, 86400))!))
-  await db.atualiza('eventos', { id: ev.id }, { detalhe: { ...ev.detalhe, status: 'postado', ig_ids: ids, por, postado_em: new Date().toISOString() } })
-  return { postado: ids.length }
+  // imagem por imagem, guardando o id de cada uma: se uma falhar no meio, as que já saíram não saem de novo na próxima tentativa
+  const salva = (extra: any) => db.atualiza('eventos', { id: ev.id }, { detalhe: { ...ev.detalhe, imgs, ...extra } })
+  await salva({ status: 'postando', postando_em: new Date().toISOString() })
+  try {
+    for (const im of imgs) {
+      if (im.ig_id || im.pulada) continue
+      im.ig_id = await publicaStoryIG(neg, (await db.link(im.caminho, 86400))!)
+      im.postada_em = new Date().toISOString()
+      await salva({ status: 'postando', postando_em: new Date().toISOString() })
+    }
+  } catch (e) {
+    await salva({ status: st === 'erro' ? 'erro' : 'aguardando', erro: String((e as any)?.message || e).slice(0, 300) }).catch(() => null)
+    throw e
+  }
+  const ids = imgs.map(im => im.ig_id).filter(Boolean) as string[]
+  await salva({ status: 'postado', ig_ids: ids, por, postado_em: new Date().toISOString(), postando_em: null, erro: null })
+  return { postado: ids.length, pulados: imgs.filter(im => im.pulada).length }
 }
 
 // o clique em "Postar" / "Agora não" (dono.ts chama com o id do botão "story:<evento>:sim|nao")
@@ -500,8 +576,11 @@ export async function respostaStory(neg: any, cv: any, evento_id: string, sim: b
     await mandaTexto(cv, 'Tá bem, não postei esses.'); return { descartado: true }
   }
   try {
-    const r = await publicaLote(neg, ev.id, 'dono_whatsapp')
-    await mandaTexto(cv, r.substituido ? 'Esses foram trocados pelos mais novos (chegou bolão novo). Usa os botões da última mensagem.' : r.ja ? 'Esses já estão no Instagram.' : 'Postado nos stories do Instagram.')
+    const r: any = await publicaLote(neg, ev.id, 'dono_whatsapp')
+    await mandaTexto(cv, r.substituido ? 'Esses foram trocados pelos mais novos (chegou bolão novo). Usa os botões da última mensagem.'
+      : r.vencido ? 'Esses stories eram de outro dia, então não postei (o sorteio deles já passou).'
+      : r.postando ? 'Já estou postando esses.'
+      : r.ja ? 'Esses já estão no Instagram.' : r.postado > 1 ? `Postado nos stories do Instagram: ${r.postado} stories.` : 'Postado nos stories do Instagram.')
     return r
   } catch (e: any) {
     await mandaTexto(cv, 'Não consegui postar agora. A equipe já foi avisada e resolve.')
@@ -520,49 +599,62 @@ export async function storyAguardando(neg: any) {
 // a equipe mandou os bolões do dia (lib/maia/boloes.ts): monta o story do bolão e pede a aprovação
 // 01/12: a Amanda mandou 8 artes de uma vez e saiu um story por arte, ao mesmo tempo (repetidos e faltando bolão). Agora espera
 // 30 s: se chegou outro bolão nesse meio tempo, quem monta é a chamada do último, com todos os bolões juntos num lote só
-export async function bolaoDoDiaChegou(neg: any) {
+// 08/12 (Guto: "64 pedidos em 8 dias"): UM pedido por lote do dia ("Postar tudo" / "Agora não"):
+//   - nada novo desde o último pedido (ou do que já saiu): não monta nem pede de novo (no lugar da trava de 2 min, que também
+//     engolia o bolão que chegava logo depois);
+//   - pedido anterior ainda sem resposta: é cancelado ('substituido') e o novo leva tudo (as imagens de antes são reaproveitadas
+//     e não vão de novo pra operação: só as novas, com "chegou mais 1 bolão");
+//   - bolão novo depois do "Postar": o pedido novo leva só ele (o que já saiu fica de fora).
+// opc.forcar ("faltou story" da equipe): monta tudo de novo, mesmo sem nada novo, e manda todas as imagens
+export async function bolaoDoDiaChegou(neg: any, opc: { forcar?: boolean } = {}) {
   if (!storiesLigado(neg)) return null
-  // 01/12: a montagem automática e o "faz pra mim" da equipe rodaram juntos e saiu tudo em dobro: se montou há menos de 2 min, não monta de novo
-  const recente = (await db.lista('eventos', { negocio_id: neg.id, tipo: 'story_lote' }, { ordem: 'criado_em', desc: true, limite: 1 }))[0]
-  if (recente && recente.detalhe?.lote === 'bolao' && Date.now() - Date.parse(recente.criado_em) < 120e3) return { ja_montado: true }
   const { boloesDeHoje } = await import('./boloes')
   const b: any = await boloesDeHoje(neg)
   const itens = Array.isArray(b) ? b : b?.itens || []
   if (!itens.length) return null
-  // 28/11: a menina pode mandar uma foto por bolão. O lote que ainda espera resposta é trocado pelo novo (que já leva tudo de hoje),
-  // e o que já foi postado hoje não sai de novo
-  const hoje = (await db.lista('eventos', { negocio_id: neg.id, tipo: 'story_lote' }, { ordem: 'criado_em', desc: true, limite: 30 })).filter((e: any) => e.detalhe?.data === hojeBR() && e.detalhe?.lote === 'bolao')
-  for (const e of hoje.filter((e: any) => e.detalhe?.status === 'aguardando')) await db.atualiza('eventos', { id: e.id }, { detalhe: { ...e.detalhe, status: 'substituido' } })
-  const jaPostadas = hoje.filter((e: any) => e.detalhe?.status === 'postado').flatMap((e: any) => [...(e.detalhe.fotos || []), ...(e.detalhe.lista ? [e.detalhe.lista] : [])])
-  let ev: any = await geraLote(neg, 'bolao', { itens, jaPostadas })
-  if (!ev) return null
-  // 02/12 (Zart): 2 fotos chegaram juntas, as duas montagens passaram pela trava de 2 min ao mesmo tempo e saíram 4 pedidos
-  // (2 de cada foto). Depois de montar, se outra montagem já criou um pedido da mesma foto/lista (id menor), este desiste
-  {
-    const meus = (ev.varios || [ev]) as any[]
-    const ids = new Set(meus.map(e => e.id))
-    const outros = (await db.lista('eventos', { negocio_id: neg.id, tipo: 'story_lote' }, { ordem: 'criado_em', desc: true, limite: 40 }))
-      .filter((e: any) => !ids.has(e.id) && e.detalhe?.data === hojeBR() && e.detalhe?.lote === 'bolao' && ['aguardando', 'postado'].includes(e.detalhe?.status))
-    const chave = (d: any): string[] => [...(d?.fotos || []), ...(d?.lista ? [d.lista] : [])]
-    const ficam: any[] = []
-    for (const m of meus) {
-      const ks = chave(m.detalhe)
-      const repetido = ks.length > 0 && outros.some((o: any) => Number(o.id) < Number(m.id) && chave(o.detalhe).some(k => ks.includes(k)))
-      if (repetido) await db.atualiza('eventos', { id: m.id }, { detalhe: { ...m.detalhe, status: 'repetido' } })
-      else ficam.push(m)
-    }
-    if (!ficam.length) return { ja_montado: true }
-    ev = ficam.length === 1 ? ficam[0] : { varios: ficam }
+  const hoje = (await db.lista('eventos', { negocio_id: neg.id, tipo: 'story_lote' }, { ordem: 'criado_em', desc: true, limite: 60 })).filter((e: any) => e.detalhe?.data === hojeBR() && e.detalhe?.lote === 'bolao')
+  const postados = hoje.filter((e: any) => ['postado', 'postando'].includes(e.detalhe?.status))
+  const esperando = hoje.filter((e: any) => e.detalhe?.status === 'aguardando')
+  if (!opc.forcar) {
+    const { sorteioPassou } = await import('./regras-conteudo')
+    const vivos = itens.filter((i: any) => !i.esgotado && !sorteioPassou(i))
+    const cobertas = new Set([...postados, ...esperando].flatMap(chavesDoLote))
+    const semFoto = vivos.filter((i: any) => !i.foto)
+    const lista = semFoto.length ? 'lista:' + semFoto.map((i: any) => i.jogo + i.preco_cota).join('|') : null
+    const novo = vivos.some((i: any) => i.foto && !cobertas.has(i.foto)) || (!!lista && !cobertas.has(lista))
+    if (!novo) return { ja_montado: true }
   }
-  let r: any
-  if (ev.varios) { const rs: any[] = []; for (const e of ev.varios) rs.push(await pedeAprovacao(neg, e)); r = { pediu: true, lotes: rs.length } }
-  else r = await pedeAprovacao(neg, ev)
+  // o pedido que ainda espera resposta é trocado pelo novo (que já leva tudo de hoje que não saiu)
+  const prontas = new Map<string, any>()
+  for (const e of esperando) {
+    if (!opc.forcar) for (const im of e.detalhe.imgs || []) { const k = chaveDaImg(e, im); if (k && im.caminho) prontas.set(k, { tipo: im.tipo, caminho: im.caminho, titulo: im.titulo || ((e.detalhe.imgs || []).length === 1 ? e.detalhe.titulo : '') }) }
+    await db.atualiza('eventos', { id: e.id }, { detalhe: { ...e.detalhe, status: 'substituido' } })
+  }
+  const jaPostadas = postados.flatMap(chavesDoLote)
+  const ev: any = await geraLote(neg, 'bolao', { itens, jaPostadas, prontas })
+  if (!ev) return null
+  // 02/12 (Zart): 2 fotos chegaram juntas e as duas montagens rodaram ao mesmo tempo (pedidos em dobro). Depois de montar, se outra
+  // montagem já criou um pedido com a mesma foto/lista (id menor), este desiste
+  {
+    const outros = (await db.lista('eventos', { negocio_id: neg.id, tipo: 'story_lote' }, { ordem: 'criado_em', desc: true, limite: 60 }))
+      .filter((e: any) => String(e.id) !== String(ev.id) && e.detalhe?.data === hojeBR() && e.detalhe?.lote === 'bolao' && ['aguardando', 'postado', 'postando'].includes(e.detalhe?.status))
+    const ks = chavesDoLote(ev)
+    if (ks.length && outros.some((o: any) => Number(o.id) < Number(ev.id) && chavesDoLote(o).some(k => ks.includes(k)))) {
+      await db.atualiza('eventos', { id: ev.id }, { detalhe: { ...ev.detalhe, status: 'repetido' } })
+      return { ja_montado: true }
+    }
+  }
+  let r: any = await pedeAprovacao(neg, ev)
   // 01/12 (Guto): os stories de resultados e próximos sorteios saem JUNTO com os do bolão. Se hoje ainda não tem lote 'manha'
-  // esperando resposta ou postado (a rotina das 8h falhou, ou o bolão chegou antes), gera e pede a aprovação agora
+  // esperando resposta ou postado (a rotina das 8h falhou, ou o bolão chegou antes), gera e pede a aprovação agora (ou posta, com
+  // manha_direto). 08/12: o lote da manhã que deu erro ao postar direto é tentado de novo (o mesmo lote: o que já saiu não repete)
   try {
-    const manha = (await db.lista('eventos', { negocio_id: neg.id, tipo: 'story_lote' }, { ordem: 'criado_em', desc: true, limite: 40 }))
-      .find((e: any) => e.detalhe?.data === hojeBR() && e.detalhe?.lote === 'manha' && ['aguardando', 'postado'].includes(e.detalhe?.status))
-    if (!manha) r = { ...r, manha: await loteManha(neg, 'bolao') }
+    const manhas = (await db.lista('eventos', { negocio_id: neg.id, tipo: 'story_lote' }, { ordem: 'criado_em', desc: true, limite: 60 }))
+      .filter((e: any) => e.detalhe?.data === hojeBR() && e.detalhe?.lote === 'manha')
+    if (!manhas.some((e: any) => ['aguardando', 'postado', 'postando'].includes(e.detalhe?.status))) {
+      const falhou = manhas.find((e: any) => e.detalhe?.status === 'erro')
+      r = { ...r, manha: falhou ? await pedeAprovacao(neg, falhou) : await loteManha(neg, 'bolao') }
+    }
   } catch { /* o story do resultado nunca atrapalha o do bolão */ }
   return r
 }
@@ -580,7 +672,8 @@ export async function respostaTodos(neg: any, cv: any, sim: boolean) {
   let ok = 0; const erros: string[] = []
   for (const ev of evs) {
     if (!sim) { await db.atualiza('eventos', { id: ev.id }, { detalhe: { ...ev.detalhe, status: 'descartado' } }); continue }
-    try { const r: any = await publicaLote(neg, ev.id, 'dono_whatsapp'); if (r?.postado) ok++ } catch (e: any) { erros.push(String(e?.message || e).slice(0, 120)) }
+    // 08/12: um lote agora leva vários stories: conta os stories, não os lotes
+    try { const r: any = await publicaLote(neg, ev.id, 'dono_whatsapp'); if (r?.postado) ok += Number(r.postado) || 1 } catch (e: any) { erros.push(String(e?.message || e).slice(0, 120)) }
   }
   if (!sim) await mandaTexto(cv, evs.length > 1 ? `Tá bem, não postei esses ${evs.length}.` : 'Tá bem, não postei esse.')
   else {
@@ -593,7 +686,7 @@ export async function respostaTodos(neg: any, cv: any, sim: boolean) {
 // "faltou story": monta de novo com TODOS os bolões de hoje (também os que já saíram num lote incompleto que ainda espera)
 export async function refazStoriesBolao(neg: any) {
   if (!storiesLigado(neg)) return null
-  const r = await bolaoDoDiaChegou(neg)
+  const r = await bolaoDoDiaChegou(neg, { forcar: true })   // 08/12: refaz mesmo sem bolão novo
   return r ? { ok: true, mandei_pra_aprovar: true } : null
 }
 
@@ -630,9 +723,9 @@ async function loteManha(neg: any, origem: string, cs?: Concurso[]) {
   try {
     const concursos = cs || await concursosCaixa()
     if (!concursos.length) throw new Error('o site da Caixa não respondeu' + (ultimaFalhaCaixa ? ` (${ultimaFalhaCaixa.slice(0, 400)})` : ''))
-    const ev = await geraLote(neg, 'manha', { concursos })
+    const ev: any = await geraLote(neg, 'manha', { concursos })
     const r: any = await pedeAprovacao(neg, ev)
-    await db.evento('stories_rotina', neg.id, { data: hojeBR(), origem, ok: true, lote: ev.id, jogos: concursos.length, ...(ultimaFalhaCaixa ? { caixa: ultimaFalhaCaixa.slice(0, 400) } : {}), ms: Date.now() - t0, ...(r?.postado ? { postado: r.postado } : {}) })
+    await db.evento('stories_rotina', neg.id, { data: hojeBR(), origem, ok: !r?.erro, ...(r?.erro ? { erro: 'postar direto: ' + r.erro } : {}), ...(r?.direto ? { direto: true } : {}), lote: ev.id, jogos: concursos.length, ...(ultimaFalhaCaixa ? { caixa: ultimaFalhaCaixa.slice(0, 400) } : {}), ms: Date.now() - t0, ...(r?.postado ? { postado: r.postado } : {}) })
     return r
   } catch (e: any) {
     const erro = String(e?.message || e).slice(0, 600)

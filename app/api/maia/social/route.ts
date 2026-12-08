@@ -9,6 +9,7 @@
 //        POST salvar_ligacao {negocio_id, page_id?, ig_id?, social_token?, apagar_chave?} (a chave vai cifrada) · achar_instagram {negocio_id}
 //        editar_legenda {post_id, legenda} (só antes da equipe aprovar) · descartar_post {post_id}
 //        criar_post também aceita midia_ids (do banco de mídias do negócio, em vez de midias com caminho)
+//   08/12 (stories-numeros.ts): GET ?acao=stories&negocio=<id>&dias=7 (os números dos stories publicados pela Maia) · POST ler_stories_agora {negocio_id?}
 import { equipeOk, naoAutorizado } from '@/lib/maia/acesso'
 import { agenda, resultados, analises, linkDoPerfil, criaPost, aprovaEquipe, aprovaDono, publica, leResultados, analiseDoMes, ligacao, salvaLigacao, achaInstagram, editaLegenda, descartaPost, type Rede, type Midia } from '@/lib/maia/social'
 import { maiaDb as db } from '@/lib/maia/db'
@@ -39,6 +40,7 @@ export async function GET(req: Request) {
       case 'link': return ok(await linkDoPerfil(neg, (u.searchParams.get('rede') as Rede) || 'instagram'))
       case 'capi': return ok(await placarCapi(neg))
       case 'ligacao': return ok(await ligacao(neg))
+      case 'stories': { const { resumoStories } = await import('@/lib/maia/stories-numeros'); return ok(await resumoStories(neg, Math.max(1, Math.min(31, Number(u.searchParams.get('dias')) || 7)))) }
       default: return erro('ação desconhecida: ' + acao)
     }
   } catch (e: any) { return erro(String(e?.message || e)) }
@@ -57,6 +59,7 @@ export async function POST(req: Request) {
       case 'aprovar_equipe': return ok(await aprovaEquipe(b.post_id, por))
       case 'aprovar_dono': return ok(await aprovaDono(b.post_id))
       case 'publicar_agora': return ok(await publica(b.post_id, { forcar: true, por }))
+      case 'ler_stories_agora': { const { leNumerosStories } = await import('@/lib/maia/stories-numeros'); return ok(await leNumerosStories(new Date(), { negocio_id: b.negocio_id || null, forcar: true })) }
       case 'ler_resultados_agora': return ok(await leResultados({ negocio_id: b.negocio_id || null }))
       case 'analise_agora': return ok(await analiseDoMes(b.negocio_id, { mes: b.mes, forcar: !!b.forcar }))
       case 'dataset': return ok(await garanteDataset(b.negocio_id))

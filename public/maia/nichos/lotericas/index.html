@@ -545,6 +545,10 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
   try{sid=sessionStorage.getItem('cnd_sid');if(!sid){sid=uid();sessionStorage.setItem('cnd_sid',sid);}}catch(e){sid=uid();}
   var qs=new URLSearchParams(location.search),fbclid=qs.get('fbclid');
   var utm={source:qs.get('utm_source')||'',medium:qs.get('utm_medium')||'',campaign:qs.get('utm_campaign')||CAMP,content:qs.get('utm_content')||''};
+  // 08/12: rastreio até o CRM: a mensagem pronta leva a versão do anúncio e o final do visitante (a Maia grava no lead)
+  var ver=String(utm.content||'').replace(/[^a-z0-9-]/gi,'').toUpperCase().slice(0,20), vfim=String(vid).replace(/[^a-z0-9]/gi,'').toLowerCase().slice(-6);
+  WA_MSG=WA_MSG.replace('#LOTERICA','#LOTERICA'+(ver?'-'+ver:'')+' · '+vfim);
+  url='https://wa.me/'+WA_NUM+'?text='+encodeURIComponent(WA_MSG);
   function track(evento,meta){try{var p=JSON.stringify({visitor_id:vid,sessao_id:sid,evento:evento,url:location.href,referrer:document.referrer,utm_source:utm.source,utm_medium:utm.medium,utm_campaign:utm.campaign,utm_content:utm.content,fbclid:fbclid,meta:meta||null});if(navigator.sendBeacon){navigator.sendBeacon(TRACK,new Blob([p],{type:'text/plain'}));}else{fetch(TRACK,{method:'POST',headers:{'Content-Type':'text/plain'},body:p,keepalive:true});}}catch(e){}}
   track('page_view');
   var hit={};window.addEventListener('scroll',function(){var h=document.documentElement,max=(h.scrollHeight-h.clientHeight)||1,pct=(h.scrollTop||document.body.scrollTop)/max*100;if(pct>=50&&!hit[50]){hit[50]=1;track('scroll_50');}if(pct>=90&&!hit[90]){hit[90]=1;track('scroll_90');}},{passive:true});

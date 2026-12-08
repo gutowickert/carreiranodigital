@@ -20,6 +20,7 @@ import { comFerramentas, JEITO } from './ia'
 import { tomDoNegocio, textoNoTom } from './tom'
 import { isoBR } from '@/lib/periodos'
 import { tokenSocial, tokenWa, cifra } from './segredo'
+import { regrasDeConteudo, travaDoFeed } from './regras-conteudo'
 
 const GRAPH = 'https://graph.facebook.com/v25.0'
 export const socialLigado = () => process.env.MAIA_SOCIAL_LIGADO === '1'
@@ -114,15 +115,19 @@ export async function criaPost(negocio_id: string, d: { quando: string; tipo: Ti
   if (legenda.length > 2200) throw new Error('legenda passa de 2.200 caracteres (limite do Instagram)')
   if ((legenda.match(/#[\p{L}\d_]+/gu) || []).length > 30) throw new Error('mais de 30 hashtags (limite do Instagram)')
   const redes = (d.redes?.length ? d.redes : ['instagram', 'facebook']).filter(r => r === 'instagram' || r === 'facebook') as Rede[]
+  // 08/12 (lotéricas, regras-conteudo.ts): arte de bolão é só story (não entra no feed); legenda que cita sorteio que já passou
+  // entra, mas com o motivo na nota da equipe (e na hora de publicar a trava confere de novo)
+  const trava = await travaDoFeed(neg, { legenda, midias })
+  if (trava.some(m => /arte de bolão/.test(m))) throw new Error('arte de bolão não vai pro feed (só story)')
   const peca = await db.insere('pecas', {
     negocio_id, tipo: d.tipo === 'reels' ? 'video' : 'post', status: 'revisao_equipe', titulo: `Post ${d.tipo}${d.tema ? ' · ' + d.tema : ''} · ${quandoTxt(quando)}`,
-    texto: legenda, arquivo_path: midias[0]?.caminho || null,
+    texto: legenda, arquivo_path: midias[0]?.caminho || null, ...(trava.length ? { nota_equipe: 'Conferir antes de aprovar: ' + trava.join('; ') } : {}),
   })
   const ev = await db.insere('eventos', { negocio_id, tipo: 'social_post', detalhe: {
     peca_id: peca.id, quando, tipo: d.tipo, midias, tema: d.tema || null, formato: d.formato || null, objetivo: d.objetivo || null, redes,
     status: 'rascunho', ig: {}, fb: {}, tentativas: 0, por: d.por || null, simulado: !metaReal(),
   } })
-  await avisaEquipe('post pra aprovar', `${neg.nome}: ${d.tipo} pra ${quandoTxt(quando)}${d.tema ? ' (' + d.tema + ')' : ''}`, negocio_id)
+  await avisaEquipe('post pra aprovar', `${neg.nome}: ${d.tipo} pra ${quandoTxt(quando)}${d.tema ? ' (' + d.tema + ')' : ''}${trava.length ? ' · conferir: ' + trava.join('; ') : ''}`, negocio_id)
   return ev
 }
 
@@ -175,8 +180,10 @@ export function jeitoDaLegenda(neg: any) {
     ? 'trata o leitor por "você" (seu, sua, pra você). NUNCA "tu", "teu", "tua", "pra ti" nem "contigo". Imperativo do "você": "Peça", "Chame", "Venha"'
     : 'trata o leitor por "tu" (teu, tua, pra ti), do jeito do Sul. Imperativo: "Pede", "Chama", "Vem"'
   const regiao = t.gaucho ? 'pode ter um toque gaúcho leve, sem forçar' : 'português neutro, sem regionalismo (nada de "ó", "bah", "tri", "guri")'
+  // 08/12 (lotéricas): as regras da loja pra conteúdo (contexto.evitar + regras da equipe de criação + as fixas de bolão) entram em
+  // todo prompt que escreve legenda (grade da semana, carrossel, ajuste de legenda). Ver regras-conteudo.ts
   return `Tu és a social media do negócio e escreves a legenda do post pro público dele, em português do Brasil. (Estas instruções falam contigo usando "tu"; na legenda vale só o JEITO DE FALAR abaixo.)
-JEITO DE FALAR: ${pessoa}; ${regiao}; ${t.estilo === 'formal' ? 'educado e profissional, sem gíria' : 'leve e direto'}. Sem negrito e sem travessão.`
+JEITO DE FALAR: ${pessoa}; ${regiao}; ${t.estilo === 'formal' ? 'educado e profissional, sem gíria' : 'leve e direto'}. Sem negrito e sem travessão.${regrasDeConteudo(neg)}`
 }
 
 // o ajuste pedido (equipe ou dono) num post: a IA reescreve só a legenda e volta pra revisão da equipe. null = não é post da agenda.
@@ -300,6 +307,19 @@ export async function publica(post_id: string | number, opc: { forcar?: boolean;
   if (st === 'erro' && !opc.forcar) return post
   if (!opc.forcar && post.detalhe.quando > new Date().toISOString()) throw new Error('ainda não é a hora desse post (' + quandoTxt(post.detalhe.quando) + ')')
   const neg = await db.um('negocios', { id: post.negocio_id })
+  // 08/12 (lotéricas, regras-conteudo.ts): a trava do feed na hora de sair. Arte de bolão (é só story) ou legenda com sorteio que
+  // já passou (data vencida, ou "sorteio hoje" escrito noutro dia) não publica: volta pra revisão da equipe com o motivo
+  // (só antes de sair em alguma rede: com metade já no ar, a outra metade termina)
+  if (!post.detalhe.ig?.media_id && !post.detalhe.fb?.post_id && !post.detalhe.fb?.video_id) {
+    const trava = await travaDoFeed(neg, { legenda: legendaDe(peca), midias: post.detalhe.midias || [], criadoEm: peca?.criado_em || null }).catch(() => [] as string[])
+    if (trava.length) {
+      await db.atualiza('pecas', { id: peca!.id }, { status: 'revisao_equipe', nota_equipe: 'Segurei a publicação: ' + trava.join('; ') })
+      post = await salva(post, { status: 'rascunho', bloqueado: { motivos: trava, em: new Date().toISOString() } })
+      await db.evento('social_bloqueado', post.negocio_id, { post: post.id, peca_id: peca!.id, motivos: trava })
+      await avisaEquipe('post segurado', `${neg?.nome}: o post de ${quandoTxt(post.detalhe.quando)} não saiu: ${trava.join('; ')}. Voltou pra revisão da equipe.`, post.negocio_id, true)
+      return post
+    }
+  }
   post = await salva(post, { status: 'publicando', tentativas: (post.detalhe.tentativas || 0) + 1 })
   const legenda = legendaDe(peca)
   let ig = post.detalhe.ig || {}, fb = post.detalhe.fb || {}, falta = false, limite = ''

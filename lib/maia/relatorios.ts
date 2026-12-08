@@ -122,6 +122,16 @@ export async function periodoDaAnalise(neg: any, agora = new Date()) {
   return { de: new Date(ini).toISOString(), ate: new Date(fim).toISOString() }
 }
 
+// 08/12: a AVALIAÇÃO DE CADA ANÚNCIO pelas conversas e vendas que ele trouxe (pro painel do dono usar, só leitura): por anúncio,
+// gasto, conversas (no anúncio de site, as que a Maia viu chegar dele; nunca as da Meta), vendas, receita, custo por conversa,
+// custo por venda, vendas dos últimos 7 dias, se leva pro site e se dá pra saber quem veio dele. Período de/ate em ISO (UTC)
+export async function avaliaAnuncios(neg: any, de: string, ate: string, agora = new Date()): Promise<C.AnuncioNum[]> {
+  const sec = C.secundariaDo(neg)
+  const { leads, porLead, evs } = await leadsComEventos(neg)
+  const info = await infoDosAnuncios(neg), linhas = await linhasPorAnuncio(neg)
+  return C.nomesLimpos(anunciosDoPeriodo({ leads, porLead, info, linhas, sec, de, ate, evs, agora: agora.getTime() }), neg.nome)
+}
+
 export async function dadosDaAnalise(neg: any, de: string, ate: string, agora = new Date(), op: { semSazonal?: boolean } = {}) {
   const sec = C.secundariaDo(neg), ciclo = C.cicloDo(neg)
   const n = await numeros(neg.id, de, ate)

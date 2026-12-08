@@ -75,7 +75,10 @@ export async function criaCarrossel(negocio_id: string, d: { quando: string; tem
   if (neg.plano === 'gestao') throw new Error('social media não faz parte da Maia Gestora (plano gestao)')
   const quando = quandoIso(d.quando)
   if (!quando) throw new Error('data/hora inválida (ex.: 2026-11-20T18:00)')
+  // 08/12 (lotéricas, regras-conteudo.ts): arte, lista e recibo de bolão são só story: não entram no carrossel do feed
+  const { ehLoterica, ehMaterialDeBolao } = await import('./regras-conteudo')
   const todas = (await db.lista('midias', { negocio_id }, { ordem: 'criado_em', desc: true })).filter(m => m.tipo === 'foto' && !naoUsar(m))
+    .filter(m => !(ehLoterica(neg) && ehMaterialDeBolao(`${m.descricao || ''} ${m.legenda || ''}`)))
   const midias = (d.midia_ids?.length ? todas.filter(m => d.midia_ids!.includes(m.id)) : todas).slice(0, 12)
   if (midias.length < 2) throw new Error('o carrossel precisa de pelo menos 2 fotos do dono')
   const tipo: TipoConteudo = ['noticia', 'dica', 'produto'].includes(d.tipo as any) ? d.tipo as TipoConteudo : 'dica'

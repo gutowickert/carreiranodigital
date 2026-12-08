@@ -337,6 +337,14 @@ export async function atendeVenda(id: string) {
   const oferta = ofertaDoLead(lead, !!diag)
   // 06/12: o funil lotérica (código #LOTERICA do site/anúncio, ou "tenho uma lotérica" na 1ª mensagem); quem fez o quiz não entra
   const loterica = !diag && ehLoterica(lead, msgs.filter((x: any) => x.autor === 'cliente').map((x: any) => String(x.texto || '')))
+  // 08/12 (Guto: funil sempre com rastreio): grava no lead de qual anúncio ele veio (código #LOTERICA-V1 · visitante do site)
+  if (loterica && lead?.id && !lead.utm_content) {
+    try {
+      const { origemDoLead } = await import('./origem-loterica')
+      const orig = await origemDoLead(lead, msgs.filter((x: any) => x.autor === 'cliente').map((x: any) => String(x.texto || '')))
+      if (orig) { await E.atualizaLead(lead.id, orig); Object.assign(lead, orig) }
+    } catch { /* rastreio nunca trava a conversa */ }
+  }
   // 07/12 (Guto): apostador que já foi encerrado (perdido: apostador) não recebe mais resposta da IA, nem se insistir
   if (loterica && lead?.qualificacao?.maia_etapa === 'perdido' && /apostador/i.test(String(lead?.qualificacao?.maia_motivo_perda || ''))) return { pulou: 'apostador já encerrado (funil lotérica)' }
   // 07/12 (Guto, print de uma conversa): depois da ligação marcada, "ok", "obrigada", 👍 ou figurinha não pedem resposta. A Maia

@@ -16,6 +16,7 @@ import { emJson } from './ia'
 import { serve } from './material'
 import { oferta } from './oferta'
 import { criaPost, jeitoDaLegenda, horaDeTeste, posts as postsDe, quandoIso } from './social'
+import { ehLoterica, ehMaterialDeBolao } from './regras-conteudo'
 
 type Slot = { n: number; quando: string; tipo: 'foto' | 'carrossel' | 'reels' }
 const DIA = 24 * 3600e3
@@ -57,7 +58,9 @@ export async function montaGrade(negocio_id: string, opc: OpcGrade = {}) {
   if (faltam <= 0) return { ok: true, semana: seg, criados: [], motivo: 'a semana já está cheia' }
 
   // as mídias: as que não saíram nos últimos 30 dias primeiro; se faltar, as que saíram há mais tempo
+  // 08/12 (lotéricas, regras-conteudo.ts): arte, lista e recibo de bolão são só story: nem entram na lista do feed
   const midias = (await db.lista('midias', { negocio_id }, { ordem: 'criado_em', desc: true })).filter((m: any) => String(m.path || '').startsWith(neg.id + '/'))
+    .filter((m: any) => !(ehLoterica(neg) && ehMaterialDeBolao(`${m.descricao || ''} ${m.legenda || ''}`)))
   const ultimoUso = new Map<string, number>()
   for (const p of todos) { const t = Date.parse(p.detalhe?.quando || p.criado_em || ''); for (const c of caminhosDe(p)) ultimoUso.set(c, Math.max(ultimoUso.get(c) || 0, t || 0)) }
   const prefere = new Set(opc.preferir || [])
