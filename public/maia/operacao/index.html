@@ -2383,11 +2383,30 @@ function subFunil(n,box){
 
 /* --- números --- */
 function subNumeros(n,box){
-  box.innerHTML='<div class="card-cab"><h2>Números</h2><div class="periodo" id="per" role="group" aria-label="Período"><button data-d="7">7 dias</button><button data-d="30">30 dias</button></div></div><div id="num-c"></div>';
+  // 08/12: período escolhido (hoje, ontem, 7/30 dias, este mês, mês passado ou datas livres), sempre em dias inteiros
+  var PERS=[['hoje','Hoje'],['ontem','Ontem'],['7','7 dias'],['30','30 dias'],['mes','Este mês'],['mespass','Mês passado'],['livre','Escolher datas']];
+  if(!PERS.some(function(x){return x[0]===String(S.periodo);})) S.periodo='7';
+  function inicioDia(d){ d=new Date(d); d.setHours(0,0,0,0); return d; }
+  function intervalo(){
+    var hoje=inicioDia(Date.now()), p=String(S.periodo), de, ate=new Date(), nome;
+    if(p==='hoje'){ de=hoje; nome='hoje'; }
+    else if(p==='ontem'){ de=new Date(hoje.getTime()-DIA); de=inicioDia(de); ate=new Date(hoje.getTime()-1); nome='ontem'; }
+    else if(p==='mes'){ de=new Date(hoje.getFullYear(),hoje.getMonth(),1); nome='este mês'; }
+    else if(p==='mespass'){ de=new Date(hoje.getFullYear(),hoje.getMonth()-1,1); ate=new Date(new Date(hoje.getFullYear(),hoje.getMonth(),1).getTime()-1); nome='mês passado'; }
+    else if(p==='livre'){ var a=S.perDe?new Date(S.perDe+'T00:00:00'):new Date(hoje.getTime()-6*DIA), b=S.perAte?new Date(S.perAte+'T00:00:00'):hoje; if(b<a){ var t=a; a=b; b=t; } de=inicioDia(a); ate=new Date(inicioDia(b).getTime()+DIA-1); if(ate>new Date()) ate=new Date(); nome=dataCurta(de)+' a '+dataCurta(ate); }
+    else { var nd=Number(p)||7; de=inicioDia(hoje.getTime()-(nd-1)*DIA); nome=nd+' dias'; }
+    var dias=[], d=inicioDia(de); while(d<=ate){ dias.push(chaveDia(d)); d=inicioDia(d.getTime()+DIA+3600e3); }
+    return {de:de.toISOString(),ate:ate.toISOString(),nome:nome,dias:dias};
+  }
+  function dataCurta(d){ d=new Date(d); return String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0'); }
+  function iso(d){ return chaveDia(d); }
+  box.innerHTML='<div class="card-cab" style="flex-wrap:wrap;gap:10px"><h2>Números</h2><div class="periodo" id="per" role="group" aria-label="Período">'+PERS.map(function(x){ return '<button type="button" data-d="'+x[0]+'">'+x[1]+'</button>'; }).join('')+'</div></div>'+
+    '<div id="per-livre" style="display:none;margin:0 0 14px;gap:10px;align-items:center;flex-wrap:wrap"><label class="peq">De <input type="date" id="per-de" class="campo" style="width:auto"></label><label class="peq">Até <input type="date" id="per-ate" class="campo" style="width:auto"></label><button type="button" class="btn" id="per-ok">Ver</button></div><div id="num-c"></div>';
   var extras=null;
   function carrega(){
-    $$('#per button').forEach(function(b){ var on=Number(b.dataset.d)===S.periodo; b.classList.toggle('on',on); b.setAttribute('aria-pressed',String(on)); });
-    var de=new Date(Date.now()-S.periodo*DIA).toISOString(), ate=new Date().toISOString();
+    $$('#per button').forEach(function(b){ var on=b.dataset.d===String(S.periodo); b.classList.toggle('on',on); b.setAttribute('aria-pressed',String(on)); });
+    var I=intervalo(), de=I.de, ate=I.ate;
+    var pl=$('#per-livre'); if(pl){ pl.style.display=String(S.periodo)==='livre'?'flex':'none'; if(String(S.periodo)==='livre'){ $('#per-de').value=iso(de); $('#per-ate').value=iso(ate); $('#per-ate').max=iso(Date.now()); } }
     $('#num-c').innerHTML=esqKpis(4)+'<div style="margin-top:14px">'+esqBloco(170)+'</div>';
     var pExtras=extras?Promise.resolve(extras):Promise.all([
       api(q({acao:'leads',negocio:n.id})).catch(function(){return [];}),
@@ -2398,7 +2417,7 @@ function subNumeros(n,box){
       var r=res[0], ex=res[1]; if(!$('#num-c')) return;
       function k(icone,rot,v,pe,cls){ return '<div class="kpi '+(cls||'')+'"><div class="kpi-rot">'+rot+'</div><div class="kpi-num">'+v+'</div><div class="kpi-pe">'+pe+'</div></div>'; }
       function p(v){ return '<span>'+v+'</span>'; }
-      var h=(r.retorno!=null?'<div class="heroi-op card" style="margin-bottom:14px"><div class="h-esq"><span class="h-rot">Retorno do anúncio · '+S.periodo+' dias</span><div class="h-roi">'+real(r.retorno)+'</div><p>voltaram a cada <b>R$ 1</b> investido em anúncio</p></div><div class="h-dir"><div class="h-flux"><span>Investiu <b>'+real(r.gasto)+'</b></span><span aria-hidden="true">→</span><span>Vendeu <b>'+real(r.receita)+'</b></span></div><p class="fr peq" style="margin-top:8px">Receita das vendas do período ÷ investimento em anúncio do negócio no período. ROAS '+vezes(r.retorno)+'.</p></div></div>'
+      var h=(r.retorno!=null?'<div class="heroi-op card" style="margin-bottom:14px"><div class="h-esq"><span class="h-rot">Retorno do anúncio · '+esc(I.nome)+'</span><div class="h-roi">'+real(r.retorno)+'</div><p>voltaram a cada <b>R$ 1</b> investido em anúncio</p></div><div class="h-dir"><div class="h-flux"><span>Investiu <b>'+real(r.gasto)+'</b></span><span aria-hidden="true">→</span><span>Vendeu <b>'+real(r.receita)+'</b></span></div><p class="fr peq" style="margin-top:8px">Receita das vendas do período ÷ investimento em anúncio do negócio no período. ROAS '+vezes(r.retorno)+'.</p></div></div>'
           :'<div class="dica" style="margin-bottom:14px">'+ic('info')+'<span>Sem investimento em anúncio registrado no período: o retorno (a cada R$ 1, quanto voltou) aparece quando a campanha rodar.</span></div>')+
         '<div class="kpis">'+
         k('dinheiro','Receita',realGrande(r.receita),r.ticket_medio!=null?'ticket médio '+real(r.ticket_medio):'nenhuma venda no período','',true)+
@@ -2415,7 +2434,7 @@ function subNumeros(n,box){
         ln('Retomadas agendadas','contatos em aberto com retomada marcada',inteiro(r.retomadas_pendentes))+
         '</div></section>';
       // por dia (dos contatos da API)
-      var dias=[]; for(var i=S.periodo-1;i>=0;i--) dias.push(chaveDia(Date.now()-i*DIA));
+      var dias=I.dias.slice();
       var cont={},rec={}; dias.forEach(function(d){cont[d]=0;rec[d]=0;});
       ex.leads.forEach(function(l){ var c=chaveDia(l.criado_em); if(c in cont) cont[c]++; if(l.ganho_em){ var g=chaveDia(l.ganho_em); if(g in rec) rec[g]+=Number(l.valor)||0; } });
       var vc=dias.map(function(d){return cont[d];}), vr=dias.map(function(d){return rec[d];});
@@ -2440,7 +2459,8 @@ function subNumeros(n,box){
       $('#num-c').innerHTML=h;
     }).catch(function(e){ if($('#num-c')) $('#num-c').innerHTML=caixaErro(e); });
   }
-  $$('#per button').forEach(function(b){ b.onclick=function(){ S.periodo=Number(b.dataset.d); carrega(); }; });
+  $$('#per button').forEach(function(b){ b.onclick=function(){ S.periodo=b.dataset.d; carrega(); }; });
+  $('#per-ok').onclick=function(){ S.perDe=$('#per-de').value; S.perAte=$('#per-ate').value; S.periodo='livre'; carrega(); };
   carrega();
 }
 
