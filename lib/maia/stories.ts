@@ -45,6 +45,7 @@ const leConcurso = (api: string, nome: string, cor: string, j: any): Concurso | 
 export let ultimaFalhaCaixa = ''
 export let fonteCaixa: 'caixa' | 'espelho' = 'caixa'
 const ESPELHO = 'https://loteriascaixa-api.herokuapp.com/api/'
+const GUIDI = 'https://api.guidi.dev.br/loteria/'
 // o JSON do espelho no formato da API da Caixa (o que leConcurso entende)
 function doEspelhoPraCaixa(api: string, j: any) {
   if (!j?.concurso || !Array.isArray(j.dezenas)) return null
@@ -81,17 +82,29 @@ export async function concursosCaixa(opc: { direto?: boolean } = {}): Promise<Co
   if (!opc.direto && lista.length < JOGOS.length) {
     const faltam = JOGOS.filter(([api]) => !lista.some(c => c.api === api))
     const doEspelho: Concurso[] = [], falhasE: string[] = []
-    await Promise.all(faltam.map(async ([api, nome, cor]) => {
-      for (let t = 1; t <= 2; t++) {
-        try {
-          const r = await fetch(ESPELHO + api + '/latest', { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(t === 1 ? 10000 : 15000), cache: 'no-store' })
-          if (!r.ok) throw new Error('HTTP ' + r.status)
-          const c = leConcurso(api, nome, cor, doEspelhoPraCaixa(api, await r.json()))
-          if (c) { doEspelho.push(c); return }
-          throw new Error('resposta sem concurso')
-        } catch (e: any) { if (t === 2) falhasE.push(`${api}: ${String(e?.name === 'TimeoutError' ? 'demorou' : e?.message || e).slice(0, 60)}`) }
+    // 08/12 (Zart: arte da Quina com o prêmio de 06/12 e a da Lotofácil sem prêmio): o espelho herokuapp parou em 04/12. Agora a 1ª
+    // reserva é a api.guidi.dev.br (devolve o JSON da própria Caixa, em dia: conferido 08/12 em todos os jogos); o herokuapp fica de 2ª.
+    // E concurso com o próximo sorteio já no passado é dado velho: fica de fora (melhor sem prêmio do que com o prêmio errado)
+    const emDia = (c: Concurso | null) => !!c && !!c.dataProximoConcurso && dia(c.dataProximoConcurso).toISOString().slice(0, 10) >= hojeBR()
+    // um jogo de cada vez, com 1,1 s entre eles: a guidi aceita uns 5 pedidos a cada poucos segundos e devolve 429 no resto
+    for (const [k, [api, nome, cor]] of faltam.entries()) await (async () => {
+      if (k) await new Promise(r => setTimeout(r, 1100))
+      for (const [url, conv] of [[GUIDI + api + '/ultimo', (j: any) => j], [ESPELHO + api + '/latest', (j: any) => doEspelhoPraCaixa(api, j)]] as [string, (j: any) => any][]) {
+        for (let t = 1; t <= 2; t++) {
+          try {
+            const r = await fetch(url, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(t === 1 ? 10000 : 15000), cache: 'no-store' })
+            if (!r.ok) throw new Error('HTTP ' + r.status)
+            const c = leConcurso(api, nome, cor, conv(await r.json()))
+            if (!c) throw new Error('resposta sem concurso')
+            if (!emDia(c)) { falhasE.push(`${api}: ${url.includes('guidi') ? 'guidi' : 'herokuapp'} parado em ${c.dataApuracao}`); break }
+            doEspelho.push(c); return
+          } catch (e: any) {
+            if (t === 2) falhasE.push(`${api}: ${String(e?.name === 'TimeoutError' ? 'demorou' : e?.message || e).slice(0, 60)}`)
+            else await new Promise(r => setTimeout(r, 3000))
+          }
+        }
       }
-    }))
+    })()
     if (doEspelho.length) lista = JOGOS.map(([api]) => lista.find(o => o.api === api) || doEspelho.find(o => o.api === api)).filter(Boolean) as Concurso[]
     ultimaFalhaCaixa = (ultimaFalhaCaixa ? 'Caixa: ' + ultimaFalhaCaixa : '') + (doEspelho.length ? ` | espelho: ${doEspelho.length} jogo(s)` : '') + (falhasE.length ? ' | espelho falhou: ' + falhasE.join('; ') : '')
     fonteCaixa = doEspelho.length ? 'espelho' : 'caixa'
@@ -390,6 +403,8 @@ export async function geraLote(neg: any, lote: Lote, opc: { itens?: any[]; concu
       for (const i of semPremio) {
         const c = cs.find(c => so(c.nome) === so(String(i.jogo || '')))
         if (!c || !c.valorEstimadoProximoConcurso || !c.dataProximoConcurso) continue
+        // 08/12: o recibo traz o número do concurso; o prêmio só entra se for o MESMO concurso que a Caixa diz que é o próximo
+        if (Number(i.concurso) && Number(i.concurso) !== (c.numeroProximo || c.numero + 1)) continue
         const sd = String(i.sorteio || '').match(/(\d{1,2})\/(\d{1,2})/)
         if (sd && !c.dataProximoConcurso.startsWith(sd[1].padStart(2, '0') + '/' + sd[2].padStart(2, '0'))) continue
         i.premio_estimado = c.valorEstimadoProximoConcurso
