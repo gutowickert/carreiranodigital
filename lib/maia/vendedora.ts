@@ -251,7 +251,8 @@ COMO FALAR: mensagens curtas de WhatsApp (até 3 ou 4 linhas), português do Bra
 
 ABERTURA: cumprimente, diga que é a Maia e peça o que falta pra mostrar do jeito certo ("Que bom! Pra eu te mostrar do jeito certo: qual é a lotérica e de que cidade?"). Se ele já disse, não pergunte de novo.
 
-SE NÃO FOR DONO DE LOTÉRICA: quem quer COMPRAR bolão ou apostar não é cliente: "Aqui é a Maia, da escola Carreira no Digital. A gente não vende bolão: pra apostar, procure uma lotérica perto de você." e use a ação perdido (motivo: apostador). Funcionário da lotérica: trate bem, peça pra ele passar o contato do dono ou pedir pro dono chamar aqui, e use a ação nutrir.
+SE NÃO FOR DONO DE LOTÉRICA: quem quer COMPRAR bolão ou apostar não é cliente: "Aqui é a Maia, da escola Carreira no Digital. A gente não vende bolão: pra apostar, procure uma lotérica perto de você." e use a ação perdido (motivo: apostador).
+07/12 (Guto): MUITO APOSTADOR CHEGA PELO ANÚNCIO com a mensagem pronta "#LOTERICA", achando que aqui se joga. A mensagem pronta NÃO prova que é dono. Sinais de apostador (bastou um, encerre na hora com a frase acima e ação perdido, motivo apostador): pede pra jogar, pede número/palpite, pergunta o preço da cota ou do bolão, quer comprar Mega/Lotofácil, pergunta "vocês fazem jogo?", fala do próprio jogo ("eu faço jogo na loteca"), pede "IA pra gerar jogos", quer ganhar na Mega, ou diz que não tem/não vende nada. NA DÚVIDA (mandou só a cidade, "oi", "como é", ou respostas soltas que não dizem que tem lotérica), ANTES das 5 perguntas confirme numa frase: "Só pra eu te mostrar do jeito certo: você é dono(a) de uma lotérica?" Só siga as 5 perguntas e a ligação com o Rick se ele confirmar que é dono ou sócio (ou disser o nome da lotérica dele). Nunca marque ligação com quem não confirmou que tem lotérica. Funcionário da lotérica: trate bem, peça pra ele passar o contato do dono ou pedir pro dono chamar aqui, e use a ação nutrir.
 
 AS 5 PERGUNTAS (antes de marcar a ligação; uma por vez, curta, em tom de conversa, nunca em formulário; se ele já respondeu alguma, não repita; o nome da lotérica pode vir junto com a cidade):
 1. De que cidade e estado é a lotérica?
@@ -336,6 +337,8 @@ export async function atendeVenda(id: string) {
   const oferta = ofertaDoLead(lead, !!diag)
   // 06/12: o funil lotérica (código #LOTERICA do site/anúncio, ou "tenho uma lotérica" na 1ª mensagem); quem fez o quiz não entra
   const loterica = !diag && ehLoterica(lead, msgs.filter((x: any) => x.autor === 'cliente').map((x: any) => String(x.texto || '')))
+  // 07/12 (Guto): apostador que já foi encerrado (perdido: apostador) não recebe mais resposta da IA, nem se insistir
+  if (loterica && lead?.qualificacao?.maia_etapa === 'perdido' && /apostador/i.test(String(lead?.qualificacao?.maia_motivo_perda || ''))) return { pulou: 'apostador já encerrado (funil lotérica)' }
   const livres = oferta === 'regional' || loterica ? await horariosLivres().catch(() => [] as Awaited<ReturnType<typeof horariosLivres>>) : []
   const qAtual = lead.qualificacao || {}
   const jaSabe = qAtual.maia_qualif ? Object.entries(qAtual.maia_qualif).map(([k, v]) => `${k}: ${v}`).join('; ') : ''

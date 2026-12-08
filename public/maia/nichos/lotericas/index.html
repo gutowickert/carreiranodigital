@@ -273,6 +273,8 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .barra{position:fixed;left:0;right:0;bottom:0;z-index:50;background:rgba(255,255,255,.96);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--ln);padding:10px max(16px,env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));display:flex;align-items:center;gap:12px;transform:translateY(110%);transition:transform .25s}
 .barra.on{transform:none}
 .barra b{flex:1;min-width:0;font-size:15px;line-height:1.2}
+.nao-joga{margin:14px 0 0;max-width:460px;background:#fff4e5;border:1px solid #f5c27a;border-radius:12px;padding:10px 14px;font-size:14.5px;line-height:1.4;color:#5a3b00}.nao-joga b{color:#16181c}
+.final-card .nao-joga{margin:14px auto 0;color:#5a3b00}
 .barra .btn{min-height:46px;padding:0 18px;font-size:15px;flex:none}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.btn,.barra{transition:none}.chips span{animation:none}}
 
@@ -384,8 +386,8 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 <header class="topo">
   <div class="ct">
     <a class="chapa" href="https://carreiranodigital.com" aria-label="Carreira no Digital"><img src="/imersao/midia/logo.webp" alt="Carreira no Digital" width="256" height="93"></a>
-    <div class="nome"><b>Maia</b> · agência de marketing com IA pra lotérica</div>
-    <a class="btn" href="#WA" data-wa="topo">Quero ver</a>
+    <div class="nome"><b>Maia</b> · pra DONOS de lotérica</div>
+    <a class="btn" href="#WA" data-wa="topo">Sou dono de lotérica</a>
   </div>
 </header>
 <main>
@@ -402,8 +404,9 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
       <div class="virada"><b>Ainda dá tempo de vender a Mega da Virada.</b><span>O prêmio deve passar de R$ 1 bilhão, e as apostas vão até 31/12.</span></div>
       <div class="acoes">
         <div class="cont" data-ate="2026-12-12T23:59:59-03:00" hidden><p>Implantação pela <em>metade do preço</em> até sábado, 12/12</p><div class="rel"><span><b data-d>0</b><small>dias</small></span><span><b data-h>00</b><small>horas</small></span><span><b data-m>00</b><small>min</small></span><span><b data-s>00</b><small>seg</small></span></div><p class="pe">Até 23h59 de 12/12, horário de Brasília.</p></div>
-        <a class="btn" href="#WA" data-wa="abertura">Quero ver a Maia na minha lotérica</a>
+        <a class="btn" href="#WA" data-wa="abertura">Sou dono de lotérica: quero ver a Maia</a>
         <span class="mini">Abre o WhatsApp da Maia. Ela faz umas perguntas rápidas e marca 15 minutos com o nosso time.</span>
+        <p class="nao-joga"><b>Esta página é só pra quem é dono de lotérica.</b> Quer jogar ou comprar bolão? Aqui não vende jogo: procure a lotérica da sua cidade.</p>
       </div>
     </div>
   </div>
@@ -495,7 +498,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
         <p class="porque" data-ate="2026-12-12T23:59:59-03:00" hidden><b>Por que a data importa:</b> a implantação leva uns dias, e a Virada vende até 31/12. Quem começa até uns 15 a 18/12 ainda pega a reta final, quando mais chega mensagem.</p>
         <p class="fora">Preço fixo, sem fidelidade. O valor o nosso time te passa numa conversa de 15 minutos.</p>
       </div>
-      <div class="fim"><a class="btn" href="#WA" data-wa="oferta">Quero ver a Maia na minha lotérica</a></div>
+      <div class="fim"><a class="btn" href="#WA" data-wa="oferta">Sou dono de lotérica: quero ver a Maia</a></div>
     </div>
   </div>
 </section>
@@ -520,7 +523,8 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
       <img class="maia" src="/maia/img/maia-avatar.webp" alt="Maia, a IA de marketing da Carreira no Digital" width="84" height="84" loading="lazy">
       <h2>Ainda dá tempo de vender a Mega da Virada.</h2>
       <p style="font-size:18px;max-width:40ch;color:rgba(255,255,255,.85)">Você não precisa aprender nada. A Maia faz, sua equipe só confere.</p>
-      <a class="btn" href="#WA" data-wa="fim" style="background:#ff9a3c;color:#16181c">Quero ver a Maia na minha lotérica</a>
+      <a class="btn" href="#WA" data-wa="fim" style="background:#ff9a3c;color:#16181c">Sou dono de lotérica: quero ver a Maia</a>
+      <p class="nao-joga"><b>Só pra donos de lotérica.</b> Aqui não vende jogo nem bolão.</p>
     </div>
   </div>
 </section>
@@ -529,11 +533,11 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 <footer class="rodape"><div class="ct">Maia é a IA de marketing da Carreira no Digital, escola de marketing com IA de Lajeado (RS). Atendemos o Brasil todo. Proibido para menores de 18 anos: a Maia atende pela lotérica, que é quem vende e confere.
 <span class="fontes">Fontes: Loteria Aldeota (70 mil cotas por mês, R$ 57 milhões em 2025, liderança em bolões): Diário do Nordeste, O Povo e BNLData, 2026, números declarados pelo dono. Mega da Virada 2026 (prêmio estimado e apostas até 31/12): Caixa Notícias, nov/2026, e Agência Brasil, 03/11/2026. Mega da Virada 2025, R$ 3,05 bilhões em apostas: SBT News, 03/01/2026. Canais digitais com 23% da arrecadação: BNLData, 18/12/2025. Bolão das lotéricas no app Loterias Caixa desde 20/05/2024: BNLData. Custo com pessoas, em média: salário de atendente (Portal Salário, com microdados do Novo Caged 2026) mais encargos; gestão de anúncios (tabelas FreelaSemCrise e Trafius, 2026); pacote de posts de social media (MLabs, Panorama dos Profissionais de Mídias Sociais 2026). Stories: imagens reais de uma lotérica cliente da Maia, com dados cobertos. Conversas, mapa e números do funil: exemplos.</span></div></footer>
 
-<div class="barra" id="barra"><b>Quer a Maia na sua lotérica?</b><a class="btn" href="#WA" data-wa="barra">Quero ver</a></div>
+<div class="barra" id="barra"><b>Tem uma lotérica?</b><a class="btn" href="#WA" data-wa="barra">Sou dono</a></div>
 <script>
 (function(){
   // ---- o botão: WhatsApp da Maia (51 99376-7137), com o código #LOTERICA que liga o funil lotérica da vendedora ----
-  var WA_NUM='5551993767137', WA_MSG='Oi! Tenho uma lotérica e quero ver a Maia vendendo bolão no meu WhatsApp. #LOTERICA';
+  var WA_NUM='5551993767137', WA_MSG='Oi! Sou dono(a) de lotérica e quero ver a Maia vendendo bolão no meu WhatsApp. #LOTERICA';
   var url='https://wa.me/'+WA_NUM+'?text='+encodeURIComponent(WA_MSG);
   var CRM='https://carreiranodigital.vercel.app', TRACK=CRM+'/api/track', CAMP='maia-loterica';
   function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,10);}
