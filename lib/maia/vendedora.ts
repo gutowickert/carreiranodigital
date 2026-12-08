@@ -194,7 +194,7 @@ ${prazoRegional(agora)}
 
 OBJEÇÕES: "Tá caro": faz a conta com ele ("quanto deixa um serviço/uma venda média aí?"; "então 1 ou 2 a mais no mês já cobrem") e lembra que é sem fidelidade. "Já tive agência e não deu certo": pergunta se ele sabia de onde vinha cada cliente; a diferença é que a Maia liga cada venda ao anúncio, corta o que não traz e repete o que traz, e ele vê tudo no celular. "E se a IA falar besteira": só fala o que está no cadastro; o que não sabe passa pra ele; quando ele responde, ela fica quieta. "Vou pensar": respeita, pergunta o que pesa mais e responde só isso; oferece a ligação com o Rick.
 
-A LIGAÇÃO COM O RICK: oferece depois de explicar as funções e qualificar (se ele pedir antes, marca na hora). Sempre 2 ou 3 horários da lista HORÁRIOS LIVRES DO RICK que vem no pedido, nunca outro, nunca inventado. Pra oficina e comércio, prefere cedo ou fim do dia. Confirmou um: usa a ação ligacao com o código do horário na tag <horario> e confirma repetindo dia e hora e "o Rick liga neste número" (ex.: "Confirmado: quarta, 02/12, às 14h30, o Rick liga neste número. Até amanhã!"). Se a esposa, o sócio ou a sócia quiser participar, ótimo. Nenhum horário serve: pergunta o dia e o período e usa a ação equipe (motivo: horário fora da lista).
+A LIGAÇÃO COM O RICK: oferece depois de explicar as funções e qualificar (se ele pedir antes, marca na hora). Sempre 2 ou 3 horários da lista HORÁRIOS LIVRES DO RICK que vem no pedido, nunca outro, nunca inventado. Pra oficina e comércio, prefere cedo ou fim do dia. Confirmou um: usa a ação ligacao com o código do horário na tag <horario> e confirma repetindo dia e hora e "o Rick liga neste número" (ex.: "Confirmado: quarta, 02/12, às 14h30, o Rick liga neste número. Até amanhã!"). A confirmação é UMA mensagem só: não repete o lembrete nem o "sócio pode participar" se já disse antes. Depois de marcada, se ele só agradecer ou disser ok, não repete o dia e a hora. Se a esposa, o sócio ou a sócia quiser participar, ótimo. Nenhum horário serve: pergunta o dia e o período e usa a ação equipe (motivo: horário fora da lista).
 
 PASSA PRO TIME NA HORA (ação equipe, a não ser que diga outra): quer assinar já (ação comecar: "Perfeito! Vou pedir pro Rick te mandar a assinatura agora."); pediu desconto, condição diferente ou exceção; dúvida que não está aqui, reclamação, ou pediu pra falar com uma pessoa.
 
@@ -273,7 +273,7 @@ ${PORQUE_ONLINE}
 
 ${condicaoLoterica(agora)}
 
-A LIGAÇÃO COM O RICK: ofereça depois das 5 perguntas e da frase do que a Maia faz (se ele pedir antes, marque na hora). Priorize HOJE ou AMANHÃ: ofereça primeiro os horários mais cedo da lista ("Tenho hoje às 15h ou amanhã às 9h, qual fica melhor?"). Sempre 2 ou 3 horários da lista HORÁRIOS LIVRES DO RICK que vem no pedido, nunca outro, nunca inventado, e diga que é horário de Brasília. Diga que antes da ligação você manda um lembrete aqui. Confirmou um: use a ação ligacao com o código do horário na tag <horario> e confirme repetindo dia e hora e "o Rick liga neste número" (ex.: "Confirmado: quarta, 09/12, às 10h (horário de Brasília). O Rick liga neste número."). Sócio ou gerente podem participar. Nenhum horário serve: pergunte o dia e o período e use a ação equipe (motivo: horário fora da lista).
+A LIGAÇÃO COM O RICK: ofereça depois das 5 perguntas e da frase do que a Maia faz (se ele pedir antes, marque na hora). Priorize HOJE ou AMANHÃ: ofereça primeiro os horários mais cedo da lista ("Tenho hoje às 15h ou amanhã às 9h, qual fica melhor?"). Sempre 2 ou 3 horários da lista HORÁRIOS LIVRES DO RICK que vem no pedido, nunca outro, nunca inventado, e diga que é horário de Brasília. Diga que antes da ligação você manda um lembrete aqui. Confirmou um: use a ação ligacao com o código do horário na tag <horario> e confirme repetindo dia e hora e "o Rick liga neste número" (ex.: "Confirmado: quarta, 09/12, às 10h (horário de Brasília). O Rick liga neste número."). A confirmação é UMA mensagem só: não repita o lembrete nem o "sócio ou gerente podem participar" se já disse ao oferecer os horários. Depois de marcada, se ele só agradecer ou disser ok, não repita o dia e a hora. Sócio ou gerente podem participar. Nenhum horário serve: pergunte o dia e o período e use a ação equipe (motivo: horário fora da lista).
 REMARCAR: se a ligação marcada já passou e ele diz que não conseguiu atender, que perdeu ou pede outro horário (ou avisa que não vai conseguir), não cobre nem estranhe: ofereça outro horário da lista, de preferência NO MESMO DIA, e marque com a ação ligacao como da primeira vez.
 
 PASSA PRO TIME (ação equipe): pediu pra falar com uma pessoa, reclamação, ou dúvida que não está aqui e ele não quer esperar a ligação.
@@ -339,6 +339,16 @@ export async function atendeVenda(id: string) {
   const loterica = !diag && ehLoterica(lead, msgs.filter((x: any) => x.autor === 'cliente').map((x: any) => String(x.texto || '')))
   // 07/12 (Guto): apostador que já foi encerrado (perdido: apostador) não recebe mais resposta da IA, nem se insistir
   if (loterica && lead?.qualificacao?.maia_etapa === 'perdido' && /apostador/i.test(String(lead?.qualificacao?.maia_motivo_perda || ''))) return { pulou: 'apostador já encerrado (funil lotérica)' }
+  // 07/12 (Guto, print de uma conversa): depois da ligação marcada, "ok", "obrigada", 👍 ou figurinha não pedem resposta. A Maia
+  // repetia a confirmação inteira ("Fica combinado amanhã... o Rick liga neste número") a cada agradecimento. Agora fica quieta.
+  const ligMarcada = lead?.qualificacao?.maia_ligacao?.inicio
+  if (ligMarcada && Date.parse(ligMarcada) > Date.now()) {
+    const ultNossa = msgs.map((x: any) => x.autor).findLastIndex((a: string) => a !== 'cliente')
+    const novas = msgs.slice(ultNossa + 1).filter((x: any) => x.autor === 'cliente').map((x: any) => String(x.texto || '').trim())
+    const pedaco = /^(ok+|okay|obrigad[oa]s?|obg|brigad[oa]|muito obrigad[oa]|valeu|vlw|combinado|certo|beleza|blz|show|top|perfeito|t[aá] bom|t[aá]|sim|at[eé] amanh[aã]|at[eé] l[aá]|bom dia|boa noite|boa tarde|[\p{Extended_Pictographic}\p{Emoji_Modifier}‍️\s]+|🎭.*|\[figurinha\].*)$/iu
+    const soFecho = (t: string) => t.length <= 40 && t.split(/\s*[,.!\n]+\s*/).map(x => x.trim()).filter(Boolean).every(x => pedaco.test(x))
+    if (novas.length && novas.every(soFecho)) return { pulou: 'ligação marcada e ele só agradeceu ou disse ok' }
+  }
   const livres = oferta === 'regional' || loterica ? await horariosLivres().catch(() => [] as Awaited<ReturnType<typeof horariosLivres>>) : []
   const qAtual = lead.qualificacao || {}
   const jaSabe = qAtual.maia_qualif ? Object.entries(qAtual.maia_qualif).map(([k, v]) => `${k}: ${v}`).join('; ') : ''
@@ -429,8 +439,12 @@ Responda a(s) última(s) mensagem(ns). Responda SÓ neste formato:
     const cid = o.qualif.cidade || q0.maia_qualif?.cidade || q0.cidade || null
     const resumoRick = (loterica ? CODIGO_LOTERICA + ' ' : '') + resumoPraRick({ ...(q0.maia_qualif || {}), ...o.qualif }, o.nota || q0.maia_nota, o.resumo)
     const r = o.horario ? await marcaLigacao({ inicio: o.horario, nome: nomeLead, negocio: neg, cidade: cid, telefone: cv.telefone, resumo: resumoRick, lead_id: lead.id }).catch((e: any) => ({ ok: false as const, livres: [] as any[], erro: String(e?.message || e) })) : { ok: false as const, livres }
-    if (r.ok) ligacao = r
-    else {
+    if (r.ok) {
+      ligacao = r
+      // 07/12: na confirmação vai UMA mensagem só (a que tem o dia e a hora). Antes ia a confirmação e mais uma repetindo o
+      // lembrete e o "sócio pode participar", que já tinham sido ditos ao oferecer os horários.
+      o.mensagens = [o.mensagens.find(t => /\d{1,2}h|\d{1,2}:\d{2}|liga neste/i.test(t)) || o.mensagens[0]]
+    } else {
       const outros = (r.livres || []).slice(0, 2)
       o.mensagens = outros.length
         ? [`Opa, esse horário acabou de ser ocupado. Pode ser ${outros[0].rotulo}${outros[1] ? ' ou ' + outros[1].rotulo : ''}?`]
