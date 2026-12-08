@@ -60,7 +60,9 @@ export async function pendenciasDoDono(neg: any): Promise<Pendencia[]> {
   for (const e of evs.filter(e => e.tipo === 'pergunta_cliente')) {
     if (evs.some(x => x.tipo === 'pergunta_respondida' && x.lead_id === e.lead_id && x.criado_em > e.criado_em)) continue
     const l = leadDe.get(e.lead_id)
-    if (!l || deTeste(l.telefone) || !ABERTAS.includes(l.etapa) || out.some(p => p.lead_id === l.id && p.tipo === 'pergunta')) continue
+    // 08/12 (Zart, Douglas): o comprovante de quem JÁ comprou antes (compra nova) também espera o "caiu?", até a venda ser marcada
+    const compNovo = !!e.detalhe?.comprovante && l?.etapa === 'ganho' && !evs.some(x => x.tipo === 'ganho' && x.lead_id === e.lead_id && x.criado_em > e.criado_em)
+    if (!l || deTeste(l.telefone) || (!ABERTAS.includes(l.etapa) && !compNovo) || out.some(p => p.lead_id === l.id && p.tipo === 'pergunta')) continue
     out.push({ chave: `pergunta:${e.id}`, tipo: 'pergunta', urgencia: 'alta', desde: e.criado_em, lead_id: l.id, texto: `${l.nome || l.telefone || 'um cliente'} perguntou: ${String(e.detalhe?.pergunta || '?').slice(0, 120)}` })
   }
   // simples: o 👍 nos anúncios, o "fechou?" das 18h, as sugestões da análise

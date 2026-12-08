@@ -106,6 +106,33 @@ export async function confirmaVendas(forcar = false, relogio = new Date()) {
   return feitos
 }
 
+// 08/12 (Zart: R$ 29 + R$ 48 a mais + R$ 26,99 no lugar de R$ 41): às 21h (Brasília) a CONFERÊNCIA DO DIA pro dono de cada
+// negócio ativo: cada venda marcada hoje com o nome, o valor e se teve comprovante, e o total. Ele só responde se algo estiver
+// errado (a resposta cai na conversa com a Maia, que corrige com registrar_venda / registrar_perda). Sem venda no dia, não manda.
+// Uma vez por dia por negócio (maia_eventos 'conferencia_dia'). 21h é fora do horário de falar com cliente, mas é pro dono
+export async function conferenciaDoDia(forcar = false, relogio = new Date()) {
+  if (!forcar && horaBR(relogio) !== 21) return []
+  const { vendasDoNegocio } = await import('./funil')
+  const { reais } = await import('./midia-cliente')
+  const { ehDemo } = await import('./demo-amostra')
+  const dia = new Date(relogio.getTime() - 3 * 3600e3).toISOString().slice(0, 10)
+  const diaBR = (iso: string) => new Date(Date.parse(iso) - 3 * 3600e3).toISOString().slice(0, 10)
+  const feitos: any[] = []
+  for (const neg of (await db.lista('negocios')).filter((n: any) => n.dono_whatsapp && ['ativo', 'implantacao'].includes(n.status) && !emConfiguracao(n) && !ehDemo(n))) {
+    if ((await db.lista('eventos', { negocio_id: neg.id, tipo: 'conferencia_dia' }, { ordem: 'criado_em', desc: true, limite: 5 })).some((e: any) => e.detalhe?.dia === dia)) continue
+    const teste = (t: any) => /^55000/.test(String(t || '')) && process.env.MAIA_TESTE_LOCAL !== '1'   // contato simulado não entra
+    const vendas = (await vendasDoNegocio(neg.id)).filter(v => diaBR(v.em) === dia && !teste(v.lead.telefone))
+    if (!vendas.length) continue
+    const total = vendas.reduce((s, v) => s + v.valor, 0)
+    const linhas = vendas.map(v => `• ${v.lead.nome || v.lead.telefone || 'sem nome'}, ${v.valor ? reais(v.valor) : 'sem valor'}, ${v.comprovante ? 'com comprovante' : 'sem comprovante'}`)
+    const texto = `Conferência das vendas de hoje (${dia.slice(8, 10)}/${dia.slice(5, 7)}):\n${linhas.join('\n')}\n\nTotal: ${reais(total)} em ${vendas.length} ${vendas.length === 1 ? 'venda' : 'vendas'}.\nSe algo estiver errado, me diz aqui. Se estiver tudo certo, não precisa responder.`
+    await mandaTexto(await conversaDoDono(neg), texto)
+    await db.evento('conferencia_dia', neg.id, { dia, vendas: vendas.length, total: Math.round(total * 100) / 100 })
+    feitos.push({ negocio: neg.id, vendas: vendas.length, total })
+  }
+  return feitos
+}
+
 // 08/11 (T12): quem recebe o resumo da semana. O negócio em PILOTO fica em "implantação" até a 1ª campanha (meta.ts muda pra
 // ativo): ele também recebe quando já atende clientes (atendimento ligado) ou teve contato no funil na semana.
 // Demonstração, pausado e cancelado ficam de fora
@@ -133,6 +160,8 @@ export async function roda(opc: { forcarRelatorio?: boolean; relogio?: Date; for
   const relogio = opc.relogio || new Date()
   try { r.retomadas = await retomadas(relogio) } catch (e: any) { r.retomadas_erro = e.message }
   try { r.confirmacoes = await confirmaVendas(opc.forcarRelatorio, relogio) } catch (e: any) { r.confirmacoes_erro = e.message }
+  // 08/12: 21h a conferência das vendas do dia pro dono (só se teve venda)
+  try { r.conferencia = await conferenciaDoDia(false, relogio) } catch (e: any) { r.conferencia_erro = e.message }
   // 07/11 (piloto): conversa com gente volta pra Maia depois de 24 h; pergunta sem resposta do dono: lembra em 1 h, equipe em 3 h
   try { const { devolveSozinha, cobraPerguntas } = await import('./humano'); r.devolvidas = await devolveSozinha(relogio); r.perguntas = await cobraPerguntas(relogio) } catch (e: any) { r.devolvidas_erro = e.message }
   try { r.relatorios = await relatoriosDaSemana(opc.forcarRelatorio) } catch (e: any) { r.relatorios_erro = e.message }

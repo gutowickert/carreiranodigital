@@ -57,6 +57,8 @@ export async function novoLead(negocio_id: string, d: { telefone?: string | null
 
 export async function mudaEtapa(lead: any, etapa: Etapa, autor: Autor, extra: { resumo?: string; produto?: string; valor?: number } = {}) {
   if (!ETAPAS.includes(etapa)) throw new Error('etapa inválida: ' + etapa)
+  // 08/12: o lead.valor de quem já é ganho é o TOTAL das compras: "ganho" de novo sem valor não é venda nova (não soma o total de novo)
+  if (etapa === 'ganho' && lead.etapa === 'ganho' && extra.valor == null) return lead
   if (etapa === 'ganho') return ganhou(lead, extra.valor ?? lead.valor, extra.produto, autor)
   if (etapa === 'perdido') return perdeu(lead, extra.resumo || 'sem motivo', autor)
   const campos: any = { etapa, ...(extra.resumo ? { resumo: extra.resumo } : {}), ...(extra.produto ? { produto: extra.produto } : {}), ...(extra.valor != null ? { valor: extra.valor } : {}) }
@@ -69,14 +71,151 @@ export async function mudaEtapa(lead: any, etapa: Etapa, autor: Autor, extra: { 
   return l
 }
 
-export async function ganhou(lead: any, valor: number | null | undefined, produto: string | null | undefined, autor: Autor) {
-  const [l] = await db.atualiza('leads', { id: lead.id }, { etapa: 'ganho', valor: valor ?? null, ...(produto ? { produto } : {}), ganho_em: new Date().toISOString(), proximo_followup_em: null })
-  await marca(lead, 'ganho', autor, { de: lead.etapa, para: 'ganho', valor: valor ?? null, detalhe: { produto: produto || lead.produto || null } })
+// 08/12 (Zart, Douglas): um cliente compra várias vezes. Cada venda é um evento 'ganho' com o valor DELA; maia_leads.valor passa a
+// ser o TOTAL das compras do cliente (antes guardava só o último valor e o painel mostrou R$ 26,99 de um cliente de R$ 102,99).
+// Quando a venda é marcada (por quem for), o comprovante que esperava o "caiu?" do dono fecha junto: a resposta atrasada
+// ("pode marcar venda" 2 h depois) não vira outra venda. Sem valor e com comprovante esperando, vale o valor do comprovante
+export async function ganhou(lead: any, valor: number | null | undefined, produto: string | null | undefined, autor: Autor, extra: { detalhe?: Record<string, any> } = {}) {
+  const evs = await db.lista('lead_eventos', { lead_id: lead.id }, { ordem: 'criado_em' }).catch(() => [] as any[])
+  const antes = vendasDoLead(lead, evs)
+  const pend = comprovantesAbertos(evs)
+  const vComp = pend.length ? numOuNull(pend[pend.length - 1].detalhe?.valor_comprovante) : null
+  const v = numOuNull(valor) ?? vComp
+  const total = antes.length ? r2(antes.reduce((s, x) => s + x.valor, 0) + (v || 0)) : v
+  const prod = produto && antes.length && lead.produto && !semAcento(lead.produto).includes(semAcento(produto)) ? `${lead.produto} + ${produto}`.slice(0, 300) : produto
+  const [l] = await db.atualiza('leads', { id: lead.id }, { etapa: 'ganho', valor: total ?? null, ...(prod ? { produto: prod } : {}), ganho_em: new Date().toISOString(), proximo_followup_em: null })
+  await marca(lead, 'ganho', autor, { de: lead.etapa, para: 'ganho', valor: v ?? null, detalhe: { produto: produto || lead.produto || null, ...(pend.length ? { comprovante: true, valor_comprovante: vComp } : {}), ...(antes.length ? { compra: antes.length + 1 } : {}), ...(extra.detalhe || {}) } })
+  if (pend.length) await db.insere('lead_eventos', { negocio_id: lead.negocio_id, lead_id: lead.id, tipo: 'pergunta_respondida', autor, detalhe: { como: 'venda_marcada', perguntas: pend.map(e => e.id) } }).catch(() => null)
   // 06/11: se o lead veio de um clique no anúncio de WhatsApp, a venda volta pra Meta (Purchase). Nunca derruba a venda.
-  try { const { vendaNaMeta } = await import('./conversoes'); await vendaNaMeta(l || lead, valor) } catch { /* melhor esforço */ }
+  // 08/12: vai o valor DESTA venda (não o total do cliente)
+  try { const { vendaNaMeta } = await import('./conversoes'); await vendaNaMeta(l || lead, v) } catch { /* melhor esforço */ }
   // 14/11 (recado.ts): o contato veio de um recado pra base ("Quero participar" ou respondeu): a venda soma no recado
-  try { const { vendaDoRecado } = await import('./recado'); await vendaDoRecado(l || lead, valor ?? null) } catch { /* sem a tabela, segue */ }
+  try { const { vendaDoRecado } = await import('./recado'); await vendaDoRecado(l || lead, v ?? null) } catch { /* sem a tabela, segue */ }
   return l
+}
+
+// 08/12: o dono disse o valor certo da venda que já estava marcada ("não é compra nova, foi 48"): corrige a última, sem venda nova
+export async function corrigeUltimaVenda(lead: any, valor: number, autor: Autor) {
+  const evs = await db.lista('lead_eventos', { lead_id: lead.id }, { ordem: 'criado_em' })
+  const ult = evs.filter(e => e.tipo === 'ganho').slice(-1)[0]
+  if (!ult) return null
+  await db.atualiza('lead_eventos', { id: ult.id }, { valor })
+  const novos = evs.map(e => (e.id === ult.id ? { ...e, valor } : e))
+  const total = r2(vendasDoLead(lead, novos).reduce((s, x) => s + x.valor, 0))
+  const [l] = await db.atualiza('leads', { id: lead.id }, { valor: total })
+  await marca(lead, 'venda_corrigida', autor, { valor, detalhe: { evento_id: ult.id, antes: ult.valor ?? null } })
+  return l
+}
+
+// ---- 08/12: as vendas de verdade (eventos 'ganho') e os comprovantes esperando o "caiu?" do dono ----
+const r2 = (n: number) => Math.round(n * 100) / 100
+const semAcento = (s: any) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+const numOuNull = (x: any) => (x == null || x === '' || !Number.isFinite(Number(x)) ? null : Number(x))
+const HORA = 3600e3
+export type Venda = { lead_id: string; lead: any; valor: number; em: string; autor: string | null; evento_id: any; comprovante: boolean }
+
+// as vendas de um lead, pelos eventos 'ganho' (evs pode ter outros tipos e outros leads). Compatível com o que veio antes de 08/12:
+//   - evento sem valor e é a única venda do lead: vale o lead.valor (antes, 1 lead = 1 venda com o último valor)
+//   - evento sem valor e logo depois (até 24 h) outro com valor: é a mesma venda (o valor chegou depois)
+//   - evento sem valor até 12 h depois de outra venda: é a mesma venda marcada de novo
+//   - lead com ganho_em e nenhum evento 'ganho': uma venda no ganho_em com o lead.valor
+//   - venda desfeita (o lead virou perdido depois dela): não conta
+export function vendasDoLead(lead: any, evs: any[]): Venda[] {
+  const meus = evs.filter(e => e.lead_id === lead.id).sort((a, b) => (a.criado_em < b.criado_em ? -1 : 1))
+  const gs = meus.filter(e => e.tipo === 'ganho')
+  const desfeita = (em: string) => lead.etapa === 'perdido' && !!lead.perdido_em && lead.perdido_em > em
+  if (!gs.length) return lead.ganho_em && !desfeita(lead.ganho_em) ? [{ lead_id: lead.id, lead, valor: Number(lead.valor) || 0, em: lead.ganho_em, autor: null, evento_id: null, comprovante: meus.some(e => e.tipo === 'comprovante' && e.criado_em <= lead.ganho_em) }] : []
+  const out: Venda[] = []
+  gs.forEach((e, i) => {
+    const t = Date.parse(e.criado_em)
+    if (e.valor == null) {
+      const prox = gs[i + 1], ant = gs[i - 1]
+      if (prox && prox.valor != null && Date.parse(prox.criado_em) - t <= 24 * HORA) return
+      if (ant && t - Date.parse(ant.criado_em) <= 12 * HORA) return
+    }
+    if (desfeita(e.criado_em)) return
+    const valor = e.valor != null ? Number(e.valor) || 0 : gs.length === 1 ? Number(lead.valor) || 0 : 0
+    // com comprovante: o evento diz, ou chegou um comprovante do cliente depois da venda anterior (no máximo 48 h antes)
+    const desde = Math.max(i ? Date.parse(gs[i - 1].criado_em) : 0, t - 48 * HORA)
+    const comp = e.detalhe?.comprovante === true || meus.some(x => x.tipo === 'comprovante' && Date.parse(x.criado_em) > desde && Date.parse(x.criado_em) <= t)
+    out.push({ lead_id: lead.id, lead, valor, em: e.criado_em, autor: e.autor || null, evento_id: e.id, comprovante: comp })
+  })
+  return out
+}
+export function vendasDe(leads: any[], evs: any[]): Venda[] {
+  const porLead = new Map<string, any[]>()
+  for (const e of evs) if (e.lead_id) (porLead.get(e.lead_id) || porLead.set(e.lead_id, []).get(e.lead_id)!).push(e)
+  return leads.flatMap(l => vendasDoLead(l, porLead.get(l.id) || [])).sort((a, b) => (a.em < b.em ? -1 : 1))
+}
+// os eventos que a conta das vendas precisa (ganho e comprovante), de um negócio ou de todos
+export async function eventosDeVenda(negocio_id?: string | null) {
+  const f = (tipo: string) => db.lista('lead_eventos', negocio_id ? { negocio_id, tipo } : { tipo }).catch(() => [] as any[])
+  const [g, c] = await Promise.all([f('ganho'), f('comprovante')])
+  return [...g, ...c]
+}
+export async function vendasDoNegocio(negocio_id: string, leads?: any[]) {
+  const [ls, evs] = await Promise.all([leads ? Promise.resolve(leads) : db.lista('leads', { negocio_id }), eventosDeVenda(negocio_id)])
+  return vendasDe(ls, evs)
+}
+
+// os comprovantes de um lead esperando o "caiu?" do dono: a pergunta do comprovante (atendente.ts) sem resposta nem venda depois
+// (de até 3 dias). evs: os eventos do lead, em qualquer ordem
+export function comprovantesAbertos(evs: any[], agora = Date.now()) {
+  return evs.filter(e => e.tipo === 'pergunta_cliente' && e.detalhe?.comprovante && agora - Date.parse(e.criado_em) < 3 * 86400e3
+    && !evs.some(x => (x.tipo === 'pergunta_respondida' || x.tipo === 'ganho') && x.lead_id === e.lead_id && x.criado_em > e.criado_em))
+    .sort((a, b) => (a.criado_em < b.criado_em ? -1 : 1))
+}
+// os de um negócio inteiro, com o lead (o mais antigo primeiro). Não olha a etapa: quem já comprou e manda outro comprovante conta
+export async function comprovantesPendentes(negocio_id: string) {
+  const evs = await db.lista('lead_eventos', { negocio_id }, { ordem: 'criado_em' })
+  const out: { evento: any; lead: any; valor: number | null; pagador: string | null }[] = []
+  for (const e of comprovantesAbertos(evs)) {
+    if (out.some(x => x.lead.id === e.lead_id && x.evento.criado_em > e.criado_em)) continue
+    const l = await db.um('leads', { id: e.lead_id })
+    if (!l || l.etapa === 'perdido') continue
+    const i = out.findIndex(x => x.lead.id === l.id)
+    const item = { evento: e, lead: l, valor: numOuNull(e.detalhe?.valor_comprovante), pagador: e.detalhe?.pagador || null }
+    if (i >= 0) out[i] = item; else out.push(item)   // do mesmo lead, vale o mais novo
+  }
+  return out
+}
+// a última venda do lead nas últimas `horas` (ou null)
+export async function vendaRecente(lead: any, horas = 12) {
+  const evs = await db.lista('lead_eventos', { lead_id: lead.id }, { ordem: 'criado_em' })
+  const v = vendasDoLead(lead, evs).filter(x => Date.now() - Date.parse(x.em) < horas * HORA).slice(-1)[0]
+  return v || null
+}
+
+// 08/12 (Zart: "A Caroline comprou dois" virou um contato novo, duplicando a "carline"): nome parecido, pra não duplicar cliente.
+// Sem acento, minúsculas, sem emoji; parecido se um contém o outro, ou se o primeiro nome difere em até 2 letras
+export function nomeLimpo(s: any) { return semAcento(s).replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim() }
+export function distancia(a: string, b: string) {
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)])
+  for (let j = 1; j <= b.length; j++) d[0][j] = j
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1))
+  return d[a.length][b.length]
+}
+export function nomesParecidos(x: any, y: any) {
+  const a = nomeLimpo(x), b = nomeLimpo(y)
+  if (!a || !b) return false
+  if (a === b) return true
+  if (Math.min(a.length, b.length) >= 3 && (a.includes(b) || b.includes(a))) return true
+  const pa = a.split(' ')[0], pb = b.split(' ')[0]
+  return Math.min(pa.length, pb.length) >= 4 && distancia(pa, pb) <= 2
+}
+// os contatos que podem ser o mesmo cliente que o dono citou: mexidos nos últimos 3 dias com nome parecido, ou com venda do mesmo
+// valor/produto nas últimas 12 h. O mais recente primeiro
+export async function leadsParecidos(negocio_id: string, q: { nome?: string | null; valor?: number | null; produto?: string | null }) {
+  const desde = Date.now() - 3 * 86400e3
+  const leads = (await db.lista('leads', { negocio_id }, { ordem: 'atualizado_em', desc: true }))
+    .filter(l => Date.parse(l.atualizado_em || l.ultimo_contato_em || l.criado_em) >= desde || Date.parse(l.criado_em) >= desde)
+  const porNome = q.nome ? leads.filter(l => nomesParecidos(l.nome, q.nome)) : []
+  if (porNome.length) return porNome
+  const v = numOuNull(q.valor), p = q.produto ? nomeLimpo(q.produto) : ''
+  if (v == null && !p) return []
+  const evs = await db.lista('lead_eventos', { negocio_id, tipo: 'ganho' }).catch(() => [] as any[])
+  return leads.filter(l => evs.some(e => e.lead_id === l.id && Date.now() - Date.parse(e.criado_em) < 12 * HORA
+    && ((v != null && e.valor != null && Number(e.valor) === v) || (!!p && nomeLimpo(e.detalhe?.produto).includes(p)))))
 }
 
 export async function perdeu(lead: any, motivo: string, autor: Autor) {
@@ -170,29 +309,32 @@ export async function agendaRetomada(lead: any) {
 }
 
 // os números do negócio num período (o dono pergunta, o relatório usa, o painel mostra)
+// 08/12: vendas = os eventos 'ganho' do período (o mesmo cliente comprando 3 vezes são 3 vendas, cada uma com o valor dela);
+// antes era 1 lead = 1 venda com o último valor. A conversão continua sendo de PESSOAS (clientes que compraram ÷ contatos novos)
 export async function numeros(negocio_id: string, de: string, ate: string) {
-  const leads = await db.lista('leads', { negocio_id })
+  const [leads, evsVenda] = await Promise.all([db.lista('leads', { negocio_id }), eventosDeVenda(negocio_id)])
   const met = (await db.lista('metricas_dia', { negocio_id })).filter(m => m.dia >= de.slice(0, 10) && m.dia <= ate.slice(0, 10))
   const no = (iso: string | null | undefined) => !!iso && iso >= de && iso <= ate
   const novos = leads.filter(l => no(l.criado_em))
-  const ganhos = leads.filter(l => no(l.ganho_em))
+  const vendas = vendasDe(leads, evsVenda).filter(v => no(v.em))
+  const clientes = new Set(vendas.map(v => v.lead_id)).size
   const perdidos = leads.filter(l => no(l.perdido_em))
-  const receita = ganhos.reduce((s, l) => s + (Number(l.valor) || 0), 0)
+  const receita = vendas.reduce((s, v) => s + v.valor, 0)
   const gasto = met.reduce((s, m) => s + (Number(m.gasto) || 0), 0)
   const conversasMeta = met.reduce((s, m) => s + (Number(m.conversas_iniciadas) || 0), 0)
   const porOrigem: Record<string, { leads: number; ganhos: number; receita: number }> = {}
   for (const l of novos) { const k = l.anuncio_ref || l.origem; (porOrigem[k] ||= { leads: 0, ganhos: 0, receita: 0 }).leads++ }
-  for (const l of ganhos) { const k = l.anuncio_ref || l.origem; const o = (porOrigem[k] ||= { leads: 0, ganhos: 0, receita: 0 }); o.ganhos++; o.receita += Number(l.valor) || 0 }
+  for (const v of vendas) { const k = v.lead.anuncio_ref || v.lead.origem; const o = (porOrigem[k] ||= { leads: 0, ganhos: 0, receita: 0 }); o.ganhos++; o.receita += v.valor }
   const motivos: Record<string, number> = {}
   for (const l of perdidos) motivos[l.motivo_perda || 'sem motivo'] = (motivos[l.motivo_perda || 'sem motivo'] || 0) + 1
   const abertos = leads.filter(l => ABERTAS.includes(l.etapa))
-  const r2 = (n: number) => Math.round(n * 100) / 100
+  const ganhos = vendas
   return {
     periodo: { de: de.slice(0, 10), ate: ate.slice(0, 10) },
     gasto: r2(gasto), conversas_meta: conversasMeta,
-    leads_novos: novos.length, ganhos: ganhos.length, perdidos: perdidos.length, em_aberto: abertos.length,
+    leads_novos: novos.length, ganhos: ganhos.length, clientes_que_compraram: clientes, perdidos: perdidos.length, em_aberto: abertos.length,
     receita: r2(receita), ticket_medio: ganhos.length ? r2(receita / ganhos.length) : null,
-    conversao: novos.length ? r2((ganhos.length / novos.length) * 100) : null,
+    conversao: novos.length ? r2((clientes / novos.length) * 100) : null,
     custo_por_lead: novos.length && gasto ? r2(gasto / novos.length) : null,
     custo_por_venda: ganhos.length && gasto ? r2(gasto / ganhos.length) : null,
     retorno: gasto ? r2(receita / gasto) : null,

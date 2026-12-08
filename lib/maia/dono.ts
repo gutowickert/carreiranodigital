@@ -199,6 +199,12 @@ export async function recebeDoDono(neg: any, m: any, nome: string | null, midia?
   // 07/12 (premio-da-vez.ts): o clique em "Pode rodar" / "Agora não" do anúncio do prêmio da vez (só chega se o teste estiver ligado)
   const premio = /^premio:([\w-]+):(sim|nao)$/.exec(String(m.interactive?.button_reply?.id || m.button?.payload || ''))
   if (premio) { const { respostaPremio } = await import('./premio-da-vez'); const r = await respostaPremio(neg, cv, premio[1], premio[2] === 'sim'); if (r) return { cv, texto, responder: false, premio: r } }
+  // 08/12 (Zart, Douglas): "sim"/"caiu"/"pode marcar" com comprovante esperando vira a venda com o valor do comprovante, sem a IA
+  // (e antes do filtro do "ok" solto logo abaixo, que engolia a resposta)
+  if (m.type === 'text' || /^\(áudio\)/.test(texto)) {
+    const r = await confirmaComprovante(neg, cv, texto).catch(() => null)
+    if (r) return { cv, texto, responder: false, comprovante: r }
+  }
   // 01/12 (Lotérica do Zart): a aprovação do story também vale ESCRITA ("pode postar", "posta", "publica"). Fora da janela de 24 h
   // o pedido sai sem botão (fila), e a Amanda respondeu "Pode postar": a IA não sabia do story e disse que não tinha nada esperando
   // 01/12 (Lotérica do Zart): a Maia respondia cada "ok", "tá bem" e 👍 da Amanda, às vezes em dobro. Confirmação solta não pede resposta
@@ -239,6 +245,47 @@ export async function respostaDeVenda(neg: any, cv: any, lead_id: string, fechou
   await perdeu(lead, 'o dono disse que não fechou', 'dono')
   await mandaTexto(cv, `Anotado: ${nome} não fechou. Se souber o motivo (preço, sumiu, comprou em outro lugar), me conta que eu guardo.`)
   return { lead: lead.id, etapa: 'perdido', mudou: true }
+}
+
+// 08/12 (Zart, Douglas): o dono (ou a equipe) respondeu o "Caiu? Responde sim ou não." do comprovante. Com UM comprovante esperando:
+// "sim"/"caiu"/"pode marcar" marca a venda com o valor do comprovante (sem perguntar o valor); "não" fecha a pergunta sem venda.
+// "ok"/"certo" só valem se a última mensagem da Maia nesta conversa foi o aviso do comprovante. Com vários esperando, pergunta qual.
+// Outro texto (um valor diferente, um nome): null, e a IA resolve com registrar_venda (que avisa a diferença do comprovante)
+const SIM_COMP = /^(sim|s|ss|caiu|caiu sim|sim caiu|ja caiu|caiu ja|entrou|ja entrou|recebido|recebi|confirmado|confirmo|confirmada|pode marcar|pode marcar a venda|pode marcar venda|marca|marca a venda|pode)$/
+const OK_COMP = /^(ok|okay|okk+|certo|ta certo|beleza|blz|show|perfeito)$/
+const NAO_COMP = /^(nao|n|nao caiu|ainda nao|nao entrou|nao recebi|nao caiu nao|nao chegou)$/
+export async function confirmaComprovante(neg: any, cv: any, texto: string) {
+  const t = String(texto || '').replace(/^\(áudio\)\s*/, '').trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[\u{1F300}-\u{1FAFF}✅✔️]/gu, '').replace(/[.!,\s]+$/, '').trim()
+  const sim = SIM_COMP.test(t), ok = OK_COMP.test(t), nao = NAO_COMP.test(t)
+  if (!sim && !ok && !nao) return null
+  const { comprovantesPendentes, ganhou } = await import('./funil')
+  const { reais } = await import('./midia-cliente')
+  const pend = await comprovantesPendentes(neg.id)
+  if (!pend.length) return null
+  if (ok) {
+    const ultMaia = (await db.lista('msgs', { conversa_id: cv.id }, { ordem: 'criado_em', desc: true, limite: 6 })).find(x => x.autor === 'maia')
+    if (!/comprovante/i.test(String(ultMaia?.texto || ''))) return null
+  }
+  const nomeDe = (p: any) => p.lead.nome || p.pagador || p.lead.telefone || 'o cliente'
+  const janela = { ...cv, janela_ate: new Date(Date.now() + 24 * 3600e3).toISOString() }
+  if (pend.length > 1) {
+    await mandaTexto(janela, `Tem ${pend.length} comprovantes esperando: ${pend.map(p => `${nomeDe(p)}${p.valor != null ? ' (' + reais(p.valor) + ')' : ''}`).join(', ')}. Qual caiu? Me diz o nome.`)
+    return { pediu: 'qual' }
+  }
+  const p = pend[0]
+  if (nao) {
+    await db.insere('lead_eventos', { negocio_id: neg.id, lead_id: p.lead.id, tipo: 'pergunta_respondida', autor: 'dono', detalhe: { como: 'nao_caiu', perguntas: [p.evento.id] } })
+    await mandaTexto(janela, `Ok, não marquei a venda de ${nomeDe(p)}. Se cair depois, me diz "caiu o de ${String(nomeDe(p)).split(' ')[0]}" que eu marco.`)
+    return { lead: p.lead.id, caiu: false }
+  }
+  if (p.valor == null) {
+    await mandaTexto(janela, `Qual foi o valor do comprovante de ${nomeDe(p)}? Não consegui ler na foto.`)
+    return { lead: p.lead.id, pediu: 'valor' }
+  }
+  const l = await ganhou(p.lead, p.valor, null, 'dono')
+  const total = Number(l?.valor) || p.valor
+  await mandaTexto(janela, `Anotado: venda de ${reais(p.valor)} de ${nomeDe(p)}${total > p.valor + 0.009 ? ` (com as outras compras, ${reais(total)} no total)` : ''}. 💰`)
+  return { lead: p.lead.id, caiu: true, valor: p.valor }
 }
 
 // 13/11 (junção): o dono pede CARROSSEL ou VÍDEO COM LOCUÇÃO (regra da casa: pelo WhatsApp E pelo painel; os dois chamam isto).
@@ -314,7 +361,7 @@ function ferramentasEstrategia(neg: any, ctx: { estrategias?: number }): Ferrame
   ]
 }
 
-function ferramentas(neg: any, ctx: { aprovou: string[]; link?: string; recados?: number; estrategias?: number }): Ferramenta[] {
+export function ferramentas(neg: any, ctx: { aprovou: string[]; link?: string; recados?: number; estrategias?: number }): Ferramenta[] {   // 08/12: exportada pro teste do caso Douglas
   const lead = async (q: any) => (await achaLead(neg.id, { telefone: q.telefone, nome: q.nome, id: q.lead_id })) as any
   return [
     ...(process.env.MAIA_ESTRATEGIA_LIGADA === '1' ? ferramentasEstrategia(neg, ctx) : []),
@@ -356,9 +403,55 @@ function ferramentas(neg: any, ctx: { aprovou: string[]; link?: string; recados?
     { name: 'numeros', description: 'Os números do negócio (do sistema): investimento, conversas, contatos novos, vendas, receita, custo por venda, retorno, de onde veio cada venda e motivos de perda.',
       input_schema: { type: 'object', properties: { periodo: { type: 'string', enum: ['hoje', 'ontem', 'semana', 'mes', '30dias'] } }, required: ['periodo'] },
       roda: async ({ periodo: p }) => { const [de, ate] = periodo(p); return numeros(neg.id, de, ate) } },
-    { name: 'registrar_venda', description: 'O dono contou que vendeu ("fechei com a Ana, 180"). Marca o contato como GANHO com o valor. Se o contato não existe, cria (origem dono).',
-      input_schema: { type: 'object', properties: { nome: { type: 'string' }, telefone: { type: 'string' }, valor: { type: 'number' }, produto: { type: 'string' }, veio_do_anuncio: { type: 'boolean', description: 'só se o dono disse de onde veio' } } },
-      roda: async (q) => { let l = await lead(q); const jaTinha = !!l; if (!l) l = await novoLead(neg.id, { nome: q.nome, telefone: q.telefone, produto: q.produto, origem: q.veio_do_anuncio === true ? 'anuncio' : q.veio_do_anuncio === false ? 'dono' : 'outro' }, 'dono'); const g = await ganhou(l, q.valor, q.produto, 'dono'); return { ok: true, lead: g.id, nome: g.nome, valor: g.valor, origem: g.origem, ja_estava_no_funil: jaTinha } } },
+    // 08/12 (Zart, Douglas e Caroline): (1) com comprovante esperando e sem valor dito, vale o valor do comprovante; valor diferente
+    // do comprovante vale o do dono, e a diferença volta pra Maia dizer. (2) Quem já tem venda nas últimas 12 h e não mandou
+    // comprovante novo: não marca direto, a Maia pergunta se é compra nova (compra_nova / corrigir_valor). (3) Contato novo só
+    // depois de procurar um parecido (nome com até 2 letras de diferença, ou a mesma venda nas últimas 12 h): a Maia pergunta
+    // "É a Caroline que conversou às 10h?" (lead_id / cliente_novo). O jeito de confirmar é o mesmo do registrar_perda: a
+    // ferramenta devolve o que perguntar e a IA chama de novo com a resposta
+    { name: 'registrar_venda', description: 'O dono contou que vendeu ("fechei com a Ana, 180") ou respondeu o comprovante de um cliente ("caiu", "pode marcar", ou um valor). Marca a VENDA com o valor (sem valor e com comprovante esperando, o sistema usa o valor do comprovante: NÃO pergunta o valor). Se a ferramenta devolver uma pergunta, faz a pergunta pro dono e só chama de novo com a resposta (lead_id, cliente_novo, compra_nova ou corrigir_valor).',
+      input_schema: { type: 'object', properties: { nome: { type: 'string' }, telefone: { type: 'string' }, lead_id: { type: 'string', description: 'só o id que a própria ferramenta devolveu (o dono confirmou que é esse contato)' }, valor: { type: 'number' }, produto: { type: 'string' }, veio_do_anuncio: { type: 'boolean', description: 'só se o dono disse de onde veio' },
+        cliente_novo: { type: 'boolean', description: 'true só depois que o dono disse que NÃO é o contato parecido que a ferramenta mostrou' },
+        compra_nova: { type: 'boolean', description: 'true só depois que o dono confirmou que é uma compra NOVA de quem já tinha venda hoje' },
+        corrigir_valor: { type: 'boolean', description: 'true quando o dono só está dizendo o valor certo da venda que JÁ estava marcada (não é compra nova)' } } },
+      roda: async (q) => {
+        const F = await import('./funil')
+        const { reais } = await import('./midia-cliente')
+        const hh = (iso: any) => iso ? `${(new Date(Date.parse(iso) - 3 * 3600e3).getUTCHours())}h` : '?'
+        const pend = await F.comprovantesPendentes(neg.id)
+        let l = await lead(q)
+        // sem nome: com UM comprovante esperando, é dele (o dono responde "caiu" sem dizer o nome)
+        if (!l && !q.nome && !q.telefone) {
+          if (pend.length === 1) l = pend[0].lead
+          else return { erro: pend.length > 1 ? `tem ${pend.length} comprovantes esperando (${pend.map(p => `${p.lead.nome || p.lead.telefone}${p.valor != null ? ' ' + reais(p.valor) : ''}`).join(', ')}): pergunta pro dono de quem é a venda` : 'não sei de quem é a venda: pergunta pro dono o nome do cliente' }
+        }
+        if (q.corrigir_valor) {
+          if (!l || q.valor == null) return { erro: 'pra corrigir o valor preciso do contato e do valor certo' }
+          const c = await F.corrigeUltimaVenda(l, Number(q.valor), 'dono')
+          return c ? { ok: true, corrigido: true, nome: c.nome, valor_da_venda: Number(q.valor), total_do_cliente: c.valor } : { erro: 'esse contato não tem venda marcada pra corrigir' }
+        }
+        // (3) não duplicar cliente: antes de criar, procura um parecido
+        if (!l && !q.cliente_novo) {
+          const pare = (await F.leadsParecidos(neg.id, { nome: q.nome, valor: q.valor, produto: q.produto })).slice(0, 3)
+          if (pare.length) return { erro: `NÃO marquei ainda: pode ser um contato que já existe. Pergunta pro dono, curto: ${pare.map(p => `"É ${p.nome || p.telefone} que conversou às ${hh(p.ultimo_contato_em || p.atualizado_em)}?"`).join(' ou ')} (usa "a" ou "o" conforme o nome). Se ele disser que é, chama registrar_venda de novo com o lead_id dela/dele; se for outra pessoa, com cliente_novo: true.`,
+            parecidos: pare.map(p => ({ lead_id: p.id, nome: p.nome, telefone: p.telefone, conversou_as: hh(p.ultimo_contato_em || p.atualizado_em), etapa: p.etapa, total_comprado: p.valor })) }
+        }
+        const comp = l ? pend.find(p => p.lead.id === l.id) : undefined
+        // (2) resposta atrasada não duplica: já tem venda nas últimas 12 h e não tem comprovante novo esperando
+        if (l && !comp && !q.compra_nova) {
+          const rec = await F.vendaRecente(l, 12)
+          if (rec) return { erro: `NÃO marquei: ${l.nome || l.telefone} já tem venda de ${reais(rec.valor)} marcada às ${hh(rec.em)}. Pergunta pro dono: "${l.nome || 'Esse cliente'} já tem venda de ${reais(rec.valor)} hoje. Isso é uma compra nova?". Se ele confirmar, chama registrar_venda de novo com compra_nova: true (e o valor). Se ele disser que é o valor certo daquela mesma venda, com corrigir_valor: true. Se não, não marca nada.` }
+        }
+        const jaTinha = !!l
+        if (!l) l = await novoLead(neg.id, { nome: q.nome, telefone: q.telefone, produto: q.produto, origem: q.veio_do_anuncio === true ? 'anuncio' : q.veio_do_anuncio === false ? 'dono' : 'outro' }, 'dono')
+        const g = await ganhou(l, q.valor, q.produto, 'dono')
+        const valor = q.valor != null ? Number(q.valor) : comp?.valor ?? null
+        const diferenca = comp?.valor != null && q.valor != null && Math.abs(comp.valor - Number(q.valor)) >= 0.01
+        return { ok: true, lead: g.id, nome: g.nome, valor_desta_venda: valor, total_do_cliente: g.valor, origem: g.origem, ja_estava_no_funil: jaTinha,
+          ...(diferenca ? { avisar_o_dono: `o comprovante foi ${reais(comp!.valor!)}, marquei ${reais(Number(q.valor))} como ele disse (diz isso na resposta)` } : {}),
+          ...(comp && q.valor == null && comp.valor != null ? { obs: 'usei o valor do comprovante' } : {}),
+          ...(valor == null ? { obs: 'venda marcada sem valor: pergunta o valor e chama de novo com corrigir_valor: true' } : {}) }
+      } },
     { name: 'registrar_perda', description: 'O dono contou que um contato não vai comprar. Marca PERDIDO com o motivo (preço, sumiu, comprou no concorrente, sem orçamento, outro).',
       input_schema: { type: 'object', properties: { nome: { type: 'string' }, telefone: { type: 'string' }, motivo: { type: 'string' } }, required: ['motivo'] },
       roda: async (q) => {
@@ -441,6 +534,7 @@ REGRAS:
 - Responde na hora, curto, do jeito de WhatsApp. Nunca reclama, nunca enrola.
 - Número só do sistema (ferramenta numeros). Nunca inventa número. Se não tem dado, diz.
 - Quando ele contar uma venda ou uma perda, registra (registrar_venda / registrar_perda) e confirma com o valor.
+- COMPROVANTE: ele disse que caiu ("sim", "caiu", "pode marcar") → registrar_venda do cliente do comprovante SEM valor (o sistema usa o valor do comprovante; não pergunta quanto foi). Disse outro valor → registrar_venda com o valor dele e diz a diferença que a ferramenta devolver. Se a ferramenta devolver uma pergunta (compra nova? é a mesma pessoa?), pergunta isso e não diz que marcou.
 - De onde veio o contato: se ele já estava no funil (veio do anúncio, do Instagram etc.), tu JÁ SABE, não pergunta. Só pergunta a origem de contato novo que o dono trouxe agora, e no máximo uma vez.
 - Quando chegar foto ou vídeo, agradece em uma linha. Se já tiver 3 ou mais mídias novas (ou um vídeo bom), pergunta se ele quer que tu já crie os anúncios, ou cria se ele já pediu. ISSO SÓ COM O DONO: com alguém da EQUIPE do negócio tu NUNCA oferece nem fala de anúncio se ela não pedir. Arte ou foto de bolão do dia vira STORY, não anúncio.
 - STORIES: falou de story ("faltou story", "faltou o da Timemania", "posta o story", "cadê os stories") → é sobre os stories do dia. Faltou algum → refazer_stories (monta de novo com TODOS os bolões de hoje e manda pra aprovar). Nunca responde story com anúncio.
@@ -468,7 +562,12 @@ export async function respondeDono(conversa_id: string) {
   const evs = await db.lista('lead_eventos', { negocio_id: neg.id })
   const abertas = evs.filter(e => e.tipo === 'pergunta_cliente' && !evs.some(x => x.tipo === 'pergunta_respondida' && x.lead_id === e.lead_id && x.criado_em > e.criado_em))
   // 05/11: pergunta de quem já fechou ou desistiu não fica esperando o dono
-  const perguntas = (await Promise.all(abertas.slice(-8).map(async e => { const l = await db.um('leads', { id: e.lead_id }); return l && (l.etapa === 'ganho' || l.etapa === 'perdido') ? null : `${l?.nome || l?.telefone}: ${e.detalhe?.pergunta}` }))).filter(Boolean)
+  // 08/12: a do comprovante vai na linha própria (com o valor), não aqui
+  const perguntas = (await Promise.all(abertas.filter(e => !e.detalhe?.comprovante).slice(-8).map(async e => { const l = await db.um('leads', { id: e.lead_id }); return l && (l.etapa === 'ganho' || l.etapa === 'perdido') ? null : `${l?.nome || l?.telefone}: ${e.detalhe?.pergunta}` }))).filter(Boolean)
+  // 08/12 (Zart, Douglas): os comprovantes esperando o "caiu?" (também de quem já comprou antes), com o valor lido da foto
+  const { reais } = await import('./midia-cliente')
+  const comps = await (await import('./funil')).comprovantesPendentes(neg.id).catch(() => [] as any[])
+  const linhaComps = comps.map(p => `${p.lead.nome || p.pagador || p.lead.telefone}${p.valor != null ? ' ' + reais(p.valor) : ' (valor não lido)'}${p.pagador && p.lead.nome && p.pagador !== p.lead.nome ? ', pago por ' + p.pagador : ''}, às ${new Date(Date.parse(p.evento.criado_em) - 3 * 3600e3).toISOString().slice(11, 16)}`)
   const ultima = msgs.filter(x => x.autor === 'dono').slice(-1)[0]
   const ctx = { aprovou: [] as string[], link: '', recados: 0, estrategias: 0 }
   // o 👍 sozinho com peças pendentes: aprova direto (a IA só confirma)
@@ -504,6 +603,7 @@ RECADOS PRA BASE ESPERANDO A APROVAÇÃO DELE: ${recPend.length ? recPend.map((x
 BASE DE CONTATOS (pro recado pra base): ${baseInfo}${estOn ? `
 ESTRATÉGIA DA QUINZENA ESPERANDO A APROVAÇÃO DELE: ${estPend.length ? estPend.map((x: any) => `a de ${x.ciclo_de} a ${x.ciclo_ate} (já conferida pela equipe)`).join('; ') : 'nenhuma'}${ctx.estrategias ? '\n(o 👍 dele já aprovou a estratégia da quinzena agora: só confirma e diz que a equipe coloca em prática)' : ''}
 (ESTRATÉGIA: a cada 15 dias, contados do dia em que o negócio ligou, tu revisas a estratégia com os números e o calendário de datas do ramo; ela passa pela equipe e chega pra ele aprovar. Ele aprova ou pede ajuste → estrategia_decisao. Pergunta qual é a estratégia → estrategia_atual. Contou uma data forte do negócio (aniversário da loja, feira, safra) → data_no_calendario. Também dá pra fazer tudo isso no painel.)` : ''}
+COMPROVANTES ESPERANDO O "CAIU?" DO DONO: ${linhaComps.length ? linhaComps.join('; ') : 'nenhum'}
 PERGUNTAS DE CLIENTES ESPERANDO A RESPOSTA DO DONO: ${perguntas.length ? perguntas.join('; ') : 'nenhuma'} (quando ele responder, usa responder_cliente pra cada um e salvar_contexto pro que servir de novo. Se tu já lembrou o dono delas numa das tuas últimas mensagens da CONVERSA, não repete a lista: responde só o que ele falou agora. Lembra de novo só se ele perguntar o que falta)
 TOM COM OS CLIENTES (vale no responder_cliente; contigo e com o dono é o teu jeito de sempre): ${descreveTom(tomDoNegocio(neg))}${tomDoNegocio(neg).pessoa === 'voce' ? ' (no responder_cliente: "você", "seu", "sua", "pra você"; nunca "tu", "teu", "pra ti")' : ''}
 MÍDIAS GUARDADAS: ${(await db.lista('midias', { negocio_id: neg.id })).length}

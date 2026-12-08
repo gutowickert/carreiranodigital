@@ -15,6 +15,23 @@ export const NAO_VIU = '[não deu pra ver a foto]'
 export const COMPROVANTE = '[COMPROVANTE DE PAGAMENTO]'
 export const midiaFalhou = (t: string) => String(t || '').includes(NAO_OUVIU) || String(t || '').includes(NAO_VIU)
 export const ehComprovante = (t: string) => String(t || '').includes(COMPROVANTE)
+// 08/12 (Zart, Douglas): o valor e quem pagou, tirados do texto que a leitura da foto já escreveu ("Comprovante de Pix ... no
+// valor de R$ 29,00", "pago por Douglas Silva"). Vai pro aviso ("Douglas mandou comprovante de R$ 29,00. Caiu?") e, quando o dono
+// diz que caiu, vira o valor da venda sem perguntar. Sem valor legível: null (aí o dono diz o valor)
+const NUM = String.raw`(\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?|\d+(?:[.,]\d{1,2})?)`
+export function valorDoComprovante(t: string): number | null {
+  const s = String(t || '')
+  // "no valor de R$ X" ganha de outros números (saldo, tarifa); senão o primeiro R$
+  const bruto = new RegExp(String.raw`valor\s*(?:de|total|pago)?\s*:?\s*R\$\s*` + NUM, 'i').exec(s)?.[1] || new RegExp(String.raw`R\$\s*` + NUM, 'i').exec(s)?.[1]
+  if (!bruto) return null
+  const n = /,\d{1,2}$/.test(bruto) ? Number(bruto.replace(/\./g, '').replace(',', '.')) : /\.\d{3}$/.test(bruto) ? Number(bruto.replace(/\./g, '')) : Number(bruto.replace(',', '.'))
+  return Number.isFinite(n) && n > 0 && n < 1e6 ? Math.round(n * 100) / 100 : null
+}
+export function pagadorDoComprovante(t: string): string | null {
+  const m = /(?:pago por|pagador[a]?:?|enviado por|feito por|transferido por|em nome de|de:)\s+([A-ZÀ-Ú][a-zà-ú]+(?:\s+(?:d[aeo]s?\s+)?[A-ZÀ-Ú][a-zà-ú]+){0,4})/.exec(String(t || ''))
+  return m ? m[1].trim().slice(0, 60) : null
+}
+export const reais = (n: number) => 'R$ ' + n.toFixed(2).replace('.', ',')
 
 // no modo de teste (e só nele) o teste manda o que "seria" a transcrição ou a descrição, sem chamar o Deepgram nem a IA
 export type MidiaSimulada = { transcricao?: string; descricao?: string; comprovante?: boolean; falhar?: boolean }
@@ -23,7 +40,7 @@ export type MidiaCliente = { buf: Buffer; mime: string; simulado?: MidiaSimulada
 async function descreveFotoCliente(buf: Buffer, mime: string, neg: any): Promise<{ descricao: string; comprovante: boolean } | null> {
   try {
     const r = await emJson<{ descricao: string; comprovante: boolean }>(
-      'Tu descreves fotos que CLIENTES mandam pro WhatsApp de um pequeno negócio, pra assistente virtual entender o que chegou. Objetivo, em português, até 30 palavras. Se a foto for um comprovante de pagamento (pix, transferência, boleto pago), marca comprovante true. Bilhete, recibo de aposta ou cota de bolão de loteria NÃO é comprovante de pagamento (comprovante false) e diz o valor e a data se estiverem legíveis. Não leia em voz alta números de documento ou de conta.',
+      'Tu descreves fotos que CLIENTES mandam pro WhatsApp de um pequeno negócio, pra assistente virtual entender o que chegou. Objetivo, em português, até 30 palavras. Se a foto for um comprovante de pagamento (pix, transferência, boleto pago), marca comprovante true e diz o valor ("no valor de R$ 29,00") e o nome de quem pagou ("pago por Fulano"), se estiverem legíveis. Bilhete, recibo de aposta ou cota de bolão de loteria NÃO é comprovante de pagamento (comprovante false) e diz o valor e a data se estiverem legíveis. Não leia em voz alta números de documento ou de conta.',
       `Foto que um cliente mandou ${proNeg(neg)} (${neg.nicho || ''}). Devolve {"descricao":"...","comprovante":false}`,
       [{ b64: buf.toString('base64'), mime: /png/.test(mime) ? 'image/png' : /webp/.test(mime) ? 'image/webp' : 'image/jpeg' }],
       { uso: { tipo: 'cliente', negocio_id: neg?.id || null } })   // 13/11: é atendimento, não peça (ia.ts põe foto sem tipo em 'peca_foto')

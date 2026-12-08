@@ -104,15 +104,24 @@ export async function vendaPelaCota(neg: any, cv: any, tipo: string | undefined)
   if (!/lot[eé]rica/i.test(String(neg?.nicho || ''))) return null
   if (!/^(image|imagem|video|vídeo|document|documento)$/i.test(String(tipo || ''))) return null
   const lead = cv.lead_id ? await db.um('leads', { id: cv.lead_id }) : await db.um('leads', { negocio_id: neg.id, telefone: cv.telefone })
-  if (!lead || lead.etapa === 'ganho' || lead.etapa === 'perdido') return null
+  if (!lead || lead.etapa === 'perdido') return null
+  // 08/12: quem já comprou só ganha venda nova pela cota se mandou um comprovante NOVO (que ainda espera o "caiu?")
+  if (lead.etapa === 'ganho') {
+    const { comprovantesAbertos } = await import('./funil')
+    if (!comprovantesAbertos(await db.lista('lead_eventos', { lead_id: lead.id }).catch(() => [] as any[])).length) return null
+  }
   const desde = new Date(Date.now() - 48 * 3600e3).toISOString()
   const msgs = (await db.lista('msgs', { conversa_id: cv.id }, { ordem: 'criado_em', desc: true, limite: 60 })).filter(m => m.criado_em >= desde)
   const comprovante = msgs.find(m => m.autor === 'cliente' && (/^(image|imagem|document|documento)$/i.test(String(m.tipo)) || ARQUIVO_CLIENTE.test(String(m.texto || '').trim())))
   if (!comprovante) return null
-  const { ganhou } = await import('./funil')
-  await ganhou(lead, lead.valor, lead.produto, 'equipe')
-  await db.evento('venda_pela_cota', neg.id, { lead_id: lead.id, conversa_id: cv.id, valor: lead.valor ?? null, produto: lead.produto || null })
-  return { lead_id: lead.id, valor: lead.valor ?? null }
+  const { ganhou, comprovantesAbertos } = await import('./funil')
+  // 08/12: com o valor lido do comprovante, a venda sai com ele (o lead.valor pode ser o de uma proposta antiga); a pergunta do
+  // comprovante fecha junto (ganhou), e o "pode marcar venda" atrasado do dono não duplica
+  const ab = comprovantesAbertos(await db.lista('lead_eventos', { lead_id: lead.id }).catch(() => [] as any[]))
+  const vComp = ab.length && ab[ab.length - 1].detalhe?.valor_comprovante != null ? Number(ab[ab.length - 1].detalhe.valor_comprovante) : null
+  const l = await ganhou(lead, vComp ?? lead.valor, lead.produto, 'equipe')
+  await db.evento('venda_pela_cota', neg.id, { lead_id: lead.id, conversa_id: cv.id, valor: vComp ?? lead.valor ?? null, produto: lead.produto || null })
+  return { lead_id: lead.id, valor: vComp ?? l?.valor ?? lead.valor ?? null }
 }
 
 // pergunta de cliente esperando o dono: lembrete pro dono em 1 h (de dia), aviso pra equipe em 3 h

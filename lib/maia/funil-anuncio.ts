@@ -14,6 +14,7 @@
 // SÓ LEITURA na Meta e no banco da escola. Nada daqui grava, menos marcaSite (o evento do lead, no atendimento).
 import { maiaDb as db, maiaLocal } from './db'
 import { metaReal, leMeta, contaAct, siteDoAnuncio } from './meta'
+import { vendasDe, eventosDeVenda } from './funil'
 
 export type PerFunil = 'hoje' | '7d' | '30d' | 'desde'
 export const PER_FUNIL: Record<PerFunil, string> = { hoje: 'hoje', '7d': 'últimos 7 dias', '30d': 'últimos 30 dias', desde: 'desde que a Maia começou' }
@@ -206,11 +207,16 @@ export function montaEtapas(x: { cliques: number | null; pagina: number; whatsap
 
 // vendas que vieram do anúncio no período (venda marcada no período, de contato que veio do anúncio: pelo clique direto no
 // WhatsApp, pelo #Z do site com visita do anúncio, ou marcado como anúncio) e a conta do retorno
-export function trafego(x: { investido: number | null; whatsapp: number; leads: any[]; eventosSite: any[]; refs: Set<string>; de: string; ate: string }) {
+// 08/12: com `eventosVenda` (os eventos 'ganho' e 'comprovante' do negócio), cada compra do período conta com o valor dela (o mesmo
+// cliente comprando 2 vezes = 2 vendas); sem eles, a conta antiga (1 lead ganho = 1 venda com o lead.valor)
+export function trafego(x: { investido: number | null; whatsapp: number; leads: any[]; eventosSite: any[]; refs: Set<string>; de: string; ate: string; eventosVenda?: any[] }) {
   const r2 = (v: number) => Math.round(v * 100) / 100
   const pelosite = new Set(x.eventosSite.filter(e => e.detalhe?.anuncio === true || x.refs.has(String(e.detalhe?.ref || ''))).map(e => e.lead_id))
-  const vendas = x.leads.filter(l => l.etapa === 'ganho' && l.ganho_em && l.ganho_em >= x.de && l.ganho_em <= x.ate && (l.origem === 'anuncio' || !!l.anuncio_ref || pelosite.has(l.id)))
-  const vendido = r2(vendas.reduce((s, l) => s + (Number(l.valor) || 0), 0))
+  const doAd = (l: any) => l.origem === 'anuncio' || !!l.anuncio_ref || pelosite.has(l.id)
+  const vendas = x.eventosVenda
+    ? vendasDe(x.leads.filter(doAd), x.eventosVenda).filter(v => v.em >= x.de && v.em <= x.ate)
+    : x.leads.filter(l => l.etapa === 'ganho' && l.ganho_em && l.ganho_em >= x.de && l.ganho_em <= x.ate && doAd(l)).map(l => ({ valor: Number(l.valor) || 0 }))
+  const vendido = r2(vendas.reduce((s, v) => s + v.valor, 0))
   const inv = x.investido
   return {
     investido: inv, whatsapp: x.whatsapp, custo_whatsapp: inv != null && x.whatsapp ? r2(inv / x.whatsapp) : null,
@@ -236,18 +242,19 @@ export async function funilDoAnuncio(neg: any, pedido: any, opc: { forcar?: bool
   const site = siteDoFunil(neg, camps)
   const base = { periodo: p, rotulo: per.rotulo, desde: per.desde, ate: per.ate, buscado_em: new Date().toISOString() }
   if (!site) return { ...base, disponivel: false, motivo: 'o negócio não anuncia pra um site (o funil é do anúncio que leva pra página e dali pro WhatsApp)' }
-  const [evs, meta, evLead, leads] = await Promise.all([
+  const [evs, meta, evLead, leads, evVenda] = await Promise.all([
     eventosDoSite(site.host, per.de_iso, per.ate_iso).catch((e: any) => ({ erro: String(e?.message || e) })),
     numerosDaMeta(neg, camps, per.desde, per.ate, !!opc.forcar),
     db.lista('lead_eventos', { negocio_id: neg.id, tipo: 'site' }),
     db.lista('leads', { negocio_id: neg.id }),
+    eventosDeVenda(neg.id),   // 08/12: cada compra conta (eventos 'ganho')
   ])
   const erroSite = Array.isArray(evs) ? null : evs.erro
   const s = contaSite(Array.isArray(evs) ? evs : [], site)
   const c = contaConversas(evLead, leads, s.refs, per.de_iso, per.ate_iso)
   const cliques = meta.ok ? meta.cliques : null
   // o bloco de TRÁFEGO (01/12, pro Rodrigo acompanhar): investido, quem chegou no WhatsApp, custo por chegada, vendas do anúncio
-  const t = trafego({ investido: meta.ok ? meta.investido : null, whatsapp: s.whatsapp, leads, eventosSite: evLead, refs: s.refs, de: per.de_iso, ate: per.ate_iso })
+  const t = trafego({ investido: meta.ok ? meta.investido : null, whatsapp: s.whatsapp, leads, eventosSite: evLead, refs: s.refs, de: per.de_iso, ate: per.ate_iso, eventosVenda: evVenda })
   return {
     trafego: { ...t, anuncios: meta.ok ? porAnuncioDoSite(meta.anuncios, Array.isArray(evs) ? evs : [], site) : [] },
     ...base, disponivel: true, site: site.url.split('?')[0],

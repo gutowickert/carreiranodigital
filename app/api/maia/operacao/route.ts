@@ -15,7 +15,7 @@ import { equipeOk, naoAutorizado } from '@/lib/maia/acesso'
 import { equipeAprova, equipeAjuste, descarta, pedeJoinha } from '@/lib/maia/aprovacao'
 import { geraAnuncios } from '@/lib/maia/pecas'
 import { criaCampanhaPausada, adicionaNaCampanha, ativa, pausa, metaReal } from '@/lib/maia/meta'
-import { novoLead, mudaEtapa, ganhou, perdeu, numeros, type Etapa } from '@/lib/maia/funil'
+import { novoLead, mudaEtapa, ganhou, perdeu, numeros, vendasDe, eventosDeVenda, type Etapa } from '@/lib/maia/funil'
 import { conversaDoDono, mandaTexto, foneDono } from '@/lib/maia/canal'
 import { comoDono, comoCliente, ESPERA_WEBHOOK_MS } from '@/lib/maia/simula'
 import { roda } from '@/lib/maia/rotina'
@@ -81,8 +81,8 @@ export async function GET(req: Request) {
         campanhas_pausadas: camps.filter(c => c.status === 'criada_pausada').length,
         campanhas_ativas: camps.filter(c => c.status === 'ativa').length,
         leads_semana: leads.filter(l => l.criado_em >= semana).length,
-        vendas_semana: leads.filter(l => l.ganho_em && l.ganho_em >= semana).length,
-        receita_semana: leads.filter(l => l.ganho_em && l.ganho_em >= semana).reduce((s, l) => s + (Number(l.valor) || 0), 0),
+        // 08/12: cada compra é uma venda (eventos 'ganho'), não 1 lead = 1 venda com o último valor
+        ...await (async () => { const v = vendasDe(leads, await eventosDeVenda(null)).filter(x => x.em >= semana); return { vendas_semana: v.length, receita_semana: Math.round(v.reduce((s, x) => s + x.valor, 0) * 100) / 100 } })(),
         retomadas_vencidas: leads.filter(l => l.proximo_followup_em && l.proximo_followup_em <= new Date().toISOString() && !['ganho', 'perdido'].includes(l.etapa)).length,
       })
     }

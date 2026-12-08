@@ -20,7 +20,7 @@ import { comPendencias } from './pendencias'
 import { respostaFixa } from './fixas'
 import { origemDoTexto } from './social'
 import { codigoPremio } from './premio-codigo'   // 07/12: o código do anúncio do prêmio da vez (#PREMIO-<JOGO>-<CONCURSO>)
-import { textoDaMidia, midiaFalhou, ehComprovante, COMPROVANTE, NAO_OUVIU, NAO_VIU, type MidiaCliente } from './midia-cliente'
+import { textoDaMidia, midiaFalhou, ehComprovante, valorDoComprovante, pagadorDoComprovante, reais, COMPROVANTE, NAO_OUVIU, NAO_VIU, type MidiaCliente } from './midia-cliente'
 import { textoRegrasAprendidas } from './aprendizado'   // 13/11 (aprendizado): as regras que a equipe aprovou
 import { regrasDoCadastro, regrasDaRetomada, fichaParaAtender, motivoDoCadastro, descontoAcima, semFrasesDeDesconto, limitesDoCadastro, fechamentoDo, regraDoFechamento, precoPersonalizadoDo } from './cadastro'
 
@@ -79,6 +79,10 @@ export function ehDaEquipe(neg: any, telefone: string) {
   return lista.some(t => fim8(t) === alvo)
 }
 
+// avisos pro dono/equipe não mostram CPF nem o telefone inteiro do cliente
+const finalFone = (t?: string | null) => { const d = String(t || '').replace(/\D/g, ''); return d.length >= 4 ? `final ${d.slice(-4)}` : 'sem número' }
+const semCpf = (t: string) => String(t || '').replace(/\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b/g, '(CPF anotado)')
+
 export async function recebeDoCliente(neg: any, d: { telefone: string; nome?: string | null; texto: string; wamid?: string | null; referral?: { source_id?: string; headline?: string; ctwa_clid?: string | null; source_url?: string | null } | null; tipo?: string | null; midia?: MidiaCliente | null; legenda?: string | null }) {
   if (d.wamid && (await db.um('msgs', { wamid: d.wamid }))) return null
   // 01/12 (Lotérica do Zart): a Amanda mandou fotos de bilhete do celular PESSOAL pro número da loja e virou "cliente" (com
@@ -122,12 +126,18 @@ export async function recebeDoCliente(neg: any, d: { telefone: string; nome?: st
   await import('./acompanhamento').then(m => m.acompanhaPrimeiras(neg, cv)).catch(() => null)   // 13/11: aviso das primeiras conversas pra equipe
   // comprovante de pagamento: a Maia nunca confirma sozinha. Chama o dono pra conferir (a venda só é marcada quando ele confirma)
   if (comprovante) {
-    await db.insere('lead_eventos', { negocio_id: neg.id, lead_id: lead.id, tipo: 'comprovante', autor: 'maia', detalhe: {} }).catch(() => null)
+    // 08/12 (Zart, Douglas): o valor (e quem pagou) que a leitura da foto escreveu vai no evento e na pergunta. O dono responde
+    // "sim"/"caiu" e a venda sai com esse valor, sem a Maia perguntar quanto foi (dono.ts, confirmaComprovante)
+    const valor = valorDoComprovante(texto), pagador = pagadorDoComprovante(texto)
+    const extra = { ...(valor != null ? { valor_comprovante: valor } : {}), ...(pagador ? { pagador } : {}) }
+    await db.insere('lead_eventos', { negocio_id: neg.id, lead_id: lead.id, tipo: 'comprovante', autor: 'maia', detalhe: extra }).catch(() => null)
     const dcv = await conversaDaOperacao(neg)
-    await mandaTexto(dcv, await comPendencias(neg, `${lead.nome || 'Um cliente'} (${lead.telefone || ''}) mandou um comprovante de pagamento. Confere se caiu e me diz aqui: aí eu marco a venda.`, { lead_id: lead.id })).catch(() => null)
+    const nome = lead.nome || pagador || lead.telefone || 'Um cliente'
+    const outro = pagador && lead.nome && !semAc(pagador).includes(semAc(lead.nome).split(' ')[0]) ? ` (no nome de ${pagador})` : ''
+    await mandaTexto(dcv, await comPendencias(neg, `${nome} mandou comprovante${valor != null ? ' de ' + reais(valor) : ''}${outro}. Caiu? Responde sim ou não.`, { lead_id: lead.id })).catch(() => null)
     // 08/11 (teste completo, #20): o comprovante já é a pergunta pro dono (com prazo e lembrete). Se a IA também chamar
     // perguntar_ao_dono sobre o pagamento, não sai um 2º aviso (dedup em perguntar_ao_dono)
-    await db.insere('lead_eventos', { negocio_id: neg.id, lead_id: lead.id, tipo: 'pergunta_cliente', autor: 'maia', detalhe: { pergunta: 'mandou um comprovante de pagamento: confere se caiu', comprovante: true, prazo: prazoResposta(neg).quando } }).catch(() => null)
+    await db.insere('lead_eventos', { negocio_id: neg.id, lead_id: lead.id, tipo: 'pergunta_cliente', autor: 'maia', detalhe: { pergunta: `mandou um comprovante de pagamento${valor != null ? ' de ' + reais(valor) : ''}: confere se caiu`, comprovante: true, prazo: prazoResposta(neg).quando, ...extra } }).catch(() => null)
   }
   await db.atualiza('conversas', { id: cv.id }, { ultima_msg: texto.slice(0, 200), ultima_msg_em: new Date().toISOString(), janela_ate: new Date(Date.now() + 24 * 3600e3).toISOString(), nao_lidas: (cv.nao_lidas || 0) + 1 })
   // 07/11 (piloto): a janela abriu: entrega as respostas do dono/equipe que esperavam (depois de 24 h, maia_resposta).
@@ -285,8 +295,8 @@ async function passaConversa(neg: any, cv: any, lead: any, ctx: Ctx, motivo: str
   const m = motivo.trim().replace(/[.!?\s]+$/, '')
   // 13/11 (consolidar, pendencias.ts): o aviso leva junto o que mais espera pelo dono, numa mensagem só
   const exceto = { lead_id: lead?.id || null, conversa_id: cv.id }
-  if (fechar) await mandaTexto(dcv, await comPendencias(neg, `${lead?.nome || 'Um cliente'} (${lead?.telefone || ''}) quer fechar: ${m.replace(/^quer fechar:\s*/i, '')}. Já tirei as dúvidas; agora é contigo pra combinar o pagamento ou o horário e finalizar (eu não respondo mais ali). Fechou? Me conta o valor que eu marco a venda. Quando terminar, me diz "devolve pra Maia" ou toca em "Resolvido, devolver pra Maia" no painel.`, exceto))
-  else await mandaTexto(dcv, await comPendencias(neg, `${lead?.nome || 'Um cliente'} (${lead?.telefone || ''}) precisa de ti: ${m}. A conversa agora está contigo: eu não respondo mais ali até tu me pedir ("devolve pra Maia" aqui, ou o botão "Resolvido, devolver pra Maia" no painel).`, exceto))
+  if (fechar) await mandaTexto(dcv, await comPendencias(neg, `${lead?.nome || 'Um cliente'} (${finalFone(lead?.telefone)}) quer fechar: ${semCpf(m.replace(/^quer fechar:\s*/i, ''))}. Já tirei as dúvidas; agora é contigo pra combinar o pagamento ou o horário e finalizar (eu não respondo mais ali). Fechou? Me conta o valor que eu marco a venda. Quando terminar, me diz "devolve pra Maia" ou toca em "Resolvido, devolver pra Maia" no painel.`, exceto))
+  else await mandaTexto(dcv, await comPendencias(neg, `${lead?.nome || 'Um cliente'} (${finalFone(lead?.telefone)}) precisa de ti: ${semCpf(m)}. A conversa agora está contigo: eu não respondo mais ali até tu me pedir ("devolve pra Maia" aqui, ou o botão "Resolvido, devolver pra Maia" no painel).`, exceto))
 }
 
 // 14/11 (recado.ts): o "Quero participar" de um recado pra base é fechamento: passa pro dono/time (o mesmo aviso de "quer fechar").
@@ -297,7 +307,7 @@ export async function passaPraFechar(neg: any, cv: any, lead: any, motivo: strin
   await db.evento('modo_humano', neg.id, { conversa_id: cv.id, por: 'sistema', motivo, tipo: 'fechar' })
   if (lead?.id && ['novo', 'conversando', 'interessado'].includes(lead.etapa)) await mudaEtapa(lead, 'proposta', 'maia', { resumo: motivo.slice(0, 160) }).catch(() => null)
   const m = motivo.trim().replace(/[.!?\s]+$/, '').replace(/^quer fechar:\s*/i, '')
-  await mandaTexto(await conversaDaOperacao(neg), await comPendencias(neg, `${lead?.nome || 'Um cliente'} (${lead?.telefone || ''}) quer fechar: ${m}. A conversa já está contigo: é só combinar e finalizar. Fechou? Me conta o valor que eu marco a venda.`, { lead_id: lead?.id || null, conversa_id: cv.id }))
+  await mandaTexto(await conversaDaOperacao(neg), await comPendencias(neg, `${lead?.nome || 'Um cliente'} (${finalFone(lead?.telefone)}) quer fechar: ${semCpf(m)}. A conversa já está contigo: é só combinar e finalizar. Fechou? Me conta o valor que eu marco a venda.`, { lead_id: lead?.id || null, conversa_id: cv.id }))
 }
 
 function ferramentas(neg: any, cv: any, lead: any, ctx: Ctx): Ferramenta[] {

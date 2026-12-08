@@ -8,7 +8,7 @@
 // O negocio_id vem SÓ daqui (do token conferido no servidor), nunca do pedido.
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import { maiaDb as db, maiaLocal } from './db'
-import { numeros } from './funil'
+import { numeros, vendasDe } from './funil'
 
 export const VALIDADE_DIAS = 30
 export const COOKIE = 'maia_dono'
@@ -167,9 +167,11 @@ export async function dadosDoPainel(neg: any) {
   // 1) os números de hoje, da semana e do mês (os mesmos do /api/maia/operacao?acao=numeros e da ferramenta "numeros" do WhatsApp)
   //    + o período anterior do mesmo tamanho (tendência) e o retorno do anúncio (ROI), 08/11
   const deAnuncio = (l: any) => l.origem === 'anuncio' || !!l.anuncio_ref
+  // 08/12: as vendas são os eventos 'ganho' (o mesmo cliente comprando 3 vezes = 3 vendas, cada uma com o valor dela)
+  const todasVendas = vendasDe(leads, evs)
   const vendasAnuncio = (de: string, ate: string) => {
-    const g = leads.filter(l => l.ganho_em && l.ganho_em >= de && l.ganho_em <= ate && deAnuncio(l))
-    return { n: g.length, receita: g.reduce((s, l) => s + (Number(l.valor) || 0), 0) }
+    const g = todasVendas.filter(v => v.em >= de && v.em <= ate && deAnuncio(v.lead))
+    return { n: g.length, receita: g.reduce((s, v) => s + v.valor, 0) }
   }
   const periodos: any = {}
   for (const p of ['hoje', 'semana', 'mes']) {
@@ -195,8 +197,10 @@ export async function dadosDoPainel(neg: any) {
   for (const l of leads) {
     const a = l.criado_em ? pos.get(diaBR(l.criado_em)) : undefined
     if (a !== undefined) serie.contatos[a]++
-    const b = l.ganho_em ? pos.get(diaBR(l.ganho_em)) : undefined
-    if (b !== undefined) { serie.vendas[b]++; serie.receita[b] += Number(l.valor) || 0 }
+  }
+  for (const v of todasVendas) {
+    const b = pos.get(diaBR(v.em))
+    if (b !== undefined) { serie.vendas[b]++; serie.receita[b] += v.valor }
   }
   for (const m of met) { const i = pos.get(String(m.dia).slice(0, 10)); if (i !== undefined) serie.gasto[i] += Number(m.gasto) || 0 }
   const jaContou = new Set<string>()   // conversas que a Maia atendeu em cada dia
@@ -277,10 +281,10 @@ export async function dadosDoPainel(neg: any) {
   const campanhas = camps.filter(c => c.status !== 'rascunho').map(c => {
     const ids = new Set((c.meta_ad_ids || []).map(String))
     const ls = leads.filter(l => l.anuncio_ref && ids.has(String(l.anuncio_ref)))
-    const ganhos = ls.filter(l => l.etapa === 'ganho')
+    const doAd = new Set(ls.map(l => l.id)), ganhos = todasVendas.filter(v => doAd.has(v.lead_id))   // 08/12: cada compra conta
     // 03/12 (vitrine.ts): na demonstração tudo é simulado; o painel mostra como negócio de verdade (sem a etiqueta "teste")
     return { id: c.id, nome: c.nome, status: c.status, verba_dia: c.verba_dia, ativada_em: c.ativada_em, criado_em: c.criado_em, simulada: !!c.simulada && !vitrine, anuncios: (c.peca_ids || []).length,
-      contatos: ls.length, vendas: ganhos.length, receita: ganhos.reduce((s, l) => s + (Number(l.valor) || 0), 0) }
+      contatos: ls.length, vendas: ganhos.length, receita: ganhos.reduce((s, v) => s + v.valor, 0) }
   })
 
   // 7) vendas e perdas (do mês), e os avisos da Maia que já foram pro dono
