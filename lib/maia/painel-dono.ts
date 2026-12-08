@@ -8,7 +8,9 @@
 // O negocio_id vem SÓ daqui (do token conferido no servidor), nunca do pedido.
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import { maiaDb as db, maiaLocal } from './db'
-import { numeros, vendasDe } from './funil'
+import { numeros, vendasDe, type Venda } from './funil'
+import { anuncioDoLead } from './funil-anuncio'
+import type { AnuncioNum } from './relatorios-conta'
 
 export const VALIDADE_DIAS = 30
 export const COOKIE = 'maia_dono'
@@ -74,7 +76,8 @@ export function periodo(p: string): [string, string] {
   if (p === 'ontem') return [d(1) + 'T03:00:00.000Z', h + 'T03:00:00.000Z']
   if (p === 'mes') return [h.slice(0, 8) + '01T03:00:00.000Z', new Date().toISOString()]
   if (p === '30dias') return [d(30) + 'T03:00:00.000Z', new Date().toISOString()]
-  return [d(7) + 'T03:00:00.000Z', new Date().toISOString()]
+  // 08/12: "7 dias" = hoje e os 6 dias antes (antes eram 8 dias; o funil do site já contava 7)
+  return [d(6) + 'T03:00:00.000Z', new Date().toISOString()]
 }
 
 // 08/11: o período ANTERIOR do mesmo tamanho, pra mostrar a tendência (↑/↓ %) no painel do dono
@@ -106,6 +109,105 @@ export function retornoDe(n: { gasto?: number | null; receita?: number | null; g
     saldo: tem ? r2(vendido - investido) : null,      // vendeu − investiu
     tem_investimento: tem,
     base: 'negocio' as const,                         // investimento = total de anúncio do negócio no período
+  }
+}
+
+// ---------- 08/12: a FONTE ÚNICA dos números do painel (Guto: "em cima mostra um número e embaixo outro") ----------
+// Todo bloco do painel (o topo, o retorno, os anúncios e a aba Vendas) sai daqui, no MESMO período:
+//   - vendas e receita = os eventos 'ganho' (vendasDe, funil.ts): cada compra conta, com o valor dela
+//   - de qual anúncio veio o contato = anuncioDoLead (funil-anuncio.ts): referral da Meta ou o id do anúncio vindo do site
+//   - por anúncio (gasto, conversas, vendas, receita) = avaliaAnuncios (relatorios.ts), a mesma conta da análise de 2 dias
+//   - investimento = o total de anúncio do negócio no período (maia_metricas_dia), o mesmo do numeros()
+// E fecha a conta: total = anúncios no ar + campanhas já encerradas + "do anúncio, sem saber qual" + sem anúncio.
+// O retorno do anúncio = vendas que vieram de anúncio ÷ tudo que foi investido em anúncio no período (as sem anúncio não entram).
+export type Bloco = { gasto: number | null; conversas: number; vendas: number; receita: number }
+export type LinhaAnuncio = Bloco & { id: string; nome: string; custo_venda: number | null; arquivo: string | null; ids: string[] }
+const r2 = (x: number) => Math.round(x * 100) / 100
+const blocoVazio = (): Bloco => ({ gasto: null, conversas: 0, vendas: 0, receita: 0 })
+const soma = (b: Bloco, x: { gasto?: number | null; conversas?: number; vendas?: number; receita?: number }) => {
+  if (x.gasto != null) b.gasto = r2((b.gasto || 0) + x.gasto)
+  b.conversas += x.conversas || 0; b.vendas += x.vendas || 0; b.receita = r2(b.receita + (x.receita || 0))
+}
+// o nome que o dono entende: o gancho da peça, sem número de conjunto, sem id e sem o "(2)" que a análise põe nos repetidos
+export function nomeCurto(nome: string, max = 70) {
+  const s = String(nome || '').replace(/\s*\(\d+\)\s*$/, '').replace(/\s+/g, ' ').trim()
+  if (!s || /^an[uú]ncio\s+[\w:-]+$/i.test(s)) return ''
+  if (s.length <= max) return s
+  const corte = s.slice(0, max - 1)
+  return (corte.lastIndexOf(' ') > max * 0.6 ? corte.slice(0, corte.lastIndexOf(' ')) : corte).replace(/[\s,.:;-]+$/, '') + '…'
+}
+
+// de onde vieram as conversas e as vendas do período. Puro (o teste scripts/maia-teste-painel-fonte.mjs monta com dados simulados).
+//   leads e evs: os do negócio (evs = lead_eventos, todos os tipos) · vendas: vendasDe(leads, evs) · anuncios: avaliaAnuncios(de, ate)
+//   (null = não deu pra ler: fica só a divisão anúncio / sem anúncio) · camps: maia_campanhas · gasto: o total do período
+export function origemDoPeriodo(o: { leads: any[]; evs: any[]; vendas: Venda[]; anuncios: AnuncioNum[] | null; camps: any[]; gasto: number; de: string; ate: string }) {
+  const { leads, evs, vendas, camps, de, ate } = o
+  const no = (iso: any) => !!iso && iso >= de && iso <= ate
+  const porLead = new Map<string, any[]>()
+  for (const e of evs) if (e.lead_id) (porLead.get(e.lead_id) || porLead.set(e.lead_id, []).get(e.lead_id)!).push(e)
+  const adDo = new Map<string, string | null>()
+  for (const l of leads) adDo.set(l.id, anuncioDoLead(l, porLead.get(l.id) || [])?.id || null)
+  const deAnuncio = (l: any) => !!adDo.get(l.id) || l.origem === 'anuncio' || !!l.anuncio_ref
+
+  // a campanha de cada anúncio (pelo id na Meta, ou o código do prêmio da vez 'premio-da-vez:<chave>')
+  const campDoAd = new Map<string, any>()
+  for (const c of camps) {
+    for (const id of c.meta_ad_ids || []) campDoAd.set(String(id), c)
+    const ch = c.publico?.premio_da_vez?.chave
+    if (ch) campDoAd.set('premio-da-vez:' + ch, c)
+  }
+  const campDe = (a: AnuncioNum) => campDoAd.get(String(a.id)) || camps.find(c => c.id && c.id === a.campanha_id) || null
+
+  const ativos = new Map<string, LinhaAnuncio>()
+  const encerradas = blocoVazio(), semQual = blocoVazio(), semAnuncio = blocoVazio()
+  const comGastoPorAd = !!o.anuncios?.some(a => a.gasto != null)
+  for (const a of o.anuncios || []) {
+    const c = campDe(a)
+    // conversas de cada anúncio = os contatos que chegaram dele (avaliaAnuncios), a mesma régua do resto do painel
+    const x = { gasto: a.gasto, conversas: a.contatos || 0, vendas: a.vendas || 0, receita: a.receita || 0 }
+    if (!c || c.status !== 'ativa') { soma(encerradas, { ...x, gasto: null }); continue }
+    // o prêmio da vez vira UMA linha (a campanha inteira: os anúncios dela + os contatos do código do prêmio)
+    const premio = c.publico?.premio_da_vez
+    const chave = premio ? 'camp:' + c.id : String(a.id)
+    const nome = premio ? nomeCurto(`Prêmio da vez: ${premio.jogo || ''} ${premio.concurso || ''}`) : nomeCurto(a.nome) || nomeCurto(String(c.nome || '').split(' · ').slice(-1)[0]) || 'Anúncio'
+    const l = ativos.get(chave) || { id: chave, nome, ...blocoVazio(), custo_venda: null, arquivo: null, ids: [] }
+    soma(l, x); l.ids.push(String(a.id))
+    if (!l.arquivo && a.arquivo) l.arquivo = a.arquivo
+    ativos.set(chave, l)
+  }
+  // o que não veio de anúncio identificado: os contatos novos do período e as vendas do período
+  for (const l of leads) if (no(l.criado_em) && !adDo.get(l.id)) soma(deAnuncio(l) ? semQual : semAnuncio, { conversas: 1 })
+  const doPeriodo = vendas.filter(v => no(v.em))
+  for (const v of doPeriodo) if (!adDo.get(v.lead_id)) soma(deAnuncio(v.lead) ? semQual : semAnuncio, { vendas: 1, receita: v.valor })
+  // sem a lista por anúncio (a leitura falhou: anuncios = null), quem veio de anúncio identificado fica no "do anúncio, sem saber qual"
+  if (!o.anuncios) {
+    for (const l of leads) if (no(l.criado_em) && adDo.get(l.id)) soma(semQual, { conversas: 1 })
+    for (const v of doPeriodo) if (adDo.get(v.lead_id)) soma(semQual, { vendas: 1, receita: v.valor })
+  }
+
+  const gasto = r2(Number(o.gasto) || 0)
+  const lista = [...ativos.values()].map(l => ({ ...l, custo_venda: l.gasto != null && l.vendas ? r2(l.gasto / l.vendas) : null }))
+    .sort((a, b) => (b.vendas - a.vendas) || (b.conversas - a.conversas) || (b.receita - a.receita) || ((b.gasto || 0) - (a.gasto || 0)))
+  // nomes repetidos entre os que estão no ar: (2), (3)
+  const vez: Record<string, number> = {}, conta: Record<string, number> = {}
+  lista.forEach(l => { conta[l.nome] = (conta[l.nome] || 0) + 1 })
+  lista.forEach(l => { if (conta[l.nome] > 1) { vez[l.nome] = (vez[l.nome] || 0) + 1; if (vez[l.nome] > 1) l.nome = `${l.nome} (${vez[l.nome]})` } })
+  // o gasto das encerradas = o total do período menos o dos anúncios no ar (só quando a Meta deu o gasto por anúncio)
+  const gastoAtivos = r2(lista.reduce((s, l) => s + (l.gasto || 0), 0))
+  encerradas.gasto = comGastoPorAd ? r2(Math.max(0, gasto - gastoAtivos)) : null
+  const anuncio: Bloco = { gasto, conversas: 0, vendas: 0, receita: 0 }
+  for (const b of [...lista, encerradas, semQual]) soma(anuncio, { conversas: b.conversas, vendas: b.vendas, receita: b.receita })
+  const total: Bloco = { gasto, conversas: anuncio.conversas + semAnuncio.conversas, vendas: anuncio.vendas + semAnuncio.vendas, receita: r2(anuncio.receita + semAnuncio.receita) }
+  const receitaPeriodo = r2(doPeriodo.reduce((s, v) => s + v.valor, 0))
+  const clientes = new Set(doPeriodo.map(v => v.lead_id)).size
+  return {
+    total, sem_anuncio: semAnuncio,
+    // conversão = clientes que compraram no período ÷ conversas novas do período (pessoas, não compras)
+    clientes, conversao: total.conversas ? r2((clientes / total.conversas) * 100) : null,
+    anuncio: { ...anuncio, retorno: gasto > 0 ? r2(anuncio.receita / gasto) : null, saldo: gasto > 0 ? r2(anuncio.receita - gasto) : null, custo_venda: gasto > 0 && anuncio.vendas ? r2(gasto / anuncio.vendas) : null },
+    ativos: lista, encerradas, sem_qual: semQual, gasto_por_anuncio: comGastoPorAd,
+    // conferência: a soma por origem tem que dar o total de vendas do período (se não der, o painel avisa a equipe pelo log)
+    bate: total.vendas === doPeriodo.length && Math.abs(total.receita - receitaPeriodo) < 0.01,
   }
 }
 
@@ -173,18 +275,29 @@ export async function dadosDoPainel(neg: any) {
     const g = todasVendas.filter(v => v.em >= de && v.em <= ate && deAnuncio(v.lead))
     return { n: g.length, receita: g.reduce((s, v) => s + v.valor, 0) }
   }
+  // 08/12 (Guto: "em cima mostra um número e embaixo outro"): cada período leva a ORIGEM (origemDoPeriodo), a fonte única que o
+  // topo, o retorno, a aba Anúncios e a aba Vendas usam. Os campos de numeros() continuam (a equipe confere com eles)
+  const { avaliaAnuncios } = await import('./relatorios')
   const periodos: any = {}
-  for (const p of ['hoje', 'semana', 'mes']) {
+  await Promise.all(['hoje', 'semana', 'mes'].map(async p => {
     const [de, ate] = periodo(p), [dA, aA] = periodoAnterior(p, de, ate)
-    const atual = { ...(await numeros(id, de, ate)), ...atendimento(convs, msgsCli, de, ate) }
-    const ant = { ...(await numeros(id, dA, aA)), ...atendimento(convs, msgsCli, dA, aA) }
+    const [n, nA, ads] = await Promise.all([numeros(id, de, ate), numeros(id, dA, aA), avaliaAnuncios(neg, de, ate).catch((e: any) => { console.error('[painel do dono] anúncios', e?.message); return null })])
+    const atual = { ...n, ...atendimento(convs, msgsCli, de, ate) }
+    const ant = { ...nA, ...atendimento(convs, msgsCli, dA, aA) }
+    const origem = origemDoPeriodo({ leads, evs, vendas: todasVendas, anuncios: ads, camps, gasto: atual.gasto, de, ate })
+    if (!origem.bate) console.error('[painel do dono] a soma por origem não bate com o total', id, p)
+    const oA = origemDoPeriodo({ leads, evs, vendas: todasVendas, anuncios: null, camps, gasto: ant.gasto, de: dA, ate: aA })
+    origem.ativos = await Promise.all(origem.ativos.map(async l => ({ ...l, arquivo: l.arquivo ? await db.link(l.arquivo, 60 * 60 * 24).catch(() => null) : null })))
     periodos[p] = {
       de, ate, ...atual,
       roi: retornoDe(atual, vendasAnuncio(de, ate)),
+      origem,
       anterior: { de: dA, ate: aA, leads_novos: ant.leads_novos, ganhos: ant.ganhos, receita: ant.receita, gasto: ant.gasto, conversao: ant.conversao,
-        conversas_atendidas: ant.conversas_atendidas, primeira_resposta_min: ant.primeira_resposta_min, retorno: ant.retorno, custo_por_venda: ant.custo_por_venda },
+        conversas_atendidas: ant.conversas_atendidas, primeira_resposta_min: ant.primeira_resposta_min, retorno: ant.retorno, custo_por_venda: ant.custo_por_venda,
+        // os mesmos números da origem, no período anterior (pra tendência comparar igual com igual)
+        total: oA.total, conversao_origem: oA.conversao, anuncio: { vendas: oA.anuncio.vendas, receita: oA.anuncio.receita, retorno: oA.anuncio.retorno, custo_venda: oA.anuncio.custo_venda } },
     }
-  }
+  }))
 
   //    + os últimos 30 dias, dia a dia (no Brasil), pros mini-gráficos
   const met = await talvez('metricas_dia', { negocio_id: id })
@@ -193,14 +306,18 @@ export async function dadosDoPainel(neg: any) {
   for (let i = 29; i >= 0; i--) dias.push(new Date(Date.parse(hojeBR()) - i * 86400e3).toISOString().slice(0, 10))
   const pos = new Map(dias.map((d, i) => [d, i]))
   const zero = () => dias.map(() => 0)
-  const serie = { dias, contatos: zero(), vendas: zero(), receita: zero(), gasto: zero(), conversas: zero() }
+  const serie = { dias, contatos: zero(), vendas: zero(), receita: zero(), receita_anuncio: zero(), gasto: zero(), conversas: zero() }
   for (const l of leads) {
     const a = l.criado_em ? pos.get(diaBR(l.criado_em)) : undefined
     if (a !== undefined) serie.contatos[a]++
   }
+  // 08/12: a receita do anúncio por dia (o gráfico do retorno compara com o investimento): a mesma régua da origem
+  const evsDe = new Map<string, any[]>()
+  for (const e of evs) if (e.lead_id) (evsDe.get(e.lead_id) || evsDe.set(e.lead_id, []).get(e.lead_id)!).push(e)
+  const veioDeAnuncio = (l: any) => deAnuncio(l) || !!anuncioDoLead(l, evsDe.get(l.id) || [])
   for (const v of todasVendas) {
     const b = pos.get(diaBR(v.em))
-    if (b !== undefined) { serie.vendas[b]++; serie.receita[b] += v.valor }
+    if (b !== undefined) { serie.vendas[b]++; serie.receita[b] += v.valor; if (veioDeAnuncio(v.lead)) serie.receita_anuncio[b] += v.valor }
   }
   for (const m of met) { const i = pos.get(String(m.dia).slice(0, 10)); if (i !== undefined) serie.gasto[i] += Number(m.gasto) || 0 }
   const jaContou = new Set<string>()   // conversas que a Maia atendeu em cada dia
@@ -215,16 +332,16 @@ export async function dadosDoPainel(neg: any) {
   const esperando: any[] = []
   for (const e of evs.filter(e => e.tipo === 'pergunta_dono' && recente(e.criado_em, 7))) {
     const l = leadDe.get(e.lead_id)
-    if (l && l.etapa === 'proposta' && !esperando.some(x => x.lead_id === l.id && x.tipo === 'fechou')) esperando.push({ tipo: 'fechou', lead_id: l.id, nome: l.nome || l.telefone, texto: `A Maia perguntou se ${l.nome || 'esse contato'} fechou${l.produto ? ' (' + l.produto + (l.valor ? ', R$ ' + l.valor : '') + ')' : ''}.`, em: e.criado_em })
+    if (l && l.etapa === 'proposta' && !esperando.some(x => x.lead_id === l.id && x.tipo === 'fechou')) esperando.push({ tipo: 'fechou', lead_id: l.id, nome: l.nome || 'Cliente', texto: `A Maia perguntou se ${l.nome || 'esse contato'} fechou${l.produto ? ' (' + l.produto + (l.valor ? ', R$ ' + l.valor : '') + ')' : ''}.`, em: e.criado_em })
   }
   for (const e of evs.filter(e => e.tipo === 'pergunta_cliente')) {
     const respondida = evs.some(x => x.tipo === 'pergunta_respondida' && x.lead_id === e.lead_id && x.criado_em > e.criado_em)
     const l = leadDe.get(e.lead_id)
-    if (!respondida && l && ABERTAS.includes(l.etapa)) esperando.push({ tipo: 'pergunta', lead_id: l.id, nome: l.nome || l.telefone, texto: `${l.nome || 'Um cliente'} perguntou: ${e.detalhe?.pergunta || '?'}. A Maia espera a tua resposta no WhatsApp pra repassar.`, em: e.criado_em })
+    if (!respondida && l && ABERTAS.includes(l.etapa)) esperando.push({ tipo: 'pergunta', lead_id: l.id, nome: l.nome || 'Cliente', texto: `${l.nome || 'Um cliente'} perguntou: ${e.detalhe?.pergunta || '?'}. A Maia espera a tua resposta no WhatsApp pra repassar.`, em: e.criado_em })
   }
   for (const c of convs.filter(c => c.modo === 'humano')) {
     const l = leadDe.get(c.lead_id)
-    if (!l || ABERTAS.includes(l.etapa)) esperando.push({ tipo: 'conversa', lead_id: c.lead_id, conversa_id: c.id, nome: c.nome || l?.nome || c.telefone, texto: `A Maia passou a conversa com ${c.nome || l?.nome || 'esse cliente'} pra ti: ela não responde mais ali. Resolveu? Abre a conversa e toca em "Resolvido, devolver pra Maia".`, em: c.ultima_msg_em })
+    if (!l || ABERTAS.includes(l.etapa)) esperando.push({ tipo: 'conversa', lead_id: c.lead_id, conversa_id: c.id, nome: c.nome || l?.nome || 'Cliente', texto: `A Maia passou a conversa com ${c.nome || l?.nome || 'esse cliente'} pra ti: ela não responde mais ali. Resolveu? Abre a conversa e toca em "Resolvido, devolver pra Maia".`, em: c.ultima_msg_em })
   }
   const pecasDono = pecas.filter(p => p.status === 'com_dono')
   // 14/11 (recado.ts): recado pra base esperando a aprovação do dono
@@ -241,12 +358,12 @@ export async function dadosDoPainel(neg: any) {
   const comGenteR = new Set(convs.filter(c => c.modo === 'humano').map(c => c.lead_id))
   const agendadas = leads.filter(l => ABERTAS.includes(l.etapa) && l.proximo_followup_em && !comGenteR.has(l.id))
     .sort((a, b) => (a.proximo_followup_em < b.proximo_followup_em ? -1 : 1))
-    .map(l => ({ lead_id: l.id, nome: l.nome || l.telefone, telefone: l.telefone, etapa: l.etapa, produto: l.produto, quando: l.proximo_followup_em, atrasada: l.proximo_followup_em <= agora, motivo: motivoDe(l), numero: (l.followups || 0) + 1 }))
+    .map(l => ({ lead_id: l.id, nome: l.nome || 'Cliente', etapa: l.etapa, produto: l.produto, quando: l.proximo_followup_em, atrasada: l.proximo_followup_em <= agora, motivo: motivoDe(l), numero: (l.followups || 0) + 1 }))
   const feitas = evs.filter(e => e.tipo === 'followup' && recente(e.criado_em, 30)).reverse().map(e => {
     const l = leadDe.get(e.lead_id)
     const respondeu = !!l && msgsCli.some(m => m.autor === 'cliente' && m.criado_em > e.criado_em && convs.find(c => c.id === m.conversa_id)?.lead_id === l.id)
     // 13/11: despedida = a 3ª retomada escrita pela Maia (rotina.ts), pra ver a taxa de resposta dela
-    return { lead_id: e.lead_id, nome: l?.nome || l?.telefone || 'contato', numero: e.detalhe?.numero || null, em: e.criado_em, respondeu, etapa: l?.etapa || null, despedida: e.detalhe?.tipo === 'despedida' }
+    return { lead_id: e.lead_id, nome: l?.nome || 'Cliente', numero: e.detalhe?.numero || null, em: e.criado_em, respondeu, etapa: l?.etapa || null, despedida: e.detalhe?.tipo === 'despedida' }
   })
 
   // 4) o funil em colunas (as abertas que já levaram retomada vão pra "retomada")
@@ -271,33 +388,36 @@ export async function dadosDoPainel(neg: any) {
   const conversas = convs.map(c => {
     const l = leadDe.get(c.lead_id) || leads.find(x => x.telefone === c.telefone)
     const status = c.modo === 'humano' ? 'dono' : l && !ABERTAS.includes(l.etapa) ? 'encerrada' : 'maia'
-    return { id: c.id, nome: c.nome || l?.nome || null, telefone: c.telefone, status, ultima_msg: c.ultima_msg, ultima_msg_em: c.ultima_msg_em, etapa: l?.etapa || null, valor: l?.valor ?? null, lead_id: l?.id || null, simulada: !!c.simulada }
+    return { id: c.id, nome: c.nome || l?.nome || null, status, ultima_msg: c.ultima_msg, ultima_msg_em: c.ultima_msg_em, etapa: l?.etapa || null, valor: l?.valor ?? null, lead_id: l?.id || null, simulada: !!c.simulada }
   })
 
   // 6) anúncios e campanhas (só o que o dono vê: nada que ainda está com a equipe, sem as notas internas)
-  const visiveis = pecas.filter(p => ['com_dono', 'aprovada', 'no_ar'].includes(p.status) && p.tipo !== 'relatorio' && p.tipo !== 'texto')
+  // 08/12: "no ar" = peça de uma campanha que está no ar AGORA (a peça fica 'no_ar' mesmo depois que a campanha dela foi pausada)
+  const pecasNoAr = new Set(camps.filter(c => c.status === 'ativa').flatMap(c => (c.peca_ids || []).map(String)))
+  const visiveis = pecas.filter(p => (['com_dono', 'aprovada'].includes(p.status) || (p.status === 'no_ar' && pecasNoAr.has(String(p.id)))) && p.tipo !== 'relatorio' && p.tipo !== 'texto')
   const anuncios = await Promise.all(visiveis.map(async p => ({ id: p.id, tipo: p.tipo, status: p.status, gancho: p.gancho, texto: p.texto, cta: p.cta, criado_em: p.criado_em, aprovado_dono_em: p.aprovado_dono_em, campanha_id: p.campanha_id, arquivo_url: await db.link(p.arquivo_path, 60 * 60 * 24) })))
   const em_preparo = pecas.filter(p => ['gerando', 'revisao_equipe', 'ajuste_equipe', 'ajuste_dono'].includes(p.status) && p.tipo !== 'relatorio').length
-  const campanhas = camps.filter(c => c.status !== 'rascunho').map(c => {
-    const ids = new Set((c.meta_ad_ids || []).map(String))
-    const ls = leads.filter(l => l.anuncio_ref && ids.has(String(l.anuncio_ref)))
-    const doAd = new Set(ls.map(l => l.id)), ganhos = todasVendas.filter(v => doAd.has(v.lead_id))   // 08/12: cada compra conta
-    // 03/12 (vitrine.ts): na demonstração tudo é simulado; o painel mostra como negócio de verdade (sem a etiqueta "teste")
-    return { id: c.id, nome: c.nome, status: c.status, verba_dia: c.verba_dia, ativada_em: c.ativada_em, criado_em: c.criado_em, simulada: !!c.simulada && !vitrine, anuncios: (c.peca_ids || []).length,
-      contatos: ls.length, vendas: ganhos.length, receita: ganhos.reduce((s, v) => s + v.valor, 0) }
-  })
+  // 08/12: a lista de campanhas (nome técnico, pausadas, contava só o referral da Meta e dava 0 venda) saiu: os anúncios no ar,
+  // com gasto, conversas e vendas de cada um, estão em periodos[p].origem.ativos
 
-  // 7) vendas e perdas (do mês), e os avisos da Maia que já foram pro dono
-  const [deMes] = periodo('mes')
-  const vendas = leads.filter(l => l.ganho_em && l.ganho_em >= deMes).sort((a, b) => (a.ganho_em < b.ganho_em ? 1 : -1)).map(leadPub)
-  const perdas = leads.filter(l => l.perdido_em && l.perdido_em >= deMes).sort((a, b) => (a.perdido_em < b.perdido_em ? 1 : -1)).map(leadPub)
+  // 7) vendas e perdas e os avisos da Maia que já foram pro dono. 08/12: a lista é de VENDAS (cada compra, com o valor dela e de
+  // onde veio), desde o começo do período mais longo; a página mostra as do período escolhido (bate com o topo)
+  const desdeListas = Object.values(periodos).map((p: any) => p.de as string).sort()[0]
+  const nomeDoAd = new Map<string, string>()
+  for (const p of Object.values(periodos) as any[]) for (const l of p.origem.ativos) for (const i of l.ids) nomeDoAd.set(i, l.nome)
+  const vendas = todasVendas.filter(v => v.em >= desdeListas).reverse().map(v => {
+    const ad = anuncioDoLead(v.lead, evsDe.get(v.lead_id) || [])
+    return { id: v.lead_id, nome: v.lead.nome || null, produto: v.lead.produto || null, valor: v.valor, ganho_em: v.em, origem: v.lead.origem || null,
+      do_anuncio: veioDeAnuncio(v.lead), anuncio: ad ? nomeDoAd.get(ad.id) || 'campanha já encerrada' : null }
+  })
+  const perdas = leads.filter(l => l.perdido_em && l.perdido_em >= desdeListas).sort((a, b) => (a.perdido_em < b.perdido_em ? 1 : -1)).map(leadPub)
   const avisos = avisosTodos.filter(a => a.status === 'enviado' || a.status === 'resolvido').map(a => ({ id: a.id, dia: a.dia, nivel: a.nivel, titulo: a.titulo, texto: a.texto, acao: a.acao, status: a.status }))
 
   return {
     negocio: { nome: neg.nome, dono: String(neg.dono_nome || '').split(' ')[0] || null, nicho: neg.nicho, cidade: neg.cidade, plano: neg.plano, status: vitrine ? 'ativo' : neg.status, verba_dia: neg.verba_dia ?? null,
       whatsapp_conectado: vitrine || !!neg.wa_phone_id, maia_atende: vitrine || neg?.meta?.wa?.atende === true },
     periodos, serie, esperando, retomadas: { agendadas, atrasadas: agendadas.filter(x => x.atrasada).length, feitas, respondidas: feitas.filter(x => x.respondeu).length },
-    funil, conversas, anuncios, em_preparo, campanhas, vendas, perdas, avisos,
+    funil, conversas, anuncios, em_preparo, vendas, perdas, avisos,
     // 13/11: os resumos da semana que já foram pro WhatsApp do dono (resumo-semana.ts)
     resumos: await (await import('./resumo-semana')).resumosEnviados(id).catch(() => []),
     // 13/11: a verba por dia e o pedido de mudança que espera a equipe (pendencias.ts)
@@ -321,7 +441,7 @@ export async function conversaDoPainel(neg: any, conversa_id: string) {
   if (!cv || cv.canal !== 'cliente') return null
   const msgs = await db.lista('msgs', { conversa_id: cv.id, negocio_id: neg.id }, { ordem: 'criado_em' })
   return {
-    conversa: { id: cv.id, nome: cv.nome, telefone: cv.telefone, modo: cv.modo },
+    conversa: { id: cv.id, nome: cv.nome, modo: cv.modo },
     msgs: msgs.map(m => ({ autor: m.autor === 'equipe' || m.autor === 'sistema' ? 'maia' : m.autor, tipo: m.tipo, texto: m.texto, criado_em: m.criado_em, status: m.status })),
   }
 }

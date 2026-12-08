@@ -268,6 +268,15 @@ h2 small{font-family:'Manrope',sans-serif;font-weight:600;color:var(--text-muted
 .grade{display:grid;gap:12px}
 .camp-n{display:flex;gap:14px;margin-top:6px;flex-wrap:wrap;font-size:13px;color:var(--text-muted)}
 .camp-n b{color:var(--text);font-size:15px;font-family:'Bricolage Grotesque',sans-serif;font-variant-numeric:tabular-nums}
+/* 08/12: anúncios no ar e as linhas que fecham a conta (encerradas, sem anúncio, totais) */
+.lista>li.disc{padding:10px 16px;background:var(--surface-2)}
+.lista>li.disc b{font-size:13.5px;font-weight:700;color:var(--text-2)}
+.lista>li.disc .camp-n{margin-top:3px;font-size:12.5px}
+.lista>li.disc .camp-n b{font-size:14px;color:var(--text)}
+.lista>li.disc.tot{background:var(--surface)}
+.lista>li.disc.tot>.mid>b{color:var(--text);font-size:14.5px;font-weight:800}
+.resumo-ad{border-top:1px solid var(--border)}
+.camp-n span{white-space:nowrap}
 /* folha de baixo (ações) */
 .veu{position:fixed;inset:0;background:rgba(23,18,42,.45);z-index:20;display:flex;align-items:flex-end;justify-content:center}
 .folha{background:var(--surface);width:100%;max-width:560px;border-radius:20px 20px 0 0;padding:20px 18px calc(18px + env(safe-area-inset-bottom));max-height:88vh;overflow:auto;box-shadow:0 -10px 40px rgba(23,18,42,.18)}
@@ -372,7 +381,6 @@ function quando(iso){if(!iso)return '';var d=new Date(iso),h=new Date(),o=new Da
 function inicial(s){s=String(s||'?').trim();return esc((s[0]||'?').toUpperCase());}
 function tom(s){s=String(s||'');var h=0;for(var i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))>>>0;return 't'+(1+h%5);}
 function av(nome,chave){return '<span class="av '+tom(chave||nome)+'" aria-hidden="true">'+inicial(nome)+'</span>';}
-function fone(t){t=String(t||'').replace(/\D/g,'');if(/^55\d{10,11}$/.test(t)){var d=t.slice(4);return '('+t.slice(2,4)+') '+d.slice(0,d.length-4)+'-'+d.slice(-4);}return t;}
 function toast(m){var t=document.createElement('div');t.className='toast';t.setAttribute('role','status');t.textContent=m;document.body.appendChild(t);setTimeout(function(){t.remove();},2600);}
 function wa(texto){return 'https://wa.me/'+(S.dados&&S.dados.whatsapp_maia||NUM_MAIA)+(texto?'?text='+encodeURIComponent(texto):'');}
 function foto(px,on){return '<span class="foto'+(on?' on':'')+'" style="width:'+px+'px;height:'+px+'px"><img src="'+FOTO+'" alt="" width="'+px+'" height="'+px+'"></span>';}
@@ -444,7 +452,7 @@ function tend(atual,antes,menorMelhor){
   var bom=menorMelhor?d<0:d>0;
   return '<span class="tend '+(bom?'sobe':'desce')+'" title="contra o período anterior">'+(d>0?'↑':'↓')+' '+Math.abs(d)+'%</span>';
 }
-var JANELA={hoje:7,semana:8,mes:0};
+var JANELA={hoje:7,semana:7,mes:0};
 function corte(vals){var n=JANELA[S.per];if(S.per==='mes'){n=new Date().getDate();}return (vals||[]).slice(-Math.max(2,n));}
 
 function api(q,corpo){
@@ -495,7 +503,7 @@ function esqueleto(){
    '<main class="wrap" id="corpo"></main>'+
    '<footer class="wrap rodape"><div class="rod-card"><img src="'+FOTO+'" alt="" width="44" height="44"><div class="rod-tx"><b>Fale com a Maia</b><span>Tu gere tudo pelo WhatsApp. Aqui é pra acompanhar.</span></div>'+
      '<a class="wa" id="wa" href="#" target="_blank" rel="noopener">'+ICWA+'Fale com a Maia no WhatsApp</a></div><p>Esse link é só teu: não repassa.</p></footer>';
-  $$('.per button').forEach(function(b){b.onclick=function(){S.per=b.dataset.per;pintaTopo();};});
+  $$('.per button').forEach(function(b){b.onclick=function(){S.per=b.dataset.per;pinta();};});
   $('#b-tema').onclick=trocaTema;
 }
 
@@ -523,30 +531,35 @@ function pintaTopo(){
   var ie=$('#ir-espera');if(ie)ie.onclick=function(ev){ev.preventDefault();if(S.aba!=='resumo')location.hash='resumo';setTimeout(function(){var el=$('#espera');if(el)window.scrollTo({top:el.getBoundingClientRect().top+window.scrollY-110,behavior:'smooth'});},30);};
   var cor='var(--accent-2)';
   function k(r,num,pe,t,g,cls){return '<div class="kpi"><div class="k-top"><span class="k-rot">'+r+'</span>'+(t||'')+'</div><span class="k-num'+(cls?' '+cls:'')+'">'+num+'</span><span class="k-pe">'+(pe||'&nbsp;')+'</span>'+(g||'<div class="spark-vazio" aria-hidden="true"></div>')+'</div>';}
+  // 08/12: tudo do topo sai da ORIGEM do período (a mesma conta da aba Anúncios e da aba Vendas): os números batem entre si
+  var o=p.origem||{},tt=o.total||{},an=o.anuncio||{},ta=a.total||{},aa=a.anuncio||{};
   $('#kpis').innerHTML=
-    k('Vendas',real(p.receita),int(p.ganhos)+(p.ganhos===1?' venda':' vendas')+(p.ticket_medio?' · ticket '+real(p.ticket_medio):''),tend(p.receita,a.receita),spark(corte(sr.receita),'var(--green-2)'),p.receita?'verde':'')+
-    k('Contatos novos',int(p.leads_novos),p.em_aberto!=null?int(p.em_aberto)+' em aberto no funil':'',tend(p.leads_novos,a.leads_novos),spark(corte(sr.contatos),cor))+
-    k('Conversas da Maia',int(p.conversas_atendidas),'atendidas por ela',tend(p.conversas_atendidas,a.conversas_atendidas),spark(corte(sr.conversas),cor))+
-    k('Conversão',pct(p.conversao),'contatos que viraram venda',tend(p.conversao,a.conversao))+
+    k('Vendas',real(tt.receita),plural(tt.vendas,'venda','vendas')+(tt.vendas?' · '+int(an.vendas)+' do anúncio':''),tend(tt.receita,ta.receita),spark(corte(sr.receita),'var(--green-2)'),tt.receita?'verde':'')+
+    k('Conversas novas',int(tt.conversas),tt.conversas?int(an.conversas)+' vieram do anúncio':'',tend(tt.conversas,ta.conversas),spark(corte(sr.contatos),cor))+
+    k('Atendimentos da Maia',int(p.conversas_atendidas),'conversas que ela respondeu',tend(p.conversas_atendidas,a.conversas_atendidas),spark(corte(sr.conversas),cor))+
+    k('Conversão',pct(o.conversao),'conversas novas que compraram',tend(o.conversao,a.conversao_origem))+
     k('1ª resposta',minutos(p.primeira_resposta_min),'tempo médio da Maia',tend(p.primeira_resposta_min,a.primeira_resposta_min,true))+
-    k('Custo por venda',p.custo_por_venda!=null?real(p.custo_por_venda):'—',p.gasto?real(p.gasto)+' em anúncio':'sem anúncio no período',tend(p.custo_por_venda,a.custo_por_venda,true));
+    k('Custo por venda',an.custo_venda!=null?real(an.custo_venda):'—',an.gasto?real(an.gasto)+' em anúncio ÷ '+plural(an.vendas,'venda','vendas')+' do anúncio':'sem anúncio no período',tend(an.custo_venda,aa.custo_venda,true));
 }
+function plural(n,um,v){n=Number(n)||0;return int(n)+' '+(n===1?um:v);}
 // o número-herói: a cada R$ 1 investido em anúncio, quanto voltou
 function heroi(p,sr){
-  var r=p.roi||{},h='',rot={hoje:'hoje',semana:'7 dias',mes:'este mês'}[S.per];
-  if(r.tem_investimento){
+  // 08/12: o retorno é SÓ do anúncio: vendas de quem veio de anúncio ÷ tudo que foi investido em anúncio no período (as mesmas
+  // vendas e o mesmo investimento que a aba Anúncios soma). As vendas sem anúncio ficam no total do lado, não aqui
+  var o=p.origem||{},an=o.anuncio||{},tt=o.total||{},sa=o.sem_anuncio||{},h='',rot={hoje:'hoje',semana:'7 dias',mes:'este mês'}[S.per];
+  if(an.gasto>0){
     h+=cab('Retorno do anúncio','<small>'+esc(rot)+'</small>','verba','vd')+'<div class="p-corpo">'+
-      '<div class="heroi-n" aria-label="A cada 1 real investido em anúncio, voltaram '+esc(real2(r.por_real))+'">'+esc(real2(r.por_real))+'</div>'+
-      '<p class="heroi-frase">voltaram a cada <b>R$ 1</b> investido em anúncio</p>'+
-      '<div class="fluxo"><div><span><i style="background:var(--border-strong)"></i>Investiu</span><b>'+real(r.investido)+'</b></div><div class="vende"><span><i style="background:var(--green-2)"></i>Vendeu</span><b>'+real(r.vendido)+'</b></div></div>'+
-      '<div class="heroi-pe"><span class="chip c-roxo" title="Quanto voltou em vendas, em vezes o que foi investido">voltou '+vezes(r.por_real)+' o investido</span>'+
-        (r.saldo!=null?'<span class="chip '+(r.saldo>=0?'c-verde':'c-verm')+'">'+(r.saldo>=0?'sobrou ':'faltou ')+real(Math.abs(r.saldo))+' depois do anúncio</span>':'')+
-        tend(r.por_real,p.anterior&&p.anterior.retorno)+'</div>'+
-      '<div class="heroi-graf graf">'+barras2(corte(sr.receita),corte(sr.gasto),corte(sr.dias))+'<div class="leg"><span><i style="background:var(--green-2)"></i>vendas por dia</span><span><i class="g"></i>investimento por dia</span></div></div>'+
-      '<p class="nota">Conta: vendas do período ÷ investimento em anúncio do período. O investimento é o total de anúncio do teu negócio (Facebook e Instagram) e as vendas são todas as que tu ou a Maia marcaram'+(r.vendido_anuncio?' ('+real(r.vendido_anuncio)+' de clientes que vieram do anúncio)':'')+'.</p></div>';
+      '<div class="heroi-n" aria-label="A cada 1 real investido em anúncio, voltaram '+esc(real2(an.retorno))+'">'+esc(real2(an.retorno))+'</div>'+
+      '<p class="heroi-frase">voltaram em vendas a cada <b>R$ 1</b> investido em anúncio</p>'+
+      '<div class="fluxo"><div><span><i style="background:var(--border-strong)"></i>Investiu</span><b>'+real(an.gasto)+'</b></div><div class="vende"><span><i style="background:var(--green-2)"></i>Vendeu pelo anúncio</span><b>'+real(an.receita)+'</b></div></div>'+
+      '<div class="heroi-pe"><span class="chip c-roxo">'+plural(an.vendas,'venda','vendas')+' do anúncio</span>'+
+        (an.saldo!=null?'<span class="chip '+(an.saldo>=0?'c-verde':'c-verm')+'">'+(an.saldo>=0?'sobrou ':'faltou ')+real(Math.abs(an.saldo))+' depois do anúncio</span>':'')+
+        tend(an.retorno,p.anterior&&p.anterior.anuncio&&p.anterior.anuncio.retorno)+'</div>'+
+      '<div class="heroi-graf graf">'+barras2(corte(sr.receita_anuncio||sr.receita),corte(sr.gasto),corte(sr.dias))+'<div class="leg"><span><i style="background:var(--green-2)"></i>vendas do anúncio por dia</span><span><i class="g"></i>investimento por dia</span></div></div>'+
+      '<p class="nota">Conta: '+real(an.receita)+' em vendas de quem veio do anúncio ÷ '+real(an.gasto)+' investidos no Facebook e Instagram no período (todas as campanhas, inclusive as já encerradas).'+(sa.vendas?' As '+plural(sa.vendas,'venda','vendas')+' sem anúncio ('+real(sa.receita)+') não entram aqui: estão no total de '+real(tt.receita)+'.':'')+'</p></div>';
   } else {
     h+=cab('Vendas que a Maia atendeu','<small>'+esc(rot)+'</small>','venda','vd')+'<div class="p-corpo">'+
-      '<div class="heroi-n">'+real(r.vendido!=null?r.vendido:p.receita)+'<small>'+int(p.ganhos)+(p.ganhos===1?' venda':' vendas')+'</small></div>'+
+      '<div class="heroi-n">'+real(tt.receita)+'<small>'+plural(tt.vendas,'venda','vendas')+'</small></div>'+
       '<div class="heroi-graf graf">'+barras2(corte(sr.receita),[],corte(sr.dias))+'</div>'+
       '<p class="nota">Ainda não tem investimento em anúncio registrado nesse período, então não dá pra calcular o retorno. Quando a campanha rodar, aqui aparece: <b>a cada R$ 1 investido, quanto voltou</b>.</p></div>';
   }
@@ -582,8 +595,8 @@ function secResumo(){
   var prox=r.agendadas.slice(0,3);
   if(prox.length)h+='<ul class="tempo">'+prox.map(liTempo).join('')+'</ul>';
   h+='</section>';
-  var ult=d.vendas.slice(0,3);
-  h+='<section class="painel">'+cab('Últimas vendas',ult.length?'<a class="ver" href="#vendas">Ver todas'+ic('seta')+'</a>':'','venda','vd',true)+(ult.length?'<ul class="lista">'+ult.map(liVenda).join('')+'</ul>':vazioMaia('Nenhuma venda registrada este mês ainda. Fechou alguma? Me conta no WhatsApp.'))+'</section>';
+  var ult=vendasDoPer().slice(0,3),rotV={hoje:'hoje',semana:'7 dias',mes:'este mês'}[S.per];
+  h+='<section class="painel">'+cab('Últimas vendas','<small>'+esc(rotV)+'</small>'+(ult.length?'<a class="ver" href="#vendas">Ver todas'+ic('seta')+'</a>':''),'venda','vd',true)+(ult.length?'<ul class="lista">'+ult.map(liVenda).join('')+'</ul>':vazioMaia('Nenhuma venda nesse período ainda. Fechou alguma? Me conta no WhatsApp.'))+'</section>';
   var av=d.avisos.filter(function(a){return a.status==='enviado';}).slice(0,2);
   if(av.length) h+='<section class="painel">'+cab('Avisos da Maia','<a class="ver" href="#avisos">Ver todos'+ic('seta')+'</a>','aviso','am',true)+'<ul class="lista">'+av.map(liAviso).join('')+'</ul></section>';
   // 13/11: o resumo da semana que foi pro WhatsApp (o último aberto; os anteriores dobrados)
@@ -663,7 +676,7 @@ function secFunil(){
     var soma=ls.reduce(function(s,l){return s+(Number(l.valor)||0);},0);
     h+='<div class="col"><div class="col-cab"><span class="t"><i style="background:'+c[2]+'"></i>'+c[1]+'</span><span class="mu">'+ls.length+(soma?' · '+real(soma):'')+'</span></div>'+
       (ls.length?ls.map(function(l){var q=/espera|perguntou|contigo|atrasada/.test(l.proxima_acao);
-        return '<button type="button" class="lc" data-lead="'+esc(l.id)+'"><b>'+esc(l.nome||fone(l.telefone)||'Sem nome')+'</b>'+(l.valor?'<span class="v">'+real(l.valor)+'</span>':'')+(l.produto?' <span class="mu peq">'+esc(l.produto)+'</span>':'')+'<span class="pa'+(q?' quente':'')+'">'+esc(l.proxima_acao)+'</span></button>';}).join(''):'<div class="vazio" style="padding:12px">ninguém aqui</div>')+'</div>';
+        return '<button type="button" class="lc" data-lead="'+esc(l.id)+'"><b>'+esc(l.nome||'Cliente')+'</b>'+(l.valor?'<span class="v">'+real(l.valor)+'</span>':'')+(l.produto?' <span class="mu peq">'+esc(l.produto)+'</span>':'')+'<span class="pa'+(q?' quente':'')+'">'+esc(l.proxima_acao)+'</span></button>';}).join(''):'<div class="vazio" style="padding:12px">ninguém aqui</div>')+'</div>';
   });
   return h+'</div><p class="mu peq">Toca num contato pra ver a conversa ou marcar venda ou perda.</p>';
 }
@@ -690,69 +703,65 @@ function secConversas(){
   if(!S.dados.negocio.whatsapp_conectado) h+='<div class="card pad peq mu" style="margin-bottom:10px">O WhatsApp do teu negócio ainda não está ligado na Maia: essas conversas são de teste.</div>';
   if(!cs.length) return h+vazioMaia('Nenhuma conversa ainda.');
   return h+'<ul class="lista card">'+cs.map(function(c){
-    return '<li class="toca" data-ir="#conversa='+esc(c.id)+'">'+av(c.nome||c.telefone,c.id)+'<div class="mid"><b>'+esc(c.nome||fone(c.telefone))+'</b><span class="l2">'+esc(c.ultima_msg||'')+'</span></div><div class="dir">'+quando(c.ultima_msg_em)+'<br>'+chipCv(c.status)+'</div></li>';}).join('')+'</ul>';
+    return '<li class="toca" data-ir="#conversa='+esc(c.id)+'">'+av(c.nome||'Cliente',c.id)+'<div class="mid"><b>'+esc(c.nome||'Cliente')+'</b><span class="l2">'+esc(c.ultima_msg||'')+'</span></div><div class="dir">'+quando(c.ultima_msg_em)+'<br>'+chipCv(c.status)+'</div></li>';}).join('')+'</ul>';
 }
 var ST_AN={com_dono:['espera tua aprovação','c-amar'],aprovada:['aprovado','c-azul'],no_ar:['no ar','c-verde']};
-var ST_CA={ativa:['no ar','c-verde'],criada_pausada:['pronta, pausada','c-amar'],pausada:['pausada','c-cinza'],encerrada:['encerrada','c-cinza'],erro:['com problema','c-verm']};
 function midia(a,cls){var u=a.arquivo_url||'',vid=/video/.test(a.tipo);if(!u)return '';return vid?'<video src="'+esc(u)+'"'+(cls?' muted playsinline preload="metadata"':' controls playsinline preload="metadata"')+'></video>':'<img src="'+esc(u)+'" alt="'+esc(a.gancho||'anúncio')+'" loading="lazy">';}
-// 01/12: o TRÁFEGO e o FUNIL do anúncio que leva pro site (acao=funil): investido, quem chegou no WhatsApp, custo por
-// chegada, vendas do anúncio, o caminho do clique até a venda e a lista por anúncio. Período próprio (a Meta é ao vivo)
-var TF_PER=[['hoje','Hoje'],['7d','7 dias'],['30d','30 dias'],['desde','Desde o início']];
-S.tfPer='7d';S.tf={};
+// 08/12: o caminho do SITE (cliques, visitas na página e toques no WhatsApp), só como detalhe e no período do topo. Vendas,
+// conversas e investimento NÃO saem daqui (saem da origem do período, como o resto do painel), pra não ter dois números
+var TF_DO={hoje:'hoje',semana:'7d',mes:'30d'};
+S.tf={};
+function tfPer(){return TF_DO[S.per]||'7d';}
 function tfCarrega(forcar){
-  var p=S.tfPer;
+  var p=tfPer();
   if(S.tf[p]&&!forcar){tfPinta();return;}
   if(forcar){delete S.tf[p];tfPinta();}
-  api('acao=funil&p='+encodeURIComponent(p)+(forcar?'&forcar=1':'')).then(function(d){S.tf[p]=d;if(S.tfPer===p)tfPinta();}).catch(function(e){S.tf[p]={erro:e.message||'não deu'};if(S.tfPer===p)tfPinta();});
+  api('acao=funil&p='+encodeURIComponent(p)+(forcar?'&forcar=1':'')).then(function(d){S.tf[p]=d;if(tfPer()===p)tfPinta();}).catch(function(e){S.tf[p]={erro:e.message||'não deu'};if(tfPer()===p)tfPinta();});
 }
-function tfPinta(){var el=$('#tf');if(!el)return;el.innerHTML=tfHtml();tfLiga();}
-function tfLiga(){$$('#tf [data-tfper]').forEach(function(b){b.onclick=function(){S.tfPer=b.dataset.tfper;tfPinta();tfCarrega();};});var at=$('#tf [data-tfat]');if(at)at.onclick=function(){tfCarrega(true);};}
+function tfPinta(){var el=$('#tf-corpo');if(!el)return;el.innerHTML=tfHtml();tfLiga();}
+function tfLiga(){var at=$('#tf [data-tfat]');if(at)at.onclick=function(){tfCarrega(true);};}
 function tfHtml(){
-  var p=S.tfPer,d=S.tf[p],h='<h2>Teu anúncio'+(d&&d.rotulo?'<small>'+esc(d.rotulo)+'</small>':'')+'</h2>';
-  h+='<div class="per tf-per" role="group" aria-label="Período do anúncio">'+TF_PER.map(function(x){return '<button type="button" data-tfper="'+x[0]+'" aria-pressed="'+(x[0]===p)+'">'+x[1]+'</button>';}).join('')+'</div>';
-  if(!d)return h+'<div class="tf-kpis" aria-busy="true">'+[1,2,3,4].map(function(){return '<div class="esq" style="height:86px;border-radius:16px"></div>';}).join('')+'</div>';
-  if(d.erro)return h+'<div class="card vazio" style="margin-top:12px">Não deu pra buscar os números agora. Tenta de novo em um minuto.</div>';
-  if(!d.disponivel)return '';
-  var t=d.trafego||{},e=d.etapas||[];
-  function k(r,v,pe,dest){return '<div class="tf-k'+(dest?' dest':'')+'"><span>'+r+'</span><b>'+v+'</b>'+(pe?'<small>'+pe+'</small>':'')+'</div>';}
-  h+='<div class="tf-kpis">'+
-    k('Investido no anúncio',t.investido!=null?real2(t.investido):'—',t.investido==null?'o Facebook não respondeu agora':'no período')+
-    k('Chegaram no WhatsApp',int(t.whatsapp),t.whatsapp_explica||'pessoas que tocaram no botão da página',true)+
-    k('Custo por pessoa no WhatsApp',t.custo_whatsapp!=null?real2(t.custo_whatsapp):'—','investido ÷ quem chegou',true)+
-    k('Vendas do anúncio',real(t.vendido),int(t.vendas)+(t.vendas===1?' venda':' vendas'))+'</div>';
-  if(t.retorno!=null)h+='<div class="tf-ret">Cada R$ 1 no anúncio voltou <b>'+real2(t.retorno)+'</b> em vendas.</div>';
-  else if(t.investido)h+='<div class="tf-ret">Ainda sem venda marcada que veio do anúncio nesse período. Quando a venda for marcada, aqui aparece quanto voltou de cada R$ 1.</div>';
+  var d=S.tf[tfPer()];
+  if(!d)return '<div class="esq" style="height:120px;border-radius:12px"></div>';
+  if(d.erro)return '<p class="mu peq">Não deu pra buscar agora. Tenta de novo em um minuto.</p>';
+  if(!d.disponivel)return '<p class="mu peq">Teu anúncio não leva pra uma página: aqui não tem caminho do site.</p>';
+  var e=(d.etapas||[]).filter(function(x){return ['cliques','pagina','whatsapp'].indexOf(x.chave)>=0;});
   var mx=Math.max.apply(null,e.map(function(x){return Number(x.n)||0;}).concat([1]));
-  h+='<h2>Do clique até a venda</h2><div class="card pad"><div class="fn">'+e.map(function(x,i){
+  return '<div class="fn">'+e.map(function(x,i){
     var pas=i?(x.taxa!=null?'<div class="fn-p">↓ <b>'+pct(Math.min(x.taxa,100))+'</b> passaram pra cá</div>':'<div class="fn-p" aria-hidden="true">↓</div>'):'';
     var w=x.n==null?0:Math.max(2,Math.round((Number(x.n)||0)/mx*100));
-    return pas+'<div class="fn-l'+(i===e.length-1?' ult':'')+'"><span class="r">'+esc(x.rotulo)+'<small>'+esc(x.fonte)+' · '+esc(x.explica)+'</small></span><span class="v">'+(x.n==null?'—':int(x.n))+(x.valor?'<small>'+real(x.valor)+'</small>':'')+'</span><span class="tr" aria-hidden="true"><i style="width:'+w+'%"></i></span></div>';
+    return pas+'<div class="fn-l"><span class="r">'+esc(x.rotulo)+'<small>'+esc(x.fonte)+' · '+esc(x.explica)+'</small></span><span class="v">'+(x.n==null?'—':int(x.n))+'</span><span class="tr" aria-hidden="true"><i style="width:'+w+'%"></i></span></div>';
   }).join('')+'</div>'+
-  (d.vitrine?(e[1]&&e[3]&&e[1].n?'<p class="nota">De cada 10 conversas que o anúncio abriu, '+int(Math.round((e[3].n||0)/e[1].n*10))+' marcaram horário.</p>':''):(e[1]&&e[2]&&e[1].n?'<p class="nota">De cada 10 pessoas que chegaram na página, '+int(Math.round((e[2].n||0)/e[1].n*10))+' tocaram no WhatsApp.</p>':''))+'</div>';
-  var an=t.anuncios||[];
-  if(an.length)h+='<h2>Por anúncio<small>'+an.length+'</small></h2><ul class="lista card">'+an.map(function(a){
-    var cor=a.tom==='bom'?'c-verde':a.tom==='ruim'?'c-verm':a.tom==='aten'?'c-amar':'c-cinza';
-    return '<li><div class="mid"><b>'+esc(a.nome)+'</b><span class="l2">'+real2(a.investido)+' investido · '+int(a.whatsapp)+' no WhatsApp'+(a.fonte==='pelo Facebook'?' (pelo Facebook)':'')+(a.custo_whatsapp!=null?' · '+real2(a.custo_whatsapp)+' cada':'')+'</span>'+(a.motivo&&a.tom==='ruim'?'<span class="mot">'+esc(a.motivo)+'</span>':'')+'</div><div class="dir"><span class="chip '+cor+'">'+esc(a.situacao)+'</span></div></li>';
-  }).join('')+'</ul>';
-  var m=d.meta||{};
-  h+='<details class="tf-det"><summary>Ver detalhes</summary><ul>'+
-    (d.explica?'<li>'+esc(d.explica)+'</li>':'<li>Cliques no anúncio vêm do Facebook. Quem chegou na página e quem tocou no WhatsApp vêm da própria página (cada pessoa conta uma vez). Conversaram e compraram vêm do WhatsApp da loja, pelo código que a página põe no fim da mensagem.</li>')+
-    (d.vitrine?'':m.erro?'<li>Facebook: '+esc(m.erro)+'</li>':'<li>Pelo Facebook: '+int(m.pagina)+' visitas na página e '+int(m.contatos)+' toques no WhatsApp. O Facebook conta diferente da página, então os números podem não bater.</li>')+
-    (d.custo_conversa!=null?'<li>Custo por conversa no WhatsApp: '+real2(d.custo_conversa)+'.</li>':'')+
-    (d.site?'<li>Página do anúncio: '+esc(d.site)+'</li>':'')+
-    '<li>Buscado às '+hora(d.buscado_em)+'. O Facebook pode levar algumas horas pra fechar os números do dia.</li></ul><button type="button" class="btn" data-tfat>Atualizar agora</button></details>';
-  return h;
+  '<p class="nota">Período: '+esc(d.rotulo||'')+'. Quem tocou no WhatsApp nem sempre manda mensagem: as conversas e as vendas que contam são as de cima. Buscado às '+hora(d.buscado_em)+'.</p>'+
+  '<button type="button" class="btn" data-tfat>Atualizar agora</button>';
 }
+// a miniatura do anúncio (vídeo ou foto, pela extensão do arquivo)
+function miniAd(u,nome){if(!u)return '<span class="mini-an">anúncio</span>';var vid=/\.(mp4|mov|webm|m4v)(\?|$)/i.test(String(u).split('?')[0]+'?');
+  return '<span class="mini-an">'+(vid?'<video src="'+esc(u)+'" muted playsinline preload="metadata"></video>':'<img src="'+esc(u)+'" alt="'+esc(nome||'anúncio')+'" loading="lazy">')+'</span>';}
+function numsAd(x,semGasto){return '<div class="camp-n">'+(semGasto?'':'<span><b>'+(x.gasto!=null?real(x.gasto):'—')+'</b> gasto</span>')+'<span><b>'+int(x.conversas)+'</b> '+(x.conversas===1?'conversa':'conversas')+'</span><span><b>'+int(x.vendas)+'</b> '+(x.vendas===1?'venda':'vendas')+'</span><span><b>'+real(x.receita)+'</b> vendido</span></div>';}
+function linhaDisc(rot,x,semGasto){return '<li class="disc"><div class="mid"><b>'+rot+'</b>'+numsAd(x,semGasto)+'</div></li>';}
 function secAnuncios(){
-  var d=S.dados,h='',esp=d.anuncios.filter(function(a){return a.status==='com_dono';}),out=d.anuncios.filter(function(a){return a.status!=='com_dono';});
-  h+='<div id="tf">'+tfHtml()+'</div>';
+  var d=S.dados,p=d.periodos[S.per]||{},o=p.origem||{},an=o.anuncio||{},tt=o.total||{},rot={hoje:'hoje',semana:'7 dias',mes:'este mês'}[S.per];
+  var esp=d.anuncios.filter(function(a){return a.status==='com_dono';}),out=d.anuncios.filter(function(a){return a.status!=='com_dono';});
+  var at=o.ativos||[],enc=o.encerradas||{},sq=o.sem_qual||{},sa=o.sem_anuncio||{};
+  var h='<section class="painel">'+cab('Anúncios no ar','<small>'+esc(rot)+'</small>','peca','',true);
+  h+=at.length?'<ul class="lista">'+at.map(function(a){
+    return '<li>'+miniAd(a.arquivo,a.nome)+'<div class="mid"><b>'+esc(a.nome)+'</b>'+numsAd(a)+'<span class="l2">'+(a.custo_venda!=null?real(a.custo_venda)+' por venda':a.vendas?'':a.gasto?'ainda sem venda':'')+'</span></div></li>';}).join('')+'</ul>'
+    :vazioMaia('Nenhum anúncio no ar agora.');
+  var tem=function(x){return (x.gasto||0)>0||x.conversas||x.vendas;};
+  h+='<ul class="lista resumo-ad">';
+  if(tem(enc))h+=linhaDisc('Campanhas já encerradas',enc,enc.gasto==null);
+  if(tem(sq))h+=linhaDisc('Veio de anúncio, sem saber qual',sq,true);
+  h+='<li class="disc tot"><div class="mid"><b>Total do anúncio</b>'+numsAd(an)+(an.retorno!=null?'<span class="l2">cada R$ 1 investido voltou '+real2(an.retorno)+' em vendas</span>':'')+'</div></li>';
+  h+=linhaDisc('Sem anúncio <span class="mu peq">(Instagram, indicação, clientes de sempre)</span>',sa,true);
+  h+='<li class="disc tot"><div class="mid"><b>Total do período</b>'+numsAd(tt)+'<span class="l2">o mesmo número do topo</span></div></li></ul>';
+  if(at.length&&!o.gasto_por_anuncio)h+='<p class="nota" style="padding:0 16px 14px">O gasto de cada anúncio não veio do Facebook agora. O total investido ('+real(an.gasto)+') está certo.</p>';
+  h+='</section>';
   h+='<h2>Esperando a tua aprovação<small>'+esp.length+'</small></h2>';
   h+=esp.length?'<div class="grade">'+esp.map(function(a){return cardAn(a,true);}).join('')+'</div>':vazioMaia('Nenhum anúncio esperando por ti.'+(d.em_preparo?' '+d.em_preparo+' em preparo com a equipe.':''));
-  h+='<h2>Campanhas</h2>'+(d.campanhas.length?'<ul class="lista card">'+d.campanhas.map(function(c){var s=ST_CA[c.status]||[c.status,'c-cinza'];
-    var an=d.anuncios.filter(function(a){return a.campanha_id===c.id&&a.arquivo_url;})[0];
-    return '<li><span class="mini-an">'+(an?midia(an,true):'anúncio')+'</span><div class="mid"><b>'+esc(c.nome||'Campanha')+'</b><span class="l2">'+(c.verba_dia?real(c.verba_dia)+'/dia · ':'')+c.anuncios+(c.anuncios===1?' anúncio':' anúncios')+(c.simulada?' · teste':'')+'</span><div class="camp-n"><span><b>'+int(c.contatos)+'</b> '+(c.contatos===1?'contato':'contatos')+'</span><span><b>'+int(c.vendas)+'</b> '+(c.vendas===1?'venda':'vendas')+'</span><span><b>'+real(c.receita)+'</b></span></div></div><div class="dir"><span class="chip '+s[1]+'">'+s[0]+'</span></div></li>';}).join('')+'</ul>':'<div class="card vazio">Nenhuma campanha ainda.</div>');
-  // 02/12 (Rodrigo, Zart: 'tem algum lugar que eu possa ver os vídeos que estão no ar?'): antes era só a miniatura muda; agora o card inteiro, com play e som
-  if(out.length) h+='<h2>Aprovados e no ar<small>'+out.length+'</small></h2><div class="grade">'+out.map(function(a){return cardAn(a,false);}).join('')+'</div>';
+  // 02/12 (Rodrigo, Zart: 'tem algum lugar que eu possa ver os vídeos que estão no ar?'): o card inteiro, com play e som (só os das campanhas no ar)
+  if(out.length) h+='<h2>Os vídeos e fotos no ar<small>'+out.length+'</small></h2><div class="grade">'+out.map(function(a){return cardAn(a,false);}).join('')+'</div>';
+  h+='<details class="tf-det card pad" id="tf" style="margin-top:18px"><summary>Caminho do site: cliques, visitas e toques no WhatsApp</summary><div id="tf-corpo" style="margin-top:10px">'+tfHtml()+'</div></details>';
   return h;
 }
 function cardAn(a,acoes){
@@ -760,15 +769,23 @@ function cardAn(a,acoes){
   return '<div class="card anuncio">'+midia(a)+'<div class="corpo"><span class="chip '+s[1]+'">'+s[0]+'</span><div class="g" style="margin-top:6px">'+esc(a.gancho||'')+'</div><div class="tx">'+esc(a.texto||'')+'</div>'+(a.cta?'<div class="peq" style="margin-top:6px;font-weight:700">'+esc(a.cta)+'</div>':'')+
     (acoes?'<div class="btns" style="margin-top:12px"><button type="button" class="btn ok" data-aprovar="'+esc(a.id)+'">'+ic('joinha')+'Aprovar</button><button type="button" class="btn" data-ajuste="'+esc(a.id)+'">Pedir mudança</button></div>':'')+'</div></div>';
 }
-function liVenda(l){return '<li class="toca" data-lead="'+esc(l.id)+'"><span class="av t2" aria-hidden="true">'+inicial(l.nome)+'</span><div class="mid"><b>'+esc(l.nome||fone(l.telefone)||'Contato')+'</b><span class="l2">'+esc(l.produto||'')+(l.origem?' · veio de '+esc(ORIG[l.origem]||l.origem):'')+'</span></div><div class="dir"><b style="color:var(--green);font-size:14.5px">'+real(l.valor)+'</b><br>'+dataC(l.ganho_em)+'</div></li>';}
-var ORIG={anuncio:'anúncio',organico:'orgânico',indicacao:'indicação',dono:'ti',outro:'outro',instagram:'Instagram',facebook:'Facebook'};
+// 08/12: a aba Vendas mostra as VENDAS do período do topo (cada compra, com o valor dela e de onde veio): o total bate com o topo
+function noPer(iso){var p=S.dados.periodos[S.per]||{};return !!iso&&iso>=p.de&&iso<=p.ate;}
+function vendasDoPer(){return (S.dados.vendas||[]).filter(function(v){return noPer(v.ganho_em);});}
+function liVenda(l){var de=l.anuncio?'anúncio: '+l.anuncio:l.do_anuncio?'veio de anúncio':'sem anúncio'+(l.origem&&ORIG[l.origem]&&l.origem!=='anuncio'?' ('+ORIG[l.origem]+')':'');
+  return '<li class="toca" data-lead="'+esc(l.id)+'"><span class="av t2" aria-hidden="true">'+inicial(l.nome||'C')+'</span><div class="mid"><b>'+esc(l.nome||'Cliente')+'</b><span class="l2">'+esc((l.produto?l.produto+' · ':'')+de)+'</span></div><div class="dir"><b style="color:var(--green);font-size:14.5px">'+real(l.valor)+'</b><br>'+dataC(l.ganho_em)+'</div></li>';}
+var ORIG={anuncio:'anúncio',organico:'orgânico',indicacao:'indicação',dono:'ti',outro:'outro',instagram:'Instagram',facebook:'Facebook',base:'clientes de sempre'};
 function secVendas(){
-  var d=S.dados,m=d.periodos.mes,h='<h2>Vendas do mês<small>'+int(m.ganhos)+' · '+real(m.receita)+'</small></h2>';
-  h+=d.vendas.length?'<ul class="lista card">'+d.vendas.map(liVenda).join('')+'</ul>':'<div class="card vazio">Nenhuma venda este mês ainda.</div>';
-  h+='<h2>Perdas do mês<small>'+int(d.perdas.length)+'</small></h2>';
-  var mot=m.motivos_perda||{},ks=Object.keys(mot).sort(function(a,b){return mot[b]-mot[a];}),tot=ks.reduce(function(s,k){return s+mot[k];},0);
+  var d=S.dados,p=d.periodos[S.per]||{},o=p.origem||{},tt=o.total||{},an=o.anuncio||{},sa=o.sem_anuncio||{},rot={hoje:'de hoje',semana:'dos últimos 7 dias',mes:'deste mês'}[S.per];
+  var vs=vendasDoPer(),h='<h2>Vendas '+rot+'<small>'+plural(tt.vendas,'venda','vendas')+' · '+real(tt.receita)+'</small></h2>';
+  h+='<div class="mini" style="margin-bottom:12px;grid-template-columns:repeat(2,minmax(0,1fr))">'+mini(an.vendas,'do anúncio · '+real(an.receita))+mini(sa.vendas,'sem anúncio · '+real(sa.receita))+'</div>';
+  h+=vs.length?'<ul class="lista card">'+vs.map(liVenda).join('')+'</ul>':'<div class="card vazio">Nenhuma venda nesse período.</div>';
+  var ps=(d.perdas||[]).filter(function(l){return noPer(l.perdido_em);});
+  h+='<h2>Perdas '+rot+'<small>'+int(ps.length)+'</small></h2>';
+  var mot={};ps.forEach(function(l){var k=l.motivo_perda||'sem motivo';mot[k]=(mot[k]||0)+1;});
+  var ks=Object.keys(mot).sort(function(a,b){return mot[b]-mot[a];}),tot=ps.length;
   if(ks.length) h+='<div class="card pad" style="margin-bottom:10px"><b class="peq">Por que não compraram</b><ul class="lista" style="margin-top:6px">'+ks.map(function(k){return '<li style="padding:8px 0;display:block;border:0"><div style="display:flex;justify-content:space-between;gap:10px"><span>'+esc(k)+'</span><b>'+mot[k]+'</b></div><div class="barra"><i style="width:'+Math.round(mot[k]/tot*100)+'%"></i></div></li>';}).join('')+'</ul></div>';
-  h+=d.perdas.length?'<ul class="lista card">'+d.perdas.map(function(l){return '<li class="toca" data-lead="'+esc(l.id)+'"><span class="av t4" aria-hidden="true">'+inicial(l.nome)+'</span><div class="mid"><b>'+esc(l.nome||fone(l.telefone)||'Contato')+'</b><span class="l2">'+esc(l.motivo_perda||'sem motivo')+'</span></div><div class="dir">'+dataC(l.perdido_em)+'</div></li>';}).join('')+'</ul>':'<div class="card vazio">Nenhuma perda este mês.</div>';
+  h+=ps.length?'<ul class="lista card">'+ps.map(function(l){return '<li class="toca" data-lead="'+esc(l.id)+'"><span class="av t4" aria-hidden="true">'+inicial(l.nome||'C')+'</span><div class="mid"><b>'+esc(l.nome||'Cliente')+'</b><span class="l2">'+esc(l.motivo_perda||'sem motivo')+'</span></div><div class="dir">'+dataC(l.perdido_em)+'</div></li>';}).join('')+'</ul>':'<div class="card vazio">Nenhuma perda nesse período.</div>';
   return h;
 }
 var NIV={urgente:['urgente','c-verm'],atencao:['atenção','c-amar'],info:['pra saber','c-azul']};
@@ -848,7 +865,7 @@ var ET={novo:'novo',conversando:'em conversa',interessado:'interessado',proposta
 function abreLead(id){
   var l=S.dados.funil.filter(function(x){return x.id===id;})[0];if(!l)return;
   var aberto=l.etapa!=='ganho'&&l.etapa!=='perdido';
-  var h='<div style="display:flex;gap:12px;align-items:center">'+av(l.nome||l.telefone,l.id)+'<div><h3>'+esc(l.nome||'Contato')+'</h3><p class="mu peq" style="margin:0">'+esc(fone(l.telefone))+' · '+esc(ET[l.etapa]||l.etapa)+(l.origem?' · veio de '+esc(ORIG[l.origem]||l.origem):'')+'</p></div></div>'+
+  var h='<div style="display:flex;gap:12px;align-items:center">'+av(l.nome||'Cliente',l.id)+'<div><h3>'+esc(l.nome||'Cliente')+'</h3><p class="mu peq" style="margin:0">'+esc(ET[l.etapa]||l.etapa)+(l.origem?' · veio de '+esc(ORIG[l.origem]||l.origem):'')+'</p></div></div>'+
     (l.resumo?'<p class="peq" style="margin:12px 0 0">'+esc(l.resumo)+'</p>':'')+
     '<p class="peq" style="margin:10px 0 0"><b>Próximo passo:</b> '+esc(l.proxima_acao)+'</p>'+
     '<div class="btns" style="margin-top:14px">'+(l.conversa_id?'<button class="btn" id="f-cv">Ver conversa</button>':'')+(l.telefone?'<a class="btn" href="https://wa.me/'+esc(l.telefone)+'" target="_blank" rel="noopener">Chamar no WhatsApp</a>':'')+'</div>'+
@@ -868,7 +885,7 @@ function abreLead(id){
 }
 function abreConversa(id){
   var c=(S.dados&&S.dados.conversas||[]).filter(function(x){return x.id===id;})[0];
-  $('#app').innerHTML='<div class="chat-top"><button type="button" id="volta" aria-label="Voltar">←</button>'+av(c&&(c.nome||c.telefone),id)+'<span><b>'+esc(c?(c.nome||fone(c.telefone)):'Conversa')+'</b><small>'+(c?esc(fone(c.telefone))+' · '+(ST_CV[c.status]||ST_CV.maia)[0]:'')+'</small></span></div><div class="chat" id="chat"><div class="esq" style="height:40px;width:60%"></div><div class="esq" style="height:40px;width:50%;align-self:flex-end"></div></div>';
+  $('#app').innerHTML='<div class="chat-top"><button type="button" id="volta" aria-label="Voltar">←</button>'+av(c&&c.nome||'Cliente',id)+'<span><b>'+esc(c?(c.nome||'Cliente'):'Conversa')+'</b><small>'+(c?(ST_CV[c.status]||ST_CV.maia)[0]:'')+'</small></span></div><div class="chat" id="chat"><div class="esq" style="height:40px;width:60%"></div><div class="esq" style="height:40px;width:50%;align-self:flex-end"></div></div>';
   $('#volta').onclick=function(){location.hash='conversas';};
   api('acao=conversa&id='+encodeURIComponent(id)).then(function(r){
     var h='',dia='';
@@ -881,7 +898,7 @@ function abreConversa(id){
       var bar=document.createElement('div');bar.className='devolve';
       bar.innerHTML='<p>Essa conversa está contigo: a Maia não responde aqui. Resolveu?</p><button type="button" class="btn ok" id="devolver">Resolvido, devolver pra Maia</button>';
       $('#app').appendChild(bar);
-      $('#devolver').onclick=function(){var b=this;if(!confirm('Devolver a conversa com '+(c?(c.nome||fone(c.telefone)):'esse cliente')+' pra Maia? Ela volta a responder esse cliente.'))return;b.disabled=true;
+      $('#devolver').onclick=function(){var b=this;if(!confirm('Devolver a conversa com '+(c&&c.nome||'esse cliente')+' pra Maia? Ela volta a responder esse cliente.'))return;b.disabled=true;
         api('',{acao:'devolver',conversa_id:id}).then(function(){bar.remove();toast('A Maia voltou a atender');return api('acao=tudo');}).then(function(d){S.dados=d;if(S.conversa===id)abreConversa(id);}).catch(function(e){b.disabled=false;toast(e.message);});};
     }
   }).catch(function(e){$('#chat').innerHTML='<div class="vazio">'+esc(e.message)+'</div>';});
