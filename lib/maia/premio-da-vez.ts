@@ -456,8 +456,8 @@ export async function pedeAprovacaoPremio(neg: any, ev: any) {
   const cv = await conversaDaOperacao(neg)
   const d = ev.detalhe
   for (const im of (d.imagens || []).filter((m: any) => m.formato === 'feed')) await mandaImagem(cv, (await db.link(im.caminho, 3 * 86400))!, '')
-  await mandaBotoes(cv, `Anúncio do prêmio da vez: ${d.jogo} ${valorCurto(d.estimado)}, sorteio ${ddmm(d.dataSorteio)}. Roda de ${d.janela.inicio.slice(8, 10)}/${d.janela.inicio.slice(5, 7)} ${d.janela.inicio.slice(11, 16)} até ${d.janela.fim.slice(8, 10)}/${d.janela.fim.slice(5, 7)} ${d.janela.fim.slice(11, 16)}, R$ ${d.verba_dia}/dia. Pode rodar?`,
-    [{ id: `premio:${ev.id}:sim`, titulo: 'Pode rodar' }, { id: `premio:${ev.id}:nao`, titulo: 'Agora não' }])
+  await mandaBotoes(cv, `Anúncio do prêmio da vez: ${d.jogo} ${valorCurto(d.estimado)}, sorteio ${ddmm(d.dataSorteio)}. Roda de ${d.janela.inicio.slice(8, 10)}/${d.janela.inicio.slice(5, 7)} ${d.janela.inicio.slice(11, 16)} até ${d.janela.fim.slice(8, 10)}/${d.janela.fim.slice(5, 7)} ${d.janela.fim.slice(11, 16)}, R$ ${d.verba_dia}/dia. Vocês têm bolão desse jogo pra vender? Se tiver, posso pôr no ar?`,
+    [{ id: `premio:${ev.id}:sim`, titulo: 'Tem, pode rodar' }, { id: `premio:${ev.id}:nao`, titulo: 'Não tem' }])
   return { pediu: true, evento: ev.id }
 }
 export async function respostaPremio(neg: any, cv: any, evento_id: string, sim: boolean) {
