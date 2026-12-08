@@ -521,7 +521,8 @@ export function ferramentas(neg: any, ctx: { aprovou: string[]; link?: string; r
       roda: async () => { try { const R = await import('./recado'); const p: any = await R.painelDoDono(neg); if (!p.disponivel) return { erro: 'o recado pra base ainda não está ligado: a equipe liga' }; return { base: p.base, recados: p.recados.slice(0, 5).map((r: any) => ({ titulo: r.titulo, situacao: r.status_nome, ...r.numeros, contatos_previstos: r.estimativa?.contatos ?? null })) } } catch (e: any) { return { erro: String(e?.message || e) } } } },
     { name: 'chamar_equipe', description: 'Passa pra equipe da escola (o Guto) o que tu não resolve: reclamação, mudança de plano, cancelamento, dúvida de pagamento, pedido fora do que tu faz.',
       input_schema: { type: 'object', properties: { motivo: { type: 'string' } }, required: ['motivo'] },
-      roda: async ({ motivo }) => { await avisaEquipe('o dono chamou', `${neg.nome}: ${motivo}`, neg.id, true); return { ok: true } } },
+      // 08/12: o pedido fica guardado (pendencias.ts, 'pedido_equipe'): 24 h sem resposta da equipe, a Maia avisa a equipe de novo
+      roda: async ({ motivo }) => { const { pedeEquipe } = await import('./pendencias'); await pedeEquipe(neg, String(motivo || ''), 'dono'); return { ok: true } } },
   ]
 }
 

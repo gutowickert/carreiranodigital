@@ -16,6 +16,14 @@
 //   - subir verba: 30% por vez. Custo de tráfego até 5% do que o anúncio vendeu: sugere DOBRAR (sempre dentro do teto)
 //   - anúncio que a Meta quase não entrega fica ligado; só sugere pausar quando já gastou um CPA sem vender (precisa da meta)
 //   - toda semana, com a oferta indo bem, sugere começar a testar um anúncio novo de outro produto (a oferta uma hora para)
+// 08/12 (Lotérica do Zart: a análise mandou pausar os anúncios que vendiam, porque lia as "conversas" da Meta, que dão 0 quando
+// o anúncio leva pro SITE):
+//   - anúncio de site: as conversas são as que a MAIA viu chegar com aquele anúncio (o id do anúncio que veio do site junto
+//     com o #Z…, ou o referral da Meta), nunca o "conversas iniciadas" da Meta; vendas e receita = eventos 'ganho' desses contatos
+//   - anúncio de site, antes de ~10 vendas: a etapa antes da compra é a conversa que o anúncio trouxe; só pausa se ela FALHA
+//     (passou do ciclo, gastou e nenhuma conversa chegou dele). Conversa chegando e venda ainda não: segue
+//   - anúncio de site sem o id do anúncio no link (não dá pra saber quem veio de qual): não se julga, nunca pausa
+//   - anúncio com venda nos últimos 7 dias NUNCA recebe sugestão de pausar (nem pelo ROI)
 
 export const ETAPAS_ORDEM = ['novo', 'conversando', 'interessado', 'proposta', 'ganho']
 export const VENDAS_PRA_JULGAR_POR_VENDA = 10
@@ -90,6 +98,10 @@ export type AnuncioNum = {
   gasto: number | null; conversas: number | null   // da Meta, por anúncio (null quando não dá pra ler por anúncio)
   contatos: number; secundaria: number | null; vendas: number; receita: number
   arquivo?: string | null           // 13/11: o criativo da peça da Maia (imagem ou vídeo no armazenamento), quando o anúncio é dela
+  // 08/12: o anúncio leva pro SITE (aí `conversas` são as que a Maia viu chegar dele, nunca as da Meta), sem como saber quem
+  // veio dele (link sem o id do anúncio), as vendas dos últimos 7 dias (protegem da pausa) e os custos por conversa e por venda
+  site?: boolean; sem_atribuicao?: boolean; vendas_7d?: number
+  custo_conversa?: number | null; custo_venda?: number | null
 }
 export type Sugestao = { tipo: 'pausar' | 'estimular' | 'testar'; anuncio: string; nome: string; texto: string; motivo: string; verba_de?: number | null; verba_para?: number | null; campanha_id?: string | null }
 export type Decisao = {
@@ -121,6 +133,8 @@ export function nomesLimpos(anuncios: AnuncioNum[], negocio?: string | null) {
 }
 // 03/12: com o ciclo de venda curto (lotérica: 1 dia), anúncio de 1 dia já era mandado pausar. Pra julgar, no mínimo 3 dias rodando
 export const DIAS_MIN_PRA_JULGAR = 3
+// 08/12: anúncio que vendeu nesses últimos dias nunca é mandado pausar
+export const DIAS_VENDA_PROTEGE = 7
 
 export function decide(o: { anuncios: AnuncioNum[]; vendas_historico: number; ciclo: number; teto: number; agora: number; secundaria: Secundaria; cpa_meta?: number | null; teste_semana?: boolean; produto?: string | null; negocio?: string | null }): Decisao {
   const cpa = o.cpa_meta && o.cpa_meta > 0 ? o.cpa_meta : null
@@ -138,28 +152,45 @@ export function decide(o: { anuncios: AnuncioNum[]; vendas_historico: number; ci
 
   const sugestoes: Sugestao[] = [], em_teste: Decisao['em_teste'] = []
   for (const a of anuncios) {
+    // 08/12: vendeu nos últimos 7 dias: nada de pausar (nem pelo ROI)
+    const vendeuAgora = (a.vendas_7d || 0) > 0
     if (a.vendas > 0) {
       // já vendeu: julga pelo ROI. Só pausa com a meta de CPA da implantação e gasto de pelo menos 2 CPAs (dado suficiente)
       const cv = a.gasto != null ? a.gasto / a.vendas : null
-      if (cpa && cv != null && cv > cpa && (a.gasto || 0) >= 2 * cpa) {
+      if (!vendeuAgora && cpa && cv != null && cv > cpa && (a.gasto || 0) >= 2 * cpa) {
         const motivo = `${plural(a.vendas, 'venda')}, mas cada uma custou ${R$(cv)} em anúncio (gastou ${R$(a.gasto || 0)} pra vender ${R$(a.receita)}); a meta é até ${R$(cpa)} por venda`
         sugestoes.push({ tipo: 'pausar', anuncio: a.id, nome: a.nome, motivo, texto: `pausar "${a.nome}" (${motivo})`, campanha_id: a.campanha_id || null })
       }
       continue
     }
+    if (vendeuAgora) continue
     const idade = idadeDias(a.inicio, agora)
+    // 08/12: anúncio de site sem o id do anúncio no link: não dá pra saber quem veio dele, então não se julga (nunca pausa)
+    if (a.site && a.sem_atribuicao) {
+      if (idade == null || idade <= ciclo) em_teste.push({ anuncio: a.id, nome: a.nome, faltam_dias: idade == null ? ciclo : Math.max(1, Math.ceil(ciclo - idade)) })
+      continue
+    }
+    // 08/12: anúncio de site antes de ~10 vendas: a etapa antes da compra é a CONVERSA que ele trouxe (contada pela Maia).
+    // Só pausa se ela falha: passou do ciclo, gastou um CPA (sem a meta: 3 dias da verba) e nenhuma conversa chegou dele
+    const siteAntes = !!a.site && o.vendas_historico < VENDAS_PRA_JULGAR_POR_VENDA
     const taxa = conta && a.contatos ? (a.secundaria || 0) / a.contatos : null
     // secundária ruim: com gente suficiente pra julgar (5+ contatos), ninguém chegou ou chegou menos da metade da média
     // (com 10+ vendas o julgamento é pela venda: aí só o ciclo de venda pausa)
-    const secRuim = julga_por === 'secundaria' && taxa != null && a.contatos >= 5 && (taxa === 0 || (mediaSec != null && mediaSec > 0 && taxa < mediaSec * 0.5))
+    const secRuim = !siteAntes && julga_por === 'secundaria' && taxa != null && a.contatos >= 5 && (taxa === 0 || (mediaSec != null && mediaSec > 0 && taxa < mediaSec * 0.5))
     // anúncio que a Meta quase não entrega (pouco contato) fica ligado; só sai quando já gastou um CPA inteiro sem vender
     // 03/12: as conversas da Meta também contam (o contato nem sempre fica marcado com o anúncio no funil)
+    // 08/12: no anúncio de site, `conversas` já vem contada pela Maia (relatorios.ts), nunca a da Meta
     const vol = Math.max(a.contatos, a.conversas || 0)
-    const passouCiclo = idade != null && idade > ciclo && (vol >= 3 || (cpa != null && (a.gasto || 0) >= cpa))
+    const limiteSite = cpa ?? (a.verba_dia ? 3 * Number(a.verba_dia) : null)
+    const passouCiclo = siteAntes
+      ? idade != null && idade > ciclo && vol === 0 && limiteSite != null && (a.gasto || 0) >= limiteSite
+      : idade != null && idade > ciclo && (vol >= 3 || (cpa != null && (a.gasto || 0) >= cpa))
     if (secRuim || passouCiclo) {
       const motivo = secRuim
         ? `${plural(a.contatos, 'contato')}, ${a.secundaria ? `só ${a.secundaria} chegou` : 'nenhum chegou'} na etapa "${o.secundaria.nome}"${mediaSec ? ` (a média dos anúncios é ${pct(mediaSec)})` : ''} e nenhuma venda`
-        : `${plural(Math.floor(idade!), 'dia')} no ar${a.gasto ? `, ${R$(a.gasto)} investidos` : ''}, ${vol ? plural(vol, 'conversa') : 'nenhuma conversa'} e nenhuma venda`
+        : siteAntes
+          ? `${plural(Math.floor(idade!), 'dia')} no ar${a.gasto ? `, ${R$(a.gasto)} investidos` : ''} e nenhuma conversa chegou pelo anúncio`
+          : `${plural(Math.floor(idade!), 'dia')} no ar${a.gasto ? `, ${R$(a.gasto)} investidos` : ''}, ${vol ? plural(vol, 'conversa') : 'nenhuma conversa'} e nenhuma venda`
       sugestoes.push({ tipo: 'pausar', anuncio: a.id, nome: a.nome, motivo, texto: `pausar "${a.nome}" (${motivo})`, campanha_id: a.campanha_id || null })
     } else if (idade == null || idade <= ciclo) {
       em_teste.push({ anuncio: a.id, nome: a.nome, faltam_dias: idade == null ? ciclo : Math.max(1, Math.ceil(ciclo - idade)) })

@@ -17,7 +17,9 @@
 // Gravação sem mudar o banco: peças (maia_pecas) + eventos 'analise_2dias', 'relatorio_mes_aviso' e 'relatorio_mes' (os números
 // do mês e as conclusões ficam no detalhe do evento: a página é montada na hora a partir dele).
 import { maiaDb as db, maiaLocal } from './db'
-import { numeros } from './funil'
+import { numeros, vendasDe } from './funil'
+import { anuncioDoLead } from './funil-anuncio'
+import { siteDoAnuncio } from './meta'
 import { tetoVerba } from './limites'
 import { horaLocal, fusoDo, diasQueAbre } from './horario'
 import { tokenPainel, basePublica } from './painel-dono'
@@ -31,14 +33,14 @@ const primeiro = (s: any) => String(s || '').split(' ')[0] || null
 const dentro = (iso: any, de: string, ate: string) => !!iso && iso >= de && iso <= ate
 
 // ─────────────────────────── leitura comum
-type AdInfo = { nome: string; campanha_id: string | null; campanha: string | null; verba_dia: number | null; ativa: boolean; inicio: string | null; arquivo: string | null }
+type AdInfo = { nome: string; campanha_id: string | null; campanha: string | null; verba_dia: number | null; ativa: boolean; inicio: string | null; arquivo: string | null; site: boolean; premio: boolean }
 async function infoDosAnuncios(neg: any): Promise<Map<string, AdInfo>> {
   const m = new Map<string, AdInfo>()
   for (const c of await db.lista('campanhas', { negocio_id: neg.id })) {
     const ids = (c.meta_ad_ids || []).map(String)
     for (let i = 0; i < ids.length; i++) {
       const p = c.peca_ids?.[i] ? await db.um('pecas', { id: c.peca_ids[i] }) : null
-      m.set(ids[i], { nome: String(p?.gancho || p?.titulo || `anúncio ${ids[i]}`), campanha_id: c.id, campanha: c.nome || null, verba_dia: c.verba_dia != null ? Number(c.verba_dia) : null, ativa: c.status === 'ativa', inicio: c.ativada_em || c.criado_em || null, arquivo: p?.arquivo_path || null })
+      m.set(ids[i], { nome: String(p?.gancho || p?.titulo || `anúncio ${ids[i]}`), campanha_id: c.id, campanha: c.nome || null, verba_dia: c.verba_dia != null ? Number(c.verba_dia) : null, ativa: c.status === 'ativa', inicio: c.ativada_em || c.criado_em || null, arquivo: p?.arquivo_path || null, site: !!c.publico?.site, premio: !!c.publico?.premio_da_vez })
     }
   }
   return m
@@ -62,27 +64,44 @@ async function leadsComEventos(neg: any) {
 }
 
 // os anúncios num período: contatos, secundária, vendas (do funil) e gasto/conversas (da Meta, quando vem por anúncio)
-function anunciosDoPeriodo(o: { leads: any[]; porLead: Map<string, any[]>; info: Map<string, AdInfo>; linhas: any[]; sec: C.Secundaria; de: string; ate: string }): C.AnuncioNum[] {
+// 08/12 (Zart): o contato é do anúncio pelo referral da Meta OU pelo id do anúncio que veio do site (anuncioDoLead). No anúncio
+// de SITE, `conversas` = os contatos que a Maia viu chegar dele (a Meta dá 0 conversas: a pessoa abre a página, não o WhatsApp).
+// Vendas e receita = os eventos 'ganho' desses contatos (cada compra conta). vendas_7d protege da pausa (relatorios-conta.ts)
+function anunciosDoPeriodo(o: { leads: any[]; porLead: Map<string, any[]>; info: Map<string, AdInfo>; linhas: any[]; sec: C.Secundaria; de: string; ate: string; evs?: any[]; agora?: number }): C.AnuncioNum[] {
   const { leads, porLead, info, linhas, sec, de, ate } = o
+  const agora = o.agora ?? Date.now()
+  const evs = o.evs || [...porLead.values()].flat()
   const diaDe = de.slice(0, 10), diaAte = ate.slice(0, 10)
-  const ids = new Set<string>([...leads.filter(l => l.anuncio_ref).map(l => String(l.anuncio_ref))])
+  const origem = new Map<string, NonNullable<ReturnType<typeof anuncioDoLead>>>()
+  for (const l of leads) { const a = anuncioDoLead(l, porLead.get(l.id) || []); if (a) origem.set(l.id, a) }
+  const ids = new Set<string>([...origem.values()].map(a => a.id))
   for (const l of linhas) if (l.data >= diaDe && l.data <= diaAte && (l.gasto > 0 || l.conversas > 0)) ids.add(String(l.ad_id))
   for (const [id, x] of info) if (x.ativa) ids.add(id)
   const temMeta = linhas.length > 0
+  // algum contato já veio do site com o id do anúncio? Sem isso, o anúncio de site não tem como ser julgado um a um
+  const siteRastreia = [...origem.values()].some(a => a.pelo_site)
+  const desde7 = new Date(agora - C.DIAS_VENDA_PROTEGE * DIA).toISOString()
   const out: C.AnuncioNum[] = []
   for (const id of ids) {
-    const ls = leads.filter(l => String(l.anuncio_ref || '') === id)
+    const ls = leads.filter(l => origem.get(l.id)?.id === id)
     const lm = linhas.filter(l => String(l.ad_id) === id && l.data >= diaDe && l.data <= diaAte)
     const x = info.get(id)
-    const primeiroDia = [...linhas.filter(l => String(l.ad_id) === id && l.gasto > 0).map(l => l.data + 'T12:00:00.000Z'), ...ls.map(l => l.criado_em)].sort()[0] || null
-    const contatos = ls.filter(l => dentro(l.criado_em, de, ate)).length
+    const primeiroDia = [...linhas.filter(l => String(l.ad_id) === id && l.gasto > 0).map(l => l.data + 'T12:00:00.000Z'), ...ls.map(l => origem.get(l.id)!.em)].sort()[0] || null
+    const contatos = ls.filter(l => dentro(origem.get(l.id)!.em, de, ate)).length
     const secundaria = sec.etapa ? ls.filter(l => dentro(C.chegouEm(l, porLead.get(l.id) || [], sec.etapa), de, ate)).length : null
-    const ganhos = ls.filter(l => dentro(l.ganho_em, de, ate))
+    const vendasAd = vendasDe(ls, evs)
+    const ganhos = vendasAd.filter(v => dentro(v.em, de, ate))
     const nomeMeta = lm.find(l => l.ad_name)?.ad_name
+    const site = !!x?.site || ls.some(l => origem.get(l.id)!.pelo_site) || id.startsWith('premio-da-vez:')
+    const gasto = temMeta ? r2(lm.reduce((s, l) => s + (+l.gasto || 0), 0)) : null
+    // anúncio de site: as conversas são as da Maia (nunca as da Meta). Os outros: a da Meta, ou os contatos quando é maior
+    const conversas = site ? contatos : temMeta ? Math.max(lm.reduce((s, l) => s + (+l.conversas || 0), 0), contatos) : null
+    const receita = r2(ganhos.reduce((s, v) => s + v.valor, 0))
     out.push({ id, nome: x?.nome || nomeMeta || (id === 'simulado' ? 'anúncio de teste' : `anúncio ${id}`), campanha_id: x?.campanha_id || null, campanha: x?.campanha || lm[0]?.campaign_name || null,
       verba_dia: x?.verba_dia ?? null, campanha_ativa: x ? x.ativa : true, inicio: x?.inicio || primeiroDia,
-      gasto: temMeta ? r2(lm.reduce((s, l) => s + (+l.gasto || 0), 0)) : null, conversas: temMeta ? lm.reduce((s, l) => s + (+l.conversas || 0), 0) : null,
-      contatos, secundaria, vendas: ganhos.length, receita: r2(ganhos.reduce((s, l) => s + (Number(l.valor) || 0), 0)), arquivo: x?.arquivo || null })
+      gasto, conversas, contatos, secundaria, vendas: ganhos.length, receita, arquivo: x?.arquivo || null,
+      site, sem_atribuicao: site && (!!x?.premio || (!siteRastreia && !ls.length)), vendas_7d: vendasAd.filter(v => v.em >= desde7 && v.em <= new Date(agora).toISOString()).length,
+      custo_conversa: gasto != null && conversas ? r2(gasto / conversas) : null, custo_venda: gasto != null && ganhos.length ? r2(gasto / ganhos.length) : null })
   }
   // só o que teve movimento no período (ou está no ar)
   return out.filter(a => a.contatos || a.vendas || (a.gasto || 0) > 0 || (a.secundaria || 0) > 0 || info.get(a.id)?.ativa)
@@ -106,14 +125,15 @@ export async function periodoDaAnalise(neg: any, agora = new Date()) {
 export async function dadosDaAnalise(neg: any, de: string, ate: string, agora = new Date(), op: { semSazonal?: boolean } = {}) {
   const sec = C.secundariaDo(neg), ciclo = C.cicloDo(neg)
   const n = await numeros(neg.id, de, ate)
-  const { leads, porLead } = await leadsComEventos(neg)
+  const { leads, porLead, evs } = await leadsComEventos(neg)
   const info = await infoDosAnuncios(neg), linhas = await linhasPorAnuncio(neg)
   const contatos = leads.filter(l => deAnuncio(l) && dentro(l.criado_em, de, ate)).length
   const secundaria = sec.etapa ? leads.filter(l => deAnuncio(l) && dentro(C.chegouEm(l, porLead.get(l.id) || [], sec.etapa), de, ate)).length : null
   // a decisão olha os últimos 30 dias de cada anúncio (2 dias é pouco pra julgar), e o histórico de vendas de anúncio
   const de30 = new Date(agora.getTime() - 30 * DIA).toISOString()
-  const anuncios = anunciosDoPeriodo({ leads, porLead, info, linhas, sec, de: de30, ate })
-  const vendas_historico = leads.filter(l => l.etapa === 'ganho' && deAnuncio(l)).length
+  const anuncios = anunciosDoPeriodo({ leads, porLead, info, linhas, sec, de: de30, ate, evs, agora: agora.getTime() })
+  // 08/12: cada compra de quem veio de anúncio conta (eventos 'ganho'), não só o lead na etapa ganho
+  const vendas_historico = vendasDe(leads.filter(deAnuncio), evs).length
   // 13/11: a meta de CPA da implantação (ROI de quem já vendeu) e o teste semanal de produto novo (1 sugestão a cada 7 dias)
   const testes = (await db.lista('eventos', { negocio_id: neg.id, tipo: 'analise_2dias' }, { ordem: 'criado_em', desc: true, limite: 10 }))
     .filter(e => (e.detalhe?.sugestoes || []).some((s: any) => s.tipo === 'testar'))
@@ -130,7 +150,9 @@ export async function dadosDaAnalise(neg: any, de: string, ate: string, agora = 
       if (sazonal) decisao.texto = decisao.texto.includes(' Topa testar') ? decisao.texto.replace(' Topa testar', ` ${sazonal.texto}. Topa testar`) : `${decisao.texto} ${sazonal.texto}.`
     }
   }
-  const d: C.DadosAnalise = { negocio: neg.nome, dono: primeiro(neg.dono_nome), de, ate, gasto: n.gasto, conversas: n.conversas_meta || contatos, contatos, secundaria, sec, vendas: n.ganhos, receita: n.receita, decisao, ciclo }
+  // 08/12: o negócio que anuncia pro SITE não tem "conversas iniciadas" na Meta: as conversas são os contatos que chegaram do anúncio
+  const anunciaSite = !!siteDoAnuncio(neg) || [...info.values()].some(x => x.site)
+  const d: C.DadosAnalise = { negocio: neg.nome, dono: primeiro(neg.dono_nome), de, ate, gasto: n.gasto, conversas: anunciaSite ? Math.max(contatos, n.conversas_meta || 0) : n.conversas_meta || contatos, contatos, secundaria, sec, vendas: n.ganhos, receita: n.receita, decisao, ciclo }
   return { ...d, anuncios, vendas_historico, sazonal }
 }
 
@@ -265,7 +287,8 @@ export async function dadosDoMes(neg: any, mes: string): Promise<C.DadosMes> {
   const diasGasto = metM.ms.filter(m => Number(m.gasto) > 0).length
   const contatosAnuncio = leads.filter(l => deAnuncio(l) && dentro(l.criado_em, de, ate))
   const vendasAnuncio = leads.filter(l => deAnuncio(l) && dentro(l.ganho_em, de, ate))
-  const conversasMes = n.conversas_meta || contatosAnuncio.length
+  // 08/12: anúncio de site não tem "conversas iniciadas" na Meta: valem os contatos que chegaram do anúncio
+  const conversasMes = siteDoAnuncio(neg) || [...info.values()].some(x => x.site) ? Math.max(contatosAnuncio.length, n.conversas_meta || 0) : n.conversas_meta || contatosAnuncio.length
   const mexidas: { dia: string; texto: string }[] = []
   for (const e of await db.lista('eventos', { negocio_id: neg.id, tipo: 'campanha_pausada' })) if (dentro(e.criado_em, de, ate)) { const c = await db.um('campanhas', { id: e.detalhe?.campanha }); mexidas.push({ dia: e.criado_em, texto: `pausada a campanha "${c?.nome || 'sem nome'}"` }) }
   for (const c of await db.lista('campanhas', { negocio_id: neg.id })) if (dentro(c.ativada_em, de, ate)) mexidas.push({ dia: c.ativada_em, texto: `ligada a campanha "${c.nome || 'sem nome'}" (${C.R$(Number(c.verba_dia) || 0)} por dia)` })

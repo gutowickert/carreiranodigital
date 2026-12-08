@@ -498,6 +498,11 @@ export async function POST(req: Request) {
         const { decideAvisoDono } = await import('@/lib/maia/pendencias')
         try { return ok(await decideAvisoDono(String(b.id || ''), b.aprova === true, por, b.texto ? String(b.texto).slice(0, 1000) : null)) } catch (e: any) { return erro(e.message) }
       }
+      // 08/12 (pendencias.ts): a equipe resolveu por fora o pedido que o dono passou (aí a Maia não avisa de novo em 24 h)
+      case 'pedido_equipe_resolvido': {
+        const { resolvePedidoEquipe } = await import('@/lib/maia/pendencias')
+        try { return ok(await resolvePedidoEquipe(String(b.id || ''), por)) } catch (e: any) { return erro(e.message) }
+      }
       // 13/11, só no modo de teste: o dono respondeu o cliente direto pelo celular (o eco do webhook); um problema técnico;
       // e deixar velhos os eventos (passagem pro dono, cobrança) pra testar a cobrança de 1 h e do dia seguinte
       case 'teste_eco_dono': {

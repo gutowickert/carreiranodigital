@@ -197,6 +197,78 @@ export async function decideAvisoDono(id: string, aprova: boolean, por: string, 
   return { ok: true, status: aprova ? 'enviado' : 'descartado' }
 }
 
+// ---- 08/12: o pedido que a Maia passou pra EQUIPE da agência e ficou parado ----
+// O dono pede o que a Maia não resolve (vídeo, foto, dúvida, reclamação, plano: a ferramenta chamar_equipe do dono.ts) e ela
+// avisa a equipe. Agora o pedido fica guardado (maia_eventos 'pedido_equipe', status 'aberto') e, se ficar 24 h SEM RESPOSTA,
+// a Maia avisa a equipe de novo, UMA vez, dizendo há quanto tempo está parado e o que é.
+// "Respondido" = alguém da equipe escreveu pro negócio depois do pedido (msg com autor 'equipe' na conversa do dono ou da
+// operação: é o que a ação mandar_ao_dono do painel grava) ou a equipe marcou o pedido como resolvido (resolvePedidoEquipe).
+// A equipe pode resolver por fora (ligação, o WhatsApp pessoal): aí o 2º aviso sai mesmo assim, mas é um só.
+// Os avisos 'o dono chamou' de antes do 08/12 (só no aviso_equipe, sem o pedido guardado) também entram, se forem dos últimos 3 dias.
+export const PEDIDO_PARADO_H = 24
+const titulosPedido = ['o dono chamou']
+export async function pedeEquipe(neg: any, motivo: string, por = 'dono') {
+  const m = String(motivo || '').trim().slice(0, 600)
+  const ev = await db.insere('eventos', { tipo: 'pedido_equipe', negocio_id: neg.id, detalhe: { motivo: m, por, status: 'aberto' } })
+  await avisaEquipe('o dono chamou', `${neg.nome}: ${m}`, neg.id, true)
+  return ev
+}
+export async function resolvePedidoEquipe(id: string, por: string) {
+  const ev = await db.um('eventos', { id })
+  if (!ev || ev.tipo !== 'pedido_equipe') throw new Error('pedido não existe')
+  await db.atualiza('eventos', { id: ev.id }, { detalhe: { ...ev.detalhe, status: 'resolvido', resolvido_por: por, resolvido_em: new Date().toISOString() } })
+  return { ok: true }
+}
+// "há quanto tempo" do aviso (26 h; 2 dias)
+export const haQuanto = (ms: number) => { const h = Math.floor(ms / H); return h < 48 ? `${h} h` : `${Math.floor(h / 24)} dias` }
+// puro (testado): os pedidos que vencem agora. pedidos = { id, negocio_id, criado_em, motivo, status }; respostas = as msgs da
+// equipe (autor 'equipe') nas conversas do dono/operação, com negocio_id; reavisos = os ids já avisados de novo
+export function pedidosParados(pedidos: any[], respostas: any[], reavisados: Set<string>, agora = Date.now()) {
+  return pedidos.filter(p => {
+    if (p.status && p.status !== 'aberto') return false
+    if (reavisados.has(String(p.id))) return false
+    const idade = agora - Date.parse(p.criado_em)
+    if (idade < PEDIDO_PARADO_H * H || idade > 7 * 24 * H) return false
+    return !respostas.some(m => m.negocio_id === p.negocio_id && m.criado_em > p.criado_em)
+  })
+}
+// rotina de hora em hora: só de dia (8h às 20h de Brasília), pra não chamar a equipe de madrugada
+export async function reavisaPedidosEquipe(relogio = new Date()) {
+  const h = (relogio.getUTCHours() + 21) % 24
+  if (h < 8 || h >= 20) return []
+  const agora = Date.now()
+  const desde = new Date(agora - 7 * 24 * H).toISOString()
+  const novos = (await talvez('eventos', { tipo: 'pedido_equipe' }, { ordem: 'criado_em', desc: true, limite: 300 })).filter(e => e.criado_em >= desde)
+  // os de antes do pedido guardado: o aviso 'o dono chamou' (dos últimos 3 dias) que não tem um pedido_equipe junto
+  const antigos = (await talvez('eventos', { tipo: 'aviso_equipe' }, { ordem: 'criado_em', desc: true, limite: 500 }))
+    .filter(e => titulosPedido.includes(String(e.detalhe?.titulo || '')) && e.negocio_id && agora - Date.parse(e.criado_em) <= 3 * 24 * H
+      && !novos.some(p => p.negocio_id === e.negocio_id && Math.abs(Date.parse(p.criado_em) - Date.parse(e.criado_em)) < 60e3))
+  const pedidos = [
+    ...novos.map(e => ({ id: e.id, negocio_id: e.negocio_id, criado_em: e.criado_em, motivo: e.detalhe?.motivo || '', status: e.detalhe?.status || 'aberto' })),
+    ...antigos.map(e => ({ id: 'aviso:' + e.id, negocio_id: e.negocio_id, criado_em: e.criado_em, motivo: String(e.detalhe?.texto || '').replace(/^[^:]*:\s*/, ''), status: 'aberto' })),
+  ]
+  if (!pedidos.length) return []
+  const reavisados = new Set((await talvez('eventos', { tipo: 'pedido_equipe_reaviso' }, { ordem: 'criado_em', desc: true, limite: 500 })).map(e => String(e.detalhe?.pedido || '')))
+  const respostas: any[] = []
+  for (const nid of new Set(pedidos.map(p => p.negocio_id))) {
+    for (const cv of await talvez('conversas', { negocio_id: nid, canal: 'dono' })) {
+      for (const m of await talvez('msgs', { conversa_id: cv.id, autor: 'equipe' })) respostas.push({ ...m, negocio_id: nid })
+    }
+  }
+  const feitos: any[] = []
+  for (const p of pedidosParados(pedidos, respostas, reavisados, agora)) {
+    const neg = await db.um('negocios', { id: p.negocio_id })
+    if (!neg || ['cancelado'].includes(neg.status)) continue
+    const quando = new Date(Date.parse(p.criado_em) - 3 * H).toISOString()
+    const motivo = String(p.motivo || 'sem detalhe').replace(/\s+/g, ' ').trim()
+    const texto = `${neg.nome}: pedido parado há ${haQuanto(agora - Date.parse(p.criado_em))}, sem resposta. Pediram: "${motivo.length > 110 ? motivo.slice(0, 107) + '...' : motivo}" (em ${quando.slice(8, 10)}/${quando.slice(5, 7)} às ${quando.slice(11, 16)}).`
+    await avisaEquipe('pedido sem resposta há 24 h', texto, neg.id, true)
+    await db.evento('pedido_equipe_reaviso', neg.id, { pedido: String(p.id), horas: Math.floor((agora - Date.parse(p.criado_em)) / H) })
+    feitos.push({ negocio: neg.id, pedido: p.id })
+  }
+  return feitos
+}
+
 // o que a equipe tem pra aprovar (painel da equipe, Hoje)
 export async function pendentesDaEquipe() {
   const negs = new Map((await db.lista('negocios')).map(n => [n.id, n]))

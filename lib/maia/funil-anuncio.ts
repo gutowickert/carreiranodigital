@@ -107,6 +107,17 @@ export async function marcaSite(neg: any, lead: any, s: NonNullable<Awaited<Retu
   if (!ja) await db.insere('lead_eventos', { negocio_id: neg.id, lead_id: lead.id, tipo: 'site', autor: 'maia', detalhe: s })
 }
 
+// 08/12: de QUAL anúncio o contato veio (pra julgar cada anúncio pelas conversas e vendas que ele trouxe). O referral da Meta
+// (anuncio_ref, quando a pessoa tocou no anúncio e caiu direto no WhatsApp) ou, no anúncio que leva pro site, o id do anúncio
+// que o link leva no utm_content ({{ad.id}}) e que a Maia guardou no evento 'site' do lead ao ler o #Z… (só visita do anúncio).
+// `em` = quando chegou por ele. evs = os lead_eventos do lead (qualquer tipo, qualquer ordem). null = não dá pra saber
+export function anuncioDoLead(lead: any, evs: any[] = []): { id: string; em: string; pelo_site: boolean } | null {
+  if (lead?.anuncio_ref) return { id: String(lead.anuncio_ref), em: String(lead.criado_em || ''), pelo_site: false }
+  const s = evs.filter(e => e?.tipo === 'site' && e.lead_id === lead?.id && e.detalhe?.anuncio === true && e.detalhe?.utm_content)
+    .sort((a, b) => (a.criado_em < b.criado_em ? -1 : 1))[0]
+  return s ? { id: String(s.detalhe.utm_content), em: String(s.criado_em || lead.criado_em || ''), pelo_site: true } : null
+}
+
 // ---------- a Meta: cliques no link das campanhas de site ----------
 const n = (v: any) => (v == null || v === '' || isNaN(Number(v)) ? 0 : Number(v))
 const acao = (lista: any[] | undefined, tipos: string[]) => { for (const t of tipos) { const a = (lista || []).find((x: any) => x?.action_type === t); if (a) return n(a.value) } return 0 }
