@@ -5,7 +5,7 @@
 //   - "1": a Maia manda as opções e explica como funciona (Pix, comprovante, foto/vídeo da cota que fica no cofre)
 //   - "2": a conversa vai pra equipe (modo humano, aviso no WhatsApp da operação) e o cliente pode digitar 3 pra voltar pra compra
 //   - "3" (com a conversa na equipe pelo menu e ninguém da equipe tendo respondido ainda): volta pra Maia e ela manda os bolões
-// Fora do horário da loja, o "2" não promete fila rápida: diz quando a equipe responde e oferece o 3.
+// Só no horário da loja (abre): fora dele a Maia atende direto. Se o "2" cair depois de fechar, não promete fila rápida.
 import { maiaDb as db } from './db'
 import { horaLocal, fusoDo } from './horario'
 

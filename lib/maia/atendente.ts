@@ -19,7 +19,7 @@ import { anotaClique } from './conversoes'
 import { comPendencias } from './pendencias'
 import { respostaFixa } from './fixas'
 import { origemDoTexto } from './social'
-import { menuLigado, escolhaDoMenu, jaPedeBolao, textoMenu, textoAtendente, ofereceu, passouPeloMenu, RODAPE, DICA_BOLOES } from './menu-inicial'   // 09/12: menu com atendente (Zart)
+import { menuLigado, lojaAberta, escolhaDoMenu, jaPedeBolao, textoMenu, textoAtendente, ofereceu, passouPeloMenu, RODAPE, DICA_BOLOES } from './menu-inicial'   // 09/12: menu com atendente (Zart)
 import { codigoPremio } from './premio-codigo'   // 07/12: o código do anúncio do prêmio da vez (#PREMIO-<JOGO>-<CONCURSO>)
 import { textoDaMidia, midiaFalhou, ehComprovante, valorDoComprovante, pagadorDoComprovante, reais, COMPROVANTE, NAO_OUVIU, NAO_VIU, type MidiaCliente } from './midia-cliente'
 import { textoRegrasAprendidas } from './aprendizado'   // 13/11 (aprendizado): as regras que a equipe aprovou
@@ -459,6 +459,8 @@ export async function respondeCliente(conversa_id: string) {
   if (!novas.length) return respondeClienteBase(conversa_id)
   const texto = novas.map(x => String(x.texto || '')).join(' ')
   const lead = cv.lead_id ? await db.um('leads', { id: cv.lead_id }) : null
+  // 09/12 (Guto): o menu com atendente é só no horário da loja; fora dele, a Maia atende direto (sem menu e sem o lembrete do 2)
+  if (primeira && !lojaAberta(neg)) return respondeClienteBase(conversa_id)
   const esc = escolhaDoMenu(texto)
   if (primeira && !esc) {
     // serviço da lotérica, pedido de pessoa, comprovante ou mídia que não abriu: segue o caminho de sempre
