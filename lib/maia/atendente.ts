@@ -19,6 +19,7 @@ import { anotaClique } from './conversoes'
 import { comPendencias } from './pendencias'
 import { respostaFixa } from './fixas'
 import { origemDoTexto } from './social'
+import { menuLigado, escolhaDoMenu, jaPedeBolao, textoMenu, textoAtendente, ofereceu, passouPeloMenu, RODAPE, DICA_BOLOES } from './menu-inicial'   // 09/12: menu com atendente (Zart)
 import { codigoPremio } from './premio-codigo'   // 07/12: o código do anúncio do prêmio da vez (#PREMIO-<JOGO>-<CONCURSO>)
 import { textoDaMidia, midiaFalhou, ehComprovante, valorDoComprovante, pagadorDoComprovante, reais, COMPROVANTE, NAO_OUVIU, NAO_VIU, type MidiaCliente } from './midia-cliente'
 import { textoRegrasAprendidas } from './aprendizado'   // 13/11 (aprendizado): as regras que a equipe aprovou
@@ -150,7 +151,15 @@ export async function recebeDoCliente(neg: any, d: { telefone: string; nome?: st
       catch (e: any) { await avisaEquipe('recado: o "quero" não foi passado', `${neg.nome}: ${String(e?.message || e).slice(0, 160)}`, neg.id) }
     } else await R.ligaAoRecado(neg, lead, rb.recado).catch(() => null)
   }
-  return { cv: { ...cv, lead_id: lead.id } as any, lead, responder: cv.modo === 'ia' && !entregues, entregues }
+  // 09/12 (menu-inicial.ts): foi pra equipe pelo "2" do menu, ninguém da equipe respondeu e o cliente digitou 3: volta pra Maia
+  let modo = cv.modo
+  if (modo === 'humano' && tipo === 'texto' && menuLigado(neg) && escolhaDoMenu(texto) === '3' && await passouPeloMenu(cv).catch(() => false)) {
+    await db.atualiza('conversas', { id: cv.id }, { modo: 'ia' })
+    await db.evento('conversa_devolvida', neg.id, { conversa_id: cv.id, motivo: 'menu: o cliente digitou 3 (comprar bolões)', por: 'cliente' })
+    modo = 'ia'
+    await mandaTexto(await conversaDaOperacao(neg), `${lead.nome || 'O cliente'} (${finalFone(lead.telefone)}) digitou 3 e voltou pra comprar bolão comigo: não precisa mais atender esse.`).catch(() => null)
+  }
+  return { cv: { ...cv, lead_id: lead.id, modo } as any, lead, responder: modo === 'ia' && !entregues, entregues }
 }
 
 type Ctx = { humano: boolean; comprovante?: boolean; textoCliente?: string }
@@ -436,7 +445,52 @@ function servicoDaLoterica(neg: any, texto: string): string | null {
   return null
 }
 
+// 09/12 (Zart: "quer oferecer pras pessoas atendimento humano de primeiro"): com meta.atendimento.menu_inicial ligado, a 1ª
+// mensagem sem pedido claro recebe o menu (1 bolões, 2 atendente); o "2" passa pra equipe e o "3" volta pra compra (menu-inicial.ts)
 export async function respondeCliente(conversa_id: string) {
+  const cv = await db.um('conversas', { id: conversa_id })
+  if (!cv || cv.canal !== 'cliente' || cv.modo !== 'ia') return null
+  const neg = await db.um('negocios', { id: cv.negocio_id })
+  if (!neg || !menuLigado(neg)) return respondeClienteBase(conversa_id)
+  const msgs = await db.lista('msgs', { conversa_id }, { ordem: 'criado_em' })
+  const primeira = !msgs.some(x => x.autor === 'maia' || x.autor === 'dono' || x.autor === 'equipe')
+  const ultNossa = msgs.map(x => x.autor).lastIndexOf('maia')
+  const novas = msgs.slice(ultNossa + 1).filter(x => x.autor === 'cliente')
+  if (!novas.length) return respondeClienteBase(conversa_id)
+  const texto = novas.map(x => String(x.texto || '')).join(' ')
+  const lead = cv.lead_id ? await db.um('leads', { id: cv.lead_id }) : null
+  const esc = escolhaDoMenu(texto)
+  if (primeira && !esc) {
+    // serviço da lotérica, pedido de pessoa, comprovante ou mídia que não abriu: segue o caminho de sempre
+    if (servicoDaLoterica(neg, texto) || gatilhoHumano(texto) || novas.some(x => ehComprovante(x.texto) || midiaFalhou(x.texto))) return respondeClienteBase(conversa_id)
+    // já pediu bolão (anúncio, código do prêmio, nome do jogo): responde direto e lembra do 2 no fim
+    if (jaPedeBolao(texto) || codigoPremio(texto) || textoDoAnuncio(texto)) {
+      const r: any = await respondeClienteBase(conversa_id)
+      if (r && !r.humano && r.mensagens?.length) { await mandaTexto(cv, RODAPE); r.mensagens.push(RODAPE) }
+      return r
+    }
+    const t = textoMenu(neg)
+    await mandaTexto(cv, t)
+    await db.atualiza('conversas', { id: cv.id }, { ia_respostas: (cv.ia_respostas || 0) + 1, nao_lidas: 0 })
+    await db.evento('menu_inicial', neg.id, { conversa_id: cv.id, mostrou: 'menu' })
+    return { mensagens: [t], ferramentas: ['menu_inicial'], etapa: lead?.etapa }
+  }
+  if (esc === '2' && lead && (primeira || ofereceu(msgs, '2'))) {
+    await passaConversa(neg, cv, lead, { humano: false }, 'menu: escolheu falar com uma atendente', 'sistema')
+    const t = textoAtendente(neg)
+    await mandaTexto(cv, t)
+    await db.atualiza('conversas', { id: cv.id }, { nao_lidas: 0 })
+    await db.evento('menu_inicial', neg.id, { conversa_id: cv.id, escolheu: '2' })
+    return { mensagens: [t], ferramentas: ['menu_atendente'], etapa: lead.etapa, humano: true }
+  }
+  if ((esc === '1' && (primeira || ofereceu(msgs, '1'))) || (esc === '3' && ofereceu(msgs, '3'))) {
+    await db.evento('menu_inicial', neg.id, { conversa_id: cv.id, escolheu: esc })
+    return respondeClienteBase(conversa_id, DICA_BOLOES)
+  }
+  return respondeClienteBase(conversa_id)
+}
+
+async function respondeClienteBase(conversa_id: string, dica?: string) {
   const cv = await db.um('conversas', { id: conversa_id })
   if (!cv || cv.canal !== 'cliente' || cv.modo !== 'ia') return null
   const neg = await db.um('negocios', { id: cv.negocio_id })
@@ -589,12 +643,12 @@ export async function respondeCliente(conversa_id: string) {
   // 07/12 (premio-codigo.ts): veio do anúncio do prêmio da vez: abre pelos bolões daquele jogo (vai no modelo forte, como o bolaoAgora)
   const doPremio = await import('./premio-codigo').then(x => x.blocoDoPremio(neg, msgs)).catch(() => '')
   const bolaoAgora = (await import('./boloes').then(x => x.blocoDoPedido(neg, textoCliente)).catch(() => '')) + doPremio
-  const { r, modelo: modeloIA, refez } = await respondeMisto(regras(neg) + (doBolao ? '\n' + doBolao : ''), `CLIENTE: ${lead.nome || cv.nome || 'sem nome'} · etapa ${lead.etapa}${lead.anuncio_ref ? ' · veio do anúncio ' + lead.anuncio_ref : ''}${doRecado}${doBolao}\n${diasDoNegocio(neg).texto}\nPRAZO DE RESPOSTA (se precisar perguntar ao dono): ${prazoResposta(neg).texto}${gatilho ? `\nATENÇÃO: ${gatilho}. Chama passar_para_o_dono AGORA com esse motivo e diz ao cliente que passou a conversa pra uma pessoa da equipe, que responde por aqui mesmo. NÃO pede detalhes nem pergunta o que aconteceu: quem conversa com ele agora é a pessoa.` : ''}${fecharAgora}${precoAgora}${bolaoAgora}\n\nCONVERSA:\n${hist}\n\nResponde a(s) última(s) mensagem(ns) do cliente.`, ferrs,
+  const { r, modelo: modeloIA, refez } = await respondeMisto(regras(neg) + (doBolao ? '\n' + doBolao : ''), `CLIENTE: ${lead.nome || cv.nome || 'sem nome'} · etapa ${lead.etapa}${lead.anuncio_ref ? ' · veio do anúncio ' + lead.anuncio_ref : ''}${doRecado}${doBolao}\n${diasDoNegocio(neg).texto}\nPRAZO DE RESPOSTA (se precisar perguntar ao dono): ${prazoResposta(neg).texto}${gatilho ? `\nATENÇÃO: ${gatilho}. Chama passar_para_o_dono AGORA com esse motivo e diz ao cliente que passou a conversa pra uma pessoa da equipe, que responde por aqui mesmo. NÃO pede detalhes nem pergunta o que aconteceu: quem conversa com ele agora é a pessoa.` : ''}${fecharAgora}${precoAgora}${bolaoAgora}${dica ? '\n' + dica : ''}\n\nCONVERSA:\n${hist}\n\nResponde a(s) última(s) mensagem(ns) do cliente.`, ferrs,
     // 06/11: o atendimento do cliente roda no modelo menor (custo-benefício). MAIA_MODELO_CLIENTE troca
     // 08/11 (T11): modelo misto (misto.ts): decisão de venda ou passagem pro dono é refeita no modelo forte. MAIA_MODELO_MISTO=0 desliga
     // 28/11 (boloes.ts): cliente perguntou de um jogo e o sistema já conferiu na lista do dia: vai no modelo forte (o barato
     // às vezes ignorava a lista e prometia "confirmar com a equipe")
-    { tipo: 'cliente', negocio_id: neg.id, conversa_id: cv.id }, !!gatilho || fechar || !!bolaoAgora || pixAgora)
+    { tipo: 'cliente', negocio_id: neg.id, conversa_id: cv.id }, !!gatilho || fechar || !!bolaoAgora || pixAgora || !!dica)
 
   // 06/11: no teste, depois de usar as ferramentas a IA às vezes escreveu um RELATÓRIO ("Pronto, respondi a Carla e deixei na etapa...")
   // em vez da mensagem pro cliente. Isso nunca sai: só vale o que vem entre <msg>, e relatório é barrado.
