@@ -359,8 +359,14 @@ export async function mudaStatusAnuncio(negocio_id: string, ad_id: string, statu
 // 09/12: a FILA de ordens pros anúncios. Quem não tem a chave da Meta à mão (o Claude no computador, a Maia no WhatsApp) grava
 // um evento 'ordem_anuncio' e a rotina de hora em hora executa: detalhe { ad_id | campanha_id, status: 'PAUSED'|'ACTIVE', por,
 // nome?, estado: 'pendente' }. Depois vira estado 'feita' ou 'erro', com o effective_status lido de volta, e a equipe é avisada
-export async function enfileiraOrdem(negocio_id: string, o: { ad_id?: string; campanha_id?: string; status: 'ACTIVE' | 'PAUSED'; por: string; nome?: string; motivo?: string }) {
+// 09/12 (Guto, Zart: "podemos subir a verba da outra campanha"): ordem de VERBA = { campanha_id, verba_dia (R$/dia), por }, sem status
+export async function enfileiraOrdem(negocio_id: string, o: { ad_id?: string; campanha_id?: string; status?: 'ACTIVE' | 'PAUSED'; verba_dia?: number; por: string; nome?: string; motivo?: string }) {
   if (!o.ad_id === !o.campanha_id) throw new Error('a ordem leva ad_id OU campanha_id')
+  if (o.verba_dia != null) {
+    if (!o.campanha_id || o.status) throw new Error('ordem de verba leva só campanha_id e verba_dia')
+    if (!(Number(o.verba_dia) >= 6 && Number(o.verba_dia) <= 500)) throw new Error('verba_dia fora de 6 a 500')
+    return db.evento('ordem_anuncio', negocio_id, { ...o, estado: 'pendente' })
+  }
   if (o.status !== 'ACTIVE' && o.status !== 'PAUSED') throw new Error('status tem que ser ACTIVE ou PAUSED')
   return db.evento('ordem_anuncio', negocio_id, { ...o, estado: 'pendente' })
 }
@@ -373,7 +379,27 @@ export async function processaOrdens() {
     await db.atualiza('eventos', { id: e.id }, { detalhe: { ...d, estado: 'executando', em: new Date().toISOString() } })
     let fim: any
     try {
-      if (d.ad_id && Number(d.tentativas || 0) > 0 && d.effective_status) {
+      if (d.verba_dia != null) {
+        // a verba está na campanha ou no único conjunto ativo com verba (o mesmo jeito do prêmio da vez); lê de volta pra conferir
+        const c = await db.um('campanhas', { id: d.campanha_id })
+        if (!c || c.negocio_id !== e.negocio_id || !c.meta_campaign_id) throw new Error('campanha não é deste negócio ou não está na Meta')
+        const centavos = Math.round(Number(d.verba_dia) * 100)
+        let onde = String(c.meta_campaign_id), de: number
+        const camp: any = await leMeta(onde, { fields: 'daily_budget' })
+        if (Number(camp.daily_budget) > 0) de = Number(camp.daily_budget) / 100
+        else {
+          const conjs: any = await leMeta(`${onde}/adsets`, { fields: 'id,daily_budget,effective_status', limit: '25' })
+          const ativos = (conjs.data || []).filter((x: any) => x.effective_status === 'ACTIVE' && Number(x.daily_budget) > 0)
+          if (ativos.length !== 1) throw new Error(`campanha com ${ativos.length} conjuntos ativos com verba: não mexo sozinha`)
+          onde = ativos[0].id; de = Number(ativos[0].daily_budget) / 100
+        }
+        await escreveMeta(onde, { daily_budget: centavos })
+        const lido: any = await leMeta(onde, { fields: 'daily_budget' })
+        if (Number(lido.daily_budget) !== centavos) throw new Error(`a Meta ficou com ${Number(lido.daily_budget) / 100} e não ${d.verba_dia}`)
+        await db.atualiza('campanhas', { id: c.id }, { verba_dia: Number(d.verba_dia) })
+        await db.evento('verba_mudada', e.negocio_id, { campanha: c.id, onde, de, para: Number(d.verba_dia), por: d.por || 'fila' })
+        fim = { estado: 'feita', effective_status: `verba R$ ${de} → R$ ${d.verba_dia}/dia`, campanha_nome: c.nome }
+      } else if (d.ad_id && Number(d.tentativas || 0) > 0 && d.effective_status) {
         // a ordem já foi pra Meta e ficou "processando": agora só LÊ (mandar de novo recomeça o processamento na Meta)
         const ef = await statusNaMeta(String(d.ad_id))
         fim = { estado: 'feita', effective_status: ef, nome_meta: d.nome_meta || null, campanha: d.campanha }
@@ -401,8 +427,8 @@ export async function processaOrdens() {
     await db.atualiza('eventos', { id: e.id }, { detalhe: { ...d, ...fim, ...(fim.estado === 'feita' ? { erro: null } : {}), feita_em: new Date().toISOString() } })
     const neg = await db.um('negocios', { id: e.negocio_id }).catch(() => null)
     const alvo = d.ad_id ? `anúncio ${fim.nome_meta || d.nome || d.ad_id}` : `campanha ${fim.campanha_nome || d.campanha_id}`
-    await avisaEquipe(fim.estado === 'feita' ? `${d.ad_id ? 'anúncio' : 'campanha'} ${d.status === 'PAUSED' ? 'pausad' : 'ligad'}${d.ad_id ? 'o' : 'a'}` : 'ordem de anúncio falhou',
-      `${neg?.nome || ''}: ${alvo} → ${d.status}${fim.effective_status ? ' (Meta: ' + fim.effective_status + ')' : ''}${fim.erro ? '. Erro: ' + fim.erro : ''}`, e.negocio_id, fim.estado !== 'feita').catch(() => null)
+    await avisaEquipe(fim.estado === 'feita' ? (d.verba_dia != null ? 'verba da campanha mudada' : `${d.ad_id ? 'anúncio' : 'campanha'} ${d.status === 'PAUSED' ? 'pausad' : 'ligad'}${d.ad_id ? 'o' : 'a'}`) : 'ordem de anúncio falhou',
+      `${neg?.nome || ''}: ${alvo} → ${d.verba_dia != null ? 'R$ ' + d.verba_dia + '/dia' : d.status}${fim.effective_status ? ' (Meta: ' + fim.effective_status + ')' : ''}${fim.erro ? '. Erro: ' + fim.erro : ''}`, e.negocio_id, fim.estado !== 'feita').catch(() => null)
     feitos.push({ ordem: e.id, ...fim })
   }
   return feitos
