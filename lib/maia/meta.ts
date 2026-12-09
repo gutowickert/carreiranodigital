@@ -383,9 +383,17 @@ export async function processaOrdens() {
         fim = { estado: 'feita', effective_status: r?.effective_status ?? null, campanha_nome: c.nome }
       }
       // pediu PAUSED e a Meta não confirmou: não esconde
+      // 09/12 (1ª rodada no Zart): logo depois da pausa a Meta devolve IN_PROCESS (processando) por um tempo. Isso não é erro:
+      // a ordem volta pra fila e a próxima rodada repete (pausar de novo não muda nada) e lê de novo, até 3 vezes
+      const processando = /IN_PROCESS|PENDING_PROCESS/.test(String(fim.effective_status || ''))
+      if (metaReal() && processando && Number(d.tentativas || 0) < 3) {
+        await db.atualiza('eventos', { id: e.id }, { detalhe: { ...d, estado: 'pendente', tentativas: Number(d.tentativas || 0) + 1, effective_status: fim.effective_status, erro: null } })
+        feitos.push({ ordem: e.id, estado: 'pendente', processando: fim.effective_status })
+        continue
+      }
       if (metaReal() && d.status === 'PAUSED' && fim.effective_status && !/PAUSED/.test(fim.effective_status)) { fim.estado = 'erro'; fim.erro = 'a Meta não confirmou a pausa' }
     } catch (x: any) { fim = { estado: 'erro', erro: String(x?.message || x).slice(0, 300) } }
-    await db.atualiza('eventos', { id: e.id }, { detalhe: { ...d, ...fim, feita_em: new Date().toISOString() } })
+    await db.atualiza('eventos', { id: e.id }, { detalhe: { ...d, ...fim, ...(fim.estado === 'feita' ? { erro: null } : {}), feita_em: new Date().toISOString() } })
     const neg = await db.um('negocios', { id: e.negocio_id }).catch(() => null)
     const alvo = d.ad_id ? `anúncio ${fim.nome_meta || d.nome || d.ad_id}` : `campanha ${fim.campanha_nome || d.campanha_id}`
     await avisaEquipe(fim.estado === 'feita' ? `${d.ad_id ? 'anúncio' : 'campanha'} ${d.status === 'PAUSED' ? 'pausad' : 'ligad'}${d.ad_id ? 'o' : 'a'}` : 'ordem de anúncio falhou',
