@@ -373,7 +373,12 @@ export async function processaOrdens() {
     await db.atualiza('eventos', { id: e.id }, { detalhe: { ...d, estado: 'executando', em: new Date().toISOString() } })
     let fim: any
     try {
-      if (d.ad_id) {
+      if (d.ad_id && Number(d.tentativas || 0) > 0 && d.effective_status) {
+        // a ordem já foi pra Meta e ficou "processando": agora só LÊ (mandar de novo recomeça o processamento na Meta)
+        const ef = await statusNaMeta(String(d.ad_id))
+        fim = { estado: 'feita', effective_status: ef, nome_meta: d.nome_meta || null, campanha: d.campanha }
+        if (ef && !/IN_PROCESS|PENDING_PROCESS/.test(ef)) await db.evento(d.status === 'PAUSED' ? 'anuncio_pausado' : 'anuncio_ligado', e.negocio_id, { ad_id: String(d.ad_id), campanha: d.campanha, nome: d.nome_meta || d.nome, status: d.status, effective_status: ef, conferido: true, simulado: false, por: d.por || 'fila' })
+      } else if (d.ad_id) {
         const r = await mudaStatusAnuncio(e.negocio_id, d.ad_id, d.status, d.por || 'fila', { nome: d.nome })
         fim = { estado: 'feita', effective_status: r.effective_status, nome_meta: r.nome, campanha: r.campanha }
       } else {
@@ -384,10 +389,10 @@ export async function processaOrdens() {
       }
       // pediu PAUSED e a Meta não confirmou: não esconde
       // 09/12 (1ª rodada no Zart): logo depois da pausa a Meta devolve IN_PROCESS (processando) por um tempo. Isso não é erro:
-      // a ordem volta pra fila e a próxima rodada repete (pausar de novo não muda nada) e lê de novo, até 3 vezes
+      // a ordem volta pra fila e as próximas rodadas só LEEM de novo (sem mandar outra vez), até 6 vezes
       const processando = /IN_PROCESS|PENDING_PROCESS/.test(String(fim.effective_status || ''))
-      if (metaReal() && processando && Number(d.tentativas || 0) < 3) {
-        await db.atualiza('eventos', { id: e.id }, { detalhe: { ...d, estado: 'pendente', tentativas: Number(d.tentativas || 0) + 1, effective_status: fim.effective_status, erro: null } })
+      if (metaReal() && processando && Number(d.tentativas || 0) < 6) {
+        await db.atualiza('eventos', { id: e.id }, { detalhe: { ...d, estado: 'pendente', tentativas: Number(d.tentativas || 0) + 1, effective_status: fim.effective_status, nome_meta: fim.nome_meta || d.nome_meta || null, campanha: fim.campanha || d.campanha, erro: null } })
         feitos.push({ ordem: e.id, estado: 'pendente', processando: fim.effective_status })
         continue
       }
