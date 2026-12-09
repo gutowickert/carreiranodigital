@@ -1,7 +1,7 @@
 // Maia: a API do painel de operação da equipe (03/11). Senha no cabeçalho x-senha (lib/maia/acesso.ts).
 //   GET  ?acao=resumo | negocios | negocio&id= | fila | pecas&negocio= | leads&negocio= | conversas&negocio= | msgs&conversa= | campanhas&negocio= | numeros&negocio=&de=&ate=
 //   POST {acao, ...}: criar_negocio, atualizar_negocio, gerar_anuncios, aprovar_peca, ajustar_peca, descartar_peca, pedir_joinha,
-//        criar_campanha, ativar_campanha, pausar_campanha, lead_novo, lead_etapa, lead_ganho, lead_perdido,
+//        criar_campanha, ativar_campanha, pausar_campanha, anuncio_status e ordem_anuncio (09/12), lead_novo, lead_etapa, lead_ganho, lead_perdido,
 //        mandar_ao_dono, assumir, devolver, simular_dono, simular_cliente, rodar_rotina,
 //        limites (12/11: o retrato dos tetos de um negócio, lib/maia/limites.ts),
 //        link_conectar, atendimento_clientes, criar_modelo_dono (05/11). GET também: modelos, chamadas
@@ -14,7 +14,7 @@ import { maiaDb as db } from '@/lib/maia/db'
 import { equipeOk, naoAutorizado } from '@/lib/maia/acesso'
 import { equipeAprova, equipeAjuste, descarta, pedeJoinha } from '@/lib/maia/aprovacao'
 import { geraAnuncios } from '@/lib/maia/pecas'
-import { criaCampanhaPausada, adicionaNaCampanha, ativa, pausa, metaReal } from '@/lib/maia/meta'
+import { criaCampanhaPausada, adicionaNaCampanha, ativa, pausa, metaReal, mudaStatusAnuncio, enfileiraOrdem } from '@/lib/maia/meta'
 import { novoLead, mudaEtapa, ganhou, perdeu, numeros, vendasDe, eventosDeVenda, type Etapa } from '@/lib/maia/funil'
 import { conversaDoDono, mandaTexto, foneDono } from '@/lib/maia/canal'
 import { comoDono, comoCliente, ESPERA_WEBHOOK_MS } from '@/lib/maia/simula'
@@ -450,6 +450,19 @@ export async function POST(req: Request) {
         return ok(await limitesDoNegocio(n))
       }
       case 'pausar_campanha': return ok(await pausa(b.campanha_id, por))
+      // 09/12 (Guto, Zart): pausa ou liga UM anúncio de uma campanha do negócio, na hora (meta.ts, mudaStatusAnuncio: confere o dono do
+      // anúncio e lê de volta a situação na Meta). {negocio_id, ad_id, status: 'PAUSED'|'ACTIVE'}
+      case 'anuncio_status': {
+        if (!b.negocio_id || !b.ad_id) return erro('falta o negócio ou o anúncio')
+        const st = b.status === 'ACTIVE' ? 'ACTIVE' : b.status === 'PAUSED' ? 'PAUSED' : null
+        if (!st) return erro('status tem que ser PAUSED ou ACTIVE')
+        return ok(await mudaStatusAnuncio(String(b.negocio_id), String(b.ad_id), st, por))
+      }
+      // 09/12: a ordem fica na fila e a rotina de hora em hora executa (o mesmo que dá pra gravar direto no banco, evento ordem_anuncio)
+      case 'ordem_anuncio': {
+        if (!b.negocio_id) return erro('falta o negócio')
+        return ok(await enfileiraOrdem(String(b.negocio_id), { ad_id: b.ad_id || undefined, campanha_id: b.campanha_id || undefined, status: b.status === 'ACTIVE' ? 'ACTIVE' : 'PAUSED', por, nome: b.nome || undefined, motivo: b.motivo || undefined }))
+      }
       case 'lead_novo': return ok(await novoLead(b.negocio_id, { nome: b.nome, telefone: b.telefone, origem: b.origem || 'outro', produto: b.produto }, 'equipe'))
       case 'lead_etapa': { const l = await db.um('leads', { id: b.lead_id }); return ok(await mudaEtapa(l, b.etapa as Etapa, 'equipe', { valor: b.valor, produto: b.produto })) }
       case 'lead_ganho': { const l = await db.um('leads', { id: b.lead_id }); return ok(await ganhou(l, b.valor, b.produto, 'equipe')) }

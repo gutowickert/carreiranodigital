@@ -185,7 +185,7 @@ export async function numerosDaCampanha(campanha_id: string, periodoPedido: any,
       situacao: { campanha: situacao(camp?.effective_status), conjunto: situacao(conj?.effective_status) },
       problemas: [...problemas(camp), ...problemas(conj)],
       totais: numeros((insC?.data || [])[0] || {}, resultado),
-      anuncios: listaAds.map(a => ({ id: String(a.id), nome: a.name || porAd.get(String(a.id))?.ad_name || String(a.id), situacao: situacao(a.effective_status), motivos: motivosDoAnuncio(a), numeros: numeros(porAd.get(String(a.id)) || {}, resultado) }))
+      anuncios: listaAds.map(a => ({ id: String(a.id), nome: a.name || porAd.get(String(a.id))?.ad_name || String(a.id), status: a.configured_status || null, situacao: situacao(a.effective_status), motivos: motivosDoAnuncio(a), numeros: numeros(porAd.get(String(a.id)) || {}, resultado) }))
         .sort((x, y) => y.numeros.investido - x.numeros.investido),
     }
     CACHE.set(chave, { em: Date.now(), dados })

@@ -163,6 +163,8 @@ export async function relatoriosDaSemana(forcar = false) {
 export async function roda(opc: { forcarRelatorio?: boolean; relogio?: Date; forcarGuarda?: boolean } = {}) {
   const r: any = {}
   const relogio = opc.relogio || new Date()
+  // 09/12: as ordens de pausar/ligar anúncio e campanha que esperam na fila (eventos ordem_anuncio, meta.ts) vão primeiro
+  try { const { processaOrdens } = await import('./meta'); r.ordens_anuncio = await processaOrdens() } catch (e: any) { r.ordens_anuncio_erro = e.message }
   try { r.retomadas = await retomadas(relogio) } catch (e: any) { r.retomadas_erro = e.message }
   try { r.confirmacoes = await confirmaVendas(opc.forcarRelatorio, relogio) } catch (e: any) { r.confirmacoes_erro = e.message }
   // 08/12: 10h a conferência das vendas de ontem pra quem atende a loja (só se teve venda)

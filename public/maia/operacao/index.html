@@ -2546,7 +2546,23 @@ function subCampanhas(n,box){
     }).catch(function(e){ var b2=fbBox(id); if(!b2||(fbPer[id]||'7d')!==per) return;
       b2.innerHTML='<div class="erro-box" role="alert">'+ic('alerta')+'<span>Não deu pra buscar os números do Facebook: '+esc(e&&e.message||e)+'</span></div><p class="fb-pe"><button type="button" class="btn peq" data-fbat>Tentar de novo</button></p>'; fbLiga(id); });
   }
-  function fbLiga(id){ var el=$('[data-fb="'+id+'"]'); var at=el&&$('[data-fbat]',el); if(at) at.onclick=function(){ fbCarrega(id,true); }; }
+  function fbLiga(id){ var el=$('[data-fb="'+id+'"]'); var at=el&&$('[data-fbat]',el); if(at) at.onclick=function(){ fbCarrega(id,true); };
+    // 09/12: os botões de cada anúncio. Pausar/ligar é na hora; a resposta traz a situação lida de volta na Meta
+    if(el) $$('[data-ad]',el).forEach(function(b){ b.onclick=function(){ var st=b.dataset.adst;
+      espera(b,st==='PAUSED'?'pausando…':'ligando…',function(){ return api({acao:'anuncio_status',negocio_id:n.id,ad_id:b.dataset.ad,status:st}).then(function(r){
+        var sit=r&&r.effective_status?' A Meta diz: '+(SIT_AD[r.effective_status]||r.effective_status.toLowerCase())+'.':'';
+        toast((st==='PAUSED'?'Anúncio pausado.':'Anúncio ligado.')+sit); Object.keys(fbDados).forEach(function(k){ if(k.indexOf(id+'|')===0) delete fbDados[k]; }); fbCarrega(id,true); }); });
+    }; });
+  }
+  var SIT_AD={ACTIVE:'no ar',PAUSED:'pausado',CAMPAIGN_PAUSED:'campanha pausada',ADSET_PAUSED:'conjunto pausado',PENDING_REVIEW:'em análise',DISAPPROVED:'reprovado',WITH_ISSUES:'com problema',IN_PROCESS:'processando'};
+  // o nome do anúncio vem da peça (a ordem de meta_ad_ids é a de peca_ids); sem peça, o nome da Meta sem o nome da campanha na frente
+  function fbNomeAd(campId,a){
+    var k=(S.camps||[]).filter(function(x){ return x.id===campId; })[0];
+    if(k){ var i=(k.meta_ad_ids||[]).map(String).indexOf(String(a.id)), pid=i>=0?(k.peca_ids||[])[i]:null, p=pid?pecas.filter(function(x){ return x.id===pid; })[0]:null;
+      if(p&&(p.titulo||p.gancho)) return p.titulo||p.gancho;
+      if(k.nome&&String(a.nome||'').indexOf(k.nome+' · ')===0) return a.nome.slice(k.nome.length+3); }
+    return String(a.nome||a.id).replace(/^MAIA · [^·]+ · \d{4}-\d{2}-\d{2} · /,'');
+  }
   function fbPct(v){ return (Number(v)||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+'%'; }
   function fbSit(s){ return s&&s.codigo?chip(s.texto,s.tom):chip('—',''); }
   function fbHtml(d){
@@ -2573,10 +2589,14 @@ function subCampanhas(n,box){
       .filter(function(x){ return Number(t[x[0]])>0&&x[0]!==r.tipo; });
     if(ex.length) h+='<div class="fb-ex">'+ex.map(function(x){ return '<span>'+esc(x[1])+': <b>'+inteiro(t[x[0]])+'</b></span>'; }).join('')+'</div>';
     var ads=d.anuncios||[];
-    if(ads.length) h+='<div class="fb-tab"><table><thead><tr><th>Anúncio</th><th>Situação</th><th class="nm">Investido</th><th class="nm">Impressões</th><th class="nm">Cliques no link</th><th class="nm">CTR (link)</th><th class="nm">'+esc(r.rotulo||'Resultado')+'</th><th class="nm">Custo por resultado</th></tr></thead><tbody>'+
+    if(ads.length) h+='<div class="fb-tab"><table><thead><tr><th>Anúncio</th><th>Situação</th><th class="nm">Investido</th><th class="nm">Impressões</th><th class="nm">Cliques no link</th><th class="nm">CTR (link)</th><th class="nm">'+esc(r.rotulo||'Resultado')+'</th><th class="nm">Custo por resultado</th><th>Ligar ou pausar</th></tr></thead><tbody>'+
       ads.map(function(a){ var m=a.numeros||{};
-        return '<tr><td class="an"><b>'+esc(a.nome)+'</b></td><td>'+fbSit(a.situacao)+((a.motivos||[]).length?'<span class="mot">'+esc(a.motivos.join('; '))+'</span>':'')+'</td>'+
-          '<td class="nm">'+real(m.investido||0)+'</td><td class="nm">'+inteiro(m.impressoes||0)+'</td><td class="nm">'+inteiro(m.cliques_link||0)+'</td><td class="nm">'+fbPct(m.ctr_link)+'</td><td class="nm">'+inteiro(m.resultado||0)+'</td><td class="nm">'+(m.custo_resultado!=null?real(m.custo_resultado):'—')+'</td></tr>';
+        // 09/12: pausa ou liga só este anúncio (acao anuncio_status); a Meta confirma e a tabela atualiza
+        var bt=d.simulado||!a.status||a.status==='DELETED'||a.status==='ARCHIVED'?'—':a.status==='PAUSED'
+          ? '<button type="button" class="btn ok peq" data-adst="ACTIVE" data-ad="'+esc(a.id)+'">'+ic('play')+'Ligar</button>'
+          : '<button type="button" class="btn perigo peq" data-adst="PAUSED" data-ad="'+esc(a.id)+'">'+ic('pausa')+'Pausar</button>';
+        return '<tr><td class="an"><b>'+esc(fbNomeAd(d.campanha_id,a))+'</b></td><td>'+fbSit(a.situacao)+((a.motivos||[]).length?'<span class="mot">'+esc(a.motivos.join('; '))+'</span>':'')+'</td>'+
+          '<td class="nm">'+real(m.investido||0)+'</td><td class="nm">'+inteiro(m.impressoes||0)+'</td><td class="nm">'+inteiro(m.cliques_link||0)+'</td><td class="nm">'+fbPct(m.ctr_link)+'</td><td class="nm">'+inteiro(m.resultado||0)+'</td><td class="nm">'+(m.custo_resultado!=null?real(m.custo_resultado):'—')+'</td><td>'+bt+'</td></tr>';
       }).join('')+'</tbody></table></div>';
     h+='<p class="fb-pe"><span>Período: '+esc(d.periodo_rotulo||d.periodo)+' · buscado às '+hora(d.buscado_em)+(d.do_cache?' (guardado há pouco)':'')+'. A Meta pode levar algumas horas pra fechar os números do dia.</span>'+(d.simulado?'':'<button type="button" class="btn peq" data-fbat>Atualizar</button>')+'</p>';
     return h;

@@ -278,7 +278,9 @@ export async function ativa(campanha_id: string, por: string) {
   if (c.meta_adset_id && !c.publico?.site) await confereNumero(c.meta_adset_id, await numeroDoAnuncio(neg))
   // 13/11 (problema técnico, pendencias.ts): a Meta recusou ligar (anúncio reprovado, cartão recusado, conta com problema):
   // avisa a equipe e o recado pro dono espera a equipe aprovar no painel. O erro continua subindo pra quem chamou
-  try { for (const id of [c.meta_campaign_id, c.meta_adset_id, ...(c.meta_ad_ids || [])]) await post(id, { status: 'ACTIVE' }) } catch (e: any) {
+  // 09/12: anúncio pausado sozinho (mudaStatusAnuncio) continua pausado quando a campanha volta
+  const pausadosSozinhos = await anunciosPausados(c.negocio_id)
+  try { for (const id of [c.meta_campaign_id, c.meta_adset_id, ...(c.meta_ad_ids || []).filter((a: string) => !pausadosSozinhos.has(String(a)))]) await post(id, { status: 'ACTIVE' }) } catch (e: any) {
     const { problemaTecnico } = await import('./pendencias')
     await problemaTecnico(neg, { tipo: 'campanha_nao_ligou', equipe: `a Meta recusou ligar a campanha ${c.nome}: ${String(e?.message || e).slice(0, 200)}`, dono: `A campanha "${c.nome}" não ligou: a Meta pediu um ajuste na conta. A equipe já está resolvendo e te avisa por aqui.` }).catch(() => null)
     throw e
@@ -295,10 +297,102 @@ export async function ativa(campanha_id: string, por: string) {
 export async function pausa(campanha_id: string, por: string) {
   const c = await db.um('campanhas', { id: campanha_id })
   if (!c) throw new Error('campanha não existe')
-  await post(c.meta_campaign_id, { status: 'PAUSED' })
+  // 09/12: a campanha do prêmio da vez é um CONJUNTO dentro da campanha da Meta que todos os prêmios usam (premio-da-vez.ts).
+  // Pausar a campanha da Meta travaria os próximos prêmios: pausa só o conjunto, do mesmo jeito que o prêmio novo pausa o anterior
+  const alvo = c.publico?.premio_da_vez && c.meta_adset_id ? c.meta_adset_id : c.meta_campaign_id
+  await post(alvo, { status: 'PAUSED' })
   const [nova] = await db.atualiza('campanhas', { id: c.id }, { status: 'pausada' })
-  await db.evento('campanha_pausada', c.negocio_id, { campanha: c.id, por })
-  return nova
+  const efetivo = await statusNaMeta(alvo)
+  await db.evento('campanha_pausada', c.negocio_id, { campanha: c.id, meta_id: alvo, nivel: alvo === c.meta_campaign_id ? 'campanha' : 'conjunto', effective_status: efetivo, por })
+  return { ...nova, effective_status: efetivo }
+}
+
+// 09/12 (Guto, Zart: "tu precisa mandar a Maia pausar ou coloca o botão"): liga ou pausa UM anúncio de uma campanha do negócio.
+//   - confere que o anúncio é de uma campanha DESSE negócio (no banco e, de verdade, pela campanha que a Meta diz que ele é)
+//   - opc.nome: se vier, o nome do anúncio na Meta tem que ter esse pedaço (trava contra pausar o anúncio errado)
+//   - grava anuncio_pausado / anuncio_ligado com quem mandou e LÊ DE VOLTA o effective_status na Meta
+// Não mexe em verba nem cria nada. Ligar um anúncio de campanha pausada deixa ele pronto, mas só roda quando a campanha ligar
+async function statusNaMeta(id: string): Promise<string | null> {
+  if (!metaReal() || !id || String(id).startsWith('sim_')) return null
+  // a Meta às vezes leva uns segundos pra refletir a mudança: lê até 3 vezes
+  let ult: string | null = null
+  for (let i = 0; i < 3; i++) {
+    const j = await get(id, { fields: 'effective_status,configured_status' }).catch(() => null)
+    ult = j?.effective_status || null
+    if (j && j.configured_status === j.effective_status) break
+    if (i < 2) await new Promise(r => setTimeout(r, 3000))
+  }
+  return ult
+}
+// os anúncios do negócio cuja última ordem foi PAUSAR (pra ativa() não religar sem querer)
+export async function anunciosPausados(negocio_id: string): Promise<Set<string>> {
+  const evs = [...await db.lista('eventos', { negocio_id, tipo: 'anuncio_pausado' }), ...await db.lista('eventos', { negocio_id, tipo: 'anuncio_ligado' })]
+    .sort((a: any, b: any) => String(a.criado_em).localeCompare(String(b.criado_em)))
+  const ult = new Map<string, string>()
+  for (const e of evs) if (e.detalhe?.ad_id) ult.set(String(e.detalhe.ad_id), e.tipo)
+  return new Set([...ult].filter(([, t]) => t === 'anuncio_pausado').map(([id]) => id))
+}
+export async function mudaStatusAnuncio(negocio_id: string, ad_id: string, status: 'ACTIVE' | 'PAUSED', por: string, opc: { nome?: string } = {}) {
+  ad_id = String(ad_id || '').trim()
+  if (!/^(\d{6,}|sim_\w+)$/.test(ad_id)) throw new Error('id de anúncio inválido')
+  if (status !== 'ACTIVE' && status !== 'PAUSED') throw new Error('status tem que ser ACTIVE ou PAUSED')
+  const camps = await db.lista('campanhas', { negocio_id })
+  let c: any = camps.find((x: any) => (x.meta_ad_ids || []).map(String).includes(ad_id)) || null
+  let nome: string | null = null
+  if (metaReal() && !ad_id.startsWith('sim_')) {
+    const ad = await get(ad_id, { fields: 'id,name,campaign_id,adset_id,effective_status' })
+    nome = ad?.name || null
+    const daMeta = camps.find((x: any) => String(x.meta_campaign_id) === String(ad?.campaign_id))
+    if (!daMeta) throw new Error(`o anúncio ${ad_id} não é de uma campanha deste negócio`)
+    // a campanha da Meta do prêmio da vez tem um conjunto por prêmio: acha a linha pelo conjunto
+    c = camps.find((x: any) => String(x.meta_adset_id) === String(ad?.adset_id)) || c || daMeta
+    if (opc.nome && !String(nome || '').toLowerCase().includes(String(opc.nome).toLowerCase())) throw new Error(`o anúncio ${ad_id} se chama "${nome}" e não tem "${opc.nome}" no nome: não mexi`)
+  }
+  if (!c) throw new Error(`o anúncio ${ad_id} não é de uma campanha deste negócio`)
+  await post(ad_id, { status })
+  const efetivo = await statusNaMeta(ad_id)
+  const detalhe = { ad_id, campanha: c.id, campanha_nome: c.nome, nome, status, effective_status: efetivo, simulado: !metaReal(), por }
+  await db.evento(status === 'PAUSED' ? 'anuncio_pausado' : 'anuncio_ligado', negocio_id, detalhe)
+  return detalhe
+}
+
+// 09/12: a FILA de ordens pros anúncios. Quem não tem a chave da Meta à mão (o Claude no computador, a Maia no WhatsApp) grava
+// um evento 'ordem_anuncio' e a rotina de hora em hora executa: detalhe { ad_id | campanha_id, status: 'PAUSED'|'ACTIVE', por,
+// nome?, estado: 'pendente' }. Depois vira estado 'feita' ou 'erro', com o effective_status lido de volta, e a equipe é avisada
+export async function enfileiraOrdem(negocio_id: string, o: { ad_id?: string; campanha_id?: string; status: 'ACTIVE' | 'PAUSED'; por: string; nome?: string; motivo?: string }) {
+  if (!o.ad_id === !o.campanha_id) throw new Error('a ordem leva ad_id OU campanha_id')
+  if (o.status !== 'ACTIVE' && o.status !== 'PAUSED') throw new Error('status tem que ser ACTIVE ou PAUSED')
+  return db.evento('ordem_anuncio', negocio_id, { ...o, estado: 'pendente' })
+}
+export async function processaOrdens() {
+  const pend = (await db.lista('eventos', { tipo: 'ordem_anuncio' }, { ordem: 'criado_em' })).filter((e: any) => e.detalhe?.estado === 'pendente')
+  const feitos: any[] = []
+  for (const e of pend) {
+    const d = e.detalhe || {}
+    // marca antes de executar: se a rodada cair no meio, a ordem não roda 2 vezes
+    await db.atualiza('eventos', { id: e.id }, { detalhe: { ...d, estado: 'executando', em: new Date().toISOString() } })
+    let fim: any
+    try {
+      if (d.ad_id) {
+        const r = await mudaStatusAnuncio(e.negocio_id, d.ad_id, d.status, d.por || 'fila', { nome: d.nome })
+        fim = { estado: 'feita', effective_status: r.effective_status, nome_meta: r.nome, campanha: r.campanha }
+      } else {
+        const c = await db.um('campanhas', { id: d.campanha_id })
+        if (!c || c.negocio_id !== e.negocio_id) throw new Error('campanha não é deste negócio')
+        const r: any = d.status === 'PAUSED' ? await pausa(c.id, d.por || 'fila') : await ativa(c.id, d.por || 'fila')
+        fim = { estado: 'feita', effective_status: r?.effective_status ?? null, campanha_nome: c.nome }
+      }
+      // pediu PAUSED e a Meta não confirmou: não esconde
+      if (metaReal() && d.status === 'PAUSED' && fim.effective_status && !/PAUSED/.test(fim.effective_status)) { fim.estado = 'erro'; fim.erro = 'a Meta não confirmou a pausa' }
+    } catch (x: any) { fim = { estado: 'erro', erro: String(x?.message || x).slice(0, 300) } }
+    await db.atualiza('eventos', { id: e.id }, { detalhe: { ...d, ...fim, feita_em: new Date().toISOString() } })
+    const neg = await db.um('negocios', { id: e.negocio_id }).catch(() => null)
+    const alvo = d.ad_id ? `anúncio ${fim.nome_meta || d.nome || d.ad_id}` : `campanha ${fim.campanha_nome || d.campanha_id}`
+    await avisaEquipe(fim.estado === 'feita' ? `${d.ad_id ? 'anúncio' : 'campanha'} ${d.status === 'PAUSED' ? 'pausad' : 'ligad'}${d.ad_id ? 'o' : 'a'}` : 'ordem de anúncio falhou',
+      `${neg?.nome || ''}: ${alvo} → ${d.status}${fim.effective_status ? ' (Meta: ' + fim.effective_status + ')' : ''}${fim.erro ? '. Erro: ' + fim.erro : ''}`, e.negocio_id, fim.estado !== 'feita').catch(() => null)
+    feitos.push({ ordem: e.id, ...fim })
+  }
+  return feitos
 }
 
 // pro ativa_sozinha (desligado por padrão): liga as campanhas pausadas cujas peças o dono acabou de aprovar
