@@ -59,6 +59,8 @@ svg.ic{width:16px;height:16px;flex:none}
 .foto img{display:block;width:100%;height:100%;border-radius:50%;object-fit:cover}
 .foto.on::after{content:'';position:absolute;right:0;bottom:0;width:28%;height:28%;border-radius:50%;background:#22c55e;box-shadow:0 0 0 2px var(--surface)}
 .quem-top .foto{width:32px;height:32px}
+.troca-neg{flex:none;margin-right:8px}
+.troca-neg select{font:inherit;font-size:13px;font-weight:700;color:var(--text,inherit);background:var(--surface,#fff);border:1px solid var(--border,#ddd);border-radius:10px;padding:6px 8px;max-width:180px}
 .quem-top b{display:block;font-weight:800;font-size:14.5px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .quem-top small{display:block;color:var(--text-muted);font-size:12px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .icbtn{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;border:1px solid var(--border);background:var(--surface);color:var(--text-2);cursor:pointer;flex:none;padding:0}
@@ -362,6 +364,10 @@ h2 small{font-family:'Manrope',sans-serif;font-weight:600;color:var(--text-muted
 (function(){
 'use strict';
 var API='/api/maia/painel', S={dados:null,per:'semana',aba:'resumo',conversa:null};
+// 10/12: o navegador pode guardar o painel de mais de um negócio. ?n=<id> diz qual esta aba mostra (sem ?n=, o último aberto)
+var NEG=(function(){var n=new URL(location.href).searchParams.get('n')||'';return /^[0-9a-f-]{36}$/i.test(n)?n:'';})();
+function comNeg(q){return NEG?(q?q+'&':'')+'n='+encodeURIComponent(NEG):q;}
+function fixaNeg(id){if(!id||!/^[0-9a-f-]{36}$/i.test(id))return;NEG=id;var u=new URL(location.href);if(u.searchParams.get('n')!==id){u.searchParams.delete('t');u.searchParams.set('n',id);history.replaceState(null,'',u.pathname+u.search+u.hash);}}
 var NUM_MAIA='5551993767137', FOTO='/maia/img/maia-avatar.webp';
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 function $(s,e){return(e||document).querySelector(s);}
@@ -457,6 +463,7 @@ function corte(vals){var n=JANELA[S.per];if(S.per==='mes'){n=new Date().getDate(
 
 function api(q,corpo){
   var o=corpo?{method:'POST',headers:{'content-type':'application/json','x-maia-painel':'1'},body:JSON.stringify(corpo),credentials:'same-origin'}:{credentials:'same-origin'};
+  q=comNeg(q);
   return fetch(API+(q?'?'+q:''),o).then(function(r){return r.json().catch(function(){return{};}).then(function(j){if(!r.ok){var e=new Error(j.erro||('erro '+r.status));e.status=r.status;e.motivo=j.motivo||null;throw e;}return j;});});
 }
 function porta(titulo,frase,botao){
@@ -471,10 +478,22 @@ function entrar(){
   if(!t) return Promise.resolve();
   TINHA_LINK=true;
   history.replaceState(null,'',u.pathname+u.hash);
-  return fetch(API,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({acao:'entrar',t:t}),credentials:'same-origin'}).then(function(r){return r.json().then(function(j){if(!r.ok){var e=new Error(j.erro||'link inválido');e.status=r.status;e.motivo='recusado';throw e;}});});
+  NEG='';
+  return fetch(API,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({acao:'entrar',t:t}),credentials:'same-origin'}).then(function(r){return r.json().then(function(j){if(!r.ok){var e=new Error(j.erro||'link inválido');e.status=r.status;e.motivo='recusado';throw e;}fixaNeg(j.id);});});
 }
+var MEUS_OK=false;
 function carrega(){
-  return api('acao=tudo').then(function(d){S.dados=d;if(!$('#topo'))esqueleto();pinta();});
+  return api('acao=tudo').then(function(d){S.dados=d;fixaNeg(d.neg_id);if(!$('#topo'))esqueleto();pinta();if(!MEUS_OK){MEUS_OK=true;meusNegocios();}});
+}
+// 10/12: mais de um negócio aberto neste navegador: um seletor no alto troca de um pro outro
+function meusNegocios(){
+  api('acao=meus').then(function(m){
+    var l=(m&&m.negocios)||[], box=$('#troca-neg');
+    if(!box||l.length<2)return;
+    box.innerHTML='<select aria-label="Trocar de negócio">'+l.map(function(x){return '<option value="'+esc(x.id)+'"'+(x.id===m.atual?' selected':'')+'>'+esc(x.nome)+'</option>';}).join('')+'</select>';
+    box.hidden=false;
+    box.querySelector('select').onchange=function(){location.href=location.pathname+'?n='+encodeURIComponent(this.value);};
+  }).catch(function(){});
 }
 function lerHash(){
   var h=location.hash.replace(/^#/,''), m=h.match(/^conversa=([\w-]+)$/);
@@ -490,7 +509,7 @@ function lerHash(){
 
 function esqueleto(){
   $('#app').innerHTML=
-   '<header class="barra-top"><div class="wrap"><span class="quem-top">'+foto(32,true)+'<span><b id="nome-neg">…</b><small>Painel da Maia</small></span></span>'+
+   '<header class="barra-top"><div class="wrap"><span class="quem-top">'+foto(32,true)+'<span><b id="nome-neg">…</b><small>Painel da Maia</small></span></span><span id="troca-neg" class="troca-neg" hidden></span>'+
      '<button type="button" class="icbtn" id="b-tema" aria-label="'+(escuro()?'Usar o tema claro':'Usar o tema escuro')+'">'+(escuro()?IC_SOL:IC_LUA)+'</button></div></header>'+
    '<section class="wrap abre" id="topo">'+
      '<div class="cab"><div class="ola-box">'+foto(48)+'<div style="min-width:0"><h1 class="ola" id="ola">Oi!</h1><p class="ola-sub" id="ola-sub">Esse é o que eu fiz pelo teu negócio.</p></div></div>'+
@@ -610,7 +629,7 @@ function secResumo(){
   var an=d.analises||[];
   if(an.length) h+='<section class="painel">'+cab('Análise dos anúncios','<small>'+dataC(an[0].enviado_em)+'</small>','grafico','',true)+'<div class="p-corpo" style="white-space:pre-line;line-height:1.6">'+(an[0].imagem?'<img src="'+esc(an[0].imagem)+'" alt="A análise dos anúncios em imagem" style="display:block;width:100%;max-width:420px;height:auto;border-radius:12px;margin:0 0 12px;border:1px solid var(--border)">':'')+esc(an[0].texto)+'</div></section>';
   var rm=d.relatorios_mes||[];
-  if(rm.length) h+='<section class="painel">'+cab('Relatórios do mês','','doc','',true)+'<ul class="lista">'+rm.map(function(r){return '<li style="padding:12px 16px"><div class="mid"><a href="/api/maia/painel?acao=relatorio&id='+encodeURIComponent(r.id)+'" target="_blank" rel="noopener" style="font-weight:700;color:var(--accent-tx)">'+esc(r.nome||r.mes)+'</a><small class="mu" style="display:block">enviado em '+dataC(r.enviado_em)+'</small></div></li>';}).join('')+'</ul></section>';
+  if(rm.length) h+='<section class="painel">'+cab('Relatórios do mês','','doc','',true)+'<ul class="lista">'+rm.map(function(r){return '<li style="padding:12px 16px"><div class="mid"><a href="/api/maia/painel?'+comNeg('acao=relatorio&id='+encodeURIComponent(r.id))+'" target="_blank" rel="noopener" style="font-weight:700;color:var(--accent-tx)">'+esc(r.nome||r.mes)+'</a><small class="mu" style="display:block">enviado em '+dataC(r.enviado_em)+'</small></div></li>';}).join('')+'</ul></section>';
   h+='</div><div class="col-lado">';
   // 13/11: a verba por dia; o pedido de mudança vai pra equipe aprovar (o mesmo de pedir pra Maia no WhatsApp)
   var vb=d.verba||{};

@@ -20,7 +20,7 @@ export function descrevePeca(p: any) {
   if (ehPost) return `POST pro Instagram/Facebook, legenda: "${String(p?.texto || '').replace(/\s+/g, ' ').slice(0, 90)}"`
   return `ANÚNCIO "${p?.gancho || p?.titulo || String(p?.texto || '').slice(0, 60)}"`
 }
-import { hojeBR, periodo, linkPainel, VALIDADE_DIAS } from './painel-dono'
+import { hojeBR, periodo, linkPainel, garanteLinkFixo, VALIDADE_DIAS } from './painel-dono'
 
 const MAX_IA_DIA = 120
 const ehJoinha = (t: string) => /^\s*(👍|👍🏻|👍🏼|👍🏽|👍🏾|👍🏿|ok|aprovado|aprovo|aprova|pode subir|pode|show|top|perfeito|manda ver|bora)\s*[!.]*\s*$/i.test(t)
@@ -521,9 +521,9 @@ export function ferramentas(neg: any, ctx: { aprovou: string[]; link?: string; r
     { name: 'devolver_conversa', description: 'O dono pediu pra tu voltar a atender um cliente (ou todos) cuja conversa estava com ele ("devolve pra Maia", "pode atender a Carla de novo"). Sem nome, devolve todas.',
       input_schema: { type: 'object', properties: { nome: { type: 'string' } } },
       roda: async ({ nome }) => { const { devolvePeloDono } = await import('./humano'); const d = await devolvePeloDono(neg, null, nome || null); return d.length ? { ok: true, devolvidas: d } : { ok: true, devolvidas: [], obs: 'nenhuma conversa estava com o dono' } } },
-    { name: 'link_do_painel', description: 'O link do PAINEL do dono (resultados, funil, retomadas, conversas dos clientes, anúncios e avisos, tudo numa tela). Usa quando ele pedir "meu painel", "dashboard", "quero ver os resultados", "onde vejo tudo". O link é pessoal e vale 30 dias: manda ele inteiro, sem mudar nada.',
+    { name: 'link_do_painel', description: 'O link do PAINEL do dono (resultados, funil, retomadas, conversas dos clientes, anúncios e avisos, tudo numa tela). Usa quando ele pedir "meu painel", "dashboard", "quero ver os resultados", "onde vejo tudo". O link é pessoal e fixo (não vence, dá pra salvar nos favoritos): manda ele inteiro, sem mudar nada.',
       input_schema: { type: 'object', properties: {} },
-      roda: async () => { const n = await db.um('negocios', { id: neg.id }); ctx.link = linkPainel(n || neg); return { link: ctx.link, vale_dias: VALIDADE_DIAS } } },
+      roda: async () => { const n = await garanteLinkFixo((await db.um('negocios', { id: neg.id })) || neg); ctx.link = linkPainel(n); return { link: ctx.link, fixo: true, obs: 'link fixo, não vence; pode salvar nos favoritos' } } },
     // 13/11 (lib/maia/relatorios.ts): a análise dos anúncios (de 2 em 2 dias) e o relatório do mês, quando o dono pede
     { name: 'analise_ou_relatorio', description: 'O dono pediu a ANÁLISE dos anúncios ("me manda a análise", "como tão os anúncios") ou o RELATÓRIO DO MÊS ("o relatório do mês", "o relatório completo"). Repassa o que vier: o texto pronto, os números de agora ou o link do relatório (inteiro, sem mudar nada). Se disser que a equipe está conferindo, avisa que chega em seguida.',
       input_schema: { type: 'object', properties: { qual: { type: 'string', enum: ['analise', 'relatorio_mes'] } }, required: ['qual'] },
@@ -650,10 +650,10 @@ Responde a(s) última(s) mensagem(ns) do dono.`
   const saida = (partes.length ? partes : [r.texto.replace(/<\/?msg>/g, '').trim()]).filter(Boolean).slice(0, 3)
   // 07/11: pediu o painel e o link não saiu na resposta (a IA esqueceu a ferramenta ou mexeu no link): manda o link certo
   if ((ctx.link || (ultima && pedePainel(ultima.texto || ''))) && !saida.some(t => !!ctx.link && t.includes(ctx.link))) {
-    const link = ctx.link || linkPainel((await db.um('negocios', { id: neg.id })) || neg)
-    const i = saida.findIndex(t => /\/maia\/painel/.test(t))
+    const link = ctx.link || linkPainel(await garanteLinkFixo((await db.um('negocios', { id: neg.id })) || neg))
+    const i = saida.findIndex(t => /\/maia\/painel|\/painel\//.test(t))
     if (i >= 0) saida.splice(i, 1)
-    saida.push(`Teu painel (pessoal, vale ${VALIDADE_DIAS} dias): ${link}`)
+    saida.push(/\/painel\//.test(link) ? `Teu painel (link fixo, só teu: salva nos favoritos): ${link}` : `Teu painel (pessoal, vale ${VALIDADE_DIAS} dias): ${link}`)
   }
   for (const t of saida) await mandaTexto(cv, t)
   await db.atualiza('conversas', { id: cv.id }, { ia_respostas: (cv.ia_respostas || 0) + 1, nao_lidas: 0 })

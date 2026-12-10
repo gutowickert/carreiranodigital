@@ -9,7 +9,7 @@
 // O negócio vem SÓ do token conferido no servidor. Nada aqui devolve chave, token, dado de outro negócio ou nota da equipe.
 import { maiaDb as db } from '@/lib/maia/db'
 import { donoBloqueado, donoErrou } from '@/lib/maia/acesso'
-import { negocioDoToken, dadosDoPainel, conversaDoPainel, COOKIE } from '@/lib/maia/painel-dono'
+import { negocioDoToken, leToken, dadosDoPainel, conversaDoPainel, COOKIE } from '@/lib/maia/painel-dono'
 import { achaLead, ganhou, perdeu, dataCombinada } from '@/lib/maia/funil'
 import { donoAprova, donoAjuste } from '@/lib/maia/aprovacao'
 
@@ -28,16 +28,39 @@ const cookieDe = (req: Request) => {
   const m = c.split(/;\s*/).find(x => x.startsWith(COOKIE + '='))
   return m ? decodeURIComponent(m.slice(COOKIE.length + 1)) : ''
 }
-const poeCookie = (t: string, segundos: number) => `${COOKIE}=${encodeURIComponent(t)}; Path=/api/maia/painel; Max-Age=${Math.max(0, Math.floor(segundos))}; HttpOnly; Secure; SameSite=Lax`
 const tiraCookie = () => `${COOKIE}=; Path=/api/maia/painel; Max-Age=0; HttpOnly; Secure; SameSite=Lax`
+// 10/12: o cookie guarda o link de VÁRIOS negócios (separados por "~"), pra quem acompanha mais de um negócio no mesmo navegador.
+//   A página diz qual quer com ?n=<negocio_id>; sem ?n= vale o último que entrou. Um negócio nunca enxerga o outro: cada token é conferido.
+const SEP = '~'
+const tokensDe = (req: Request) => cookieDe(req).split(SEP).map(x => x.trim()).filter(Boolean).slice(0, 12)
+const poeCookie = (lista: string[]) => {
+  const ok = lista.filter(t => leToken(t)).slice(0, 12)
+  if (!ok.length) return tiraCookie()
+  const exp = Math.max(...ok.map(t => leToken(t)!.exp))
+  return `${COOKIE}=${encodeURIComponent(ok.join(SEP))}; Path=/api/maia/painel; Max-Age=${Math.max(0, Math.floor(exp - Date.now() / 1000))}; HttpOnly; Secure; SameSite=Lax`
+}
+const negPedido = (req: Request) => { const n = new URL(req.url).searchParams.get('n') || ''; return /^[0-9a-f-]{36}$/i.test(n) ? n : '' }
 
-// o negócio de quem pediu, pelo cookie (ou null). Cookie inválido conta como tentativa errada.
+// o negócio de quem pediu, pelo cookie e pelo ?n= (ou null). Nenhum link válido conta como tentativa errada.
 async function quem(req: Request) {
-  const t = cookieDe(req)
-  if (!t) return null
-  const r = await negocioDoToken(t)
-  if (!r) donoErrou(req)
-  return r
+  const n = negPedido(req)
+  for (const t of tokensDe(req)) {
+    const l = leToken(t)
+    if (!l || (n && l.negocio_id !== n)) continue
+    const r = await negocioDoToken(t)
+    if (r) return r
+  }
+  donoErrou(req)
+  return null
+}
+// os negócios que esse navegador abre (pra trocar de um pro outro no alto do painel)
+async function meus(req: Request) {
+  const vistos = new Set<string>(), lista: { id: string; nome: string }[] = []
+  for (const t of tokensDe(req)) {
+    const r = await negocioDoToken(t)
+    if (r && !vistos.has(r.neg.id)) { vistos.add(r.neg.id); lista.push({ id: r.neg.id, nome: r.neg.nome }) }
+  }
+  return lista
 }
 
 export async function GET(req: Request) {
@@ -48,18 +71,19 @@ export async function GET(req: Request) {
     const u0 = new URL(req.url)
     if (u0.searchParams.get('acao') === 'vitrine') {
       const { vitrinePorChave } = await import('@/lib/maia/vitrine')
-      const { linkPainel } = await import('@/lib/maia/painel-dono')
+      const { linkToken } = await import('@/lib/maia/painel-dono')
       const n = await vitrinePorChave(u0.searchParams.get('v') || '').catch(() => null)
       if (!n) { donoErrou(req); return erro('demonstração não encontrada', 404) }
-      return new Response(null, { status: 302, headers: { ...CAB, Location: linkPainel(n, process.env.MAIA_URL_PUBLICA || u0.origin) } })
+      return new Response(null, { status: 302, headers: { ...CAB, Location: linkToken(n, process.env.MAIA_URL_PUBLICA || u0.origin) } })
     }
   }
   if (!cookieDe(req)) return erro(SEM_LINK, 401, {}, { motivo: 'sem_link' })
   const r = await quem(req)
-  if (!r) return erro(LINK_RUIM, 401, { 'Set-Cookie': tiraCookie() }, { motivo: 'recusado' })
+  if (!r) return erro(LINK_RUIM, 401, { 'Set-Cookie': poeCookie(tokensDe(req)) }, { motivo: 'recusado' })
   const u = new URL(req.url), acao = u.searchParams.get('acao') || 'tudo'
   try {
-    if (acao === 'tudo') return ok(await dadosDoPainel(r.neg))
+    if (acao === 'tudo') return ok({ ...(await dadosDoPainel(r.neg)), neg_id: r.neg.id })
+    if (acao === 'meus') return ok({ negocios: await meus(req), atual: r.neg.id })
     // 01/12 (funil-anuncio.ts): o funil do anúncio que leva pro site: cliques → página → WhatsApp → conversou → comprou
     //   ?acao=funil&p=hoje|7d|30d|desde (só do negócio do cookie; a Meta fica 5 min guardada no servidor)
     // 03/12 (vitrine.ts): na demonstração o funil sai dos números simulados (anúncio direto pro WhatsApp)
@@ -87,15 +111,20 @@ export async function POST(req: Request) {
   const b = await req.json().catch(() => ({}))
   if (b.acao === 'entrar') {
     const r = await negocioDoToken(b.t)
-    if (!r) { donoErrou(req); return erro(LINK_RUIM, 401, { 'Set-Cookie': tiraCookie() }, { motivo: 'recusado' }) }
+    if (!r) { donoErrou(req); return erro(LINK_RUIM, 401, { 'Set-Cookie': poeCookie(tokensDe(req)) }, { motivo: 'recusado' }) }
     await db.evento('painel_dono_aberto', r.neg.id, {})
-    return ok({ ok: true, negocio: r.neg.nome }, { 'Set-Cookie': poeCookie(String(b.t), r.exp - Date.now() / 1000) })
+    // o link novo vai pra frente; o antigo do MESMO negócio sai; os dos outros negócios ficam
+    const outros = tokensDe(req).filter(x => leToken(x)?.negocio_id !== r.neg.id)
+    return ok({ ok: true, negocio: r.neg.nome, id: r.neg.id }, { 'Set-Cookie': poeCookie([String(b.t), ...outros]) })
   }
-  if (b.acao === 'sair') return ok({ ok: true }, { 'Set-Cookie': tiraCookie() })
+  if (b.acao === 'sair') {
+    const n = negPedido(req)
+    return ok({ ok: true }, { 'Set-Cookie': n ? poeCookie(tokensDe(req).filter(x => leToken(x)?.negocio_id !== n)) : tiraCookie() })
+  }
   // as ações mudam dado: além do cookie (SameSite=Lax), pede um cabeçalho próprio (outro site não consegue mandar sem a página ser nossa)
   if (req.headers.get('x-maia-painel') !== '1') return erro('pedido inválido', 403)
   const r = await quem(req)
-  if (!r) return erro(LINK_RUIM, 401, { 'Set-Cookie': tiraCookie() })
+  if (!r) return erro(LINK_RUIM, 401, { 'Set-Cookie': poeCookie(tokensDe(req)) })
   const neg = r.neg
   try {
     switch (b.acao) {

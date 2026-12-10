@@ -52,7 +52,38 @@ export async function negocioDoToken(t: string | null | undefined) {
 }
 
 export const basePublica = () => process.env.MAIA_URL_PUBLICA || (maiaLocal() ? `http://localhost:${process.env.PORT || 3000}` : 'https://www.carreiranodigital.com')
-export function linkPainel(neg: any, base = basePublica()) { return `${base}/maia/painel?t=${tokenPainel(neg)}` }
+// o link com o token (vale 30 dias). A demonstração e o link fixo usam esse por dentro
+export function linkToken(neg: any, base = basePublica()) { return `${base}/maia/painel?t=${tokenPainel(neg)}` }
+// 10/12: o LINK FIXO do painel (carreiranodigital.com/painel/<nome>-<código>). Não vence; abre e gera um link de 30 dias por dentro.
+//   Fica em meta.painel_fixo {codigo, apelido, versao}. "Trocar link" (revogaLinks) muda a versão do negócio e o fixo antigo para de abrir.
+export const apelidoDe = (nome: string) => String(nome || 'painel').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+  .replace(/^(loterica|loja|clinica)\s+(d[aeo]s?\s+)?/, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 24).replace(/-+$/, '') || 'painel'
+const fixoValido = (neg: any) => { const f = neg?.meta?.painel_fixo; return f && /^[a-z0-9]{8}$/.test(f.codigo || '') && Number(f.versao) === versaoDe(neg) ? f : null }
+export function linkPainel(neg: any, base = basePublica()) {
+  const f = fixoValido(neg)
+  return f ? `${base}/painel/${f.apelido}-${f.codigo}` : linkToken(neg, base)
+}
+export const linkEhFixo = (neg: any) => !!fixoValido(neg)
+// cria o link fixo se ainda não tem (ou se o antigo foi trocado) e devolve o negócio atualizado
+export async function garanteLinkFixo(neg: any) {
+  if (fixoValido(neg)) return neg
+  const { randomBytes } = await import('node:crypto')
+  const abc = 'abcdefghjkmnpqrstuvwxyz23456789', b = randomBytes(8)
+  const codigo = Array.from(b, x => abc[x % abc.length]).join('')
+  const meta = { ...(neg.meta || {}), painel_fixo: { codigo, apelido: apelidoDe(neg.nome), versao: versaoDe(neg), criado_em: new Date().toISOString() } }
+  await db.atualiza('negocios', { id: neg.id }, { meta })
+  await db.evento('painel_link_fixo', neg.id, { apelido: meta.painel_fixo.apelido })
+  return { ...neg, meta }
+}
+// acha o negócio pelo código do link fixo (a última parte depois do "-")
+export async function negocioDoFixo(chave: string) {
+  const codigo = String(chave || '').toLowerCase().split('-').pop() || ''
+  if (!/^[a-z0-9]{8}$/.test(codigo)) return null
+  const negs = await db.lista('negocios', {}, { campos: 'id,nome,status,meta' })
+  const n = negs.find(x => x?.meta?.painel_fixo?.codigo === codigo)
+  if (!n || n.status === 'cancelado' || !fixoValido(n)) return null
+  return n
+}
 
 // revoga todos os links do painel desse negócio (a equipe usa quando o dono perdeu o celular, trocou de sócio etc.)
 export async function revogaLinks(negocio_id: string, por = 'equipe') {

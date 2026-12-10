@@ -595,15 +595,17 @@ export async function POST(req: Request) {
       }
       // 07/11: o painel do dono. O link mágico (vale 30 dias) e o "trocar link", que invalida todos os links antigos desse negócio
       case 'link_painel_dono': {
-        const { linkPainel, VALIDADE_DIAS } = await import('@/lib/maia/painel-dono')
-        const n = await db.um('negocios', { id: b.negocio_id })
-        if (!n) return erro('negócio não existe')
-        return ok({ link: linkPainel(n, process.env.MAIA_URL_PUBLICA || new URL(req.url).origin), vale_dias: VALIDADE_DIAS })
+        // 10/12: o link FIXO (carreiranodigital.com/painel/<nome>-<código>), que não vence. "Trocar link" invalida e gera outro
+        const { linkPainel, garanteLinkFixo } = await import('@/lib/maia/painel-dono')
+        const n0 = await db.um('negocios', { id: b.negocio_id })
+        if (!n0) return erro('negócio não existe')
+        const n = await garanteLinkFixo(n0)
+        return ok({ link: linkPainel(n, process.env.MAIA_URL_PUBLICA || new URL(req.url).origin), fixo: true })
       }
       case 'painel_dono_revogar': {
-        const { revogaLinks, linkPainel, VALIDADE_DIAS } = await import('@/lib/maia/painel-dono')
-        const n = await revogaLinks(b.negocio_id, por)
-        return ok({ revogado: true, versao: n.meta.painel_versao, link: linkPainel(n, process.env.MAIA_URL_PUBLICA || new URL(req.url).origin), vale_dias: VALIDADE_DIAS })
+        const { revogaLinks, linkPainel, garanteLinkFixo } = await import('@/lib/maia/painel-dono')
+        const n = await garanteLinkFixo(await revogaLinks(b.negocio_id, por))
+        return ok({ revogado: true, versao: n.meta.painel_versao, link: linkPainel(n, process.env.MAIA_URL_PUBLICA || new URL(req.url).origin), fixo: true })
       }
       // liga ou desliga o atendimento dos clientes pelo WhatsApp do negócio (começa desligado depois de conectar)
       case 'atendimento_clientes': {
