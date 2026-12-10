@@ -73,7 +73,9 @@ export async function montaGrade(negocio_id: string, opc: OpcGrade = {}) {
   // os dias: terça, quinta e sábado; o horário alterna (11h/18h) a partir do último post; só dia com 20 h de folga pra aprovar
   const h0 = await horaDeTeste(negocio_id), h1 = h0 === '11:00' ? '18:00' : '11:00'
   const ocupados = new Set(naSemana.map((p: any) => diaBR(new Date(p.detalhe.quando))))
-  const livres = [{ d: 1, h: h0 }, { d: 3, h: h1 }, { d: 5, h: h0 }]
+  // 10/12: os dias do negócio (meta.feed_dias, pauta-semana.ts); sem eles, terça, quinta e sábado. d = dias depois da segunda
+  const { diasDoFeed } = await import('./pauta-semana')
+  const livres = diasDoFeed(neg).map((dow, i) => ({ d: dow - 1, h: i % 2 ? h1 : h0 }))
     .map(x => ({ dia: somaDias(seg, x.d), quando: quandoIso(somaDias(seg, x.d) + 'T' + x.h)! }))
     .filter(x => !ocupados.has(x.dia) && Date.parse(x.quando) > agora.getTime() + 20 * 3600e3 && (!opc.soDia || x.dia === opc.soDia))
     .slice(0, faltam)

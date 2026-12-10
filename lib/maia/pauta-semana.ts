@@ -44,6 +44,12 @@ const semEmoji = (s: any) => String(s ?? '').replace(/[\p{Extended_Pictographic}
 
 export const pautaLigada = (neg: any) => neg?.meta?.manha?.pauta === true && !!neg?.meta?.page_id && !!neg?.meta?.ig_id && neg?.plano !== 'gestao' && !['cancelado', 'pausado'].includes(neg?.status)
 export const DIAS_DO_FEED = [2, 4, 6]   // terça, quinta e sábado (os dias da grade-social.ts)
+// 10/12 (Guto, Lotérica Resolve: "segunda, quarta e sexta, o plano do Deu Venda"): o negócio pode ter os SEUS dias do feed em
+// meta.feed_dias (3 dias de 1 = segunda a 6 = sábado). Sem a chave (ou inválida), terça, quinta e sábado, como antes.
+export function diasDoFeed(neg: any): number[] {
+  const d = Array.isArray(neg?.meta?.feed_dias) ? [...new Set<number>(neg.meta.feed_dias.map(Number))].filter(n => Number.isInteger(n) && n >= 1 && n <= 6).sort((a, b) => a - b) : []
+  return d.length === 3 ? d : DIAS_DO_FEED
+}
 export const HORA_PAUTA = 8, HORA_LEMBRETE = 10, HORA_MONTA = 9
 export const DIA_PAUTA = 3, DIA_COBRA = 4, HORA_COBRA = 12   // quarta 8h monta; quinta 12h sem aprovação avisa a equipe
 export const STATUS_PAUTA: Record<string, string> = { aprovar_equipe: 'esperando a equipe aprovar', aberta: 'mandada pra loja', recebida: 'tudo recebido', substituida: 'substituída', descartada: 'descartada' }
@@ -65,7 +71,7 @@ export function segundaDe(neg: any, semana: 'esta' | 'proxima', agora = new Date
 }
 export function diasDaPauta(neg: any, semana: 'esta' | 'proxima', agora = new Date()) {
   const seg = segundaDe(neg, semana, agora), hoje = hojeDo(neg, agora).data
-  return DIAS_DO_FEED.map(d => somaDias(seg, d - 1)).filter(d => d > hoje)
+  return diasDoFeed(neg).map(d => somaDias(seg, d - 1)).filter(d => d > hoje)
 }
 
 export async function pautasDe(negocio_id: string) {
@@ -359,7 +365,7 @@ export async function lembraPauta(neg: any, agora = new Date()) {
 // ─────────────── a véspera: monta o post de amanhã com o material da pauta
 export async function montaVespera(neg: any, agora = new Date()) {
   const hoje = hojeDo(neg, agora).data, amanha = somaDias(hoje, 1)
-  if (!DIAS_DO_FEED.includes(dowDe(amanha))) return null
+  if (!diasDoFeed(neg).includes(dowDe(amanha))) return null
   const ja = (await db.lista('eventos', { negocio_id: neg.id, tipo: 'pauta_post' }, { ordem: 'criado_em', desc: true, limite: 10 })).find((e: any) => e.detalhe?.dia === amanha)
   if (ja) return null
   const it: ItemPauta | null = (await pautasDe(neg.id)).filter((e: any) => ['aberta', 'recebida'].includes(e.detalhe?.status)).flatMap((e: any) => e.detalhe.itens || []).find((i: ItemPauta) => i.dia === amanha) || null

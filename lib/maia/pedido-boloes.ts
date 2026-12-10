@@ -37,6 +37,21 @@ function paraQue(neg: any) {
 export const textoPedido = (neg: any) => `Bom dia! Me manda aqui a lista ou as fotos dos bolões de hoje? ${paraQue(neg)}`
 export const textoLembrete = (neg: any) => `Ó, ainda não chegou a lista dos bolões de hoje. Manda aqui quando der (texto ou foto). ${paraQue(neg).replace(/^Com ela/, 'Assim que chegar,').replace('eu já ', 'eu ')}`
 
+// 10/12 (Guto, Lotérica Resolve): "todo dia de manhã temos que pedir os bolões do dia e perguntar se os bolões da Mega da
+// Virada seguem atualizados". Com meta.manha.virada_confere = true e uma lista da Virada valendo, o pedido da manhã ganha UMA
+// pergunta curta sobre ela (quantos bolões e a faixa de preço). Sem a chave, o texto fica igual (a outra lotérica não muda).
+const reaisCurto = (v: number) => 'R$ ' + v.toFixed(2).replace('.', ',')
+export async function perguntaVirada(neg: any): Promise<string> {
+  if (neg?.meta?.manha?.virada_confere !== true) return ''
+  const { boloesVirada } = await import('./boloes')
+  const ativos = (await boloesVirada(neg).catch(() => [] as any[])).filter((b: any) => !b.esgotado)
+  if (!ativos.length) return ''
+  const precos = ativos.map((b: any) => Number(b.preco_cota)).filter((v: number) => Number.isFinite(v) && v > 0).sort((a: number, b: number) => a - b)
+  const faixa = precos.length > 1 ? ` (de ${reaisCurto(precos[0])} a ${reaisCurto(precos[precos.length - 1])})` : precos.length ? ` (${reaisCurto(precos[0])})` : ''
+  const n = ativos.length
+  return `\n\nE a Mega da Virada: sigo oferecendo ${n === 1 ? 'o bolão' : `os ${n} bolões`}${faixa}. Se algum esgotou ou mudou, me avisa por aqui.`
+}
+
 async function pedidoDoDia(negocio_id: string, data: string) {
   return (await db.lista('eventos', { negocio_id, tipo: 'boloes_pedido' }, { ordem: 'criado_em', desc: true, limite: 10 })).find((e: any) => e.detalhe?.data === data) || null
 }
@@ -68,7 +83,7 @@ export async function pedidoBoloes(neg: any, relogio = new Date(), opc: { forcar
   if (!ev) {
     if (chegou && !opc.forcar) return null   // a lista chegou antes das 7h45: não pede
     if (!opc.forcar && (x < HORA_PEDIDO || x >= FIM_PEDIDO)) return null
-    const envios = await manda(neg, textoPedido(neg))
+    const envios = await manda(neg, textoPedido(neg) + await perguntaVirada(neg))
     // passou das 10h (a rotina atrasou): o pedido vale como o lembrete também, pra não mandar duas mensagens seguidas
     await db.evento('boloes_pedido', neg.id, { data: h.data, pedido_em: relogio.toISOString(), envios, ...(x >= HORA_LEMBRETE ? { lembrete_em: relogio.toISOString(), lembrete: 'junto' } : {}) })
     return { pediu: true, envios }

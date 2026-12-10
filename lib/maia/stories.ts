@@ -193,8 +193,26 @@ export const corDoJogo = (nome: string, neg?: any): Cor => CORES.find(([re]) => 
 
 const AZUL_PADRAO = '#0b1f5c', LARANJA_PADRAO = '#ff6a00', CINZA = '#5a6275', AZUL_CLARO = '#c9d4f7'
 const TOPO_AREA = 450, FIM_AREA = 1600   // onde vão os cartões (entre o título e o rodapé)
+// 10/12 (Guto, Lotérica Resolve: "tá diferente da outra? diferencia por favor, talvez usando branco de fundo com um toque azul"):
+// meta.stories.tema = 'claro' desenha o fundo BRANCO, faixa fina e título na cor primária da marca, um traço da cor secundária
+// embaixo do título e o rodapé numa faixa da cor primária. Os cartões dos jogos seguem nas cores oficiais da Caixa. Sem a chave,
+// o padrão de sempre (azul-marinho), que é o da outra lotérica.
+export const temaClaro = (neg: any) => neg?.meta?.stories?.tema === 'claro'
+const BORDA_CLARA = '#dfe5f1'
 async function moldura(neg: any, titulo: string, sub: string, logo: string | null) {
   const azul = neg?.marca?.cores?.primaria || AZUL_PADRAO
+  if (temaClaro(neg)) {
+    const laranja = neg?.marca?.cores?.secundaria || LARANJA_PADRAO
+    let c = `<rect width="1080" height="1920" fill="#ffffff"/><rect width="1080" height="22" fill="${azul}"/>`
+    c += `<circle cx="1010" cy="-40" r="240" fill="${azul}" fill-opacity="0.07"/><circle cx="40" cy="1480" r="280" fill="${azul}" fill-opacity="0.045"/>`
+    if (logo) c += `<image href="${logo.replace(/^escuro:/, '')}" x="250" y="70" width="580" height="190" preserveAspectRatio="xMidYMid meet"/>`
+    else c += await texto(String(neg?.nome || ''), 540, 200, 70, azul, 'extrabold', 'meio', 720)
+    c += `<circle cx="978" cy="118" r="48" fill="none" stroke="${azul}" stroke-width="5"/>` + await texto('18+', 978, 131, 36, azul, 'extrabold', 'meio')
+    c += await texto(titulo, 540, 345, 84, azul, 'extrabold', 'meio', 900)
+    c += `<rect x="490" y="368" width="100" height="8" rx="4" fill="${laranja}"/>`
+    c += await texto(sub, 540, 424, 36, CINZA, 'semibold', 'meio', 900)
+    return c
+  }
   let s = `<defs><radialGradient id="fundo" cx="50%" cy="38%" r="75%"><stop offset="0" stop-color="#1c3aa6"/><stop offset="1" stop-color="${azul}"/></radialGradient></defs>`
   s += `<rect width="1080" height="1920" fill="url(#fundo)"/>`
   if (logo) {
@@ -210,6 +228,13 @@ async function moldura(neg: any, titulo: string, sub: string, logo: string | nul
 async function rodape(neg: any) {
   const laranja = neg?.marca?.cores?.secundaria || LARANJA_PADRAO, azul = neg?.marca?.cores?.primaria || AZUL_PADRAO
   const zap = String(neg?.meta?.whatsapp_publico || neg?.contexto?.whatsapp_publico || '')
+  if (temaClaro(neg)) {
+    let c = `<path d="M0 1690 Q0 1640 50 1640 H1030 Q1080 1640 1080 1690 V1920 H0 Z" fill="${azul}"/>`
+    c += `<rect x="90" y="1676" width="900" height="112" rx="56" fill="#ffffff"/>`
+    c += await texto(zap ? `Bolões no WhatsApp ${zap}` : 'Bolões no nosso WhatsApp', 540, 1747, 44, azul, 'bold', 'meio', 820)
+    c += await texto('Proibido para menores de 18 anos. Jogue com responsabilidade.', 540, 1858, 31, '#ffffff', 'semibold', 'meio', 940)
+    return c
+  }
   let s = `<path d="M0 1690 Q0 1640 50 1640 H1030 Q1080 1640 1080 1690 V1920 H0 Z" fill="#ffffff"/>`
   s += `<rect x="90" y="1676" width="900" height="112" rx="56" fill="${laranja}"/>`
   s += await texto(zap ? `Bolões no WhatsApp ${zap}` : 'Bolões no nosso WhatsApp', 540, 1747, 44, '#ffffff', 'bold', 'meio', 820)
@@ -217,8 +242,10 @@ async function rodape(neg: any) {
   return s
 }
 export async function logoDataUri(neg: any): Promise<string | null> {
-  const escuro = neg?.marca?.logo_fundo_escuro || neg?.marca?.logo_escuro
-  const p = escuro || neg?.marca?.logo_horizontal || neg?.marca?.logo
+  // 10/12: no tema claro, o logo de fundo claro (marca.logo_path) primeiro
+  const claroLogo = temaClaro(neg) ? neg?.marca?.logo_path || neg?.marca?.logo_horizontal || neg?.marca?.logo : null
+  const escuro = claroLogo ? null : neg?.marca?.logo_fundo_escuro || neg?.marca?.logo_escuro
+  const p = claroLogo || escuro || neg?.marca?.logo_horizontal || neg?.marca?.logo
   if (!p) return null
   try {
     let buf: Buffer
@@ -254,7 +281,7 @@ export async function svgResultados(neg: any, cs: Concurso[], logo: string | nul
   let y = TOPO_AREA + Math.max(0, (FIM_AREA - TOPO_AREA - total) / 2)
   for (const { c, p, linhas, g, d, h } of m) {
     const k2 = corDoJogo(c.nome)
-    s += `<rect x="90" y="${y}" width="900" height="${h}" rx="28" fill="#ffffff"/>`
+    s += `<rect x="90" y="${y}" width="900" height="${h}" rx="28" fill="#ffffff"${temaClaro(neg) ? ` stroke="${BORDA_CLARA}" stroke-width="3"` : ''}/>`
     s += `<rect x="90" y="${y}" width="${ESQ}" height="${h}" rx="28" fill="${k2.fundo}"/><rect x="${90 + ESQ - 30}" y="${y}" width="30" height="${h}" fill="${k2.fundo}"/>`
     const meio = y + h / 2, tNome = Math.min(46, h * 0.24)
     s += await texto(c.nome, 90 + ESQ / 2, meio - (c.acumulado ? tNome * 0.25 : 0), tNome, k2.tinta, 'extrabold', 'meio', ESQ - 40)
@@ -343,7 +370,7 @@ export async function svgBolaoFoto(neg: any, foto: { uri: string; w: number; h: 
   const caixaH = topoCartoes - topoFoto - (vivos.length ? 34 : 0) - 24, borda = 12
   const esc = Math.min((900 - 2 * borda) / foto.w, (caixaH - 2 * borda) / foto.h)
   const w = foto.w * esc, h = foto.h * esc, x = 540 - w / 2, y = topoFoto + 10 + (caixaH - 2 * borda - h) / 2 + borda
-  s += `<rect x="${x - borda}" y="${y - borda}" width="${w + 2 * borda}" height="${h + 2 * borda}" rx="34" fill="${vivos.length === 1 ? k.fundo : '#ffffff'}"${k.borda && vivos.length === 1 ? ` stroke="${k.borda}" stroke-width="5"` : ''}/>`
+  s += `<rect x="${x - borda}" y="${y - borda}" width="${w + 2 * borda}" height="${h + 2 * borda}" rx="34" fill="${vivos.length === 1 ? k.fundo : '#ffffff'}"${k.borda && vivos.length === 1 ? ` stroke="${k.borda}" stroke-width="5"` : vivos.length !== 1 && temaClaro(neg) ? ` stroke="${BORDA_CLARA}" stroke-width="3"` : ''}/>`
   s += `<clipPath id="foto"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="24"/></clipPath><image href="${foto.uri}" x="${x}" y="${y}" width="${w}" height="${h}" clip-path="url(#foto)" preserveAspectRatio="xMidYMid slice"/>`
   let yc = topoCartoes
   for (const b of vivos) { s += await cartaoBolao(neg, premio ? { ...b, premio_estimado: null } : b, yc, hc); yc += hc + vao }
