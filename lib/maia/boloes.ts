@@ -2,13 +2,14 @@
 // Toda manhã alguém da equipe manda pro número da Maia a lista (texto) ou a arte (foto) dos bolões do dia. A Maia lê com a IA,
 // grava o evento 'boloes_do_dia' e passa a atender só com essa lista. "Esgotou o de 10" marca o item como esgotado.
 // A lista do dia também vira o story do bolão do dia (stories.ts, bolaoDoDiaChegou).
+import { createHash } from 'node:crypto'
 import { maiaDb as db } from './db'
 import { emJson } from './ia'
 import { doNeg } from './artigo'
 import { horaLocal, fusoDo, podeFalar } from './horario'
 import { premioDasMsgs, doJogo } from './premio-codigo'
 
-export type Bolao = { jogo: string; concurso?: string | null; sorteio?: string | null; premio_estimado?: string | null; numeros_por_jogo?: number | null; jogos?: number | null; cotas?: number | null; preco_cota?: number | null; obs?: string | null; esgotado?: boolean; foto?: string | null }
+export type Bolao = { recebido?: string | null; hash?: string | null; jogo: string; concurso?: string | null; sorteio?: string | null; premio_estimado?: string | null; numeros_por_jogo?: number | null; jogos?: number | null; cotas?: number | null; preco_cota?: number | null; obs?: string | null; esgotado?: boolean; foto?: string | null }
 
 const semAc = (s: string) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 export const hojeBR = () => new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10)
@@ -21,7 +22,7 @@ const JOGOS = /\b(mega|quina|lotofacil|lotomania|timemania|dupla ?sena|dia de so
 export function ehEsgotou(neg: any, texto: string) {
   if (!vendeBolao(neg)) return false
   const s = semAc(texto)
-  return /\b(esgot\w*|acabou|acabaram|nao tem mais|nao temos mais|nao ha mais|nao tem mais cota|sem cota|vendeu tudo|vendemos tudo|zerou|zeraram)\b/.test(s) && s.length < 200   // 01/12: "não temos mais bolão da Timemania" não tirava da venda
+  return /\b(esgot\w*|acabou|acabaram|nao tem mais|nao temos mais|nao ha mais|nao tem mais cota|sem cota|vendeu tudo|vendemos tudo|zerou|zeraram|nao ofere\w* mais|para\w* de oferecer|tira\w* (da lista|da venda|de oferecer))\b/.test(s) && s.length < 200   // 10/12: "não ofereça mais" também; 01/12: "não temos mais bolão da Timemania" não tirava da venda
 }
 
 // a lista do dia: texto com bolão + jogo + (cotas ou preço), ou a foto da arte (descrição com bolão/jogo/cota)
@@ -76,34 +77,10 @@ const FORMATO = `Devolve {"itens":[{"jogo":"Mega-Sena","concurso":null,"sorteio"
 // foto por bolão); o mesmo bolão (jogo + números + preço da cota) é trocado pelo mais novo. Lista em texto troca a lista inteira,
 // mas o bolão que já tinha foto continua com ela.
 const chave = (b: Bolao) => [semAc(b.jogo).replace(/[^a-z0-9+]/g, ''), b.numeros_por_jogo ?? '', b.preco_cota ?? ''].join('|')
-export async function registraBoloes(neg: any, d: { texto: string; imagem?: { b64: string; mime: string } | null; foto?: string | null }, por: string) {
+export async function registraBoloes(neg: any, d: { texto: string; imagem?: { b64: string; mime: string } | null; foto?: string | null; contexto?: string }, por: string): Promise<any> {
   const hoje = await boloesDeHoje(neg)
-  // 02/12: "esgotou a Virada de R$ 405": marca na lista da Virada
-  if (ehEsgotou(neg, d.texto) && /virada/.test(semAc(d.texto))) {
-    const v = await boloesVirada(neg)
-    if (v.length) {
-      const r = await emJson<{ indices: number[] }>('Tu marcas quais bolões da Mega da Virada esgotaram, pela mensagem da equipe. Só os que a mensagem indica.',
-        `BOLÕES DA VIRADA:\n${v.map((b, i) => `${i}: ${linha(b)}`).join('\n')}\n\nMENSAGEM DA EQUIPE: ${d.texto}\n\nDevolve {"indices":[0]}`, [], { uso: { tipo: 'dono', negocio_id: neg.id } })
-      const idx = new Set((r.indices || []).filter(i => Number.isInteger(i) && i >= 0 && i < v.length))
-      if (idx.size) {
-        const itens = v.map((b, i) => (idx.has(i) ? { ...b, esgotado: true } : b))
-        await db.evento('boloes_virada', neg.id, { itens, fonte: 'esgotou: ' + d.texto.slice(0, 200), por })
-        return { ok: true, itens: hoje?.itens || [], resposta: `Anotado: ${itens.filter((_, i) => idx.has(i)).map(nomeCurto).join(' e ')} da Virada não ofereço mais.` }
-      }
-    }
-  }
-  // "esgotou o de X": marca na lista de hoje, sem ler tudo de novo
-  if (ehEsgotou(neg, d.texto) && hoje?.itens?.length) {
-    const r = await emJson<{ indices: number[] }>('Tu marcas quais bolões da lista esgotaram, pela mensagem da equipe. Só os que a mensagem indica.',
-      `LISTA DE HOJE:\n${hoje.itens.map((b, i) => `${i}: ${linha(b)}`).join('\n')}\n\nMENSAGEM DA EQUIPE: ${d.texto}\n\nDevolve {"indices":[0]}`, [], { uso: { tipo: 'dono', negocio_id: neg.id } })
-    const idx = new Set((r.indices || []).filter(i => Number.isInteger(i) && i >= 0 && i < hoje.itens.length))
-    // 02/12 (Zart, Amanda: "não temos mais bolão da Lotofácil", que nem estava na lista): não pergunta de novo, confirma que não oferece
-    if (!idx.size) return { ok: true, itens: hoje.itens, resposta: `Anotado, esse não está na lista de hoje, então não ofereço. Os de hoje seguem: ${hoje.itens.filter(b => !b.esgotado).map(nomeCurto).join('; ') || 'nenhum'}.` }
-    const itens = hoje.itens.map((b, i) => (idx.has(i) ? { ...b, esgotado: true } : b))
-    await db.evento('boloes_do_dia', neg.id, { data: hojeBR(), itens, fonte: 'esgotou: ' + d.texto.slice(0, 200), por })
-    const esg = itens.filter((_, i) => idx.has(i)).map(nomeCurto)
-    return { ok: true, itens, esgotou: esg, resposta: `Anotado: ${esg.join(' e ')} ${esg.length > 1 ? 'esgotaram' : 'esgotou'}. Não ofereço mais pra ninguém hoje.` }
-  }
+  // "esgotou o de X" / "não ofereça mais": 10/12 olha as DUAS listas (do dia e da Virada) junto com a conversa logo antes
+  if (ehEsgotou(neg, d.texto) && !d.imagem) { const r = await marcaEsgotados(neg, d.texto, d.contexto || '', por); if (r) return r }
   const r = await emJson<{ itens: Bolao[] }>(SIS, `${d.imagem ? 'A foto é a arte dos bolões do dia.' : ''}\nTEXTO DA EQUIPE: ${d.texto}\n\n${FORMATO}`, d.imagem ? [d.imagem] : [], { uso: { tipo: 'dono', negocio_id: neg.id } })
   const lidosTodos: Bolao[] = (r.itens || []).filter(b => b && b.jogo).map(b => ({ ...b, esgotado: false, foto: d.foto || null }))
   if (!lidosTodos.length) return { ok: false, itens: [], resposta: 'Não consegui ler os bolões dessa mensagem. Manda em texto, um por linha: jogo, números, cotas e preço da cota.' }
@@ -112,9 +89,14 @@ export async function registraBoloes(neg: any, d: { texto: string; imagem?: { b6
   const daVirada = lidosTodos.filter(ehVirada), lidos = lidosTodos.filter(b => !ehVirada(b))
   let respVirada = ''
   if (daVirada.length) {
-    const v = await somaVirada(neg, daVirada, d.texto, por)
-    respVirada = `Anotei os bolões da Mega da Virada (${v.filter(b => !b.esgotado).length}): ${v.filter(b => !b.esgotado).map(nomeCurto).join('; ')}. Ficam valendo até o sorteio, sem precisar mandar de novo. Se algum esgotar, me avisa ("esgotou a Virada de R$ 405").`
-    if (!lidos.length) return { ok: true, itens: hoje?.itens || [], virada: v, resposta: respVirada }
+    // 10/12: a mesma arte mandada de novo não entra repetida; "no lugar" / "outra numeração" tira o antigo igual da venda
+    const hash = d.imagem?.b64 ? createHash('md5').update(d.imagem.b64).digest('hex') : null
+    const trocar = TROCA.test(semAc(`${d.contexto || ''} ${d.texto}`))
+    const sx = await somaVirada(neg, daVirada.map(b => ({ ...b, hash, recebido: hojeBR() })), d.texto, por, trocar)
+    const v = sx.itens, aVenda = [...new Set(v.filter(b => !b.esgotado).map(nomeCurto))]
+    respVirada = sx.repetida ? `Essa arte da Virada eu já tinha, segue igual. Da Virada estou oferecendo: ${aVenda.join('; ') || 'nenhum'}.`
+      : `Anotei ${sx.trocou.length ? `o bolão novo da Virada no lugar do antigo (${[...new Set(sx.trocou.map(nomeCurto))].join('; ')}, que não ofereço mais)` : 'os bolões da Mega da Virada'}. Da Virada estou oferecendo: ${aVenda.join('; ') || 'nenhum'}. Ficam valendo até o sorteio. Se algum esgotar, me avisa ("esgotou a Virada de R$ 405").`
+    if (!lidos.length) return { ok: true, itens: hoje?.itens || [], virada: v, soVirada: true, resposta: respVirada }
   }
   const antes = hoje?.itens || []
   let itens: Bolao[]
@@ -487,12 +469,51 @@ export async function boloesVirada(neg: any): Promise<Bolao[]> {
 }
 // cada foto é um bolão (a Virada tem vários bolões de 20 números com o mesmo preço, cada um com o seu bilhete): junta pela
 // foto; o mesmo bolão sem foto (do texto) é trocado pelo que tem foto
-async function somaVirada(neg: any, novos: Bolao[], fonte: string, por: string) {
+// 10/12 (Zart, Amanda: "coloca esse no lugar", "é outra numeração"): o bolão novo da Virada com o mesmo jogo, números e valor
+// TIRA o antigo da venda (antes os dois ficavam oferecidos). A mesma arte mandada de novo (mesmo arquivo) não entra repetida.
+const TROCA = /\b(no lugar|substitu\w*|troca\w*|outra numera\w*|numeracao nova|nova numeracao|outros numeros)\b/
+async function somaVirada(neg: any, novos: Bolao[], fonte: string, por: string, trocar = false) {
   const antes = await boloesVirada(neg)
+  const hashes = new Set(antes.map(b => b.hash).filter(Boolean))
+  novos = novos.filter(b => !b.hash || !hashes.has(b.hash))
+  if (!novos.length) return { itens: antes, trocou: [] as Bolao[], repetida: true }
   const fotos = new Set(novos.map(b => b.foto).filter(Boolean)), ch = new Set(novos.map(chave))
+  const trocou: Bolao[] = []
   const fica = antes.filter(b => (b.foto ? !fotos.has(b.foto) : !ch.has(chave(b))))
+    .map(b => { if (trocar && !b.esgotado && ch.has(chave(b))) { trocou.push(b); return { ...b, esgotado: true } } return b })
   const itens = [...fica, ...novos.map(b => ({ ...b, jogo: /virada/i.test(b.jogo) ? b.jogo : 'Mega da Virada' }))]
     .sort((a, b) => (a.preco_cota ?? 1e9) - (b.preco_cota ?? 1e9))
-  await db.evento('boloes_virada', neg.id, { itens, fonte: String(fonte || '').slice(0, 300), por })
-  return itens
+  await db.evento('boloes_virada', neg.id, { itens, fonte: String(fonte || '').slice(0, 300), por, ...(trocou.length ? { trocou: trocou.length } : {}) })
+  return { itens, trocou, repetida: false }
+}
+
+// 10/12 (Zart, Amanda): "o de 15 dezenas da Mega da virada" e "pois o que está oferecendo esgotou" chegaram em mensagens separadas;
+// o "esgotou" sem a palavra Virada caía na lista do dia (marcou a Quina) e o de 15 seguia à venda. Agora a IA vê as duas listas e
+// a conversa logo antes, e marca onde for. Também é a ferramenta da conversa do dono (bolao_esgotado).
+export async function marcaEsgotados(neg: any, texto: string, contexto = '', por = 'whatsapp') {
+  const hoje = await boloesDeHoje(neg), v = await boloesVirada(neg)
+  const dia = hoje?.itens || []
+  if (!dia.length && !v.length) return null
+  const lst = (bs: Bolao[]) => bs.map((b, i) => `${i}: ${linha(b)}${b.recebido ? ` (arte de ${b.recebido.slice(8, 10)}/${b.recebido.slice(5, 7)})` : ''}`).join('\n') || '(nenhum)'
+  const r = await emJson<{ dia: number[]; virada: number[] }>(
+    'Tu marcas quais bolões esgotaram (ou a equipe mandou parar de oferecer), pela mensagem da equipe e pela conversa logo antes. Só os que ela indica. Bolão da Mega da Virada (concurso 3100, sorteio 31/12) está na lista da Virada; o resto, na lista de hoje. Se a mensagem não diz qual, vale o que a conversa logo antes cita. Entre dois iguais da Virada (mesmos números e valor), marca o que tem arte mais antiga.',
+    `BOLÕES DE HOJE:\n${lst(dia)}\n\nBOLÕES DA VIRADA:\n${lst(v)}\n\nCONVERSA LOGO ANTES:\n${contexto || '(nada)'}\n\nMENSAGEM DA EQUIPE: ${texto}\n\nDevolve {"dia":[],"virada":[]}`, [], { uso: { tipo: 'dono', negocio_id: neg.id } })
+  const ok = (xs: any, n: number) => new Set<number>((Array.isArray(xs) ? xs : []).filter((i: any) => Number.isInteger(i) && i >= 0 && i < n))
+  const iD = ok(r?.dia, dia.length), iV = ok(r?.virada, v.length)
+  if (!iD.size && !iV.size) return { ok: true, itens: dia, resposta: `Não achei esse bolão nas listas (a de hoje e a da Virada), então ele não está sendo oferecido. Se for outro, me diz o jogo, quantos números e o valor da cota.` }
+  const partes: string[] = []
+  let itensDia = dia
+  if (iD.size) {
+    itensDia = dia.map((b, i) => (iD.has(i) ? { ...b, esgotado: true } : b))
+    await db.evento('boloes_do_dia', neg.id, { data: hojeBR(), itens: itensDia, fonte: 'esgotou: ' + texto.slice(0, 200), por })
+    partes.push([...new Set(dia.filter((_, i) => iD.has(i)).map(nomeCurto))].join(' e ') + ' (de hoje)')
+  }
+  let fimVirada = ''
+  if (iV.size) {
+    const itens = v.map((b, i) => (iV.has(i) ? { ...b, esgotado: true } : b))
+    await db.evento('boloes_virada', neg.id, { itens, fonte: 'esgotou: ' + texto.slice(0, 200), por })
+    partes.push([...new Set(v.filter((_, i) => iV.has(i)).map(nomeCurto))].join(' e ') + ' (da Virada)')
+    fimVirada = ` Da Virada sigo oferecendo: ${[...new Set(itens.filter(b => !b.esgotado).map(nomeCurto))].join('; ') || 'nenhum'}.`
+  }
+  return { ok: true, itens: itensDia, resposta: `Anotado: ${partes.join('; ')}, não ofereço mais pra ninguém.${fimVirada}` }
 }

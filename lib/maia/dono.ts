@@ -65,6 +65,24 @@ export async function descreveVideo(midia_id: string, quadros_b64: string[], dur
   return { ok: true, descricao }
 }
 
+// 10/12 (Zart, Amanda): a equipe escreve em pedaços ("o de 15 da Virada" / "não ofereça mais" / foto / "coloca esse no lugar").
+// As mensagens dos últimos 15 min (sem a última, que é a que chegou agora) vão junto pra ler os bolões.
+async function conversaRecente(conversa_id: string) {
+  const desde = new Date(Date.now() - 15 * 60e3).toISOString()
+  const ms = (await db.lista('msgs', { conversa_id }, { ordem: 'criado_em', desc: true, limite: 9 }).catch(() => [] as any[]))
+    .filter((x: any) => x.criado_em >= desde).slice(1).reverse()
+  return ms.map((x: any) => `${x.autor === 'dono' ? 'EQUIPE' : 'MAIA'}: ${String(x.texto || '').slice(0, 300)}`).join('\n')
+}
+
+// 10/12: o que a Maia está oferecendo de verdade agora (pra responder "tu ainda oferece o de 29?" pela lista, não de memória)
+async function bolosAVenda(neg: any) {
+  const B = await import('./boloes')
+  if (!B.vendeBolao(neg)) return ''
+  const hoje = await B.boloesDeHoje(neg).catch(() => null), v = await B.boloesVirada(neg).catch(() => [] as any[])
+  const nomes = (bs: any[]) => [...new Set(bs.map(B.nomeCurto))].join('; ') || 'nenhum'
+  return `BOLÕES QUE ESTOU OFERECENDO AGORA: de hoje: ${nomes((hoje?.itens || []).filter((b: any) => !b.esgotado))}. Da Virada: ${nomes(v.filter((b: any) => !b.esgotado))}. Esgotados (não ofereço): ${nomes([...(hoje?.itens || []), ...v].filter((b: any) => b.esgotado))}.\n`
+}
+
 // uma mensagem que chegou do dono. m = a mensagem no formato da Meta; midia = já baixada (simulação) ou baixa da Meta
 export async function recebeDoDono(neg: any, m: any, nome: string | null, midia?: { buf: Buffer; mime: string }) {
   if (m.id && (await db.um('msgs', { wamid: m.id }))) return null   // a Meta repete eventos
@@ -140,7 +158,9 @@ export async function recebeDoDono(neg: any, m: any, nome: string | null, midia?
     const B = await import('./boloes')
     const legendaFoto = m.image?.caption || m.document?.caption || ''
     if (B.ehListaDeBoloes(neg, texto) || (fotoBolao && B.ehListaDeBoloes(neg, legendaFoto + ' bolão ' + texto))) {
-      const r: any = await B.registraBoloes(neg, { texto, imagem: fotoBolao, foto: fotoBolao ? fotoCaminho : null }, m.from ? 'whatsapp:' + m.from : 'whatsapp').catch((e: any) => ({ ok: false, itens: [], resposta: 'Não consegui ler os bolões agora (' + String(e?.message || e).slice(0, 80) + '). Manda de novo em texto, um por linha.' }))
+      // 10/12: a conversa dos últimos 15 min vai junto ("o de 15 da Virada" numa mensagem, "esgotou" na outra; "coloca esse no lugar" antes da foto)
+      const contexto = await conversaRecente(cv.id)
+      const r: any = await B.registraBoloes(neg, { texto, imagem: fotoBolao, foto: fotoBolao ? fotoCaminho : null, contexto }, m.from ? 'whatsapp:' + m.from : 'whatsapp').catch((e: any) => ({ ok: false, itens: [], resposta: 'Não consegui ler os bolões agora (' + String(e?.message || e).slice(0, 80) + '). Manda de novo em texto, um por linha.' }))
       const { foneDono } = await import('./canal')
       const de = m.from ? foneDono(m.from) : null
       const quem = de && de !== foneDono(neg.dono_whatsapp || '') ? await conversa(neg.id, 'dono', de, { nome }) : cv
@@ -152,6 +172,8 @@ export async function recebeDoDono(neg: any, m: any, nome: string | null, midia?
         const depois = async () => {
           await new Promise(res => setTimeout(res, 30000))
           if (meu != null && (await B.ultimoBolaoId(neg).catch(() => meu)) !== meu) return   // chegou outra foto: ela confirma
+          // 10/12: foto da Virada confirma a lista da Virada (antes respondia com a do dia: "Não achei bolão à venda nessas artes")
+          if (r.soVirada) { await mandaTexto(quemJ, r.resposta); return }
           const h = await B.boloesDeHoje(neg)
           await mandaTexto(quemJ, B.textoConfirmacao(h?.itens || []))
           await import('./stories').then((s: any) => s.bolaoDoDiaChegou?.(neg)).catch(() => null)
@@ -361,7 +383,7 @@ function ferramentasEstrategia(neg: any, ctx: { estrategias?: number }): Ferrame
   ]
 }
 
-export function ferramentas(neg: any, ctx: { aprovou: string[]; link?: string; recados?: number; estrategias?: number }): Ferramenta[] {   // 08/12: exportada pro teste do caso Douglas
+export function ferramentas(neg: any, ctx: { aprovou: string[]; link?: string; recados?: number; estrategias?: number; conversa_id?: string }): Ferramenta[] {   // 08/12: exportada pro teste do caso Douglas
   const lead = async (q: any) => (await achaLead(neg.id, { telefone: q.telefone, nome: q.nome, id: q.lead_id })) as any
   return [
     ...(process.env.MAIA_ESTRATEGIA_LIGADA === '1' ? ferramentasEstrategia(neg, ctx) : []),
@@ -391,6 +413,14 @@ export function ferramentas(neg: any, ctx: { aprovou: string[]; link?: string; r
     { name: 'refazer_stories', description: 'Monta de novo os stories do bolão de HOJE com todos os bolões que a equipe já mandou e manda pra aprovar (Postar). Usa quando disserem que faltou story de algum bolão ou pedirem os stories de novo.',
       input_schema: { type: 'object', properties: {} },
       roda: async () => { const S: any = await import('./stories'); const r = await S.refazStoriesBolao(neg); return r || { erro: 'sem bolão de hoje ou stories desligados' } } },
+    // 10/12 (Zart, Amanda): a Maia dizia "parei de oferecer o de R$ 29" sem tirar nada da lista. Agora tirar é esta ferramenta.
+    { name: 'bolao_esgotado', description: 'A equipe disse que um bolão (do dia ou da Mega da Virada) ESGOTOU ou pediu pra PARAR DE OFERECER ("o de 15 dezenas da Virada não ofereça mais", "ainda está oferecendo o de 29?" depois de já ter avisado que esgotou). Tira da venda de verdade, nas listas. SEM chamar esta ferramenta tu não diz "anotado", "parei de oferecer" nem "não ofereço mais".',
+      input_schema: { type: 'object', properties: { pedido: { type: 'string', description: 'qual bolão, do jeito que a equipe falou, com jogo, números e valor se ela disse' } }, required: ['pedido'] },
+      roda: async (a: any) => {
+        const B = await import('./boloes')
+        const contexto = ctx.conversa_id ? await conversaRecente(ctx.conversa_id) : ''
+        return (await B.marcaEsgotados(neg, String(a.pedido || ''), contexto, 'dono')) || { erro: 'não há lista de bolões de hoje nem da Virada' }
+      } },
     { name: 'pecas_com_o_dono', description: 'Lista os anúncios e os posts (Instagram/Facebook) que já foram mandados pro dono e esperam o 👍.',
       input_schema: { type: 'object', properties: {} },
       roda: async () => (await db.lista('pecas', { negocio_id: neg.id, status: 'com_dono' })).map(p => ({ id: p.id, tipo: p.tipo, o_que_e: descrevePeca(p) })) },
@@ -539,6 +569,7 @@ REGRAS:
 - De onde veio o contato: se ele já estava no funil (veio do anúncio, do Instagram etc.), tu JÁ SABE, não pergunta. Só pergunta a origem de contato novo que o dono trouxe agora, e no máximo uma vez.
 - Quando chegar foto ou vídeo, agradece em uma linha. Se já tiver 3 ou mais mídias novas (ou um vídeo bom), pergunta se ele quer que tu já crie os anúncios, ou cria se ele já pediu. ISSO SÓ COM O DONO: com alguém da EQUIPE do negócio tu NUNCA oferece nem fala de anúncio se ela não pedir. Arte ou foto de bolão do dia vira STORY, não anúncio.
 - STORIES: falou de story ("faltou story", "faltou o da Timemania", "posta o story", "cadê os stories") → é sobre os stories do dia. Faltou algum → refazer_stories (monta de novo com TODOS os bolões de hoje e manda pra aprovar). Nunca responde story com anúncio.
+- BOLÕES À VENDA (10/12): a equipe disse que um bolão esgotou ou pediu pra parar de oferecer → bolao_esgotado (é ele que tira da venda; sem ele, nada muda). Perguntou se tu ainda está oferecendo um bolão → responde pelo que está em "BOLÕES QUE ESTOU OFERECENDO AGORA", nunca de memória; se ele está lá e ela já tinha dito que esgotou, chama bolao_esgotado. Arte nova de bolão chega sozinha pelo sistema (não é contigo).
 - Vídeo bom pra anúncio: 10 a 30 segundos, celular em pé, com luz, mostrando o produto ou o serviço. Dá a dica se ele pedir.
 - Aprende o negócio aos poucos (salvar_contexto): uma pergunta por vez, sem questionário.
 - Reclamação, cancelamento, troca de plano, cobrança ou o que tu não sabe: chamar_equipe e diz que o Guto responde ali mesmo.
@@ -599,7 +630,7 @@ export async function respondeDono(conversa_id: string) {
 NEGÓCIO: ${neg.nome} · ${neg.nicho || '?'} · ${neg.cidade || '?'} · plano ${neg.plano} · status ${neg.contexto?.demo?.vitrine ? 'ativo' : neg.status}${neg.contexto?.demo?.vitrine ? '\n' + (await import('./vitrine')).LINHA_DONO : ''}
 DONO: ${neg.dono_nome || cv.nome || '?'}${await quemFala(neg, cv)}
 O QUE TU JÁ SABE DO NEGÓCIO: ${JSON.stringify(neg.contexto || {})}${neg.verba_dia ? `\nVERBA COMBINADA: R$ ${neg.verba_dia}/dia` : ''}
-ANÚNCIOS E POSTS ESPERANDO O 👍 DELE (post do Instagram/Facebook não tem gancho, só a legenda: está tudo certo com ele): ${pend.length ? pend.map(p => `${p.id} ${descrevePeca(p)}`).join('; ') : 'nenhum'}${ctx.aprovou.length ? `\n(o 👍 dele já aprovou ${ctx.aprovou.length} anúncio(s) agora: só confirma)` : ''}
+${await bolosAVenda(neg)}ANÚNCIOS E POSTS ESPERANDO O 👍 DELE (post do Instagram/Facebook não tem gancho, só a legenda: está tudo certo com ele): ${pend.length ? pend.map(p => `${p.id} ${descrevePeca(p)}`).join('; ') : 'nenhum'}${ctx.aprovou.length ? `\n(o 👍 dele já aprovou ${ctx.aprovou.length} anúncio(s) agora: só confirma)` : ''}
 RECADOS PRA BASE ESPERANDO A APROVAÇÃO DELE: ${recPend.length ? recPend.map((x: any) => `"${x.titulo}"`).join('; ') : 'nenhum'}${ctx.recados ? `\n(o 👍 dele já aprovou ${ctx.recados} recado(s) pra base agora: só confirma e diz que o WhatsApp aprova o modelo e ele sai no horário comercial)` : ''}
 BASE DE CONTATOS (pro recado pra base): ${baseInfo}${estOn ? `
 ESTRATÉGIA DA QUINZENA ESPERANDO A APROVAÇÃO DELE: ${estPend.length ? estPend.map((x: any) => `a de ${x.ciclo_de} a ${x.ciclo_ate} (já conferida pela equipe)`).join('; ') : 'nenhuma'}${ctx.estrategias ? '\n(o 👍 dele já aprovou a estratégia da quinzena agora: só confirma e diz que a equipe coloca em prática)' : ''}
@@ -614,7 +645,7 @@ CONVERSA:
 ${hist}
 
 Responde a(s) última(s) mensagem(ns) do dono.`
-  const r = await comFerramentas(REGRAS, pedido, ferramentas(neg, ctx), 6, { uso: { tipo: 'dono', negocio_id: neg?.id || null, conversa_id: cv?.id || null } })
+  const r = await comFerramentas(REGRAS, pedido, ferramentas(neg, { ...ctx, conversa_id: cv?.id }), 6, { uso: { tipo: 'dono', negocio_id: neg?.id || null, conversa_id: cv?.id || null } })
   const partes = [...r.texto.matchAll(/<msg>([\s\S]*?)<\/msg>/g)].map(x => x[1].trim()).filter(Boolean)
   const saida = (partes.length ? partes : [r.texto.replace(/<\/?msg>/g, '').trim()]).filter(Boolean).slice(0, 3)
   // 07/11: pediu o painel e o link não saiu na resposta (a IA esqueceu a ferramenta ou mexeu no link): manda o link certo
