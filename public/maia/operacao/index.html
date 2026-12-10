@@ -2469,7 +2469,7 @@ var FB_OBJ={OUTCOME_ENGAGEMENT:'engajamento',OUTCOME_TRAFFIC:'tráfego',OUTCOME_
 function subCampanhas(n,box){
   box.innerHTML='<div class="aviso">'+ic('info')+'<span>A campanha sobe <b>pausada</b>. Só liga depois do joinha do dono em todas as peças dela'+(n.ativa_sozinha?' (este negócio está configurado pra ligar sozinho com o joinha).':'.')+'</span></div>'+
     '<details class="card dobra" style="margin-top:14px"><summary><span class="mais">'+ic('mais')+'</span>Montar campanha pausada<small>usa os anúncios que o dono já aprovou</small></summary><div class="miolo"><form id="f-camp"><p class="mu peq" style="margin:0 0 12px">Usa os anúncios que o dono já aprovou com o joinha. Precisa do ID da conta de anúncio e da página (na aba “Dados”).</p><div class="grade2">'+
-    cmp('verba_dia','Verba por dia (R$)','number','',true,n.verba_dia||'')+cmp('raio_km','Raio em km','number','',true,15)+
+    cmp('verba_dia','Verba por dia (R$)','number','',true,n.verba_dia||'')+cmp('raio_km','Raio em km','number','',true,(n.meta&&n.meta.anuncio&&Number(n.meta.anuncio.raio_km))||15)+
     '</div><button class="btn ok larga">'+ic('megafone')+'Montar campanha pausada</button></form></div></details><div id="fun-eq" style="margin-top:14px"></div><div id="camp-c" style="margin-top:14px">'+esqBloco(100)+'</div>';
   var f=$('#f-camp');
   f.onsubmit=function(ev){ ev.preventDefault(); var d=Object.fromEntries(new FormData(f).entries());
