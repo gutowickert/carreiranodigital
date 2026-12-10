@@ -99,7 +99,7 @@ export async function origemDoSite(neg: any, texto: string) {
   if (!vs.length) return null
   const ad = vs.find(e => doAnuncio(e, site))
   const v = ad || vs[0]
-  return { ref, anuncio: !!ad, utm_campaign: v.utm_campaign || null, utm_content: v.utm_content || null, visitou_em: vs[0].criado_em, clicou_whatsapp: vs.some(e => e.evento === 'clique_whatsapp') }
+  return { ref, anuncio: !!ad, utm_campaign: v.utm_campaign || null, utm_content: v.utm_content || null, fbclid: ad?.fbclid || null, visitou_em: vs[0].criado_em, clicou_whatsapp: vs.some(e => e.evento === 'clique_whatsapp') }
 }
 // marca o lead com o código do site (uma vez por lead e código): é o que o funil conta em CONVERSOU
 export async function marcaSite(neg: any, lead: any, s: NonNullable<Awaited<ReturnType<typeof origemDoSite>>>) {

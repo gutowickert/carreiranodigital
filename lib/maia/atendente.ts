@@ -112,6 +112,8 @@ export async function recebeDoCliente(neg: any, d: { telefone: string; nome?: st
   const premio = rb ? null : codigoPremio(d.texto)
   let lead = await novoLead(neg.id, { telefone: d.telefone, nome: d.nome, origem: rb ? 'base' : d.referral?.source_id ? 'anuncio' : doSite?.anuncio || premio ? 'anuncio' : origemDoTexto(d.texto) || 'organico', anuncio_ref: rb ? null : d.referral?.source_id || premio?.ref || null, produto: rb?.recado?.titulo || (premio ? `${premio.nome} ${premio.concurso}` : null) })
   if (doSite) await import('./funil-anuncio').then(m => m.marcaSite(neg, lead, doSite)).catch(() => null)
+  // 10/12 (capi-site.ts): veio do anúncio pelo site e o negócio liga meta.capi_site: o pixel recebe o Lead. Nunca derruba o atendimento.
+  if (doSite?.anuncio) await import('./capi-site').then(m => m.leadDoSite(neg, lead)).catch(() => null)
   if (premio) await import('./premio-codigo').then(m => m.marcaPremio(neg, lead, premio)).catch(() => null)
   // 06/11: veio do clique no anúncio: guarda o ctwa_clid e avisa a Meta (LeadSubmitted). Nunca derruba o atendimento.
   if (d.referral?.ctwa_clid) await anotaClique(neg, lead, d.referral).catch(() => null)

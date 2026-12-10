@@ -576,6 +576,17 @@ export async function POST(req: Request) {
         if (r.ok) await db.evento('historico_pedido_por', String(b.negocio_id), { por })
         return r.ok ? ok(r) : Response.json(r, { status: 400 })
       }
+      // 10/12 (capi-site.ts): manda um Lead de TESTE pro pixel do site do negócio, com o código do Gerenciador de Eventos
+      // (aba Testar eventos). Não precisa do atendimento ligado; não conta pra campanha. Devolve se a Meta recebeu.
+      case 'capi_site_teste': {
+        const n = await db.um('negocios', { id: String(b.negocio_id || '') })
+        if (!n) return erro('negócio não existe', 404)
+        const codigo = String(b.codigo || '').trim()
+        if (!/^TEST\w+$/i.test(codigo)) return erro('manda o código de teste do Gerenciador de Eventos (começa com TEST)', 400)
+        const { enviaSite } = await import('@/lib/maia/capi-site')
+        const r = await enviaSite(n, { id: 'teste-' + Date.now(), telefone: '' }, { nome: 'Lead', event_id: 'teste-' + Date.now(), teste: codigo })
+        return r.ok ? ok(r) : Response.json(r, { status: 400 })
+      }
       // 05/11 (Tech Provider): o link que o dono abre pra conectar o WhatsApp do negócio
       case 'link_conectar': {
         const { assinaLink } = await import('@/lib/maia/conectar')

@@ -89,6 +89,8 @@ export async function ganhou(lead: any, valor: number | null | undefined, produt
   // 06/11: se o lead veio de um clique no anúncio de WhatsApp, a venda volta pra Meta (Purchase). Nunca derruba a venda.
   // 08/12: vai o valor DESTA venda (não o total do cliente)
   try { const { vendaNaMeta } = await import('./conversoes'); await vendaNaMeta(l || lead, v) } catch { /* melhor esforço */ }
+  // 10/12 (capi-site.ts): o lead veio do anúncio pelo site (negócio com meta.capi_site ligado): a venda vai pro pixel (Purchase)
+  try { const { vendaNoPixel } = await import('./capi-site'); await vendaNoPixel(l || lead, v) } catch { /* melhor esforço */ }
   // 14/11 (recado.ts): o contato veio de um recado pra base ("Quero participar" ou respondeu): a venda soma no recado
   try { const { vendaDoRecado } = await import('./recado'); await vendaDoRecado(l || lead, v ?? null) } catch { /* sem a tabela, segue */ }
   return l
