@@ -59,6 +59,21 @@ export async function tokenPagina(neg: any) {
   chavesPagina.set(pagina, t)
   return t
 }
+// 10/12 (Resolve: post deu "(#10)" no Instagram e "(#200) as the page itself" no Facebook): quando o post dá erro, a Maia
+// confere a chave que usou, sem nunca guardar a chave: de quem é (debug_token), os escopos e em quais ativos, se a página está
+// em /me/accounts e com quais tarefas, o erro exato ao pedir a chave da página e se o Instagram abre. Vai em detalhe.diagnostico.
+export async function diagnosticoChave(neg: any) {
+  const base = tokenBase(neg), pg = String(neg?.meta?.page_id || ''), ig = String(neg?.meta?.ig_id || '')
+  const msg = (e: any) => String(e?.message || e).slice(0, 300)
+  const d: any = { chave: tokenSocial(neg) ? 'do negócio' : process.env.MAIA_SOCIAL_TOKEN ? 'MAIA_SOCIAL_TOKEN' : process.env.MAIA_ADS_TOKEN ? 'MAIA_ADS_TOKEN' : 'FB_ADS_TOKEN', em: new Date().toISOString() }
+  if (!base) return { ...d, erro: 'sem chave' }
+  try { const x = (await graph('GET', 'debug_token', base, { input_token: base })).data || {}; Object.assign(d, { usuario: x.user_id || null, app: x.app_id || null, tipo: x.type || null, valida: x.is_valid, expira: x.expires_at ?? null, escopos: x.scopes || [], granular: (x.granular_scopes || []).map((g: any) => ({ escopo: g.scope, ativos: g.target_ids || 'todos' })) }) } catch (e) { d.debug_erro = msg(e) }
+  try { d.me = await graph('GET', 'me', base, { fields: 'id,name' }) } catch (e) { d.me_erro = msg(e) }
+  try { const a = await graph('GET', 'me/accounts', base, { fields: 'id,name,tasks', limit: 100 }); d.paginas = (a.data || []).map((p: any) => ({ id: p.id, nome: p.name, tarefas: p.tasks })); d.tem_a_pagina = d.paginas.some((p: any) => p.id === pg) } catch (e) { d.paginas_erro = msg(e) }
+  try { await graph('GET', pg, base, { fields: 'access_token' }); d.chave_da_pagina = 'ok' } catch (e) { d.chave_da_pagina_erro = msg(e) }
+  try { d.instagram = (await graph('GET', ig, base, { fields: 'id,username' })).username || 'ok' } catch (e) { d.instagram_erro = msg(e) }
+  return d
+}
 export async function igDe(neg: any, token: string) {
   if (neg.meta?.ig_id) return String(neg.meta.ig_id)
   const j = await graph('GET', String(neg.meta?.page_id), token, { fields: 'instagram_business_account' })
@@ -339,7 +354,8 @@ export async function publica(post_id: string | number, opc: { forcar?: boolean;
   // bateu no limite de 24 h do Instagram: não é erro, fica processando e a próxima rodada tenta de novo
   if (limite && !erros.length) return salva(post, { status: 'processando', ig, fb, erro: limite })
   if (erros.length) {
-    post = await salva(post, { status: 'erro', ig, fb, erro: erros.join(' · ') })
+    const diagnostico = await diagnosticoChave(neg).catch((e: any) => ({ erro: String(e?.message || e).slice(0, 200) }))
+    post = await salva(post, { status: 'erro', ig, fb, erro: erros.join(' · '), diagnostico })
     await avisaEquipe('post não saiu', `${neg?.nome}: ${erros.join(' · ').slice(0, 180)}`, post.negocio_id, true)
     return post
   }
