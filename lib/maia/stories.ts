@@ -52,6 +52,7 @@ const leConcurso = (api: string, nome: string, cor: string, j: any): Concurso | 
 export let ultimaFalhaCaixa = ''
 export let fonteCaixa: 'caixa' | 'espelho' = 'caixa'
 const ESPELHO = 'https://loteriascaixa-api.herokuapp.com/api/'
+export const CAIXA_PC = 'sistema/caixa-concursos.json'
 const GUIDI = 'https://api.guidi.dev.br/loteria/'
 // o JSON do espelho no formato da API da Caixa (o que leConcurso entende)
 function doEspelhoPraCaixa(api: string, j: any) {
@@ -83,6 +84,22 @@ export async function concursosCaixa(opc: { direto?: boolean } = {}): Promise<Co
   }))
   let lista = JOGOS.map(([api]) => out.find(o => o.api === api)).filter(Boolean) as Concurso[]
   ultimaFalhaCaixa = falhas.length ? falhas.join('; ') : ''
+  // 10/12 (Zart: Lotofácil das 8h sem o prêmio): na nuvem a Caixa E a guidi dão 403, e o herokuapp parou em 08/12. Do PC do Guto a
+  // Caixa responde: scripts/caixa-do-pc.mts busca de hora em hora e guarda em sistema/caixa-concursos.json. Aqui entra a cópia do PC
+  // pro jogo que faltou, só se ainda está em dia (o próximo sorteio não passou) e tem no máximo 36 h
+  if (!opc.direto && lista.length < JOGOS.length) {
+    try {
+      const pc = JSON.parse((await db.baixa(CAIXA_PC)).toString('utf8'))
+      if (Date.now() - Date.parse(pc.em) < 36 * 3600e3 && Array.isArray(pc.concursos)) {
+        const emDiaPc = (c: Concurso) => !!c?.dataProximoConcurso && dia(c.dataProximoConcurso).toISOString().slice(0, 10) >= hojeBR()
+        const doPc = (pc.concursos as Concurso[]).filter(c => emDiaPc(c) && !lista.some(o => o.api === c.api))
+        if (doPc.length) {
+          lista = JOGOS.map(([api]) => lista.find(o => o.api === api) || doPc.find(o => o.api === api)).filter(Boolean) as Concurso[]
+          ultimaFalhaCaixa += ` | cópia do PC (${String(pc.em).slice(0, 16)}): ${doPc.length} jogo(s)`
+        }
+      }
+    } catch (e: any) { ultimaFalhaCaixa += ' | cópia do PC: ' + String(e?.message || e).slice(0, 60) }
+  }
   // 01/12: a Caixa dá 403 pra QUALQUER servidor de nuvem (Vercel nos EUA e também o Supabase em São Paulo: testado). Do PC no
   // Brasil responde. Reserva: o espelho público loteriascaixa-api (mesmos dados da Caixa, atualizado depois de cada sorteio),
   // convertido pro formato da Caixa e lido pelo mesmo leConcurso. Só entra no jogo que faltou.
