@@ -152,7 +152,9 @@ export async function criaCampanhaPausada(negocio_id: string, opc: { peca_ids?: 
   const cidade = await chaveCidade(neg.cidade || 'Lajeado', neg.meta?.uf || neg.uf)
   const nome = `MAIA · ${neg.nome} · ${new Date().toISOString().slice(0, 10)}`
   const enviado: any = { campanha: null, conjunto: null, anuncios: [] }
-  const targeting = { geo_locations: { cities: [{ key: cidade.key, radius: Math.min(80, Math.max(17, Number(opc.raio_km) || 25)), distance_unit: 'kilometer' }] }, age_min: opc.idade_min || 18, age_max: opc.idade_max || 65, targeting_automation: { advantage_audience: 1 },
+  // 10/12 (Guto, Resolve): raio 0 = SÓ a cidade (sem raio em volta; a Meta não aceita raio de cidade abaixo de 17 km)
+  const soCidade = Number(opc.raio_km) === 0
+  const targeting = { geo_locations: { cities: [soCidade ? { key: cidade.key } : { key: cidade.key, radius: Math.min(80, Math.max(17, Number(opc.raio_km) || 25)), distance_unit: 'kilometer' }] }, age_min: opc.idade_min || 18, age_max: opc.idade_max || 65, targeting_automation: { advantage_audience: 1 },
       // 01/12 (regra do Guto desde 17/11): só Facebook e Instagram (nada de Audience Network, Messenger, Threads)
       publisher_platforms: ['facebook', 'instagram'] }
   let camp: any, conj: any, otimizacaoSite: any = null
@@ -216,7 +218,7 @@ export async function criaCampanhaPausada(negocio_id: string, opc: { peca_ids?: 
     adIds.push(ad.id)
   }
   const c = await db.insere('campanhas', {
-    negocio_id, nome, status: 'criada_pausada', verba_dia: verba, publico: { cidade: cidade.name, raio_km: opc.raio_km || 25, ...(site ? { site, ...(otimizacaoSite ? { otimizacao: otimizacaoSite } : {}) } : { whatsapp: numero }) },
+    negocio_id, nome, status: 'criada_pausada', verba_dia: verba, publico: { cidade: cidade.name, raio_km: soCidade ? 0 : (opc.raio_km || 25), ...(soCidade ? { so_cidade: true } : {}), ...(site ? { site, ...(otimizacaoSite ? { otimizacao: otimizacaoSite } : {}) } : { whatsapp: numero }) },
     peca_ids: pecas.map(p => p.id), meta_campaign_id: camp.id, meta_adset_id: conj.id, meta_ad_ids: adIds, simulada: !metaReal(),
   })
   for (const p of pecas) await db.atualiza('pecas', { id: p.id }, { campanha_id: c.id })
