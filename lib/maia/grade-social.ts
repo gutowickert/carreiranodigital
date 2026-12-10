@@ -161,7 +161,8 @@ Devolve {"posts":[{"slot":1,"midia_ids":["..."],"tema":"...","legenda":"..."}]},
 // a rotina (quinta 10h): a semana seguinte de todo negócio com página + Instagram ligados
 export async function gradesDaSemana(agora = new Date()) {
   // 30/11 (pauta-semana.ts): negócio com a pauta semanal ligada monta cada post na véspera, não a semana inteira na quinta
-  const negs = (await db.lista('negocios')).filter((n: any) => n.plano !== 'gestao' && !['cancelado', 'pausado'].includes(n.status) && n.meta?.page_id && n.meta?.ig_id && n.meta?.manha?.pauta !== true)
+  // 10/12: negócio com meta.sem_aprovacao (o Guto toca o feed) fica de fora: os posts são feitos e agendados pela equipe da escola
+  const negs = (await db.lista('negocios')).filter((n: any) => n.plano !== 'gestao' && !['cancelado', 'pausado'].includes(n.status) && n.meta?.page_id && n.meta?.ig_id && n.meta?.manha?.pauta !== true && n.meta?.sem_aprovacao?.ligado !== true)
   const r: any[] = []
   for (const n of negs) { try { r.push({ negocio: n.id, ...(await montaGrade(n.id, { semana: 'proxima', agora })) }) } catch (e: any) { r.push({ negocio: n.id, erro: e.message }) } }
   return r

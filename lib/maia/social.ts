@@ -15,7 +15,7 @@
 import { maiaDb as db } from './db'
 import { metaReal } from './meta'
 import { conversaDoDono, conversaDaOperacao, mandaImagem, mandaVideo, mandaTexto, avisaEquipe } from './canal'
-import { donoAprova } from './aprovacao'
+import { donoAprova, semAprovacao } from './aprovacao'
 import { comFerramentas, JEITO } from './ia'
 import { tomDoNegocio, textoNoTom } from './tom'
 import { isoBR } from '@/lib/periodos'
@@ -152,6 +152,12 @@ export async function aprovaEquipe(post_id: string | number, por: string) {
   const peca = await db.um('pecas', { id: post.detalhe.peca_id })
   if (!peca || peca.status !== 'revisao_equipe') throw new Error('o post não está esperando a equipe (' + (peca?.status || '?') + ')')
   const neg = await db.um('negocios', { id: peca.negocio_id })
+  // 10/12 (aprovacao.ts semAprovacao): sem o 👍 do dono, o post aprovado pela equipe já fica agendado
+  if (semAprovacao(neg)) {
+    const agora = new Date().toISOString()
+    await db.atualiza('pecas', { id: peca.id }, { status: 'aprovada', aprovado_equipe_por: por, aprovado_equipe_em: agora, aprovado_dono_em: agora })
+    return sincroniza(await umPost(post_id))
+  }
   const cv = await conversaDaOperacao(neg)
   const m = post.detalhe.midias[0]
   const link = m.url || (await db.link(m.caminho))

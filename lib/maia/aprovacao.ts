@@ -6,6 +6,11 @@ import { maiaDb as db } from './db'
 import { conversaDoDono, conversaDaOperacao, nomeDaOperacao, mandaImagem, mandaVideo, mandaTexto, avisaEquipe } from './canal'
 import { refaz } from './pecas'
 
+// 10/12 (Guto, Resolve): "tirar a burocracia de eu aprovar na Maia, e o dono também". Com meta.sem_aprovacao.ligado = true
+// quem toca anúncio e conteúdo é a equipe da escola (o Guto): o que a equipe aprova fica APROVADO na hora (anúncio e post do feed
+// não vão pro dono pedir 👍) e a grade da semana não monta posts sozinha. Relatório e resultado continuam indo pra operação.
+export const semAprovacao = (neg: any) => neg?.meta?.sem_aprovacao?.ligado === true
+
 export async function equipeAprova(peca_id: string, por: string) {
   const peca = await db.um('pecas', { id: peca_id })
   if (!peca) throw new Error('peça não existe')
@@ -16,6 +21,14 @@ export async function equipeAprova(peca_id: string, por: string) {
   if (neg?.contexto?.demo?.lancamento) { await db.atualiza('pecas', { id: peca.id }, { status: 'aprovada', aprovado_equipe_por: por, aprovado_equipe_em: new Date().toISOString() }); return { ok: true, status: 'aprovada', lancamento: true } }
   // 03/12 (vitrine.ts): a vitrine também tem contexto.demo, mas segue o caminho de um dono normal (vai pro WhatsApp do dono dela)
   if (neg?.contexto?.demo && !neg.contexto.demo.vitrine) { const { entregaAmostra } = await import('./demo-amostra'); return entregaAmostra(peca, neg, por) }
+  // 10/12: negócio sem aprovação do dono: anúncio/post aprovado pela equipe já fica aprovado (nada vai pro WhatsApp da loja)
+  if (semAprovacao(neg) && peca.tipo !== 'relatorio' && peca.tipo !== 'texto') {
+    const agora = new Date().toISOString()
+    await db.atualiza('pecas', { id: peca.id }, { status: 'aprovada', aprovado_equipe_por: por, aprovado_equipe_em: agora, aprovado_dono_em: agora })
+    await db.evento('aprovada_sem_dono', peca.negocio_id, { peca: peca.id, por })
+    if (neg?.ativa_sozinha) { const { ativaAprovadas } = await import('./meta'); await ativaAprovadas(peca.negocio_id, 'equipe') }
+    return { ok: true, status: 'aprovada', sem_dono: true }
+  }
   const cv = await conversaDaOperacao(neg)
   let r: any
   if (peca.tipo === 'relatorio' || peca.tipo === 'texto') {
