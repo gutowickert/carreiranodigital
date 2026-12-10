@@ -28,7 +28,8 @@ const ok = (d: any) => Response.json(d)
 const erro = (m: string, s = 400) => Response.json({ erro: m }, { status: s })
 
 async function comLinks(pecas: any[]) {
-  return Promise.all(pecas.map(async p => ({ ...p, arquivo_url: await db.link(p.arquivo_path) })))
+  // 10/12: um arquivo sumido do armazenamento (Object not found) derrubava a aba Peças inteira; agora só essa peça fica sem prévia
+  return Promise.all(pecas.map(async p => ({ ...p, arquivo_url: await db.link(p.arquivo_path).catch(() => null) })))
 }
 
 // as chaves do negócio (WhatsApp e social) nunca saem pro painel (07/11: a do social também)
