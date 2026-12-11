@@ -295,64 +295,71 @@ export const PROPOSTAS: Record<string, Propostas> = {
       '"Me manda o preço que eu vejo com meu sogro"',
     ],
   },
-  // COMETA (11/12/2026). Presentes, papelaria e livraria em Lajeado (Carol): 2 lojas (Centro,
-  // 99720-2571, e Florestal, 99707-9764), site na Tray, TikTok Shop, personalizados (garrafa e copo
-  // com nome) e o Clubinho Cometa (assinatura infantil mensal). Anúncio "Fale com a Cometa" leva pro
-  // WhatsApp; o site NÃO tem pixel nem tag do Google (11/12). Questionário padrão + estas propostas.
-  // Tudo aqui é SUPOSIÇÃO tirada do Instagram, do site e do Google, pra ela aprovar ou corrigir.
-  // Pesquisa em estado/cometa.md.
+  // COMETA (11/12/2026, refeito à tarde). Presentes, papelaria e livraria em Lajeado: 2 lojas, site,
+  // personalizados e clube de assinatura infantil.
+  //
+  // QUESTIONÁRIO REDUZIDO (`somente`): só o que AINDA FALTA. A dona veio em pessoa em 11/12 e a coleta
+  // feita com ela respondeu quase tudo que o questionário inteiro ia pedir. Perguntar de novo pega mal.
+  // Ficou o que só ela sabe e que o atendimento precisa pra fechar a venda sem esperar ninguém.
+  // ⚠️ Este arquivo vai no código de TODAS as páginas de questionário: aqui não entra dado interno de
+  // cliente (número de venda, estoque, nome de funcionário, faturamento). O detalhe fica no estado/cometa.md.
   'cometa-livraria-e-papelaria': {
-    hoje: [
-      { id: 'onde_vende', p: 'Por onde a Cometa vende hoje?', tipo: 'multi', porque: 'Vimos as 2 lojas, o site na Tray, a TikTok Shop e o WhatsApp. Saber o peso de cada um decide o que entra no sistema primeiro.', o: ['Loja do Centro', 'Loja do Florestal', 'WhatsApp', 'Site (Tray)', 'TikTok Shop', 'Instagram (direct)', 'Vendas pra empresas e escolas', 'Outro'], entra: 'origens · etapas' },
-      { id: 'numeros_app', p: 'Os WhatsApps das lojas (Centro 99720-2571 e Florestal 99707-9764) estão no WhatsApp Business do celular?', tipo: 'escolha', porque: 'No WhatsApp Business dá pra ligar o mesmo número no sistema SEM tirar o app do celular da loja, e as conversas antigas vêm junto. Pra conferir: o ícone do app tem um "B".', o: ['Os dois no WhatsApp Business', 'Um no Business e outro no comum', 'Os dois no WhatsApp comum', 'Tem mais números (escreve embaixo)', 'Não sei'], ph: 'Se tiver outro número (site, Clubinho, pessoal), escreve qual e pra que serve.', entra: 'WhatsApp' },
-      { id: 'numero_loja', p: 'Cada loja continua com o número dela?', tipo: 'escolha', porque: 'Quem já é cliente continua no mesmo número e nem percebe a troca. O anúncio hoje leva pro 99720-2571 (Centro).', o: ['Sim, cada loja com o seu (nossa sugestão)', 'Prefiro um número só pras duas lojas', 'Quero conversar sobre isso antes'], entra: 'WhatsApp · distribuição' },
-      { id: 'grafica', p: 'Além da personalização de garrafa e copo, vocês fazem serviço de gráfica?', tipo: 'escolha', porque: 'Se fazem impressão, convite, adesivo ou cartão sob encomenda, isso vira um caminho próprio no sistema, com arte, aprovação e prazo.', o: ['Sim (escreve embaixo o que e o prazo)', 'Só a personalização de garrafa, copo e caderno', 'Não'], ph: 'Ex.: convites de aniversário, 5 dias úteis; adesivo personalizado, 2 dias.', entra: 'produtos · produção' },
-      { id: 'clubinho_hoje', p: 'Onde fica hoje a lista do Clubinho (quem assina, plano, idade e gostos da criança, se pagou o mês)?', porque: 'É o que a gente importa no primeiro dia, pra cobrança, envio e renovação andarem sozinhos.', ph: 'Ex.: planilha no Google, assinatura no site da Tray, caderno…', entra: 'importação · recorrência' },
-      { id: 'anuncios_hoje', p: 'Quem faz os anúncios hoje, e quanto vocês investem por mês mais ou menos?', porque: 'Vimos os anúncios "Fale com a Cometa", Clubinho e Agendas 2027. O site ainda não tem a medição da Meta nem a do Google: a gente instala e o sistema passa a mostrar quantas vendas vieram de cada anúncio.', ph: 'Ex.: eu mesma, uns R$ 800 por mês', entra: 'rastreio · anúncios' },
-    ],
-    etapas: [
-      { id: 'e1', p: 'Novo contato', tipo: 'valida', prop: 'Chegou pelo anúncio, Instagram, site ou indicação. <b>Quem responde primeiro vende</b>, ainda mais no Natal e na volta às aulas.', entra: 'etapas' },
-      { id: 'e2', p: 'Entendendo o pedido', tipo: 'valida', prop: 'O que procura, pra quem é (idade, gosto), pra quando e qual loja fica melhor. A IA pode perguntar isso sozinha.', entra: 'etapas' },
-      { id: 'e3', p: 'Opções enviadas', tipo: 'valida', prop: 'Fotos e preços na mão do cliente. Esperando ele escolher, com lembrete.', entra: 'etapas' },
-      { id: 'e4', p: 'Personalizado ou lista em montagem', tipo: 'valida', prop: 'Pedido com nome, arte ou lista escolar: conferindo nome, cor, letra ou os itens da lista <b>antes de fazer</b>. Só passa por aqui quem precisa.', entra: 'etapas' },
-      { id: 'e5', p: 'Aguardando pagamento', tipo: 'valida', prop: 'Escolheu e recebeu o Pix ou o link. Com lembrete, e o pedido fica separado por um prazo.', entra: 'etapas' },
-      { id: 'e6', p: 'Pago — separar e entregar', tipo: 'valida', prop: 'Pagou: separar, embrulhar, personalizar, retirar ou entregar. Sai do funil de venda e entra no "depois da venda".', entra: 'etapas' },
-      { id: 'e7', p: 'Volta numa data', tipo: 'valida', prop: 'Não comprou agora, mas tem data: aniversário, Natal, Dia das Mães, volta às aulas. <b>Não é perda</b>: o sistema traz de volta antes da data.', entra: 'etapas' },
-      { id: 'e8', p: 'Perdido', tipo: 'valida', prop: 'Comprou em outro lugar ou sumiu. Fica guardado com o motivo e recebe as datas fortes do ano.', entra: 'etapas' },
-    ],
-    produtos: [
-      { id: 'prod', p: 'O que vimos no site e no Instagram', tipo: 'valida', prop: 'Presentes e fofurices (kits, cestas, canecas, copos e garrafas térmicas, velas e bem-estar) · Personalizados e presentes afetivos (garrafa e copo com nome, adesivo) · Papelaria (cadernos, caderno inteligente, agendas e planners 2027, canetas, estojos, mochilas) · Material e kit escolar · Livros (lançamentos, infantil, mangás, livro surpresa) · Clubinho Cometa (assinatura infantil, 3 formatos, frete grátis no RS) · Oficinas infantis. <b>Confirma, corrige e completa</b>: o que mais vende, e o preço dos personalizados, dos kits e dos planos do Clubinho.', entra: 'produtos' },
-    ],
-    qualifica: [
-      { id: 'q_presente', p: 'Presente — o que perguntar antes de mandar opções', tipo: 'valida', prop: 'Pra quem é (idade e do que gosta) · qual a ocasião e pra quando · quanto quer investir · retira em qual loja ou quer entrega · quer embrulho e cartão', entra: 'qualificação' },
-      { id: 'q_personalizado', p: 'Personalizado', tipo: 'valida', prop: 'Qual produto (garrafa, copo, caderno…) · o nome ou a frase, escrito do jeito que vai sair · cor e tipo de letra · quantidade · pra quando precisa', entra: 'qualificação' },
-      { id: 'q_lista', p: 'Lista escolar', tipo: 'valida', prop: 'Foto da lista · escola e série · linha de marca (econômica, intermediária ou as marcas da lista) · quer encapar ou etiquetar · retira ou entrega, e até quando', entra: 'qualificação' },
-      { id: 'q_clubinho', p: 'Clubinho', tipo: 'valida', prop: 'Idade da criança · do que gosta (temas, personagens) · já lê sozinha? · qual plano · é presente pra outra família?', entra: 'qualificação' },
-    ],
-    followup: [
-      { id: 'c1', p: 'Novo contato', tipo: 'valida', entra: 'cadência', toques: [T('na hora', 'responder e perguntar o que procura e pra quem é'), T('+2h', 'segunda mensagem, se não respondeu'), T('fim do dia', 'sem resposta: a IA assume o follow-up')] },
-      { id: 'c3', p: 'Opções enviadas', tipo: 'valida', entra: 'cadência', toques: [T('D+1', '"gostou de alguma? separo pra ti?"', 'tpl'), T('D+3', 'mostrar uma novidade parecida', 'tpl'), T('D+7', 'última, lembrando a data do presente', 'tpl')] },
-      { id: 'c5', p: 'Aguardando pagamento', tipo: 'valida', entra: 'cadência', toques: [T('+4h', 'lembrete com o Pix', 'tpl'), T('D+1', '"tá separado até amanhã"', 'tpl'), T('D+2', 'sem pagamento: tarefa pra equipe decidir se libera o produto', 'tar')] },
-      { id: 'c7', p: 'Volta numa data', tipo: 'valida', entra: 'cadência', toques: [T('7 dias antes da data', 'sugestão de presente com a idade e o gosto que ele contou', 'tpl'), T('início de janeiro', 'lista escolar: "manda a foto que a gente orça"', 'tpl')] },
-      { id: 'c8', p: 'Perdido', tipo: 'valida', entra: 'cadência', toques: [T('datas fortes', 'Dia das Mães, Dia das Crianças, Natal e volta às aulas', 'tpl')] },
-    ],
-    depois: [
-      { id: 'r1', p: 'Pedido pago', tipo: 'valida', entra: 'roteiro', toques: [T('no dia', 'confirmação + quando fica pronto'), T('pronto', 'aviso de retirada na loja ou saída pra entrega'), T('D+3', '"chegou tudo certo?" + pedido de avaliação no Google', 'tpl'), T('na próxima data', 'aniversário de quem ganhou ou data forte', 'tar')] },
-      { id: 'r2', p: 'Clubinho (todo mês)', tipo: 'valida', entra: 'roteiro', toques: [T('antes da cobrança', 'lembrete do mês'), T('cobrança recusada', 'tarefa pra equipe chamar a família', 'tar'), T('no envio', 'aviso de que a caixinha saiu', 'tpl'), T('aniversário da criança', 'mensagem e sugestão de presente', 'tpl')] },
-    ],
-    ia: [
-      { id: 'ia_preco', p: 'O que a IA fala de preço', tipo: 'valida', prop: 'A IA <b>só passa preço que está no cadastro</b>. Personalizado, kit montado e lista escolar: ela colhe tudo e <b>a equipe confere antes de passar o valor final</b>.', entra: 'travas da IA' },
-      { id: 'ia_travas', p: 'Travas', tipo: 'valida', prop: 'A IA <b>nunca</b>: dá desconto · promete prazo de personalizado ou de entrega sem a equipe confirmar · garante que tem o produto sem a loja conferir · aprova o nome ou a arte do personalizado (quem confirma com o cliente é a equipe) · cancela ou muda plano do Clubinho. Reclamação ou pedido atrasado <b>passa pra pessoa na hora</b>.', entra: 'travas da IA' },
-    ],
-    teste: [
-      '"Oi, quanto fica a garrafa com nome?"',
-      '"Ainda tem a agenda 2027 da Cometa?"',
-      '"Posso mandar a lista da escola do meu filho pra vocês orçarem?"',
-      '"Preciso de um presente pra minha sogra até sábado, uns 100 reais"',
-      '"Vocês entregam em Estrela?"',
-      '"O Clubinho serve pra criança de 3 anos?"',
-      '"Achei mais barato na internet"',
-      '"Meu pedido ainda não ficou pronto?"',
+    somente: [
+      { id: 'natal', titulo: 'Pro Natal', intro: 'O que falta pro anúncio de agora rodar redondo. Quem chegar pelo anúncio vai pedir as opções, e a resposta precisa ser a mesma na loja e no WhatsApp.', perguntas: [
+        { id: 'kits_natal', p: 'Quais kits e presentes entram no anúncio de Natal?', req: true, porque: 'Um por linha, com o preço e quantos tem de cada. As fotos podem ir no nosso grupo do WhatsApp, ou anexa aqui mesmo.', ph: 'Kit Caneca + Hidratante — R$ 000 — 12 prontos\nKit Livro + Mimos — R$ 000 — 6 prontos', entra: 'produtos · anúncio' },
+        { id: 'natal_ultimo_dia', p: 'Qual o último dia pra retirar na loja e pra receber em casa antes do Natal? E o horário de dezembro, se mudar', tipo: 'texto', porque: 'É a pergunta que mais vai chegar na última semana. Com a data aqui, ninguém promete o que não dá.', ph: 'Ex.: retira até 24/12 ao meio-dia · tele até 23/12', entra: 'contexto da IA' },
+        { id: 'embrulho', p: 'O embrulho de presente é…', tipo: 'escolha', o: ['Grátis sempre', 'Grátis acima de um valor (escreve embaixo)', 'Cobrado (escreve quanto)', 'Depende do tamanho'], ph: 'O valor ou a regra', entra: 'contexto da IA' },
+        { id: 'repor_natal', p: 'Os presentes que mais saíram no Natal passado vão ser repostos?', tipo: 'escolha', porque: 'A lista com o que está acabando a gente te manda no grupo. Sem reposição, esses itens não entram no anúncio nem são oferecidos.', o: ['Já pedi (escreve embaixo quando chega)', 'Vou pedir', 'Não vou repor'], ph: 'Quando chega', entra: 'produtos · anúncio' },
+      ]},
+
+      { id: 'regras', titulo: 'Como a loja cobra e entrega', intro: 'O jeito de vender a gente já aprendeu com vocês. Faltam os números: com eles a resposta sai na hora, sem a cliente esperar alguém conferir.', perguntas: [
+        { id: 'pagamento', p: 'Como a cliente pode pagar pelo WhatsApp?', tipo: 'multi', porque: 'Marca tudo que vale e escreve embaixo em quantas vezes parcela e a partir de quanto.', o: ['Pix', 'Cartão por link', 'Cartão na retirada', 'Dinheiro na retirada', 'Boleto ou faturado (empresa)', 'Usar o cashback'], ph: 'Ex.: parcela em até 3x acima de um valor', entra: 'contexto da IA · caixa' },
+        { id: 'pix_chave', p: 'Qual a chave Pix que vai pra cliente, e que nome aparece pra ela na hora de pagar?', tipo: 'texto', porque: 'Com a chave cadastrada a cliente paga na hora, e a venda não esfria esperando alguém digitar.', entra: 'contexto da IA' },
+        { id: 'tele_bairros', p: 'Quanto custa a tele por bairro?', porque: 'Com a tabela, o valor sai junto com a resposta. Conta também se entregam nas cidades perto.', ph: 'Bairro — valor\nBairro — valor\nCidade vizinha — valor', entra: 'contexto da IA' },
+        { id: 'desconto', p: 'Desconto: qual é a regra?', tipo: 'escolha', porque: 'Pra saber até onde dá pra ir quando a cliente pede.', o: ['Não damos desconto', 'No Pix ou à vista tem (escreve quanto)', 'Só em quantidade (escreve a regra)', 'Só eu autorizo, caso a caso'], ph: 'A regra, do jeito que vocês aplicam', entra: 'contexto da IA' },
+        { id: 'reserva_prazo', p: 'Produto reservado fica guardado por quanto tempo?', tipo: 'escolha', porque: 'Com o prazo dito na hora, a cliente sabe até quando pode buscar.', o: ['Até o fim do dia', '1 dia', '2 dias', '3 dias ou mais', 'Não tem prazo definido'], entra: 'contexto da IA · etapas' },
+        { id: 'encomenda', p: 'Produto que não tem na loja: em quanto tempo chega a encomenda, e pede sinal?', tipo: 'texto', porque: 'A cliente costuma perguntar "chega até dia tal?".', ph: 'Ex.: de 5 a 7 dias úteis, com sinal no Pix', entra: 'contexto da IA' },
+        { id: 'troca', p: 'Troca e devolução: qual é a regra?', tipo: 'texto', ph: 'Ex.: troca em até 7 dias com a nota e o produto sem uso', entra: 'contexto da IA' },
+        { id: 'cashback', p: 'Como funciona o cashback?', tipo: 'texto', porque: 'Com a regra, o sistema avisa o vencimento sozinho.', ph: 'Ex.: uma parte de cada compra volta, vale por tantos dias', entra: 'contexto da IA · automação' },
+      ]},
+
+      { id: 'personalizados', titulo: 'Personalizados e impressão', intro: 'Presente com nome é o que mais chama nas postagens. Falta a tabela.', perguntas: [
+        { id: 'personaliza_tabela', p: 'O que vocês personalizam, quanto custa a personalização e em quanto tempo fica pronto?', porque: 'Um por linha.', ph: 'Garrafa com nome — valor — prazo\nCaneta — valor — prazo', entra: 'produtos · produção' },
+        { id: 'personaliza_quem', p: 'Quem faz a personalização, e em qual loja?', tipo: 'texto', porque: 'O pedido personalizado passa por uma conferência do nome antes de fazer. Essa pessoa recebe a tarefa.', entra: 'produção · usuários' },
+        { id: 'impressao', p: 'Vocês fazem impressão e cópia pra quem manda o arquivo pelo WhatsApp?', tipo: 'escolha', porque: 'Se é serviço da loja, dá pra responder preço e prazo na hora.', o: ['Sim (escreve os preços embaixo)', 'Só pra quem vem na loja', 'Não fazemos'], ph: 'Os preços', entra: 'produtos' },
+      ]},
+
+      { id: 'equipe', titulo: 'WhatsApp e equipe', intro: 'Quem entra no sistema, em qual loja, e como o número é ligado.', perguntas: [
+        { id: 'equipe', p: 'Quem entra no sistema? Nome, loja e e-mail de cada pessoa', req: true, porque: 'Cada uma tem o seu login e vê as conversas da sua loja. Uma por linha, das duas lojas. O teu também.', ph: 'Nome — loja — e-mail', entra: 'usuários' },
+        { id: 'depois_venda', p: 'Depois que a cliente paga, quem separa, embrulha e entrega em cada loja?', tipo: 'texto', porque: 'O pedido pago sai do funil de venda e vira tarefa de alguém. Sem nome, fica solto.', entra: 'áreas' },
+        { id: 'numeros_app', p: 'O WhatsApp da segunda loja está no WhatsApp Business?', tipo: 'escolha', porque: 'No Business a gente liga o número no sistema sem tirar do celular da loja, e as conversas continuam lá.', o: ['Sim, é o Business', 'Não, é o WhatsApp comum', 'Não sei'], entra: 'WhatsApp' },
+        { id: 'numero_loja', p: 'Cada loja continua com o número dela?', tipo: 'escolha', porque: 'Quem já é cliente continua no mesmo número e nem percebe a troca.', o: ['Sim, cada loja com o seu (nossa sugestão)', 'Prefiro um número só pras duas lojas', 'Quero conversar sobre isso antes'], entra: 'WhatsApp · distribuição' },
+        { id: 'conectar_quando', p: 'Qual o melhor dia e horário pra ligar o WhatsApp da loja no sistema?', tipo: 'texto', porque: 'Leva uns 20 minutos, com o celular da loja na mão. Na véspera a gente te lembra de fazer o backup das conversas. Quanto antes, mais conversa do anúncio entra com a origem marcada.', ph: 'Ex.: segunda, 8h, antes de abrir', entra: 'WhatsApp' },
+        { id: 'ia_nome', p: 'Como a IA se apresenta pra cliente?', tipo: 'escolha', porque: 'É como ela assina a mensagem. Tem cliente nosso que deu nome pra IA, e as clientes passam a chamar por ele.', o: ['Com um nome próprio (escreve embaixo)', 'Como "assistente virtual" da loja', 'Quero conversar sobre isso'], ph: 'O nome', entra: 'tom da IA' },
+        { id: 'caminho', p: 'O caminho da cliente no sistema', tipo: 'valida', prop: 'Novo contato → Entendendo o pedido → Opções enviadas → Personalizado ou lista em montagem → Aguardando pagamento → <b>Pago: separar e entregar</b>. De lado ficam <b>Volta numa data</b> (não comprou agora, mas tem aniversário, Natal ou volta às aulas pela frente) e <b>Perdido</b>. Se fizer falta uma etapa <b>Reservado</b>, marca Ajustar e escreve.', entra: 'etapas' },
+      ]},
+
+      { id: 'retomadas', titulo: 'Retomadas', intro: 'A primeira e a segunda retomada vocês já têm prontas. Falta fechar o ciclo.', perguntas: [
+        { id: 'followup3', p: 'Qual o texto da terceira e última retomada?', porque: 'É a mensagem pra quem não respondeu as duas primeiras.', ph: 'O texto, do jeito que vocês mandariam', entra: 'cadência' },
+        { id: 'followup_ritmo', p: 'De quanto em quanto tempo sai cada retomada?', tipo: 'texto', porque: 'Muita mensagem seguida sem resposta faz a cliente denunciar o número, e o WhatsApp bloqueia. O sistema segura o ritmo que vocês definirem.', ph: 'Ex.: a 1ª no dia seguinte, a 2ª depois de 3 dias, a 3ª depois de 7', entra: 'cadência' },
+      ]},
+
+      { id: 'clubinho', titulo: 'Clubinho e volta às aulas', intro: 'Os dois têm um jeito próprio de funcionar. Aqui é só pra saber a ordem e o caminho de hoje.', perguntas: [
+        { id: 'clubinho_agora', p: 'O Clubinho entra no sistema agora ou depois?', tipo: 'escolha', porque: 'Pra gente saber a ordem do que montar.', o: ['Agora: queremos vender Clubinho já', 'Depois do Natal', 'Depois da volta às aulas'], entra: 'recorrência' },
+        { id: 'clubinho_hoje', p: 'Onde está a lista de quem assina hoje (nome, plano, idade da criança, se pagou o mês)?', tipo: 'texto', porque: 'É essa lista que a gente importa pro sistema.', ph: 'Ex.: planilha, caderno, grupo do WhatsApp', entra: 'importação · recorrência' },
+        { id: 'lista_escolar', p: 'Lista escolar: como funciona hoje, do pedido até a entrega?', porque: 'A volta às aulas é o pico do ano. O sistema precisa estar redondo antes de janeiro.', ph: 'Ex.: a mãe manda a foto da lista, a gente orça, separa, ela retira ou a gente entrega', entra: 'qualificação · produção' },
+      ]},
+
+      { id: 'contas', titulo: 'Sistema da loja e contas', intro: 'O que liga o sistema novo ao que vocês já usam.', perguntas: [
+        { id: 'estoque_diario', p: 'Como a gente acompanha o estoque de vocês?', tipo: 'escolha', req: true, porque: 'A pergunta que mais chega no WhatsApp é se tem o produto. A IA olha o estoque que a gente tem, diz o preço, entende o que a cliente quer e passa pra uma atendente confirmar. Quanto mais novo o estoque, menos confirmação à toa. Um login só de leitura no sistema da loja deixa a gente entender o melhor jeito de buscar.', o: ['Crio um login só de leitura pra vocês', 'Alguém da loja exporta o relatório de estoque todo dia de manhã (escreve quem)', 'Quero conversar sobre isso'], ph: 'Quem, e a que horas', entra: 'integração' },
+        { id: 'florestal_dados', p: 'Os dados da segunda loja estão certos?', tipo: 'valida', prop: 'Av. Benjamin Constant, 1469 · segunda a sexta das 8h30 às 18h (quarta abre às 9h10) · sábado das 8h30 às 12h e das 13h10 às 16h30. Tiramos do Google.', entra: 'contexto da IA' },
+        { id: 'cartao', p: 'Tem cartão internacional pra conta da IA (cobrada em dólar, por uso)?', tipo: 'escolha', porque: 'O gasto é pequeno, centavos por conversa, mas a conta precisa ser da empresa.', o: ['Tem', 'Não tem', 'Preciso de ajuda com isso'], entra: 'contas' },
+      ]},
+
+      { id: 'fim', titulo: 'Pra fechar', intro: 'O que realmente importa pra ti.', perguntas: [
+        { id: 'meta', p: 'Onde tu quer chegar em 6 meses? Em palavras e em número', req: true, porque: '"Crescer no online" não se mede. Um número de assinantes ou um valor por mês pelo WhatsApp, sim. Vira a meta do sistema.', entra: 'meta' },
+        { id: 'obs', p: 'Alguma coisa que a gente não perguntou e tu acha que importa?', entra: 'observações' },
+      ]},
     ],
   },
   'gaja-corretora-de-seguros': {
