@@ -1,5 +1,5 @@
 // Recado Encantado: aba Campanhas do painel (11/10), em tempo real. Lê a Meta na hora (gasto, cliques por conjunto e anúncio)
-// e cruza com o site: visitas (recado_funil), pedidos e vendas (utm_content = nome do anúncio; produto pelo conjunto).
+// e cruza com o site: visitas (recado_funil), pedidos e vendas (utm_content = nome ou ID do anúncio; produto pelo conjunto).
 // GET ?p=hoje|zero|7d · senha do painel (x-senha). Também grava o gasto do período nos lançamentos (o financeiro fica igual).
 import { NextRequest, NextResponse } from 'next/server'
 import { recadoDb as db } from '@/lib/recado/db'
@@ -42,7 +42,8 @@ export async function GET(req: NextRequest) {
     const campanhas = new Set(meta.linhas.map(l => l.campaign_name))
     const real = (x: any) => !x.origem?.teste && !x.origem?.cortesia
     const peds = (pedidos as any[]).filter(real), pagos = peds.filter(x => x.pago_em && !['cancelado', 'reembolsado', 'aguardando_pagamento'].includes(x.status))
-    const doMeta = (x: any) => x.origem?.utm_source === 'meta' || campanhas.has(x.origem?.utm_campaign)
+    // 10/12: os anúncios novos mandam utm_source=ig/fb, utm_medium=paid e utm_content = ID do anúncio (não o nome)
+    const doMeta = (x: any) => ['meta', 'ig', 'fb', 'facebook', 'instagram'].includes(String(x.origem?.utm_source || '').toLowerCase()) || ['paid', 'pago'].includes(String(x.origem?.utm_medium || '').toLowerCase()) || campanhas.has(x.origem?.utm_campaign)
 
     // por conjunto (= produto) e por anúncio
     const conj = new Map<string, any>(), ads = new Map<string, any>()
@@ -51,7 +52,7 @@ export async function GET(req: NextRequest) {
       const ck = l.campaign_name + '|' + l.adset_name   // 27/10: o mesmo nome de conjunto pode existir em duas campanhas
       const c = conj.get(ck) || { nome: l.adset_name, campanha: l.campaign_name, produto: prod, produtoNome: nomeProd(prod), gasto: 0, impressoes: 0, cliques: 0, cliquesLink: 0, lpv: 0 }
       c.gasto += l.gasto; c.impressoes += l.impressoes; c.cliques += l.cliques; c.cliquesLink += l.cliques_link; c.lpv += l.visitas; conj.set(ck, c)
-      const a = ads.get(l.ad_id) || { nome: l.ad_name, conjunto: l.adset_name, campanha: l.campaign_name, produto: prod, gasto: 0, impressoes: 0, cliques: 0, cliquesLink: 0 }
+      const a = ads.get(l.ad_id) || { id: String(l.ad_id), nome: l.ad_name, conjunto: l.adset_name, campanha: l.campaign_name, produto: prod, gasto: 0, impressoes: 0, cliques: 0, cliquesLink: 0 }
       a.gasto += l.gasto; a.impressoes += l.impressoes; a.cliques += l.cliques; a.cliquesLink += l.cliques_link; ads.set(l.ad_id, a)
     }
     const visitasProd = (prod: string) => (funil as any[]).filter(f => f.produto === prod && f.evento === 'visita' && campanhas.has(f.campanha)).reduce((s, f) => s + (+f.visitantes || 0), 0)
@@ -63,7 +64,8 @@ export async function GET(req: NextRequest) {
     }
     const conjuntos = [...conj.values()].map(c => ({ ...fecha(c, pagos.filter(x => doMeta(x) && `${x.personagem}/${x.pacote}` === c.produto), peds.filter(x => doMeta(x) && `${x.personagem}/${x.pacote}` === c.produto).length), visitas: c.produto ? visitasProd(c.produto) : 0 }))
       .sort((a, b) => b.gasto - a.gasto)
-    const anuncios = [...ads.values()].map(a => fecha(a, pagos.filter(x => x.origem?.utm_content === a.nome), peds.filter(x => x.origem?.utm_content === a.nome).length)).sort((a, b) => b.gasto - a.gasto)
+    const doAd = (a: any) => (x: any) => { const u = String(x.origem?.utm_content || ''); return !!u && (u === a.nome || u === a.id) }
+    const anuncios = [...ads.values()].map(a => fecha(a, pagos.filter(doAd(a)), peds.filter(doAd(a)).length)).sort((a, b) => b.gasto - a.gasto)
     const t = conjuntos.reduce((s, c) => ({ gasto: s.gasto + c.gasto, impressoes: s.impressoes + c.impressoes, cliques: s.cliques + c.cliques, cliquesLink: s.cliquesLink + c.cliquesLink, visitas: s.visitas + c.visitas, pedidos: s.pedidos + c.pedidos, vendas: s.vendas + c.vendas, receita: s.receita + c.receita }), { gasto: 0, impressoes: 0, cliques: 0, cliquesLink: 0, visitas: 0, pedidos: 0, vendas: 0, receita: 0 })
     const total = { ...t, gasto: +t.gasto.toFixed(2), receita: +t.receita.toFixed(2), ctr: t.impressoes ? +(t.cliques / t.impressoes * 100).toFixed(2) : 0, cpc: t.cliques ? +(t.gasto / t.cliques).toFixed(2) : null, cpa: t.vendas ? +(t.gasto / t.vendas).toFixed(2) : null, roas: t.gasto ? +(t.receita / t.gasto).toFixed(2) : null }
     return NextResponse.json({ atualizado: new Date().toISOString(), periodo: p, desde: desdeTs, desdeDia, ate, conjuntos, anuncios, total, meta: { linhasConta: meta.brutas, linhasRecado: meta.linhas.length } }, sem)
