@@ -225,7 +225,7 @@ footer .ct{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px}
       <div class="acao" id="cta-topo">
         <a class="btn btn-rosa" href="#preco">Quero o vídeo</a>
         <span class="valor-linha">Nome, foto e o que ele fez de bom + certificado · pronto em até 4 h</span>
-        <span class="preco-mini"><s id="preco-chip-de">R$ 79,90</s> <b id="preco-chip">R$ 39,90</b> <span id="preco-chip-nota">até 10/12</span></span>
+        <span class="preco-mini"><s id="preco-chip-de">R$ 79,90</s> <b id="preco-chip">R$ 39,90</b> <span id="preco-chip-nota">até 15/12</span></span>
         <span class="ia"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/></svg>Exemplo pronto. Imagem e voz do Noel geradas por IA.</span>
       </div>
     </div>
@@ -292,7 +292,7 @@ footer .ct{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px}
         <h3>Vídeo do Papai Noel + certificado</h3>
         <p class="ancora" id="preco-ancora">de <s>R$ 79,90</s> por</p>
         <div class="valor" id="preco-valor">R$ 39,90</div>
-        <p id="preco-nota">até 10/12, às 23h59</p>
+        <p id="preco-nota">até 15/12, às 23h59</p>
       </div>
       <ul class="inclui">
         <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>Nome e foto no Livro dos Bonzinhos</li>
@@ -359,12 +359,12 @@ footer .ct{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px}
     document.getElementById('preco-valor').textContent=R(preco);
     document.getElementById('preco-chip').textContent=R(preco);
     document.getElementById('preco-fixo').textContent=R(preco);
-    document.getElementById('preco-chip-nota').textContent=promocao?'até 10/12':'por criança';
-    document.getElementById('preco-nota').textContent=promocao?'até 10/12, às 23h59':'por criança';
+    document.getElementById('preco-chip-nota').textContent=promocao?'até 15/12':'por criança';
+    document.getElementById('preco-nota').textContent=promocao?'até 15/12, às 23h59':'por criança';
     document.getElementById('preco-tag').style.display=promocao?'':'none';
     document.getElementById('preco-ancora').style.display=promocao?'':'none';document.getElementById('preco-chip-de').style.display=promocao?'':'none';
   }
-  var antes=Date.now()<Date.parse('2026-12-11T00:00:00-03:00');mostra(antes,antes?39.9:49.9,49.9);
+  var antes=Date.now()<Date.parse('2026-12-16T00:00:00-03:00');mostra(antes,antes?39.9:49.9,49.9);
   fetch('/api/recado/preco',{cache:'no-store'}).then(function(r){return r.json()}).then(function(j){if(j&&j.natal)mostra(j.natal.promocao,j.natal.preco,j.natal.depois)}).catch(function(){});
   // leva a campanha (utm) junto pro formulário
   var q=location.search.replace(/^\?/,'');if(q){var a=document.getElementById('pedir');a.href+='&'+q}

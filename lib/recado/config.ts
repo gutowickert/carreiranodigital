@@ -38,7 +38,7 @@ export const recadoConfig = {
 // Vale no servidor (pedido, atendimento por e-mail, painel) e na tela (as páginas perguntam pra /api/recado/preco).
 // A troca é em 11/12/2026 00h00 de Brasília (= 10/12 23h59 é o último minuto a R$ 39,90).
 // Pra adiar ou testar sem mexer no código: RECADO_VIRADA_NATAL na Vercel (data ISO com fuso, ex.: 2026-12-11T00:00:00-03:00).
-export const VIRADA_NATAL = process.env.RECADO_VIRADA_NATAL || '2026-12-11T00:00:00-03:00'
+export const VIRADA_NATAL = process.env.RECADO_VIRADA_NATAL || '2026-12-16T00:00:00-03:00'  // 10/12 (Guto): promoção prorrogada até 15/12 23h59
 export const PRECO_NATAL = { ate: 39.9, depois: 49.9 }
 export const antesDaVirada = (agora: Date = new Date()) => agora.getTime() < Date.parse(VIRADA_NATAL)
 export const precoNatal = (agora: Date = new Date()) => (antesDaVirada(agora) ? PRECO_NATAL.ate : PRECO_NATAL.depois)

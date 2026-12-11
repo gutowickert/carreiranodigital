@@ -12,11 +12,11 @@ import { renovaVencimento } from '@/lib/recado/gateway'
 
 const horas = (iso: any) => (Date.now() - Date.parse(iso)) / 3600e3
 const reais = (v: number) => 'R$ ' + (+v).toFixed(2).replace('.', ',')
-const FIM_PRECO = Date.parse('2026-12-11T00:00:00-03:00')   // o preço de lançamento do Noel vale até 10/12
+const FIM_PRECO = Date.parse('2026-12-16T00:00:00-03:00')   // o preço de lançamento do Noel vale até 15/12 (prorrogado em 10/12)
 
 function texto(p: any, n: 1 | 2) {
   const nome = String(p.crianca?.apelido || p.crianca?.nome || 'a criança').trim()
-  const prazo = p.personagem === 'noel' && Date.now() < FIM_PRECO ? ` O valor de ${reais(p.preco)} vale até 10/12.` : ''
+  const prazo = p.personagem === 'noel' && Date.now() < FIM_PRECO ? ` O valor de ${reais(p.preco)} vale até 15/12.` : ''
   const sair = 'Se não quiser mais receber, é só responder NÃO.'
   if (n === 1) return {
     assunto: `O recado do Papai Noel pra ${nome} está esperando`,
