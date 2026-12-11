@@ -218,6 +218,10 @@ async function blocoVirada(neg: any) {
 }
 async function blocoDoDia(neg: any) {
   const h = await boloesDeHoje(neg).catch(() => null)
+  // 11/12 (Resolve: "os do dia vamos fazer a partir de segunda"): meta.boloes_do_dia_desde = 'AAAA-MM-DD'. Antes disso não tem bolão
+  // do dia e a Maia não pergunta pra equipe nem promete retorno (só a Virada)
+  const desde = String(neg?.meta?.boloes_do_dia_desde || '')
+  if (!h?.itens?.length && /^\d{4}-\d{2}-\d{2}$/.test(desde) && hojeBR() < desde) return `\nBOLÕES DE HOJE: a lotérica ainda NÃO faz bolão do dia a dia pelo WhatsApp: começa em ${desde.slice(8, 10)}/${desde.slice(5, 7)}. Até lá só tem os bolões da Mega da Virada. Se perguntarem de bolão de outro jogo, diz isso numa frase e oferece os da Virada (o jogo próprio é no balcão). NÃO pergunta à equipe nem ao dono e NÃO promete retorno sobre isso.`
   if (!h?.itens?.length) return '\nBOLÕES DE HOJE: a equipe ainda não mandou a lista de hoje. NÃO ofereça nem invente bolão de concurso específico (Mega, Quina etc.) que não esteja no cadastro; usa só os bolões fixos do cadastro e diz que confirma com a equipe os bolões de hoje.'
   const abertos = h.itens.filter(b => !b.esgotado), esg = h.itens.filter(b => b.esgotado)
   return `\nBOLÕES DE HOJE (lista da equipe, use só estes; os esgotados não oferece). PRIORIDADE: os bolões do dia a dia que aparecem no cadastro (jogos e valores de cota) são EXEMPLOS ANTIGOS e NÃO valem hoje; pra bolão do dia a dia vale SÓ esta lista. Os bolões especiais do cadastro (Mega da Virada) continuam valendo, mas quando o cliente pergunta de um jogo que está nesta lista (ex.: "tem bolão da mega?"), responde PRIMEIRO com o desta lista:\n${abertos.map(b => '- ' + linha(b)).join('\n') || '- (todos esgotados)'}${esg.length ? `\nESGOTADOS HOJE (se perguntarem, diz que esgotou e oferece outro da lista): ${esg.map(nomeCurto).join('; ')}` : ''}\nCOMO RESPONDER QUANDO MOSTRA OS BOLÕES (02/12, pedido da equipe): o sistema manda JUNTO as fotos dos bolões de hoje, pro cliente ver a numeração. Então escreve CURTO: uma linha por bolão (jogo, números e valor da cota), sem prêmio estimado, sem concurso, sem explicar como funciona a cota nem o título ao portador (isso só se o cliente perguntar), e fecha com uma pergunta curta ("Qual tu queres?"). No máximo 4 linhas no total. Esta lista é a COMPLETA de hoje (a equipe mandou de manhã). Se o cliente pedir um jogo que não está nela nem no cadastro, tu JÁ SABE a resposta: hoje não tem bolão desse jogo. Diz isso e oferece os da lista. NÃO pergunta à equipe nem ao dono e NÃO promete retorno sobre isso.`
@@ -355,7 +359,7 @@ export const MAIS_OPCOES = 'Tenho mais opções, quer ver? Se gostou de alguma d
 const SIM = /^\s*(sim|s|ss|quero|quero sim|quero ver|pode|pode ser|pode mandar|manda|mostra|claro|bora|ok|okay|beleza|blz|por favor|isso|aham|uhum)\b/
 export function pedidoDeVer(textoCliente: string, nossaAntes = '') {
   const c = semAc(semCitacao(textoCliente)).trim(), a = semAc(nossaAntes)
-  const mais = /\b(mais opcoes|outras opcoes|outros bol\w*|ver mais|ver as outras|ver os outros|ver todas|ver todos|mostra (as |os )?(outr|demais|resto|todas|todos)|manda (as |os )?(outr|demais|resto|todas|todos)|todas as opcoes|todos os bol\w*|tem mais (algum|alguma|opc|bol))\b/.test(c)
+  const mais = /\b(mais opcoes|outras opcoes|outros bol\w*|ver mais|ver as outras|ver os outros|ver todas|ver todos|mostra (as |os )?(outr|demais|resto|todas|todos)|manda (as |os )?(outr|demais|resto|todas|todos)|todas as opcoes|todos os bol\w*|tem mais (algum|alguma|opc|bol)|tem (uns |algum |alguma )?(maior|maiores|mais caros?|mais altos?|mais grandes?)|(os|uns|algum) (maiores|mais caros|mais altos)|bol\w* (maiores|mais caros|mais altos))\b/.test(c)
     || (/mais opcoes,? quer ver/.test(a) && SIM.test(c))
   const denovo = (/\b(de novo|novamente|outra vez)\b/.test(c) && /\b(opco\w*|bol\w*|mostra|manda|ver|fotos?)\b/.test(c))
     || (/(mostre|mostrar|mande|mandar) de novo/.test(a) && SIM.test(c))
@@ -407,6 +411,23 @@ export async function mandaFotosDosBoloes(neg: any, cv: any, resposta: string, t
     if (!aberto && g === 'dia') continue
     const x = await mandaGrupo(neg, cv, g, n ? t : t.replace(/^E (pra|da) /, (_, p) => (p === 'pra' ? 'Pra ' : 'Da ')), f, { modo, max: cota }).catch(() => ({ n: 0, sobrou: 0 }))
     n += x.n; sobrou += x.sobrou; cota -= x.n
+  }
+  // 11/12 (Resolve: "tem maiores?" → "Claro, seguem as outras opções:" e não veio nada): a equipe mandou foto de só alguns
+  // bolões. Pediu mais (ou a Maia anunciou as outras) e não sobrou foto: manda em TEXTO os bolões que não foram em foto
+  if (!n && (pediu || /seguem (as )?(outras )?opcoes/.test(r))) {
+    const env = await enviadasNaConversa(cv).catch(() => ({ dia: new Set<string>(), virada: new Set<string>() }))
+    const ja = semAc([...env.virada, ...env.dia].join(' | '))
+    const lista: Bolao[] = [...(pediuVirada || !aberto ? await boloesVirada(neg).catch(() => [] as Bolao[]) : []),
+      ...(aberto && !pediuVirada ? ((await boloesDeHoje(neg).catch(() => null))?.itens || []) : [])]
+    const resto = lista.filter(b => !b.esgotado && b.preco_cota != null && !ja.includes(semAc(nomeCurto(b))))
+      .sort((a, b) => Number(a.preco_cota) - Number(b.preco_cota))
+    if (resto.length) {
+      const { mandaTexto } = await import('./canal')
+      await mandaTexto(cv, resto.map(b => '• ' + nomeCurto(b) + (b.cotas ? ` (${b.cotas} cotas)` : '')).join('\n'))
+      await mandaTexto(cv, 'Gostou de algum? Me diz qual que eu já separo a tua cota.')
+      await db.evento('boloes_texto_cliente', neg.id, { conversa_id: cv.id, data: hojeBR(), itens: resto.length })
+      return resto.length
+    }
   }
   if (n) {
     const { mandaTexto } = await import('./canal')

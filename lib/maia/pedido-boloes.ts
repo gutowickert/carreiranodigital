@@ -76,6 +76,9 @@ async function manda(neg: any, texto: string) {
 export async function pedidoBoloes(neg: any, relogio = new Date(), opc: { forcar?: boolean } = {}) {
   if (!opc.forcar && !pedidoBolaoLigado(neg)) return null
   const h = horaLocal(relogio, fusoDo(neg)), x = h.hora + h.minuto / 60
+  // 11/12 (Resolve): bolão do dia só a partir de meta.boloes_do_dia_desde; antes disso não pede a lista
+  const desde = String(neg?.meta?.boloes_do_dia_desde || '')
+  if (!opc.forcar && /^\d{4}-\d{2}-\d{2}$/.test(desde) && h.data < desde) return null
   const dias = diasQueAbre(neg) || [1, 2, 3, 4, 5, 6]
   if (!opc.forcar && !dias.includes(h.diaSemana)) return null
   const ev = await pedidoDoDia(neg.id, h.data)
