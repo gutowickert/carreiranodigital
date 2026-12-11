@@ -127,7 +127,8 @@ export const DATAS: DataSazonal[] = [
     porque: 'a maior data do comércio: o anúncio começa 3 a 4 semanas antes, quando a pessoa começa a lista de presentes',
     dica: { padrao: 'presente de Natal (gancho de prontidão: "presente de Natal em <cidade>")', alimentacao: 'encomendas de Natal e de fim de ano, com o último dia pra encomendar', estetica: 'vale-presente de Natal' } },
   { id: 'mega_virada', nome: 'Mega da Virada', grupos: ['loterica'], dia: fixo(12, 31), antecedencia: 45,
-    porque: 'o maior prêmio do ano: os bolões começam em meados de novembro e esgotam perto do dia',
+    // 11/12: o dia 31/12 é o ÚLTIMO DIA DE APOSTAS (até 22h); o sorteio é 1º/01 às 11h
+    porque: 'o maior prêmio do ano: os bolões começam em meados de novembro e esgotam perto do dia (apostas até 31/12 às 22h; sorteio 1º/01 às 11h)',
     dica: 'bolão da Mega da Virada: recado pra base e anúncio desde meados de novembro, chamando pro balcão (cotas limitadas, sem prometer prêmio)',
     confirmar: 'conferir no site da Caixa o início das apostas e o prêmio estimado' },
 ]

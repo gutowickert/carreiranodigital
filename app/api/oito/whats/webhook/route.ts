@@ -70,6 +70,11 @@ export async function POST(req: Request) {
       const r = await recebe(m, nome)
       if (!r) continue
       marcaLida(m.id).catch(() => null)
+      // 11/12 (lib/maia/premio-video.ts): o Guto respondeu "1 / 2 / 3" a uma sugestão do prêmio da vez em vídeo (conversa do time)
+      if (r.cv.fase === 'equipe' && process.env.MAIA_LIGADA === '1' && maiaPode) {
+        const { respostaDoGuto } = await import('@/lib/maia/premio-video')
+        if (await respostaDoGuto(m, r.texto).catch(() => false)) continue
+      }
       if (r.responder) responder.add(r.cv.id)
       else if (!r.sair && r.cv.fase !== 'equipe') avisaDono('WhatsApp: mensagem nova', `${r.cv.nome || r.cv.telefone}: ${r.texto.slice(0, 160)}`)
     }

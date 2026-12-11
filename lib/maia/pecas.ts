@@ -194,7 +194,20 @@ export async function oficinaEntregou(tarefa: any, arquivo: { buf?: Buffer; cami
   if (erro || !arquivo) {
     const tent = (tarefa.tentativas || 0) + 1
     await db.atualiza('tarefas', { id: tarefa.id }, { status: tent >= 3 ? 'erro' : 'fila', tentativas: tent, resultado: { erro } })
-    if (tent >= 3) { await db.atualiza('pecas', { id: tarefa.peca_id }, { status: 'erro' }); await avisaEquipe('a oficina falhou', `peça ${tarefa.peca_id}: ${erro}`, tarefa.negocio_id) }
+    if (tent >= 3) {
+      await db.atualiza('pecas', { id: tarefa.peca_id }, { status: 'erro' }); await avisaEquipe('a oficina falhou', `peça ${tarefa.peca_id}: ${erro}`, tarefa.negocio_id)
+      // 11/12 (premio-video.ts): o vídeo do prêmio da vez avisa o Guto (ele pode mandar subir o vídeo como veio)
+      if (tarefa.dados?.variante === 'premio') await import('./premio-video').then(P => P.oficinaFalhou(tarefa, String(erro || ''))).catch(() => null)
+    }
+    return
+  }
+  // 11/12 (premio-video.ts): o vídeo do prêmio da vez não passa pela revisão de peça: vai direto pra publicação do conjunto
+  if (tarefa.dados?.variante === 'premio') {
+    const ext = /mp4/.test(arquivo.mime) ? 'mp4' : 'mov'
+    const cam = arquivo.caminho || await db.sobe(`${tarefa.negocio_id}/pecas/${tarefa.peca_id}-${Date.now()}.${ext}`, arquivo.buf!, arquivo.mime)
+    await db.atualiza('tarefas', { id: tarefa.id }, { status: 'feito', resultado: { arquivo: cam } })
+    const { videoPronto } = await import('./premio-video')
+    await videoPronto(tarefa, cam)
     return
   }
   const ext = /mp4/.test(arquivo.mime) ? 'mp4' : /png/.test(arquivo.mime) ? 'png' : 'jpg'

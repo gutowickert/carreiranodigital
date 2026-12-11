@@ -146,6 +146,15 @@ export async function recebeDoDono(neg: any, m: any, nome: string | null, midia?
   // 05/11: a janela de 24 h abriu: entrega o que estava esperando na fila (fora da janela só sai modelo aprovado)
   await soltaFilaDoDono({ ...cv, janela_ate: new Date(Date.now() + 24 * 3600e3).toISOString() }).catch(() => 0)
 
+  // 11/12 (premio-video.ts): o vídeo do prêmio da vez que a lotérica gravou com o roteiro. Vem ANTES da leitura dos bolões: a fala
+  // transcrita ("tem bolão da Timemania...") parecia uma lista de bolões
+  if (midia_id && !lista) {
+    const mdv = await db.um('midias', { id: midia_id }).catch(() => null)
+    if (mdv?.tipo === 'video') {
+      const r = await import('./premio-video').then(P => P.videoDaLoja(neg, { ...cv, janela_ate: new Date(Date.now() + 24 * 3600e3).toISOString() }, mdv as any)).catch(() => null)
+      if (r) return { cv, texto, responder: false, premio_video: r }
+    }
+  }
   if (lista) {
     const { importaListaDoDono } = await import('./recado')
     const r = await importaListaDoDono(neg, m, midia).catch((e: any) => ({ ok: false, resposta: 'Não consegui ler essa lista agora (' + String(e?.message || e).slice(0, 100) + '). Tenta mandar de novo em .csv, ou sobe pelo teu painel.' }))
@@ -221,6 +230,17 @@ export async function recebeDoDono(neg: any, m: any, nome: string | null, midia?
   // 07/12 (premio-da-vez.ts): o clique em "Pode rodar" / "Agora não" do anúncio do prêmio da vez (só chega se o teste estiver ligado)
   const premio = /^premio:([\w-]+):(sim|nao)$/.exec(String(m.interactive?.button_reply?.id || m.button?.payload || ''))
   if (premio) { const { respostaPremio } = await import('./premio-da-vez'); const r = await respostaPremio(neg, cv, premio[1], premio[2] === 'sim'); if (r) return { cv, texto, responder: false, premio: r } }
+  // 11/12 (premio-video.ts): "Vai ter bolão de <jogo>? 1 sim, quero anunciar / 2 não" (botão ou "1"/"2" escrito)
+  {
+    const pv = /^premiov:([\w-]+):(sim|nao)$/.exec(String(m.interactive?.button_reply?.id || m.button?.payload || ''))
+    const escrito = m.type === 'text' ? /^\s*([12])\s*[.!]?\s*$/.exec(texto || '') : null
+    if (pv || escrito) {
+      const { respostaLoja } = await import('./premio-video')
+      const cvJ = { ...cv, janela_ate: new Date(Date.now() + 24 * 3600e3).toISOString() }
+      const r = await respostaLoja(neg, cvJ, pv ? pv[1] : null, pv ? pv[2] === 'sim' : escrito![1] === '1')
+      if (r) return { cv, texto, responder: false, premio_video: r }
+    }
+  }
   // 08/12 (Zart, Douglas): "sim"/"caiu"/"pode marcar" com comprovante esperando vira a venda com o valor do comprovante, sem a IA
   // (e antes do filtro do "ok" solto logo abaixo, que engolia a resposta)
   if (m.type === 'text' || /^\(áudio\)/.test(texto)) {

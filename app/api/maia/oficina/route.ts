@@ -59,7 +59,7 @@ export async function GET(req: Request) {
   return Response.json({
     upload,
     // 08/11 (teste completo): o layout escolhido no lote (8e) e o preço da base em destaque (8d)
-    tarefa: { id: t.id, tipo: t.tipo, variante, cta: t.dados?.cta || null, ajuste: t.dados?.ajuste || null, layout: t.dados?.layout || null, preco: t.dados?.preco || null },
+    tarefa: { id: t.id, tipo: t.tipo, variante, cta: t.dados?.cta || null, ajuste: t.dados?.ajuste || null, layout: t.dados?.layout || null, preco: t.dados?.preco || null, selo: t.dados?.selo || null },
     peca: peca && { id: peca.id, tipo: peca.tipo, gancho: peca.gancho, texto: peca.texto, cta: peca.cta, versao: peca.versao },
     negocio: neg && { id: neg.id, nome: neg.nome, nicho: neg.nicho, cidade: neg.cidade, regiao: neg.regiao, marca: { ...(neg.marca || {}), logo_url: logo }, whatsapp: neg.contexto?.whatsapp_publico || null },
     midia: midia && { id: midia.id, tipo: midia.tipo, mime: midia.mime, url: await db.link(midia.path), legenda: midia.legenda },

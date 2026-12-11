@@ -31,6 +31,10 @@
 //   dias (3)                  quantos dias pra frente olha os sorteios
 //   min_horas (3)             a janela tem que ter pelo menos isso de anúncio rodando
 //   hora_sorteio              { "0": 11, "padrao": 21 } (dia da semana 0=domingo → hora de Brasília)
+//
+// 11/12 (Guto: "vamos tentar em vídeo"): com modo = 'video' a rotina NÃO gera mais as imagens (fachada/equipe com texto em cima).
+// Ela sugere ao Guto, uma vez por dia às 8h, o prêmio fora do comum com sorteio entre 44 h e ~4 dias; se ele topar, a lotérica
+// confirma o bolão e grava um vídeo curto com o roteiro. Tudo isso mora em lib/maia/premio-video.ts (configuração lá no topo).
 import sharp from 'sharp'
 import { maiaDb as db } from './db'
 import { concursosCaixa, corDoJogo, texto, logoDataUri, type Concurso } from './stories'
@@ -56,6 +60,8 @@ export function valorCurto(v: number) {
 }
 
 const cfg = (neg: any) => (neg?.meta?.premio_da_vez || {}) as Record<string, any>
+export const cfgPremio = cfg
+export const modoVideo = (neg: any) => cfg(neg).modo === 'video'
 export const premioLigado = (neg: any) => cfg(neg).ligado === true
 
 // ---------------------------------------------------------------- 1) a base de cada jogo (o "normal" do prêmio)
@@ -120,7 +126,7 @@ export function faixasDoDia(neg: any, diaSemana: number): [number, number][] | n
   return semana
 }
 // o último momento em que a lotérica está aberta até `limite` (olha até 4 dias pra trás). null = não deu pra saber
-function ultimoAbertoAte(neg: any, limite: Date): Date | null {
+export function ultimoAbertoAte(neg: any, limite: Date): Date | null {
   for (let n = 0; n <= 4; n++) {
     const d = new Date(limite.getTime() - n * 86400e3), iso = dataBR(d)
     const fs = faixasDoDia(neg, diaSemanaBR(d))
@@ -166,8 +172,12 @@ async function boloesDoNegocio(neg: any, agora: Date) {
   return { temListaHoje: deHoje.length > 0, hoje: jogos(deHoje), mes: jogos(evs.filter((e: any) => String(e.detalhe?.data || '') >= desde)) }
 }
 
-export async function escolhePremio(neg: any, agora = new Date(), opc: { concursos?: Concurso[] } = {}) {
-  const c0 = cfg(neg), dias = Number(c0.dias || 3), minHoras = Number(c0.min_horas || 3)
+// 11/12: opc.video = a escolha do modo vídeo (premio-video.ts): só os jogos com 2 a 4 dias entre sorteios (os diários não dão
+// tempo de gravar), o sorteio entre min_horas (44) e `dias` (4) à frente, sem olhar a lista de bolões de hoje (quem confirma o
+// bolão é a lotérica, antes de gravar) e sem a regra de horas de anúncio (o prazo do vídeo é calculado lá)
+export const JOGOS_VIDEO = ['megasena', 'maismilionaria', 'timemania', 'duplasena']
+export async function escolhePremio(neg: any, agora = new Date(), opc: { concursos?: Concurso[]; video?: boolean } = {}) {
+  const c0 = cfg(neg), dias = Number(c0.dias || (opc.video ? 4 : 3)), minHoras = Number(c0.min_horas || (opc.video ? 44 : 3))
   const concursos = opc.concursos || await concursosCaixa()
   if (!concursos.length) throw new Error('o site da Caixa não respondeu')
   const hist = await historicoDosJogos(concursos.map(c => c.api), agora)
@@ -179,21 +189,27 @@ export async function escolhePremio(neg: any, agora = new Date(), opc: { concurs
     if (!dataISO || !c.valorEstimadoProximoConcurso) { fora.push({ jogo: c.nome, motivo: 'sem próximo concurso' }); continue }
     if (ehVirada(c, dataISO)) { fora.push({ jogo: c.nome, motivo: 'Mega da Virada tem campanha própria' }); continue }
     if (Array.isArray(c0.excluir) && c0.excluir.includes(c.api)) { fora.push({ jogo: c.nome, motivo: 'excluído no cadastro' }); continue }
-    if (Array.isArray(c0.jogos) && c0.jogos.length && !c0.jogos.includes(c.api)) { fora.push({ jogo: c.nome, motivo: 'a lotérica não vende bolão desse jogo (cadastro)' }); continue }
+    if (opc.video && !JOGOS_VIDEO.includes(c.api)) { fora.push({ jogo: c.nome, motivo: 'sorteio todo dia: não dá tempo de gravar e rodar o vídeo' }); continue }
+    if (Array.isArray(c0.jogos) && c0.jogos.length && !c0.jogos.includes(c.api)) { fora.push({ jogo: c.nome, motivo: opc.video ? 'jogo fora da lista do modo vídeo (cadastro)' : 'a lotérica não vende bolão desse jogo (cadastro)' }); continue }
     const janela = janelaDoAnuncio(neg, dataISO, agora)
     const sorteio = new Date(janela.sorteio)
     // 07/12: o espelho às vezes está 1 concurso atrasado (mostra o prêmio de um sorteio que já passou). Sorteio no passado = fora
     if (sorteio <= agora) { fora.push({ jogo: c.nome, motivo: 'o sorteio desse concurso já passou (dado atrasado)' }); continue }
     if (sorteio.getTime() - agora.getTime() > dias * 86400e3 + 12 * H) { fora.push({ jogo: c.nome, motivo: `sorteio depois de ${dias} dias` }); continue }
-    if (janela.horas < minHoras) { fora.push({ jogo: c.nome, motivo: `sobra pouco tempo de anúncio (${janela.horas} h)` }); continue }
+    if (opc.video) {
+      const ate = Math.round((sorteio.getTime() - agora.getTime()) / H)
+      if (ate < minHoras) { fora.push({ jogo: c.nome, motivo: `sorteio daqui a ${ate} h (o vídeo precisa de pelo menos ${minHoras} h)` }); continue }
+      if (janela.horas <= 0) { fora.push({ jogo: c.nome, motivo: 'a lotérica já fecha antes do sorteio' }); continue }
+    } else if (janela.horas < minHoras) { fora.push({ jogo: c.nome, motivo: `sobra pouco tempo de anúncio (${janela.horas} h)` }); continue }
     const h = hist[c.api] || { valores: [], fonte: 'fixa' as const, concursos: 0 }
     const med = mediana(h.valores) || c.valorEstimadoProximoConcurso
     const razao = c.valorEstimadoProximoConcurso / med, pct = percentil(h, c.valorEstimadoProximoConcurso)
     const so = soLetras(c.nome)
-    const bolaoHoje = bol.temListaHoje ? bol.hoje.has(so) : null
+    // no modo vídeo a lista de HOJE não vale (o sorteio é daqui a 2 a 4 dias): quem confirma o bolão é a lotérica
+    const bolaoHoje = bol.temListaHoje && !opc.video ? bol.hoje.has(so) : null
     const jaFezBolao = bol.mes.size ? bol.mes.has(so) : null
     // 07/12 (Guto: "confirme que tem os bolões anunciados"): com so_com_bolao, só anuncia jogo que está na lista de bolões de hoje
-    if (c0.so_com_bolao && bolaoHoje !== true) { fora.push({ jogo: c.nome, motivo: bolaoHoje === null ? 'a lista de bolões de hoje ainda não chegou' : 'não tem bolão desse jogo na lista de hoje' }); continue }
+    if (c0.so_com_bolao && !opc.video && bolaoHoje !== true) { fora.push({ jogo: c.nome, motivo: bolaoHoje === null ? 'a lista de bolões de hoje ainda não chegou' : 'não tem bolão desse jogo na lista de hoje' }); continue }
     // A NOTA (0 a 10). Pesos escolhidos em 07/12 (ajustáveis):
     //   5 pontos: fora da curva = percentil do prêmio de hoje nos últimos 2 anos daquele jogo
     //   3 pontos: tamanho do prêmio (R$ 1 milhão = 0, R$ 100 milhões ou mais = 3, em escala de log): prêmio grande chama mais
@@ -356,8 +372,10 @@ export function segmentacaoSoFbIg(t: any) {
   return x
 }
 type ImagemGuardada = { layout: 'A' | 'B'; formato: Formato; caminho?: string; png?: Buffer }
-export async function publicaPremio(neg: any, c: Candidato, imagens: ImagemGuardada[], opc: { seco?: boolean; verba_dia?: number; por?: string } = {}) {
-  const { escreveMeta: post, leMeta: get, contaAct, metaReal } = await import('./meta')
+// 11/12: opc.video = o vídeo gravado pela lotérica (modo vídeo, premio-video.ts): sai UM anúncio com o vídeo (9x16, legendado
+// pela oficina) no lugar dos 2 de imagem. Mesma campanha, mesmo público, mesmo fim (4 h antes do sorteio), mesmo link ?premio=
+export async function publicaPremio(neg: any, c: Candidato, imagens: ImagemGuardada[], opc: { seco?: boolean; verba_dia?: number; por?: string; video?: { caminho: string; legendado?: boolean } } = {}) {
+  const { escreveMeta: post, leMeta: get, contaAct, metaReal, capaDoVideo } = await import('./meta')
   const { verbaAcimaDoTeto } = await import('./limites')
   const c0 = cfg(neg)
   const seco = opc.seco ?? c0.seco !== false
@@ -393,9 +411,35 @@ export async function publicaPremio(neg: any, c: Candidato, imagens: ImagemGuard
     },
   })
 
+  // o anúncio em vídeo (modo vídeo): o texto 1, o título, a descrição e o link do /bolao com ?premio=<jogo>-<concurso>
+  const criativoVideo = (nome: string, video_id: string, capa: string | null) => ({
+    name: nome,
+    object_story_spec: {
+      page_id: pagina, ...(neg?.meta?.ig_id ? { instagram_user_id: String(neg.meta.ig_id) } : {}),
+      video_data: { video_id, ...(capa ? { image_url: capa } : {}), message: t.opcoes[0], title: t.titulo, link_description: t.descricao, call_to_action: { type: t.cta, value: { link: t.link } } },
+    },
+  })
+
   if (seco) {
     // FASE 1: não chama a Meta (nem pra ler). Devolve o passo a passo com o que seria enviado
     const tgt = '(copiada do conjunto ativo da campanha ' + base + ', com publisher_platforms = facebook e instagram)'
+    if (opc.video) {
+      return {
+        seco: true, meta_real: metaReal(), conta, verba_dia: verba, video: opc.video.caminho,
+        passos: [
+          `1. Ler o conjunto ativo da campanha ${base} (segmentação, pixel e evento otimizado)`,
+          campExistente ? `2. Usar a campanha ${campExistente}` : `2. Criar a campanha "${nomeCamp}" (objetivo OUTCOME_SALES, ativa, sem categoria especial)`,
+          `3. Criar o conjunto "${nomeConj}" com R$ ${verba}/dia, de ${c.janela.inicio} até ${c.janela.fim} (4 h antes do sorteio ou quando a loja fecha), só Facebook e Instagram`,
+          `4. Subir o vídeo ${opc.video.legendado === false ? '(como veio, SEM legenda)' : '(9x16, legenda palavra por palavra e selo 18+)'} e criar 1 anúncio com ele`,
+          ...anteriores.map((a: any) => `5. Pausar o conjunto do prêmio anterior: ${a.nome} (${a.meta_adset_id})`),
+          `6. Registrar em maia_campanhas (publico.premio_da_vez) e no evento premio_da_vez_publicado`,
+        ],
+        campanha: campExistente ? { usa: campExistente } : { name: nomeCamp, objective: 'OUTCOME_SALES', status: 'ACTIVE', special_ad_categories: [], is_adset_budget_sharing_enabled: false },
+        conjunto: conjunto(campExistente || '<campanha nova>', tgt, /^\d{6,}$/.test(pixel) ? { pixel_id: pixel, custom_event_type: '(o mesmo do conjunto base; hoje INITIATED_CHECKOUT)' } : '(o mesmo do conjunto base)', '(o mesmo do conjunto base; hoje OFFSITE_CONVERSIONS)'),
+        anuncios: [{ nome: `${nomeConj} · vídeo`, ...criativoVideo(`${nomeConj} · vídeo`, '<id do vídeo na Meta>', '<capa: a miniatura que a Meta gera>') }],
+        pausar: anteriores.map((a: any) => a.meta_adset_id),
+      }
+    }
     return {
       seco: true, meta_real: metaReal(), conta, verba_dia: verba,
       passos: [
@@ -424,7 +468,20 @@ export async function publicaPremio(neg: any, c: Candidato, imagens: ImagemGuard
   const conj = await post(`${contaAct(conta)}/adsets`, conjunto(camp, targeting, b.promoted_object, b.optimization_goal || 'OFFSITE_CONVERSIONS'))
   const adIds: string[] = []
   try {
-    for (const a of anuncios) {
+    if (opc.video) {
+      // o vídeo vai pelo link assinado (a Meta baixa); a capa é a miniatura que a Meta gera (até ~90 s), senão a foto da fachada
+      const v: any = await post(`${contaAct(conta)}/advideos`, { file_url: await db.link(opc.video.caminho, 2 * 86400), name: nomeConj })
+      let capa = await capaDoVideo(opc.video.caminho, v.id)
+      if (!capa && metaReal()) {
+        const f = (Array.isArray(c0.fotos) ? c0.fotos : []).find((x: any) => x?.layout === 'fachada') || (c0.fotos || [])[0]
+        capa = f?.caminho ? await db.link(f.caminho, 2 * 86400) : null
+        if (!capa) throw new Error('a Meta não gerou a capa do vídeo e não tem foto da loja pra usar de capa')
+      }
+      const cr = await post(`${contaAct(conta)}/adcreatives`, criativoVideo(`${nomeConj} · vídeo`, v.id, capa))
+      const ad = await post(`${contaAct(conta)}/ads`, { name: `${nomeConj} · vídeo`, adset_id: conj.id, creative: { creative_id: cr.id }, status: 'ACTIVE' })
+      adIds.push(ad.id)
+    }
+    for (const a of opc.video ? [] : anuncios) {
       const hash = async (m: ImagemGuardada) => {
         const buf = m.png || (m.caminho ? await db.baixa(m.caminho) : null)
         if (!buf) throw new Error('imagem sumiu: ' + (m.caminho || a.layout))
@@ -443,7 +500,7 @@ export async function publicaPremio(neg: any, c: Candidato, imagens: ImagemGuard
   }
   const linha = await db.insere('campanhas', {
     negocio_id: neg.id, nome: `${nomeCamp} · ${c.nome} ${c.concurso}`, status: 'ativa', verba_dia: verba,
-    publico: { premio_da_vez: { chave: `${c.api}-${c.concurso}`, jogo: c.nome, concurso: c.concurso, estimado: c.estimado, sorteio: c.janela.sorteio, inicio: c.janela.inicio, fim: c.janela.fim, nota: c.nota }, site: t.link, base },
+    publico: { premio_da_vez: { chave: `${c.api}-${c.concurso}`, jogo: c.nome, concurso: c.concurso, estimado: c.estimado, sorteio: c.janela.sorteio, inicio: c.janela.inicio, fim: c.janela.fim, nota: c.nota, ...(opc.video ? { video: opc.video.caminho } : {}) }, site: t.link, base },
     peca_ids: [], meta_campaign_id: camp, meta_adset_id: conj.id, meta_ad_ids: adIds, simulada: !metaReal(),
   })
   await db.evento('premio_da_vez_publicado', neg.id, { campanha: linha.id, chave: `${c.api}-${c.concurso}`, pausados: anteriores.map((a: any) => a.id), por: opc.por || 'rotina', simulada: !metaReal() })
@@ -506,12 +563,22 @@ async function baixaVerbaBase(neg: any) {
 }
 
 // a rotina (cron 8h e 14h de Brasília): escolhe, e se o prêmio da vez mudou, gera as imagens e pede a aprovação (ou publica)
+// 11/12: o cron também roda às 18h de Brasília (21 UTC) só pra fechar os prazos do modo vídeo; o modo imagem segue nos horários de antes
+const HORAS_MODO_IMAGEM = [8, 10, 11, 14]
 export async function rotinaPremioDaVez(agora = new Date(), opc: { negocio_id?: string; previa?: boolean } = {}) {
   const negs = (await db.lista('negocios')).filter((n: any) => (opc.negocio_id ? n.id === opc.negocio_id : premioLigado(n)) && !['cancelado', 'pausado'].includes(n.status))
   const feitos: any[] = []
   let concursos: Concurso[] | null = null
+  const horaBR = new Date(agora.getTime() - 3 * H).getUTCHours()
   for (const neg of negs) {
     try {
+      // 11/12 (Guto: "vamos tentar em vídeo"): modo vídeo = sugestão pro Guto às 8h e o resto pelo WhatsApp (premio-video.ts)
+      if (modoVideo(neg)) {
+        const { rotinaVideo } = await import('./premio-video')
+        feitos.push(await rotinaVideo(neg, agora, { previa: opc.previa || !premioLigado(neg) }))
+        continue
+      }
+      if (!opc.negocio_id && !opc.previa && !HORAS_MODO_IMAGEM.includes(horaBR)) { feitos.push({ negocio: neg.id, fora_do_horario: horaBR }); continue }
       concursos = concursos || await concursosCaixa()
       // 07/12 (Guto: "quero que tu baixe a verba"): a campanha base cai pra meta.premio_da_vez.verba_base (R$/dia), uma vez só
       if (premioLigado(neg) && !opc.previa) await baixaVerbaBase(neg).catch((e: any) => db.evento('premio_da_vez_erro', neg.id, { erro: 'verba base: ' + String(e?.message || e).slice(0, 300) }))

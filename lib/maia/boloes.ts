@@ -69,7 +69,7 @@ export const textoConfirmacao = (itens: Bolao[]) => {
   return v.length ? `Anotei os bolões de hoje (${v.length}): ${v.map(nomeCurto).join('; ')}. Tá certo? Se algum esgotar, me avisa aqui ("esgotou o de R$ 25").` : 'Não achei bolão à venda nessas artes. Me manda de novo ou escreve em texto.'
 }
 
-const SIS = 'Tu lês a lista de bolões de loteria que a equipe de uma lotérica mandou (texto, foto da arte ou foto do RECIBO/BILHETE do bolão). Extrai cada bolão exatamente como está escrito, sem inventar nada. PREÇO DA COTA = o valor que o cliente paga por uma cota, COM a tarifa: num recibo da Caixa é o "PREÇO TOTAL" (valor da cota + tarifa de serviço), NUNCA só o "valor da cota" sem a tarifa (ex.: valor da cota R$ 18,66 + tarifa R$ 6,53 = preço total R$ 25,19 → preco_cota 25.19). Num recibo, cotas = o total de cotas do bolão ("cota 4/17" → 17) e numeros_por_jogo = quantos números tem cada jogo. Campo que não aparece fica null. Números em reais viram número (R$ 25 → 25; R$ 405,40 → 405.4). Prêmio estimado fica como texto ("R$ 82 milhões"). Bolão do concurso ESPECIAL DA VIRADA (sorteio na virada do ano, 31/12 ou 01/01, ou o recibo/arte fala em Virada): jogo = "Mega da Virada".'
+const SIS = 'Tu lês a lista de bolões de loteria que a equipe de uma lotérica mandou (texto, foto da arte ou foto do RECIBO/BILHETE do bolão). Extrai cada bolão exatamente como está escrito, sem inventar nada. PREÇO DA COTA = o valor que o cliente paga por uma cota, COM a tarifa: num recibo da Caixa é o "PREÇO TOTAL" (valor da cota + tarifa de serviço), NUNCA só o "valor da cota" sem a tarifa (ex.: valor da cota R$ 18,66 + tarifa R$ 6,53 = preço total R$ 25,19 → preco_cota 25.19). Num recibo, cotas = o total de cotas do bolão ("cota 4/17" → 17) e numeros_por_jogo = quantos números tem cada jogo. Campo que não aparece fica null. Números em reais viram número (R$ 25 → 25; R$ 405,40 → 405.4). Prêmio estimado fica como texto ("R$ 82 milhões"). Bolão do concurso ESPECIAL DA VIRADA (sorteio em 1º/01 às 11h, apostas até 31/12 às 22h; o recibo pode trazer 31/12 ou 01/01, ou a arte fala em Virada): jogo = "Mega da Virada".'
 const FORMATO = `Devolve {"itens":[{"jogo":"Mega-Sena","concurso":null,"sorteio":"29/11","premio_estimado":"R$ 82 milhões","numeros_por_jogo":10,"jogos":1,"cotas":34,"preco_cota":50,"obs":null}]}`
 
 // 28/11 (Guto: "a menina vai enviar as fotos dos bolões do dia, que precisam ser adicionadas às artes de story"): cada bolão lido de
@@ -85,7 +85,7 @@ export async function registraBoloes(neg: any, d: { texto: string; imagem?: { b6
   const lidosTodos: Bolao[] = (r.itens || []).filter(b => b && b.jogo).map(b => ({ ...b, esgotado: false, foto: d.foto || null }))
   if (!lidosTodos.length) return { ok: false, itens: [], resposta: 'Não consegui ler os bolões dessa mensagem. Manda em texto, um por linha: jogo, números, cotas e preço da cota.' }
   // 02/12 (Zart, Amanda e Rodrigo: "a Maia precisa mandar as fotos do bolão da Mega da Virada e dos bolões do dia, separados"):
-  // bolão da VIRADA não entra na lista do dia; vai pra lista da Virada, que vale até o sorteio (31/12) sem precisar mandar todo dia
+  // bolão da VIRADA não entra na lista do dia; vai pra lista da Virada, que vale até o fim das apostas (31/12 às 22h; o sorteio é 1º/01 às 11h) sem precisar mandar todo dia
   const daVirada = lidosTodos.filter(ehVirada), lidos = lidosTodos.filter(b => !ehVirada(b))
   let respVirada = ''
   if (daVirada.length) {
@@ -486,14 +486,15 @@ export async function cumprePromessaDoDia(neg: any, agora = new Date()) {
   return feitos
 }
 
-// ── 02/12 (Zart): os bolões da MEGA DA VIRADA, numa lista própria que vale até o sorteio (31/12). A equipe manda as fotos uma vez
+// ── 02/12 (Zart): os bolões da MEGA DA VIRADA, numa lista própria que vale até o fim das apostas (31/12 às 22h; 11/12: o sorteio é 1º/01/2027 às 11h, não 31/12). A equipe manda as fotos uma vez
 // (com "Virada" na mensagem, ou a IA reconhece o concurso especial); "esgotou a Virada de R$ X" tira da venda.
 export const ehVirada = (b: Bolao) => /virada/.test(semAc(`${b.jogo} ${b.obs || ''} ${b.concurso || ''}`)) || /^(31\/12|0?1\/0?1)/.test(String(b.sorteio || ''))
 export async function boloesVirada(neg: any): Promise<Bolao[]> {
   const e = (await db.lista('eventos', { negocio_id: neg.id, tipo: 'boloes_virada' }, { ordem: 'criado_em', desc: true, limite: 1 }))[0]
   if (!e) return []
   const ano = String(e.criado_em || '').slice(0, 4)
-  if (ano && hojeBR() > `${ano}-12-31`) return []   // passou o sorteio
+  // 11/12: as apostas da Virada fecham 31/12 às 22h (o sorteio é 1º/01 às 11h): dali em diante não oferece mais
+  if (ano && Date.now() >= Date.parse(`${ano}-12-31T22:00:00-03:00`)) return []
   return e.detalhe?.itens || []
 }
 // cada foto é um bolão (a Virada tem vários bolões de 20 números com o mesmo preço, cada um com o seu bilhete): junta pela
@@ -525,7 +526,7 @@ export async function marcaEsgotados(neg: any, texto: string, contexto = '', por
   if (!dia.length && !v.length) return null
   const lst = (bs: Bolao[]) => bs.map((b, i) => `${i}: ${linha(b)}${b.recebido ? ` (arte de ${b.recebido.slice(8, 10)}/${b.recebido.slice(5, 7)})` : ''}`).join('\n') || '(nenhum)'
   const r = await emJson<{ dia: number[]; virada: number[] }>(
-    'Tu marcas quais bolões esgotaram (ou a equipe mandou parar de oferecer), pela mensagem da equipe e pela conversa logo antes. Só os que ela indica. Bolão da Mega da Virada (concurso 3100, sorteio 31/12) está na lista da Virada; o resto, na lista de hoje. Se a mensagem não diz qual, vale o que a conversa logo antes cita. Entre dois iguais da Virada (mesmos números e valor), marca o que tem arte mais antiga.',
+    'Tu marcas quais bolões esgotaram (ou a equipe mandou parar de oferecer), pela mensagem da equipe e pela conversa logo antes. Só os que ela indica. Bolão da Mega da Virada (concurso 3100, sorteio 1º/01/2027 às 11h, apostas até 31/12 às 22h) está na lista da Virada; o resto, na lista de hoje. Se a mensagem não diz qual, vale o que a conversa logo antes cita. Entre dois iguais da Virada (mesmos números e valor), marca o que tem arte mais antiga.',
     `BOLÕES DE HOJE:\n${lst(dia)}\n\nBOLÕES DA VIRADA:\n${lst(v)}\n\nCONVERSA LOGO ANTES:\n${contexto || '(nada)'}\n\nMENSAGEM DA EQUIPE: ${texto}\n\nDevolve {"dia":[],"virada":[]}`, [], { uso: { tipo: 'dono', negocio_id: neg.id } })
   const ok = (xs: any, n: number) => new Set<number>((Array.isArray(xs) ? xs : []).filter((i: any) => Number.isInteger(i) && i >= 0 && i < n))
   const iD = ok(r?.dia, dia.length), iV = ok(r?.virada, v.length)

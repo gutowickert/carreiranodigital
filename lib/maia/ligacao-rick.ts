@@ -191,7 +191,7 @@ export async function avisaPessoa(p: Pessoa, titulo: string, texto: string) {
   const r: any = aberta
     ? await enviaTexto(p.whatsapp, `Maia · ${titulo}\n${texto}`).catch(() => null)
     : await enviaModelo(p.whatsapp, process.env.MAIA_MODELO_DONO || 'maia_novidades', 'pt_BR', [p.nome, 'Carreira no Digital', curto]).catch(() => null)
-  return { ok: !!r?.ok, janela: aberta }
+  return { ok: !!r?.ok, janela: aberta, wamid: (r?.wamid as string | undefined) || null }
 }
 
 export async function avisaRick(titulo: string, texto: string) {

@@ -113,7 +113,7 @@ export function siteDoAnuncio(neg: any): string {
   return /^https:\/\/\S+$/.test(s) ? s : ''
 }
 // a capa do vídeo: a imagem "<vídeo>-capa.jpg" ao lado do arquivo, se existir; senão a miniatura que a Meta gera (espera até ~90 s)
-async function capaDoVideo(caminho: string, video_id: string): Promise<string | null> {
+export async function capaDoVideo(caminho: string, video_id: string): Promise<string | null> {
   if (!metaReal()) return null
   const capa = String(caminho || '').replace(/\.[a-z0-9]+$/i, '') + '-capa.jpg'
   const tem = await db.baixa(capa).then(b => !!b?.length).catch(() => false)

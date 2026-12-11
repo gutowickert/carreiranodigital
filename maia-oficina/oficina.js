@@ -105,8 +105,9 @@ async function fazTarefa(job, navegador) {
     } else if (tarefa.tipo === 'video') {
       if (!arqMidia || (midia.tipo && midia.tipo !== 'video')) throw new Error('a tarefa de vídeo veio sem vídeo do dono')
       saida = path.join(pasta, 'video.mp4'); mime = 'video/mp4'
-      const r = await editarVideo({ ...base, video: arqMidia, chaveDeepgram: process.env.DEEPGRAM_API_KEY, saida, pasta, log })
-      log(`  vídeo pronto: ${r.duracao.toFixed(1)} s, ${(fs.statSync(saida).size / 1e6).toFixed(1)} MB`)
+      // 11/12: tarefa.selo = '18+' no vídeo do prêmio da vez (variante 'premio'); o resto é o vídeo de sempre
+      const r = await editarVideo({ ...base, video: arqMidia, chaveDeepgram: process.env.DEEPGRAM_API_KEY, saida, pasta, selo: tarefa.selo || null, log })
+      log(`  vídeo pronto: ${r.duracao.toFixed(1)} s, ${(fs.statSync(saida).size / 1e6).toFixed(1)} MB${r.selo ? ', selo ' + tarefa.selo : ''}`)
       duracao = r.duracao
     } else throw new Error('tipo de tarefa que a oficina não faz: ' + tarefa.tipo)
     // 08/11 (T4, passo 5): a fila manda um link de envio direto pro armazenamento (o link assinado do Supabase; no modo local,
@@ -206,7 +207,7 @@ async function laco(umaVez) {
 function opcao(args, nome) { const i = args.indexOf(nome); if (i < 0) return null; const v = args[i + 1]; args.splice(i, 2); return v }
 async function teste(tipo, args) {
   const marca = JSON.parse(opcao(args, '--marca') || '{}')
-  const logoArq = opcao(args, '--logo'), id = opcao(args, '--id'), nomeSaida = opcao(args, '--saida')
+  const logoArq = opcao(args, '--logo'), id = opcao(args, '--id'), nomeSaida = opcao(args, '--saida'), selo = opcao(args, '--selo')
   const [midia, gancho, cta, nome] = args
   if (!midia || !fs.existsSync(midia) || !gancho) { console.log(`Uso: node oficina.js --teste-${tipo} <arquivo> "<gancho>" "<cta>" "<nome>"`); process.exit(1) }
   fs.mkdirSync(P('saida'), { recursive: true })
@@ -219,7 +220,7 @@ async function teste(tipo, args) {
     console.log(`Pronto: ${saida}\n  layout ${r.layout}, título ${r.tamanhos.tit}px, brilho ${r.brilho.toFixed(2)}${r.estourou.length ? ', TEXTO APERTADO: ' + r.estourou.join(',') : ''} (${((Date.now() - t0) / 1000).toFixed(1)} s)`)
   } else {
     const saida = P('saida', base + '.mp4'), pasta = P('saida', 'trabalho-' + base)
-    const r = await editarVideo({ video: midia, gancho, cta, nome, marca, logo, chave: id || gancho, chaveDeepgram: process.env.DEEPGRAM_API_KEY, saida, pasta, log: console.log })
+    const r = await editarVideo({ video: midia, gancho, cta, nome, marca, logo, chave: id || gancho, chaveDeepgram: process.env.DEEPGRAM_API_KEY, saida, pasta, selo, log: console.log })
     console.log(`Pronto: ${saida}\n  ${r.duracao.toFixed(1)} s, ${(fs.statSync(saida).size / 1e6).toFixed(1)} MB, ${r.palavras} palavras, ${r.blocos} legendas, ${r.deitado ? 'deitado (fundo desfocado)' : 'em pé'} (${((Date.now() - t0) / 1000).toFixed(1)} s)`)
   }
 }

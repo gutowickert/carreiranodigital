@@ -49,6 +49,26 @@ async function transcreve(wav, chave, pastaCache, log, termos = []) {
   throw new Error('a transcrição falhou: ' + ultimo)
 }
 
+// 11/12 (prêmio da vez): a Deepgram escreve "35000000 e meio" quando a pessoa fala "trinta e cinco milhões e meio". Número
+// redondo de milhão vira "35 milhões" (com "e meio" logo depois: "35,5 milhões"); de mil, "800 mil". O tempo da palavra continua o mesmo
+function arrumaNumeros(palavras) {
+  const out = []
+  for (let i = 0; i < palavras.length; i++) {
+    const p = palavras[i], m = /^(\d{4,})([.,!?;:]?)$/.exec(String(p.txt || '').replace(/\./g, (x, k, t) => (/\d\.\d{3}/.test(t.slice(k - 1, k + 4)) ? '' : x)))
+    if (!m) { out.push(p); continue }
+    const n = Number(m[1]); let fim = p.fim, pont = m[2], meio = false
+    const a = palavras[i + 1], b = palavras[i + 2]
+    if (a && b && /^e$/i.test(a.txt) && /^meio[.,!?;:]?$/i.test(b.txt)) { meio = true; fim = b.fim; pont = (b.txt.match(/[.,!?;:]$/) || [''])[0]; i += 2 }
+    const fmt = (x) => x.toLocaleString('pt-BR', { maximumFractionDigits: 1 })
+    let txt = null
+    if (n >= 1e6 && n % 1e5 === 0) { const v = n / 1e6 + (meio ? 0.5 : 0); txt = `${fmt(v)} ${v < 2 ? 'milhão' : 'milhões'}` }
+    else if (n >= 1e3 && n % 1e3 === 0 && n < 1e6 && !meio) txt = `${fmt(n / 1e3)} mil`
+    if (!txt) { out.push(p); if (meio) out.push(a, b); continue }
+    out.push({ ...p, txt: txt + pont, fim })
+  }
+  return out
+}
+
 // ── as legendas: blocos curtos (até 4 palavras / ~22 letras), quebrando nas pausas e no fim de frase
 function montaBlocos(palavras) {
   const blocos = []; let bl = null, ant = null
@@ -218,7 +238,27 @@ async function desenhaCamadas({ gancho, cta, texto, nome, logo, cores, fontes, f
   return { leg, topo, blocos, frases, segsTopo }
 }
 
-async function editarVideo({ video, gancho, cta, texto, nome, marca, logo, chave, chaveDeepgram, saida, pasta, navegador, log = console.log }) {
+// 11/12 (prêmio da vez em vídeo): o selo "18+" (círculo azul com contorno branco, como nas artes da lotérica), à esquerda,
+// logo acima da faixa da legenda: fora do topo (barra do Instagram) e da direita (botões dos Reels). Fica o vídeo todo.
+const SELO = 132, SELO_X = 40
+async function desenhaSelo({ selo, fontes, pasta, navegador }) {
+  const br = navegador || await abreNavegador()
+  try {
+    const pg = await br.newPage()
+    await pg.setViewport({ width: SELO, height: SELO })
+    await carregaPagina(pg, `<!doctype html><html><head><meta charset="utf-8"><link href="${fontes.link}" rel="stylesheet"><style>
+*{margin:0;padding:0;box-sizing:border-box}html,body{width:${SELO}px;height:${SELO}px;background:transparent;overflow:hidden}
+#s{width:${SELO - 8}px;height:${SELO - 8}px;margin:4px;border-radius:50%;background:#0b1f5c;border:6px solid #fff;display:flex;align-items:center;justify-content:center;
+ color:#fff;font-family:"${fontes.texto}",${RESERVA};font-weight:900;font-size:46px;letter-spacing:-.02em}
+</style></head><body><div id="s">${esc(selo)}</div></body></html>`, fontes)
+    const arq = path.join(pasta, 'selo.png')
+    await pg.screenshot({ path: arq, omitBackground: true })
+    await pg.close()
+    return arq
+  } finally { if (!navegador) await br.close() }
+}
+
+async function editarVideo({ video, gancho, cta, texto, nome, marca, logo, chave, chaveDeepgram, saida, pasta, navegador, selo = null, log = console.log }) {
   fs.mkdirSync(pasta, { recursive: true })
   const s = sonda(video)
   if (!s.video) throw new Error('o arquivo não tem imagem de vídeo')
@@ -233,7 +273,7 @@ async function editarVideo({ video, gancho, cta, texto, nome, marca, logo, chave
     const wav = path.join(pasta, 'voz.wav')
     ff(['-i', video, '-vn', '-ac', '1', '-ar', '16000', wav])
     const t = await transcreve(wav, chaveDeepgram, pasta, log, nome ? [nome] : [])
-    palavras = t.palavras
+    palavras = arrumaNumeros(t.palavras)
     log(`  transcrição (${t.modelo}): ${palavras.length} palavras${t.texto ? ' — "' + t.texto.slice(0, 90) + (t.texto.length > 90 ? '…' : '') + '"' : ''}`)
   } else if (s.audio) log('  sem DEEPGRAM_API_KEY: vai sem legenda')
 
@@ -273,6 +313,8 @@ async function editarVideo({ video, gancho, cta, texto, nome, marca, logo, chave
   const iTopo = topo ? (ins.push('-i', topo), k++) : -1
   const iTri = trilha ? (ins.push('-stream_loop', '-1', '-i', trilha), k++) : -1
   const iMudo = !s.audio ? (ins.push('-f', 'lavfi', '-t', TOTAL.toFixed(3), '-i', 'anullsrc=r=48000:cl=stereo'), k++) : -1
+  const arqSelo = selo ? await desenhaSelo({ selo, fontes, pasta, navegador }) : null
+  const iSelo = arqSelo ? (ins.push('-loop', '1', '-framerate', String(FPS), '-t', TOTAL.toFixed(3), '-i', arqSelo), k++) : -1
 
   const cor = s.hdr ? COR_HDR() : ''
   let f = deitado
@@ -283,7 +325,8 @@ async function editarVideo({ video, gancho, cta, texto, nome, marca, logo, chave
   if (topo) { f += `${atual}[${iTopo}:v]overlay=0:${TOPO_Y}:eof_action=pass,format=yuv420p[comtopo];`; atual = '[comtopo]' }
   f += `${atual}settb=AVTB[vm];`
   f += `[1:v]scale=${W}:${H},setsar=1,format=yuv420p,settb=AVTB[vc];`
-  f += `[vm][vc]xfade=transition=fade:duration=${TRANSICAO}:offset=${(DUR - TRANSICAO).toFixed(3)},format=yuv420p[v];`
+  f += `[vm][vc]xfade=transition=fade:duration=${TRANSICAO}:offset=${(DUR - TRANSICAO).toFixed(3)},format=yuv420p${arqSelo ? '[vx]' : '[v]'};`
+  if (arqSelo) f += `[vx][${iSelo}:v]overlay=${SELO_X}:${legY - SELO - 16}:eof_action=repeat,format=yuv420p[v];`
   // a voz: tira o grave de fundo e põe no volume padrão do Instagram (-16 LUFS), com fade curtinho nas pontas
   const voz = s.audio
     ? `[0:a]highpass=f=80,loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000,aformat=channel_layouts=stereo,afade=t=in:d=0.05,afade=t=out:st=${Math.max(0, DUR - 0.35).toFixed(3)}:d=0.35,apad=whole_dur=${TOTAL.toFixed(3)}`
@@ -297,7 +340,7 @@ async function editarVideo({ video, gancho, cta, texto, nome, marca, logo, chave
     '-c:v', 'libx264', '-preset', 'medium', '-crf', '23', '-maxrate', '4500k', '-bufsize', '9M', '-profile:v', 'high', '-pix_fmt', 'yuv420p', '-r', String(FPS),
     '-color_primaries', 'bt709', '-color_trc', 'bt709', '-colorspace', 'bt709',
     '-c:a', 'aac', '-b:a', '160k', '-ar', '48000', '-ac', '2', '-movflags', '+faststart', saida])
-  return { duracao: TOTAL, cortado: { de: +a.toFixed(2), ate: +b.toFixed(2) }, palavras: fala.length, blocos: blocos.length, frases: frases.length, gancho_em_cima: segsTopo.length ? segsTopo[0].t1 : 0, deitado, legY, trilha: trilha ? path.basename(trilha) : null }
+  return { duracao: TOTAL, cortado: { de: +a.toFixed(2), ate: +b.toFixed(2) }, palavras: fala.length, blocos: blocos.length, frases: frases.length, gancho_em_cima: segsTopo.length ? segsTopo[0].t1 : 0, deitado, legY, selo: !!arqSelo, trilha: trilha ? path.basename(trilha) : null }
 }
 
 // ── 13/11: VÍDEO COM LOCUÇÃO (o dono não aparece falando). Vários takes reais do dia a dia + a voz lendo o anúncio por cima.
