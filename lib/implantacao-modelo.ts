@@ -295,6 +295,66 @@ export const PROPOSTAS: Record<string, Propostas> = {
       '"Me manda o preço que eu vejo com meu sogro"',
     ],
   },
+  // COMETA (11/12/2026). Presentes, papelaria e livraria em Lajeado (Carol): 2 lojas (Centro,
+  // 99720-2571, e Florestal, 99707-9764), site na Tray, TikTok Shop, personalizados (garrafa e copo
+  // com nome) e o Clubinho Cometa (assinatura infantil mensal). Anúncio "Fale com a Cometa" leva pro
+  // WhatsApp; o site NÃO tem pixel nem tag do Google (11/12). Questionário padrão + estas propostas.
+  // Tudo aqui é SUPOSIÇÃO tirada do Instagram, do site e do Google, pra ela aprovar ou corrigir.
+  // Pesquisa em estado/cometa.md.
+  'cometa-livraria-e-papelaria': {
+    hoje: [
+      { id: 'onde_vende', p: 'Por onde a Cometa vende hoje?', tipo: 'multi', porque: 'Vimos as 2 lojas, o site na Tray, a TikTok Shop e o WhatsApp. Saber o peso de cada um decide o que entra no sistema primeiro.', o: ['Loja do Centro', 'Loja do Florestal', 'WhatsApp', 'Site (Tray)', 'TikTok Shop', 'Instagram (direct)', 'Vendas pra empresas e escolas', 'Outro'], entra: 'origens · etapas' },
+      { id: 'numeros_app', p: 'Os WhatsApps das lojas (Centro 99720-2571 e Florestal 99707-9764) estão no WhatsApp Business do celular?', tipo: 'escolha', porque: 'No WhatsApp Business dá pra ligar o mesmo número no sistema SEM tirar o app do celular da loja, e as conversas antigas vêm junto. Pra conferir: o ícone do app tem um "B".', o: ['Os dois no WhatsApp Business', 'Um no Business e outro no comum', 'Os dois no WhatsApp comum', 'Tem mais números (escreve embaixo)', 'Não sei'], ph: 'Se tiver outro número (site, Clubinho, pessoal), escreve qual e pra que serve.', entra: 'WhatsApp' },
+      { id: 'numero_loja', p: 'Cada loja continua com o número dela?', tipo: 'escolha', porque: 'Quem já é cliente continua no mesmo número e nem percebe a troca. O anúncio hoje leva pro 99720-2571 (Centro).', o: ['Sim, cada loja com o seu (nossa sugestão)', 'Prefiro um número só pras duas lojas', 'Quero conversar sobre isso antes'], entra: 'WhatsApp · distribuição' },
+      { id: 'grafica', p: 'Além da personalização de garrafa e copo, vocês fazem serviço de gráfica?', tipo: 'escolha', porque: 'Se fazem impressão, convite, adesivo ou cartão sob encomenda, isso vira um caminho próprio no sistema, com arte, aprovação e prazo.', o: ['Sim (escreve embaixo o que e o prazo)', 'Só a personalização de garrafa, copo e caderno', 'Não'], ph: 'Ex.: convites de aniversário, 5 dias úteis; adesivo personalizado, 2 dias.', entra: 'produtos · produção' },
+      { id: 'clubinho_hoje', p: 'Onde fica hoje a lista do Clubinho (quem assina, plano, idade e gostos da criança, se pagou o mês)?', porque: 'É o que a gente importa no primeiro dia, pra cobrança, envio e renovação andarem sozinhos.', ph: 'Ex.: planilha no Google, assinatura no site da Tray, caderno…', entra: 'importação · recorrência' },
+      { id: 'anuncios_hoje', p: 'Quem faz os anúncios hoje, e quanto vocês investem por mês mais ou menos?', porque: 'Vimos os anúncios "Fale com a Cometa", Clubinho e Agendas 2027. O site ainda não tem a medição da Meta nem a do Google: a gente instala e o sistema passa a mostrar quantas vendas vieram de cada anúncio.', ph: 'Ex.: eu mesma, uns R$ 800 por mês', entra: 'rastreio · anúncios' },
+    ],
+    etapas: [
+      { id: 'e1', p: 'Novo contato', tipo: 'valida', prop: 'Chegou pelo anúncio, Instagram, site ou indicação. <b>Quem responde primeiro vende</b>, ainda mais no Natal e na volta às aulas.', entra: 'etapas' },
+      { id: 'e2', p: 'Entendendo o pedido', tipo: 'valida', prop: 'O que procura, pra quem é (idade, gosto), pra quando e qual loja fica melhor. A IA pode perguntar isso sozinha.', entra: 'etapas' },
+      { id: 'e3', p: 'Opções enviadas', tipo: 'valida', prop: 'Fotos e preços na mão do cliente. Esperando ele escolher, com lembrete.', entra: 'etapas' },
+      { id: 'e4', p: 'Personalizado ou lista em montagem', tipo: 'valida', prop: 'Pedido com nome, arte ou lista escolar: conferindo nome, cor, letra ou os itens da lista <b>antes de fazer</b>. Só passa por aqui quem precisa.', entra: 'etapas' },
+      { id: 'e5', p: 'Aguardando pagamento', tipo: 'valida', prop: 'Escolheu e recebeu o Pix ou o link. Com lembrete, e o pedido fica separado por um prazo.', entra: 'etapas' },
+      { id: 'e6', p: 'Pago — separar e entregar', tipo: 'valida', prop: 'Pagou: separar, embrulhar, personalizar, retirar ou entregar. Sai do funil de venda e entra no "depois da venda".', entra: 'etapas' },
+      { id: 'e7', p: 'Volta numa data', tipo: 'valida', prop: 'Não comprou agora, mas tem data: aniversário, Natal, Dia das Mães, volta às aulas. <b>Não é perda</b>: o sistema traz de volta antes da data.', entra: 'etapas' },
+      { id: 'e8', p: 'Perdido', tipo: 'valida', prop: 'Comprou em outro lugar ou sumiu. Fica guardado com o motivo e recebe as datas fortes do ano.', entra: 'etapas' },
+    ],
+    produtos: [
+      { id: 'prod', p: 'O que vimos no site e no Instagram', tipo: 'valida', prop: 'Presentes e fofurices (kits, cestas, canecas, copos e garrafas térmicas, velas e bem-estar) · Personalizados e presentes afetivos (garrafa e copo com nome, adesivo) · Papelaria (cadernos, caderno inteligente, agendas e planners 2027, canetas, estojos, mochilas) · Material e kit escolar · Livros (lançamentos, infantil, mangás, livro surpresa) · Clubinho Cometa (assinatura infantil, 3 formatos, frete grátis no RS) · Oficinas infantis. <b>Confirma, corrige e completa</b>: o que mais vende, e o preço dos personalizados, dos kits e dos planos do Clubinho.', entra: 'produtos' },
+    ],
+    qualifica: [
+      { id: 'q_presente', p: 'Presente — o que perguntar antes de mandar opções', tipo: 'valida', prop: 'Pra quem é (idade e do que gosta) · qual a ocasião e pra quando · quanto quer investir · retira em qual loja ou quer entrega · quer embrulho e cartão', entra: 'qualificação' },
+      { id: 'q_personalizado', p: 'Personalizado', tipo: 'valida', prop: 'Qual produto (garrafa, copo, caderno…) · o nome ou a frase, escrito do jeito que vai sair · cor e tipo de letra · quantidade · pra quando precisa', entra: 'qualificação' },
+      { id: 'q_lista', p: 'Lista escolar', tipo: 'valida', prop: 'Foto da lista · escola e série · linha de marca (econômica, intermediária ou as marcas da lista) · quer encapar ou etiquetar · retira ou entrega, e até quando', entra: 'qualificação' },
+      { id: 'q_clubinho', p: 'Clubinho', tipo: 'valida', prop: 'Idade da criança · do que gosta (temas, personagens) · já lê sozinha? · qual plano · é presente pra outra família?', entra: 'qualificação' },
+    ],
+    followup: [
+      { id: 'c1', p: 'Novo contato', tipo: 'valida', entra: 'cadência', toques: [T('na hora', 'responder e perguntar o que procura e pra quem é'), T('+2h', 'segunda mensagem, se não respondeu'), T('fim do dia', 'sem resposta: a IA assume o follow-up')] },
+      { id: 'c3', p: 'Opções enviadas', tipo: 'valida', entra: 'cadência', toques: [T('D+1', '"gostou de alguma? separo pra ti?"', 'tpl'), T('D+3', 'mostrar uma novidade parecida', 'tpl'), T('D+7', 'última, lembrando a data do presente', 'tpl')] },
+      { id: 'c5', p: 'Aguardando pagamento', tipo: 'valida', entra: 'cadência', toques: [T('+4h', 'lembrete com o Pix', 'tpl'), T('D+1', '"tá separado até amanhã"', 'tpl'), T('D+2', 'sem pagamento: tarefa pra equipe decidir se libera o produto', 'tar')] },
+      { id: 'c7', p: 'Volta numa data', tipo: 'valida', entra: 'cadência', toques: [T('7 dias antes da data', 'sugestão de presente com a idade e o gosto que ele contou', 'tpl'), T('início de janeiro', 'lista escolar: "manda a foto que a gente orça"', 'tpl')] },
+      { id: 'c8', p: 'Perdido', tipo: 'valida', entra: 'cadência', toques: [T('datas fortes', 'Dia das Mães, Dia das Crianças, Natal e volta às aulas', 'tpl')] },
+    ],
+    depois: [
+      { id: 'r1', p: 'Pedido pago', tipo: 'valida', entra: 'roteiro', toques: [T('no dia', 'confirmação + quando fica pronto'), T('pronto', 'aviso de retirada na loja ou saída pra entrega'), T('D+3', '"chegou tudo certo?" + pedido de avaliação no Google', 'tpl'), T('na próxima data', 'aniversário de quem ganhou ou data forte', 'tar')] },
+      { id: 'r2', p: 'Clubinho (todo mês)', tipo: 'valida', entra: 'roteiro', toques: [T('antes da cobrança', 'lembrete do mês'), T('cobrança recusada', 'tarefa pra equipe chamar a família', 'tar'), T('no envio', 'aviso de que a caixinha saiu', 'tpl'), T('aniversário da criança', 'mensagem e sugestão de presente', 'tpl')] },
+    ],
+    ia: [
+      { id: 'ia_preco', p: 'O que a IA fala de preço', tipo: 'valida', prop: 'A IA <b>só passa preço que está no cadastro</b>. Personalizado, kit montado e lista escolar: ela colhe tudo e <b>a equipe confere antes de passar o valor final</b>.', entra: 'travas da IA' },
+      { id: 'ia_travas', p: 'Travas', tipo: 'valida', prop: 'A IA <b>nunca</b>: dá desconto · promete prazo de personalizado ou de entrega sem a equipe confirmar · garante que tem o produto sem a loja conferir · aprova o nome ou a arte do personalizado (quem confirma com o cliente é a equipe) · cancela ou muda plano do Clubinho. Reclamação ou pedido atrasado <b>passa pra pessoa na hora</b>.', entra: 'travas da IA' },
+    ],
+    teste: [
+      '"Oi, quanto fica a garrafa com nome?"',
+      '"Ainda tem a agenda 2027 da Cometa?"',
+      '"Posso mandar a lista da escola do meu filho pra vocês orçarem?"',
+      '"Preciso de um presente pra minha sogra até sábado, uns 100 reais"',
+      '"Vocês entregam em Estrela?"',
+      '"O Clubinho serve pra criança de 3 anos?"',
+      '"Achei mais barato na internet"',
+      '"Meu pedido ainda não ficou pronto?"',
+    ],
+  },
   'gaja-corretora-de-seguros': {
     // Perguntar "que sistema vocês usam?" a um corretor rende "o de cotação". Perguntar pelo NOME
     // rende a resposta certa — e é o nome que decide se dá pra integrar ou se vai ser digitação
