@@ -176,11 +176,11 @@ export async function blocoParaAtender(neg: any) {
   // 02/12 (áudio do Rodrigo): fora do horário comercial a Maia vende só a Mega da Virada (24 h); os bolões do dia ficam pra manhã
   const aberto = lotericaAberta(neg)
   const tf = { dia: tf0.dia && aberto, virada: tf0.virada }
-  const foraHorario = aberto ? '' : `\nAGORA É FORA DO HORÁRIO COMERCIAL DA LOTÉRICA (${String(neg?.contexto?.horario || '').replace(/^Atendimento pelo WhatsApp:\s*/i, '')}). Regra da lotérica (VALE MAIS que as outras): a MEGA DA VIRADA vende normalmente, 24 horas: mostra, tira as dúvidas e, se a pessoa quiser, pede o nome completo e o CPF pra cota e, depois que ela mandar, passa o Pix. Depois do Pix, deixa BEM CLARO: a cota fica garantida e a confirmação dela (a foto ou o vídeo da cota, do jeito que está no que tu sabe do negócio) chega assim que a equipe retomar o atendimento, quando a lotérica abrir (é quando a equipe confere o comprovante). Diz isso com naturalidade, sem parecer problema. Os BOLÕES DO DIA não oferece agora: se a pessoa perguntar deles, diz com jeito que amanhã de manhã, quando a lotérica abrir, te mostra também os bolões do dia.`
+  const foraHorario = aberto ? '' : `\nAGORA É FORA DO HORÁRIO COMERCIAL DA LOTÉRICA (${String(neg?.contexto?.horario || '').replace(/^Atendimento pelo WhatsApp:\s*/i, '')}). Regra da lotérica (VALE MAIS que as outras): a MEGA DA VIRADA vende normalmente, 24 horas: mostra, tira as dúvidas e, se a pessoa quiser, pede o nome completo e o CPF pra cota e, depois que ela mandar, passa o Pix. Depois do Pix, deixa BEM CLARO: a cota fica garantida e a confirmação dela (a foto ou o vídeo da cota, do jeito que está no que tu sabe do negócio) chega assim que a equipe retomar o atendimento, quando a lotérica abrir (é quando a equipe confere o comprovante). Diz isso com naturalidade, sem parecer problema. Os BOLÕES DO DIA não oferece agora: se a pessoa perguntar deles (ou de outro jogo, como Mega-Sena, Lotofácil ou Quina, ou "pra amanhã"), NUNCA ignora o pedido: diz com jeito que os bolões do dia ficam prontos de manhã, quando a lotérica abrir, e que de manhã ela recebe aqui; enquanto isso, se quiser, tem a Mega da Virada. (O sistema manda os do dia de manhã pra quem perguntou.)`
   // 02/12 (vídeo da Amanda): com foto pra mandar, a Maia não escreve a lista: abre em 1 linha e o sistema manda as fotos e pergunta
   const comoMostrar = (tf.dia || tf.virada ? `
-COMO MOSTRAR OS BOLÕES (02/12, igual a equipe faz; VALE MAIS que as instruções de listar acima): quando for mostrar os bolões (cliente chegou, pediu os bolões, perguntou da Virada ou do jogo de hoje), NÃO escreve a lista em texto e NÃO pergunta qual ele quer. Escreve só UMA linha curta de abertura, ex.: "Oi! ${apresentacaoDo(neg)}. Vou te enviar nossas opções de bolões." O sistema manda logo depois as fotos${tf.dia ? " dos bolões de hoje" : ""}${tf.dia && tf.virada ? " e" : ""}${tf.virada ? " da Mega da Virada" : ""}: no MÁXIMO 3 (a mais barata, uma do meio e a maior), sem repetir, e fecha com "Tenho mais opções, quer ver?". Se o cliente pedir pra ver mais opções (ou disser sim pro "quer ver?"), ou pedir pra ver de novo, escreve só UMA linha curta ("Claro, seguem as outras opções:") e o sistema manda as fotos. Se o cliente perguntar de um bolão específico, de preço, de cotas ou de como funciona, aí responde em texto normal e curto. Se as fotos já foram mandadas nesta conversa, não oferece mandar de novo.` : "") + foraHorario + `
-NUNCA PROMETE MANDAR MENSAGEM DEPOIS (02/12): tu não escreves pro cliente sozinha. Nada de "amanhã te mando os bolões", "te chamo amanhã", "te aviso quando chegar". Se a pessoa vai pensar ou voltar depois, diz que é só chamar aqui quando quiser. Os bolões do dia de manhã só se ELA perguntou dos bolões do dia: quem veio pela Mega da Virada e só falou da Virada não ouve nada sobre os bolões do dia.`
+COMO MOSTRAR OS BOLÕES (02/12, igual a equipe faz; VALE MAIS que as instruções de listar acima): quando for mostrar os bolões (cliente chegou, pediu os bolões, perguntou da Virada ou do jogo de hoje), NÃO escreve a lista em texto e NÃO pergunta qual ele quer. Escreve só UMA linha curta de abertura, ex.: "Oi! ${apresentacaoDo(neg)}. Vou te enviar nossas opções de bolões." O sistema manda logo depois as fotos${tf.dia ? " dos bolões de hoje" : ""}${tf.dia && tf.virada ? " e" : ""}${tf.virada ? " da Mega da Virada" : ""}: no MÁXIMO 3 (as 3 mais baratas), sem repetir, e fecha com "Tenho mais opções, quer ver?". Se o cliente pedir pra ver mais opções (ou disser sim pro "quer ver?"), ou pedir pra ver de novo, escreve só UMA linha curta ("Claro, seguem as outras opções:") e o sistema manda as fotos. Se o cliente perguntar de um bolão específico, de preço, de cotas ou de como funciona, aí responde em texto normal e curto. Se as fotos já foram mandadas nesta conversa, não oferece mandar de novo.` : "") + foraHorario + `
+NUNCA PROMETE MANDAR MENSAGEM DEPOIS (02/12): tu não escreves pro cliente sozinha. Nada de "amanhã te mando os bolões", "te chamo amanhã", "te aviso quando chegar". Se a pessoa vai pensar ou voltar depois, diz que é só chamar aqui quando quiser. Única exceção: os bolões do dia de manhã (o sistema manda), e só se ELA perguntou dos bolões do dia ou de outro jogo: quem veio pela Mega da Virada e só falou da Virada não ouve nada sobre os bolões do dia.`
   // 03/12 (venda do Samuel): ele respondeu "Essa" em cima da foto e a Maia perguntou qual era; e ela pediu o CPF e mandou o Pix
   // juntos, ele pagou sem mandar o CPF e a Amanda teve que pedir
   const fechamento = `
@@ -243,18 +243,17 @@ function semRepetidas(fotos: Foto[]) {
     vistos.add(k); vistos.add(kc); return true
   })
 }
-// 06/12: no máximo 3 de cada vez: a mais barata, uma do meio e a maior (a lista já vem do menor pro maior preço)
+// 06/12: no máximo 3 de cada vez. 11/12 (Guto, Zart): eram a mais barata, uma do meio e a maior, e a cota de R$ 3.139 da Virada
+// assustava quem chegava (quem fechou escolheu as de R$ 29 a R$ 81). Agora vão as 3 MAIS BARATAS; as grandes só se a pessoa pedir
+// (a lista já vem do menor pro maior preço)
 export function tresOpcoes<T>(lista: T[], max = 3): T[] {
   if (max <= 0) return []
-  if (lista.length <= max) return lista
-  if (max === 1) return [lista[0]]
-  if (max === 2) return [lista[0], lista[lista.length - 1]]
-  return [lista[0], lista[Math.floor((lista.length - 1) / 2)], lista[lista.length - 1]]
+  return lista.slice(0, max)
 }
 // a resposta do cliente em cima de uma foto chega com "(respondendo a: (imagem) ...)": isso não é o que ele escreveu
 export const semCitacao = (t: string) => String(t || '').replace(/\(respondendo a:(?:[^()]|\([^()]*\))*\)/gi, ' ')
 // 06/12: o cliente pediu (ou mostrou interesse) nos bolões DO DIA. Quem veio pelo anúncio da Virada e só falou da Virada não conta
-export const INTERESSE_DIA = /\bbol(ao|oes) (do dia|de hoje|diario|de todo dia)|\b(quina|lotofacil|loto facil|lotomania|timemania|dupla ?sena|dia de sorte|super ?sete|milionaria|federal|loteca)\b|\bmega[ -]?sena\b|\bmega de hoje\b|\boutros? (bol|jogo)|\bpra hoje\b|\bde hoje\b/
+export const INTERESSE_DIA = /\bbol(ao|oes) (do dia|de hoje|diario|de todo dia)|\b(quina|lotofacil|loto facil|lotomania|timemania|dupla ?sena|dia de sorte|super ?sete|milionaria|federal|loteca)\b|\bmega[ -]?sena\b|\bmega de hoje\b|\boutros? (bol|jogo)|\bpra hoje\b|\bde hoje\b|\b(pra|para|de) amanha\b/
 const registroDe = (grupo: 'dia' | 'virada', f: Foto) => (grupo === 'virada' ? 'Mega da Virada: ' : 'Bolão de hoje: ') + f.titulo
 const diaBR = (iso: string) => new Date(Date.parse(iso) - 3 * 3600e3).toISOString().slice(0, 10)
 // as fotos que já foram nesta conversa (as do dia: só as de hoje; as da Virada: a conversa toda)
@@ -398,8 +397,13 @@ export async function mandaFotosDosBoloes(neg: any, cv: any, resposta: string, t
   // fotos dos bolões DESSE jogo. Sem bolão desse jogo hoje, segue como antes (a resposta já disse que não tem e ofereceu os outros)
   const premio = !pediu && !/virada/.test(c) ? premioDasMsgs(ms) : null
   const doPremio = premio ? dia.filter(f => doJogo(premio, f.titulo)) : []
+  // 11/12 (Zart, Adriano): voltou pelo anúncio da Virada, as fotos da Virada já tinham ido antes e ele recebeu só os bolões de hoje.
+  // Quem pediu só a Virada (sem interesse nos do dia) recebe só a Virada; se ela já foi nesta conversa, vai de novo (as 3 mais baratas)
+  const soVirada = pediuVirada && !INTERESSE_DIA.test(c) && !premio
   const grupos: ['dia' | 'virada', string, Foto[]][] = premio && doPremio.length
     ? [['dia', `${premio.artigo === 'do' ? 'Do' : 'Da'} ${premio.nome}, pra hoje tenho estes:`, doPremio]]
+    : soVirada
+    ? [['virada', 'Da Mega da Virada tenho estes:', virada]]
     : pediuVirada
     ? [['virada', 'Da Mega da Virada tenho estes:', virada], ['dia', 'E pra hoje tenho estes bolões:', dia]]
     : [['dia', 'Pra hoje tenho estes bolões:', dia], ['virada', 'E da Mega da Virada tenho estes:', virada]]
@@ -411,6 +415,10 @@ export async function mandaFotosDosBoloes(neg: any, cv: any, resposta: string, t
     if (!aberto && g === 'dia') continue
     const x = await mandaGrupo(neg, cv, g, n ? t : t.replace(/^E (pra|da) /, (_, p) => (p === 'pra' ? 'Pra ' : 'Da ')), f, { modo, max: cota }).catch(() => ({ n: 0, sobrou: 0 }))
     n += x.n; sobrou += x.sobrou; cota -= x.n
+  }
+  if (!n && soVirada && virada.length && modo === 'inicio') {
+    const x = await mandaGrupo(neg, cv, 'virada', 'Da Mega da Virada tenho estes:', virada, { modo: 'denovo', max: 3 }).catch(() => ({ n: 0, sobrou: 0 }))
+    n += x.n; sobrou += Math.max(0, virada.length - x.n)
   }
   // 11/12 (Resolve: "tem maiores?" → "Claro, seguem as outras opções:" e não veio nada): a equipe mandou foto de só alguns
   // bolões. Pediu mais (ou a Maia anunciou as outras) e não sobrou foto: manda em TEXTO os bolões que não foram em foto

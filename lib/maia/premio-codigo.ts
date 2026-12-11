@@ -67,7 +67,7 @@ export async function blocoDoPremio(neg: any, msgs: any[]): Promise<string> {
   let t = `\nVEIO DO ANÚNCIO DO PRÊMIO DA VEZ (código ${p.codigo} na mensagem): a pessoa viu o anúncio ${nomeArt} (concurso ${p.concurso}). VALE MAIS que o jeito geral de mostrar os bolões: abre pelos bolões ${nomeArt}, NÃO pelo cardápio inteiro e NÃO pela Mega da Virada (a Virada só se ela perguntar). Nunca promete prêmio nem fala em chance.`
   const cota = `Antes de qualquer preço, explica em 1 frase o que é a cota (uma parte do bolão: o grupo joga junto e, se sair prêmio, ele é dividido entre as cotas), depois o valor de cada opção.`
   if (desse.length && lotericaAberta(neg)) {
-    t += `\nBOLÕES ${nomeArt.toUpperCase()} NA LISTA DE HOJE (mostra no máximo estes 3: o mais barato, um do meio e o maior):\n${tresOpcoes(desse).map(b => '- ' + linha(b)).join('\n')}\nResponde curto: uma linha dizendo que tem bolão ${nomeArt} hoje. ${cota} O sistema manda as fotos desses bolões logo depois. Fecha perguntando qual ela quer.`
+    t += `\nBOLÕES ${nomeArt.toUpperCase()} NA LISTA DE HOJE (mostra no máximo estes 3, os mais baratos):\n${tresOpcoes(desse).map(b => '- ' + linha(b)).join('\n')}\nResponde curto: uma linha dizendo que tem bolão ${nomeArt} hoje. ${cota} O sistema manda as fotos desses bolões logo depois. Fecha perguntando qual ela quer.`
   } else if (desse.length) {
     t += `\nTem bolão ${nomeArt} na lista de hoje, mas a lotérica está FECHADA agora. Diz isso com honestidade e que de manhã, quando abrir, tu mandas as opções ${nomeArt} pra ela escolher (a Virada pode vender agora, se ela quiser). ${cota}`
   } else if (!h?.itens?.length) {
