@@ -42,7 +42,7 @@ const ddmm = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`
 const nomeDia = (d: string) => { const s = SEMANA[dowDe(d)]; return s.charAt(0).toUpperCase() + s.slice(1) }
 const semEmoji = (s: any) => String(s ?? '').replace(/[\p{Extended_Pictographic}️‍]/gu, '').replace(/\s{2,}/g, ' ').trim()
 
-export const pautaLigada = (neg: any) => neg?.meta?.manha?.pauta === true && !!neg?.meta?.page_id && !!neg?.meta?.ig_id && neg?.plano !== 'gestao' && !['cancelado', 'pausado'].includes(neg?.status)
+export const pautaLigada = (neg: any) => neg?.meta?.manha?.pauta === true && neg?.meta?.feed?.ligado !== false && !!neg?.meta?.page_id && !!neg?.meta?.ig_id && neg?.plano !== 'gestao' && !['cancelado', 'pausado'].includes(neg?.status)
 export const DIAS_DO_FEED = [2, 4, 6]   // terça, quinta e sábado (os dias da grade-social.ts)
 // 10/12 (Guto, Lotérica Resolve: "segunda, quarta e sexta, o plano do Deu Venda"): o negócio pode ter os SEUS dias do feed em
 // meta.feed_dias (3 dias de 1 = segunda a 6 = sábado). Sem a chave (ou inválida), terça, quinta e sábado, como antes.
