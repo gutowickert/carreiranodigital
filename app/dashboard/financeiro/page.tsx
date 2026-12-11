@@ -276,8 +276,12 @@ export default function Financeiro() {
     ? lancamentos.filter(l => l.conta_id === filtroConta)
     : lancamentos
 
-  const receitasPrev = lancamentosFiltrados.filter(l => l.tipo === 'receita' && l.status === 'previsto').reduce((s, l) => s + l.valor, 0)
-  const receitasReal = lancamentosFiltrados.filter(l => l.tipo === 'receita' && l.status === 'realizado').reduce((s, l) => s + l.valor, 0)
+  // empréstimo que entra é dinheiro no caixa, não venda: fica fora da Receita e do Resultado (11/12/2026, Rick).
+  // Fluxo e Caixas seguem contando. As parcelas pagas (custo 'emprestimos') continuam como custo.
+  const ehVenda = (l: Lancamento) => l.tipo === 'receita' && l.categoria !== 'emprestimos'
+  const receitasPrev = lancamentosFiltrados.filter(l => ehVenda(l) && l.status === 'previsto').reduce((s, l) => s + l.valor, 0)
+  const receitasReal = lancamentosFiltrados.filter(l => ehVenda(l) && l.status === 'realizado').reduce((s, l) => s + l.valor, 0)
+  const emprestimosMes = lancamentosFiltrados.filter(l => l.tipo === 'receita' && l.categoria === 'emprestimos' && (l.status === 'previsto' || l.status === 'realizado'))
   const custosPrev = lancamentosFiltrados.filter(l => l.tipo === 'custo' && l.status === 'previsto').reduce((s, l) => s + l.valor, 0)
   const custosReal = lancamentosFiltrados.filter(l => l.tipo === 'custo' && l.status === 'realizado').reduce((s, l) => s + l.valor, 0)
   const custosFixosMes = lancamentosFiltrados.filter(l => l.tipo === 'custo' && l.recorrente).reduce((s, l) => s + l.valor, 0)
@@ -290,7 +294,7 @@ export default function Financeiro() {
 
   // os lançamentos por trás de cada quadro: mesmos filtros das somas acima, pra lista bater com o número
   const prevOuReal = (l: Lancamento) => l.status === 'previsto' || l.status === 'realizado'
-  const lancsDoQuadro = quadroAberto === 'receita' ? lancamentosFiltrados.filter(l => l.tipo === 'receita' && prevOuReal(l))
+  const lancsDoQuadro = quadroAberto === 'receita' ? lancamentosFiltrados.filter(l => ehVenda(l) && prevOuReal(l))
     : quadroAberto === 'variaveis' ? lancamentosFiltrados.filter(l => l.tipo === 'custo' && !l.recorrente && prevOuReal(l))
     : quadroAberto === 'fixos' ? lancamentosFiltrados.filter(l => l.tipo === 'custo' && l.recorrente)
     : []
@@ -386,6 +390,15 @@ export default function Financeiro() {
               </div>
             </div>
           </div>
+
+          {emprestimosMes.length > 0 && (
+            <div style={{ ...card, padding: '12px 20px', marginBottom: '24px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+              <span style={{ fontSize: '13px', color: 'var(--text-2)' }}>
+                Empréstimos recebidos no mês <span style={{ fontSize: '11px', color: 'var(--text-faint)' }}>(entram no caixa, não contam como receita)</span>
+              </span>
+              <span style={{ fontSize: '15px', fontWeight: '700', color: 'var(--text)' }}>{fmt(emprestimosMes.reduce((s, l) => s + l.valor, 0))}</span>
+            </div>
+          )}
 
           {quadroAberto && (
             <div style={{ ...card, padding: 0, overflow: 'hidden' }}>

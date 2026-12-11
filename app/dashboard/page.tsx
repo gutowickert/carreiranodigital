@@ -160,8 +160,9 @@ export default function Dashboard() {
     ])
 
     const lanc = lancMes.data || []
-    const receitaPrev = lanc.filter(l => l.tipo === 'receita' && l.status === 'previsto').reduce((s, l) => s + (l.valor || 0), 0)
-    const receitaReal = lanc.filter(l => l.tipo === 'receita' && l.status === 'realizado').reduce((s, l) => s + (l.valor || 0), 0)
+    // empréstimo recebido não é venda: fora da receita do mês (11/12/2026, Rick)
+    const receitaPrev = lanc.filter(l => l.tipo === 'receita' && l.categoria !== 'emprestimos' && l.status === 'previsto').reduce((s, l) => s + (l.valor || 0), 0)
+    const receitaReal = lanc.filter(l => l.tipo === 'receita' && l.categoria !== 'emprestimos' && l.status === 'realizado').reduce((s, l) => s + (l.valor || 0), 0)
     const custoPrev = lanc.filter(l => l.tipo === 'custo' && l.status === 'previsto').reduce((s, l) => s + (l.valor || 0), 0)
     const custoReal = lanc.filter(l => l.tipo === 'custo' && l.status === 'realizado').reduce((s, l) => s + (l.valor || 0), 0)
 

@@ -48,7 +48,8 @@ export default function RelatorioReceitas() {
     setCarregando(true); setErro('')
     const lancs = await emPaginas<any>((de, a) => {
       let q = supabase.from('lancamentos_empresa').select('id, categoria, valor, status, descricao, data_vencimento, turma_id')
-        .eq('tipo', 'receita').gte('data_vencimento', desde).lte('data_vencimento', ate)
+        // empréstimo recebido não é venda: fora do relatório de receitas (11/12/2026, Rick)
+        .eq('tipo', 'receita').or('categoria.is.null,categoria.neq.emprestimos').gte('data_vencimento', desde).lte('data_vencimento', ate)
       if (status !== 'todos') q = q.eq('status', status)
       return q.order('data_vencimento').order('id').range(de, a)
     })
