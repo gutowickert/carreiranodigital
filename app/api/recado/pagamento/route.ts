@@ -6,6 +6,7 @@ import { avisaDono, nomeProduto, reais } from '@/lib/recado/avisa-dono'
 import { enviaEmail, moldura, linkFamilia } from '@/lib/recado/email'
 import { recadoConfig as cfg } from '@/lib/recado/config'
 import { enviaMeta } from '@/lib/recado/capi'
+import { lancaVendaRecado } from '@/lib/recado/financeiro'
 
 const QUEM: Record<string, string> = { noel: 'o Papai Noel', fada: 'a Fada do Dente', grandao: 'o Capitão Grandão', guardiao: 'o Guardião da Noite', coragem: 'a Capitã Coragem' }
 function emailConfirmado(v: any) {
@@ -45,6 +46,11 @@ export async function POST(req: NextRequest) {
       const [v] = await db.busca('pedidos', `id=eq.${p.id}&select=id,codigo,personagem,pacote,preco,origem,contato,nome:crianca->>nome`).catch(() => [])
       // 29/11: a compra vai pra Meta pelo servidor (event_id = código do pedido, o mesmo do Pixel), depois da resposta ao Asaas
       if (v && +v.preco > 0) after(() => enviaMeta('Purchase', v))
+      // 11/12 (Rick): receita e taxa do Asaas no financeiro da escola. Falhar aqui não trava o pedido: fica no histórico dele
+      if (v && +v.preco > 0 && !v.origem?.teste) {
+        const f = await lancaVendaRecado(v, a.forma || null, a.taxa ?? null).catch((e: any) => ({ ok: false, erro: e?.message }))
+        if (!f.ok) await db.evento(p.id, 'financeiro_erro', f).catch(() => null)
+      }
       // 11/10: a família recebe na hora o "pagamento confirmado" dizendo exatamente como e quando chega
       if (v?.contato?.email) await enviaEmail(v.contato.email, `Pagamento confirmado: o recado de ${v.nome} está a caminho`, emailConfirmado(v)).catch(() => null)
       if (v && !v.origem?.teste) await avisaDono('💰 VENDA!', `${nomeProduto(v.personagem, v.pacote)} · ${reais(v.preco)}${a.forma ? ' (' + a.forma + ')' : ''}\nCriança: ${v.nome}\nCampanha: ${v.origem?.utm_campaign || '(direto/orgânico)'}\nPedido ${v.codigo}`, 'moneybag').catch(() => null)
