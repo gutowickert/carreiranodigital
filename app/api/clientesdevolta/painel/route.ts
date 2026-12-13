@@ -1,9 +1,9 @@
 // Clientes de Volta (13/12/2026): dados do painel do produto, no jeito de app/api/recado/painel. SÓ LEITURA.
 // Senha: CDV_PAINEL_SENHA (se existir) ou a mesma do Recado (RECADO_PAINEL_SENHA), no cabeçalho x-senha.
-// GET ?o=tudo                     -> pedidos (sem contato), alunos (só números), custo da IA por dia, regras (cotação, imposto)
-// GET ?o=meta&de=AAAA-MM-DD&ate=  -> Meta ao vivo da campanha do Clientes de Volta: por dia e por anúncio (cache de 3 min)
+// GET ?o=tudo                     -> pedidos (sem contato, com o caminho site/quiz), alunos (só números), custo da IA por dia, eventos do quiz, regras
+// GET ?o=meta&de=AAAA-MM-DD&ate=  -> Meta ao vivo das campanhas do Clientes de Volta (site e quiz): por dia, por anúncio e por caminho (cache de 3 min)
 import { NextRequest, NextResponse } from 'next/server'
-import { dadosPainel, metaPainel, missoesPainel, cdvPainel, senhaPainel } from '@/lib/clientesdevolta/painel'
+import { dadosPainel, metaPainel, missoesPainel, cdvPainel, senhaPainel, ETAPAS_QUIZ } from '@/lib/clientesdevolta/painel'
 import { cdvConfig } from '@/lib/clientesdevolta/config'
 import { hojeBR } from '@/lib/periodos'
 
@@ -28,7 +28,7 @@ export async function GET(req: NextRequest) {
     const d = await dadosPainel()
     return NextResponse.json({
       ...d, missoes: missoesPainel(),
-      regras: { zero: cdvPainel.zero, dolar: cdvPainel.dolar, impostoPct: cdvPainel.impostoPct, preco: cdvConfig.preco, bump: cdvConfig.bump, metaLigada: !!process.env.FB_ADS_TOKEN },
+      regras: { zero: cdvPainel.zero, dolar: cdvPainel.dolar, impostoPct: cdvPainel.impostoPct, preco: cdvConfig.preco, bump: cdvConfig.bump, metaLigada: !!process.env.FB_ADS_TOKEN, quizInicio: cdvPainel.quizInicio, etapasQuiz: ETAPAS_QUIZ },
       agora: new Date().toISOString(),
     }, sem)
   } catch (e: any) {

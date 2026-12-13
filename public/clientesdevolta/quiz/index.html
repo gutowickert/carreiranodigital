@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Quanto dinheiro está parado no teu WhatsApp? · Clientes de Volta</title>
+<meta name="description" content="Responde 6 perguntas em 1 minuto e vê, com a conta à mostra, quanto podem valer os clientes que já compraram de ti e sumiram.">
+<meta property="og:title" content="Quanto dinheiro está parado no teu WhatsApp?">
+<meta property="og:description" content="6 perguntas de toque, 1 minuto, sem cadastro. A conta aparece na hora.">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#f6f4fb">
+<link rel="preload" href="/maia/fontes/bricolage-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/clientesdevolta/index.css">
+<link rel="stylesheet" href="/clientesdevolta/quiz/quiz.css">
+<script src="/clientesdevolta/rastro.js"></script>
+</head>
+<body class="em-perguntas">
+
+<header class="qz-topo faixa">
+  <div class="qz-linha">
+    <button type="button" class="qz-volta" id="volta" aria-label="Voltar pra pergunta anterior" hidden></button>
+    <span class="marca">Clientes de Volta</span>
+    <span class="qz-conta" id="prog-tx" hidden>1 de 6</span>
+  </div>
+  <div class="qz-prog" id="prog" hidden><i id="prog-i"></i></div>
+</header>
+
+<main id="quiz">
+
+<!-- abertura + pergunta 1 -->
+<section class="tela ativa" id="t-abre">
+  <div class="qz-miolo">
+    <span class="selo">Teste de 1 minuto · sem cadastro</span>
+    <h1>Quanto dinheiro está parado <em>no teu WhatsApp?</em></h1>
+    <p class="qz-sub">Responde 6 perguntas em 1 minuto e vê quanto podem valer os clientes que já compraram de ti e sumiram. Com a conta à mostra.</p>
+    <h2 class="qz-perg">Pra começar: qual é o teu ramo?</h2>
+    <div class="ops grade" data-q="ramo">
+      <button type="button" class="op" data-v="loja">Loja</button>
+      <button type="button" class="op" data-v="clinica">Clínica ou consultório</button>
+      <button type="button" class="op" data-v="salao">Salão, barbearia ou estética</button>
+      <button type="button" class="op" data-v="oficina">Oficina ou autopeças</button>
+      <button type="button" class="op" data-v="otica">Ótica</button>
+      <button type="button" class="op" data-v="pet">Pet shop</button>
+      <button type="button" class="op" data-v="alimentacao">Restaurante ou doceria</button>
+      <button type="button" class="op" data-v="servico">Prestador de serviço</button>
+      <button type="button" class="op largo" data-v="outro">Outro ramo</button>
+    </div>
+  </div>
+</section>
+
+<!-- pergunta 2 -->
+<section class="tela" id="t-q2" hidden>
+  <div class="qz-miolo">
+    <h2 class="qz-perg">Quantos clientes diferentes compraram de ti nos últimos 12 meses?</h2>
+    <p class="qz-ajuda">Um chute serve. Conta cada pessoa uma vez só.</p>
+    <div class="ops" data-q="clientes">
+      <button type="button" class="op" data-v="ate100">Até 100</button>
+      <button type="button" class="op" data-v="100a300">De 100 a 300</button>
+      <button type="button" class="op" data-v="300a700">De 300 a 700</button>
+      <button type="button" class="op" data-v="700a1500">De 700 a 1.500</button>
+      <button type="button" class="op" data-v="mais1500">Mais de 1.500</button>
+    </div>
+  </div>
+</section>
+
+<!-- pergunta 3 -->
+<section class="tela" id="t-q3" hidden>
+  <div class="qz-miolo">
+    <h2 class="qz-perg">Quanto um cliente gasta, em média, cada vez que compra de ti?</h2>
+    <p class="qz-ajuda">O valor de uma compra ou de um atendimento.</p>
+    <div class="ops" data-q="ticket">
+      <button type="button" class="op" data-v="ate50">Até R$ 50</button>
+      <button type="button" class="op" data-v="50a150">De R$ 50 a R$ 150</button>
+      <button type="button" class="op" data-v="150a400">De R$ 150 a R$ 400</button>
+      <button type="button" class="op" data-v="400a1000">De R$ 400 a R$ 1.000</button>
+      <button type="button" class="op" data-v="mais1000">Mais de R$ 1.000</button>
+    </div>
+  </div>
+</section>
+
+<!-- respiro no meio do caminho -->
+<section class="tela" id="t-dica" hidden>
+  <div class="qz-miolo">
+    <span class="rot">Metade do caminho</span>
+    <h2 class="qz-tit">Quem já comprou de ti <em>não precisa ser convencido de novo.</em></h2>
+    <p class="qz-txt">Essa pessoa já te conhece, já confiou e já pagou. O que costuma faltar é alguém lembrar dela na hora certa.</p>
+    <div class="ponte claro" id="dica-ramo">Todo negócio tem um tempo natural de recompra.</div>
+    <button type="button" class="cta largo qz-seguir" data-seguir>Continuar</button>
+  </div>
+</section>
+
+<!-- pergunta 4 -->
+<section class="tela" id="t-q4" hidden>
+  <div class="qz-miolo">
+    <h2 class="qz-perg">De quanto em quanto tempo um cliente bom volta a comprar?</h2>
+    <div class="ops" data-q="retorno">
+      <button type="button" class="op" data-v="semana">Toda semana ou quase</button>
+      <button type="button" class="op" data-v="mes">Uma vez por mês</button>
+      <button type="button" class="op" data-v="2a6meses">A cada 2 a 6 meses</button>
+      <button type="button" class="op" data-v="ano">Uma ou duas vezes por ano</button>
+      <button type="button" class="op" data-v="raro">Raramente: é compra de muito tempo</button>
+    </div>
+  </div>
+</section>
+
+<!-- pergunta 5 -->
+<section class="tela" id="t-q5" hidden>
+  <div class="qz-miolo">
+    <h2 class="qz-perg">Onde ficam os contatos dos teus clientes hoje?</h2>
+    <div class="ops" data-q="contatos">
+      <button type="button" class="op" data-v="whatsapp">Nas conversas do WhatsApp</button>
+      <button type="button" class="op" data-v="sistema">Num sistema ou planilha</button>
+      <button type="button" class="op" data-v="caderno">No caderno, nas fichas ou na agenda</button>
+      <button type="button" class="op" data-v="espalhados">Espalhados, um pouco em cada lugar</button>
+    </div>
+  </div>
+</section>
+
+<!-- pergunta 6 -->
+<section class="tela" id="t-q6" hidden>
+  <div class="qz-miolo">
+    <h2 class="qz-perg">Tu já tentou chamar de volta os clientes que sumiram?</h2>
+    <div class="ops" data-q="tentou">
+      <button type="button" class="op" data-v="nunca">Nunca tentei</button>
+      <button type="button" class="op" data-v="alguns">Já mandei pra alguns, sem método</button>
+      <button type="button" class="op" data-v="asvezes">Mando de vez em quando</button>
+      <button type="button" class="op" data-v="sempre">Faço sempre, é rotina</button>
+    </div>
+  </div>
+</section>
+
+<!-- calculando -->
+<section class="tela" id="t-calc" hidden>
+  <div class="qz-miolo qz-calc">
+    <h2 class="qz-tit">Fazendo a tua conta...</h2>
+    <ul class="calc" id="calc">
+      <li>Separando quem comprou e sumiu</li>
+      <li>Aplicando um retorno pé no chão, de 10%</li>
+      <li>Montando o teu primeiro passo</li>
+    </ul>
+  </div>
+</section>
+
+<!-- resultado -->
+<section class="tela" id="t-res" hidden>
+  <div class="qz-miolo res">
+    <span class="rot">Teu resultado</span>
+    <h1 class="res-tit">Tu tem cerca de <span class="res-valor" id="r-valor">R$ 0</span> em clientes que podem voltar.</h1>
+    <p class="res-sub" id="r-sub">Dinheiro que já passou pelo teu caixa uma vez.</p>
+
+    <div class="conta cartao" aria-label="Como a conta foi feita">
+      <span class="rot">A conta, sem mistério</span>
+      <div class="conta-l"><span>Clientes no último ano</span><b id="r-cli">0</b></div>
+      <div class="conta-l"><span>Sumiram (contamos só 30%)</span><b id="r-sum">0</b></div>
+      <div class="conta-l"><span>Voltam se tu chamar (só 10% deles)</span><b id="r-vol">0</b></div>
+      <div class="conta-l"><span>Compra média</span><b id="r-tic">R$ 0</b></div>
+      <div class="conta-l total-l"><span id="r-linha">0 × R$ 0</span><b id="r-tot">R$ 0</b></div>
+      <p class="conta-nota">É uma estimativa, não uma promessa. Usamos números pé no chão e contamos só uma compra de cada cliente que voltar. O resultado de verdade depende da tua oferta e de quantas pessoas tu chamar.</p>
+    </div>
+
+    <div class="passo1">
+      <span class="rot">Teu primeiro passo</span>
+      <h2 id="r-p1-tit">Teu primeiro passo</h2>
+      <p id="r-p1-tx"></p>
+      <ul class="disse">
+        <li id="r-ritmo"></li>
+        <li id="r-tentou"></li>
+      </ul>
+    </div>
+
+    <div class="fala-maia cartao">
+      <img src="/clientesdevolta/img/maia.jpg" alt="Rosto da Maia, a inteligência artificial" width="64" height="64">
+      <div>
+        <b>A Maia faz isso junto contigo</b>
+        <p>Ela é uma inteligência artificial que te guia em 6 passos: achar quem sumiu, criar o motivo pra voltar, escrever as mensagens no teu jeito, mandar sem ser bloqueado, responder até fechar e repetir todo mês em 20 minutos.</p>
+      </div>
+    </div>
+
+    <div class="oferta cartao" id="preco">
+      <span class="rot">O que tu recebe</span>
+      <ul class="recebe">
+        <li>Os 6 passos guiados pela Maia</li>
+        <li>O manual pra tirar teus contatos do WhatsApp, mesmo sem sistema</li>
+        <li>A ferramenta de lista e envio</li>
+        <li>O painel "quanto voltou"</li>
+        <li>Acesso por 12 meses</li>
+      </ul>
+      <p class="vale" id="r-paga">Uma venda pra um cliente antigo costuma pagar o acesso.</p>
+      <div class="promo" data-promo>
+        <span class="selo-promo">50% de desconto · preço de lançamento</span>
+        <p class="de">de <s>R$ 270</s></p>
+        <p class="por">por</p>
+      </div>
+      <div class="preco"><span class="rs">R$</span><span class="num" data-preco>135</span></div>
+      <p class="forma">no Pix ou em até 12x no cartão</p>
+      <div class="prazo" data-promo>
+        <p class="prazo-tx">O preço de lançamento vale até <b>domingo, 21/12, às 23h59</b>. Depois passa pra R$ 270.</p>
+        <div class="relogio" id="relogio" aria-live="off"><span><b data-r="d">0</b>dias</span><span><b data-r="h">00</b>horas</span><span><b data-r="m">00</b>min</span><span><b data-r="s">00</b>seg</span></div>
+      </div>
+      <button type="button" class="cta largo" data-abrir>Quero trazer meus clientes de volta</button>
+      <p class="arrep">7 dias pra pedir o dinheiro de volta, como manda a lei do consumidor.</p>
+    </div>
+
+    <div class="perg">
+      <details><summary>Preciso entender de tecnologia?</summary><p>Não. Se tu usa o WhatsApp, consegue. A Maia explica cada coisa, um toque por vez.</p></details>
+      <details><summary>Meu WhatsApp pode ser bloqueado?</summary><p>O que bloqueia é disparo em massa pra quem não te conhece. Aqui tu manda pra quem já é teu cliente, em levas de até 40 por dia, de pessoa pra pessoa.</p></details>
+      <details><summary>Os dados dos meus clientes ficam com vocês?</summary><p>Não. A lista fica só no teu aparelho.</p></details>
+      <details><summary>Como recebo o acesso?</summary><p>Na hora, assim que o pagamento é confirmado, na própria página e no teu e-mail.</p></details>
+    </div>
+    <button type="button" class="qz-refaz" id="refaz">Refazer o teste</button>
+  </div>
+
+  <footer class="rodape">
+    <p><b>Carreira no Digital</b> · CNPJ 62.512.432/0001-39</p>
+    <p>Direito de arrependimento de 7 dias (art. 49 do Código de Defesa do Consumidor).</p>
+    <p><a href="/termos">Termos de uso</a> · <a href="/politica-privacidade">Política de privacidade</a></p>
+  </footer>
+</section>
+</main>
+
+<!-- barra fixa no celular (só no resultado) -->
+<div class="barra some" id="barra">
+  <button type="button" class="cta largo" data-abrir>Começar agora · <s class="risco" data-promo>R$ 270</s> R$ <span data-preco>135</span></button>
+</div>
+
+<!-- checkout (o mesmo da página de vendas) -->
+<div class="modal" id="modal" hidden>
+  <div class="fundo" data-fechar></div>
+  <div class="caixa" role="dialog" aria-modal="true" aria-labelledby="ck-tit">
+    <button type="button" class="fechar" data-fechar aria-label="Fechar">&times;</button>
+    <h2 id="ck-tit">Começar o Clientes de Volta</h2>
+    <p class="ck-sub">Preenche os dados e tu vai direto pro pagamento.</p>
+    <form id="ck" novalidate>
+      <label>Nome
+        <input name="nome" autocomplete="name" required>
+      </label>
+      <label>E-mail
+        <input name="email" type="email" inputmode="email" autocomplete="email" required>
+        <small>O acesso chega também por aqui.</small>
+      </label>
+      <label>WhatsApp com DDD
+        <input name="whatsapp" type="tel" inputmode="tel" autocomplete="tel" placeholder="(11) 99999-9999" required>
+      </label>
+      <label>CPF
+        <input name="cpf" inputmode="numeric" placeholder="000.000.000-00" required>
+        <small>Pro Pix sair na hora.</small>
+      </label>
+      <label class="bump">
+        <input type="checkbox" name="bump" id="bump">
+        <span class="bump-tx">
+          <b>Atendimento pronto no WhatsApp, <span class="nw">+ R$ 25</span></b>
+          <span>A Maia monta contigo a saudação, a mensagem de ausência e as respostas prontas pras perguntas que mais chegam.</span>
+          <span>E organiza as etiquetas pra tu saber quem é quem nas conversas.</span>
+        </span>
+      </label>
+      <div class="total"><span>Total</span><b id="total">R$ 135</b></div>
+      <p class="erro" id="erro" role="alert" hidden></p>
+      <button type="submit" class="cta largo" id="enviar">Ir pro pagamento</button>
+      <p class="ck-nota">No Pix ou em até 12x no cartão. 7 dias pra pedir o dinheiro de volta.</p>
+    </form>
+  </div>
+</div>
+
+<script src="/clientesdevolta/quiz/quiz.js"></script>
+</body>
+</html>

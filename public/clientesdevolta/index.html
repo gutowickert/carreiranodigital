@@ -296,6 +296,7 @@
 
     try{ if(window.cdvRastro && typeof cdvRastro.checkout==='function') cdvRastro.checkout(); }catch(_){}
     var origem; try{ origem=window.cdvRastro ? cdvRastro() : origemDoEndereco(); }catch(_){ origem=origemDoEndereco(); }
+    origem=origem||{}; origem.caminho='site';
 
     enviar.disabled=true; var txt=enviar.textContent; enviar.textContent='Preparando o pagamento...';
     fetch('/api/clientesdevolta/pedido',{method:'POST',headers:{'Content-Type':'application/json'},

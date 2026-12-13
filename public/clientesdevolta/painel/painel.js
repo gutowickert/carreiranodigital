@@ -125,9 +125,10 @@ function desenha() {
   h += '<section class="hero"><div class="t"><b>' + esc(P0.etiqueta) + '</b><span>vendas pagas e gasto de anúncio nesse período</span></div><div class="ks">'
     + kh('Vendas', N(T.vendasProd.length), T.checkouts.length + ' checkout(s) · ' + T.extras + ' com o extra')
     + kh('Faturamento', RV(T.fat), T.vendas.length ? 'média ' + R(T.fat / T.vendas.length) + ' por venda' : 'nenhuma venda no período')
-    + kh('Gasto em anúncio', g != null ? RV(g) : '—', g != null ? (g && T.fat ? 'cada R$ 1 trouxe ' + R(T.fat / g) : 'campanha do Clientes de Volta') : 'gasto indisponível agora')
+    + kh('Gasto em anúncio', g != null ? RV(g) : '—', g != null ? (g && T.fat ? 'cada R$ 1 trouxe ' + R(T.fat / g) + ' · site + quiz' : 'campanhas do site e do quiz') : 'gasto indisponível agora')
     + kh('Lucro', RV(lucro), g != null ? 'depois de anúncio, taxas, imposto e IA' : 'sem o anúncio (indisponível)')
     + '</div></section>'
+  h += '<div class="grid g2">' + caixaAB(P0, T) + caixaFunilQuiz(P0, T) + '</div>'
   h += '<div class="grid g2">' + caixaFunil(P0, T) + caixaDinheiro(P0, T, lucro, cpa) + '</div>'
   h += caixaAnuncios(P0, T)
   h += caixaAlunos(P0, T)
@@ -175,7 +176,7 @@ function caixaDinheiro(P0, T, lucro, cpa) {
     + linha('Taxa do Asaas', 'a taxa real de cada pagamento' + (T.semTaxa ? ' (' + T.semTaxa + ' sem taxa ainda)' : ''), T.taxa, true)
     + linha('Imposto estimado', D.regras.impostoPct.toLocaleString('pt-BR') + '% do faturamento', T.imposto, true)
     + linha('Custo da IA', 'conversas dos alunos com a Maia (US$ a R$ ' + D.regras.dolar.toLocaleString('pt-BR', { minimumFractionDigits: 2 }) + ')', T.ia, true)
-    + (g != null ? linha('Gasto em anúncio', 'Meta, campanha do Clientes de Volta', g, true) : '<div><span>Gasto em anúncio<small>indisponível agora (não entra na conta)</small></span><b>—</b></div>')
+    + (g != null ? linha('Gasto em anúncio', 'Meta, as duas campanhas (site + quiz)', g, true) : '<div><span>Gasto em anúncio<small>indisponível agora (não entra na conta)</small></span><b>—</b></div>')
     + '<div class="fim ' + (lucro > 0 ? 'bom' : lucro < 0 ? 'ruim' : '') + '"><span>Lucro</span><b>' + R(lucro) + '</b></div></div>'
   h += '<p class="sub-tit">Quanto custa cada resultado</p><div class="fila">'
     + '<div><b>' + (g != null && T.checkouts.length ? R(g / T.checkouts.length) : '—') + '</b><span>custo por checkout</span></div>'
@@ -186,30 +187,137 @@ function caixaDinheiro(P0, T, lucro, cpa) {
   return h + '</section>'
 }
 
+// ---- teste A/B: site x quiz (13/12) ----
+// o caminho do pedido vem do servidor (origem.caminho; antigo sem ele: utm do quiz = quiz; o resto = site)
+var CAM = { site: 'Site', quiz: 'Quiz' }
+function chipCam(c) { return c ? '<span class="chip ' + (c === 'quiz' ? 'roxo' : 'info') + '">' + (c === 'quiz' ? 'quiz' : 'site') + '</span>' : '' }
+// poucos dados: só dá pra concluir o custo por pedido com 30 pedidos em CADA lado, e o custo por venda com 10 vendas em CADA lado
+var AB_MIN_PED = 30, AB_MIN_VEND = 10
+function ladoAB(T, lado) {
+  var m = T.meta, mt = m && m.porCaminho ? m.porCaminho[lado] : null
+  var doLado = function (p) { return (p.caminho || 'site') === lado }
+  var ped = T.checkouts.filter(doLado).length, vend = T.vendasProd.filter(doLado).length
+  var fat = T.vendas.filter(doLado).reduce(function (s, p) { return s + p.preco }, 0)
+  var g = mt ? mt.gasto : null
+  // custo: sem pedido mas com gasto = infinito (perde pra quem tem pedido); sem gasto e sem pedido = sem número
+  var custo = function (n) { return g == null ? null : n ? g / n : g > 0 ? Infinity : null }
+  return { mt: mt, g: g, ped: ped, vend: vend, fat: fat, cpp: custo(ped), cpv: custo(vend),
+    cliquePed: mt && mt.cliquesLink ? ped / mt.cliquesLink : null, pedVenda: ped ? vend / ped : null }
+}
+function caixaAB(P0, T) {
+  var h = '<section class="box"><h2>Teste A/B: site x quiz ' + tagPer(P0) + '<small>R$ 30 por dia em cada campanha, os mesmos 3 vídeos</small></h2>'
+  if (P0.vazio) return h + '<div class="vazio"><b>Nada nesse período</b>O painel começa em ' + dm(zeroDia()) + '.</div></section>'
+  var S = ladoAB(T, 'site'), Q = ladoAB(T, 'quiz'), temMeta = !!(T.meta && T.meta.porCaminho)
+  // quem está na frente (custo menor). "melhor" só com dados suficientes; antes disso, "na frente por enquanto"
+  var lider = function (a, b) { if (a == null || b == null || a === b) return null; return a < b ? 'site' : 'quiz' }
+  var lidPed = lider(S.cpp, Q.cpp), lidVend = lider(S.cpv, Q.cpv)
+  var okPed = S.ped >= AB_MIN_PED && Q.ped >= AB_MIN_PED, okVend = S.vend >= AB_MIN_VEND && Q.vend >= AB_MIN_VEND
+  var R0 = function (v) { return v == null ? '—' : v === Infinity ? '<span class="ruim-t">gastou sem nenhum</span>' : R(v) }
+  var PC = function (v) { return v == null ? '—' : (Math.round(v * 1000) / 10).toLocaleString('pt-BR') + '%' }
+  var nm = function (v) { return temMeta ? N(v) : '—' }
+  var lin = function (rot, sub, a, b, cls) { return '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td>' + rot + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</td><td>' + a + '</td><td>' + b + '</td></tr>' }
+  var gr = function (t) { return '<tr class="gr"><td colspan="3">' + t + '</td></tr>' }
+  var marca = function (lid, lado, ok, v) { return lid === lado ? '<span class="lid">' + v + '<em>' + (ok ? 'melhor' : 'na frente') + '</em></span>' : v }
+  h += '<div class="rola"><table class="tab ab"><thead><tr><th></th><th>Site</th><th>Quiz</th></tr></thead><tbody>'
+    + gr('Na Meta')
+    + lin('Gasto', '', temMeta ? R(S.g) : '—', temMeta ? R(Q.g) : '—')
+    + lin('Impressões', '', nm(S.mt && S.mt.impressoes), nm(Q.mt && Q.mt.impressoes))
+    + lin('Cliques no link', '', nm(S.mt && S.mt.cliquesLink), nm(Q.mt && Q.mt.cliquesLink))
+    + lin('Visitas à página', 'a página carregou (Meta)', nm(S.mt && S.mt.visitas), nm(Q.mt && Q.mt.visitas))
+    + lin('Checkouts no pixel', 'compra iniciada contada pela Meta', nm(S.mt && S.mt.checkoutsMeta), nm(Q.mt && Q.mt.checkoutsMeta))
+    + gr('No banco')
+    + lin('Pedidos criados', 'foram pro checkout (Pix ou cartão)', N(S.ped), N(Q.ped))
+    + lin('Vendas pagas', '', N(S.vend), N(Q.vend))
+    + lin('Faturamento', 'com o extra', R(S.fat), R(Q.fat))
+    + gr('Quanto custa')
+    + lin('Custo por pedido', 'gasto ÷ pedidos criados', marca(lidPed, 'site', okPed, R0(S.cpp)), marca(lidPed, 'quiz', okPed, R0(Q.cpp)), 'destaque')
+    + lin('Custo por venda', 'gasto ÷ vendas pagas', marca(lidVend, 'site', okVend, R0(S.cpv)), marca(lidVend, 'quiz', okVend, R0(Q.cpv)), 'destaque')
+    + gr('Conversão')
+    + lin('Clique → pedido', 'pedidos ÷ cliques no link', PC(S.cliquePed), PC(Q.cliquePed))
+    + lin('Pedido → venda', 'vendas ÷ pedidos', PC(S.pedVenda), PC(Q.pedVenda))
+    + '</tbody></table></div>'
+  // o veredito
+  var falta = function (L, nome) { var f = []; if (L.ped < AB_MIN_PED) f.push(L.ped + ' de ' + AB_MIN_PED + ' pedidos'); if (L.vend < AB_MIN_VEND) f.push(L.vend + ' de ' + AB_MIN_VEND + ' vendas'); return f.length ? nome + ': ' + f.join(' e ') : '' }
+  var difer = function (lid, a, b) { if (!lid || a === Infinity || b === Infinity) return ''; var x = lid === 'site' ? a : b, y = lid === 'site' ? b : a; return y ? ' (' + Math.round((1 - x / y) * 100) + '% mais barato)' : '' }
+  var frase = []
+  if (!temMeta) frase.push('Sem a leitura da Meta agora: gasto, custos e cliques de cada lado aparecem quando ela estiver disponível. Pedidos e vendas já são do banco.')
+  else {
+    if (lidPed) frase.push('Custo por pedido: <b>' + CAM[lidPed] + '</b> ' + (okPed ? 'é melhor' : 'está na frente') + difer(lidPed, S.cpp, Q.cpp) + '.')
+    if (lidVend) frase.push('Custo por venda: <b>' + CAM[lidVend] + '</b> ' + (okVend ? 'é melhor' : 'está na frente') + difer(lidVend, S.cpv, Q.cpv) + '.')
+    if (!lidPed && !lidVend) frase.push('Ainda não dá pra comparar custo: falta gasto ou pedido em algum dos lados.')
+  }
+  if (!(okPed && okVend)) h += '<div class="aviso at" style="margin-top:12px">Poucos dados, ainda não dá pra concluir<small>' + esc([falta(S, 'Site'), falta(Q, 'Quiz')].filter(Boolean).join(' · ')) + '</small></div>'
+  if (frase.length) h += '<p class="nota" style="margin-top:10px">' + frase.join(' ') + '</p>'
+  var qi = D.regras.quizInicio || '2026-12-13'
+  h += '<p class="nota" style="margin-top:10px"><b>Regra:</b> o custo por pedido só vale como resultado quando <b>cada lado</b> tem pelo menos ' + AB_MIN_PED + ' pedidos, e o custo por venda quando <b>cada lado</b> tem pelo menos ' + AB_MIN_VEND + ' vendas. Antes disso o painel mostra quem está "na frente", mas a diferença ainda pode ser sorte.'
+    + ' O caminho do pedido vem do link do anúncio (quiz ou site).' + (P0.de < qi ? ' <b>Atenção:</b> o quiz entrou no ar em ' + dm(qi) + '; nesse período o site tem dias a mais. Pra comparar justo, olhe a partir de ' + dm(qi) + '.' : '') + '</p>'
+  return h + '</section>'
+}
+
+// ---- funil do quiz: pessoas únicas (visitante) em cada etapa, no período; depois pedido criado e pago do caminho quiz ----
+var NOME_ETAPA = { abriu: ['Abriu o quiz', 'entrou na página'], comecou: ['Começou', 'tocou em começar'], p1: ['Pergunta 1', ''], p2: ['Pergunta 2', ''], p3: ['Pergunta 3', ''], p4: ['Pergunta 4', ''], p5: ['Pergunta 5', ''], p6: ['Pergunta 6', ''],
+  resultado: ['Viu o resultado', 'o diagnóstico do quiz'], oferta: ['Viu o preço', 'chegou na oferta'], checkout: ['Abriu o checkout', 'abriu o formulário'] }
+function caixaFunilQuiz(P0, T) {
+  var h = '<section class="box"><h2>Funil do quiz ' + tagPer(P0) + '<small>pessoas diferentes em cada etapa</small></h2>'
+  if (P0.vazio) return h + '<div class="vazio"><b>Nada nesse período</b>O painel começa em ' + dm(zeroDia()) + '.</div></section>'
+  var etapas = D.regras.etapasQuiz || ['abriu', 'comecou', 'p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'resultado', 'oferta', 'checkout']
+  var vis = {}; etapas.forEach(function (e) { vis[e] = {} })
+  ;(D.quiz || []).forEach(function (q) { if (q[0] >= P0.de && q[0] <= P0.ate && vis[q[1]]) vis[q[1]][q[2]] = 1 })
+  var doQuiz = function (p) { return p.caminho === 'quiz' }
+  var et = etapas.map(function (e) { var n = NOME_ETAPA[e] || [e, '']; return [n[0], n[1], Object.keys(vis[e]).length] })
+  et.push(['Pedido criado', 'foi pro Pix ou cartão', T.checkouts.filter(doQuiz).length])
+  et.push(['Pagou', 'venda confirmada', T.vendasProd.filter(doQuiz).length])
+  var ini = et[0][2], topo = Math.max.apply(null, et.map(function (e) { return e[2] }).concat([1]))
+  // onde mais gente sai: a maior perda (em pessoas) de uma etapa pra próxima
+  var qi = -1, perda = 0
+  for (var i = 1; i < et.length; i++) { var p = et[i - 1][2] - et[i][2]; if (p > perda) { perda = p; qi = i } }
+  h += '<div class="funil fq">'
+  et.forEach(function (e, i) {
+    var ant = i ? et[i - 1][2] : null
+    h += '<div class="fe' + (i === qi ? ' queda' : '') + '"><div class="nm">' + esc(e[0]) + (e[1] ? '<small>' + esc(e[1]) + '</small>' : '') + '</div><div class="tr"><i class="' + (i >= et.length - 2 ? 'cl' : '') + '" style="width:' + (e[2] ? Math.max(2, e[2] / topo * 100) : 0) + '%"></i></div>'
+      + '<div class="q"><b>' + N(e[2]) + '</b><em>' + (i ? P(e[2], ant) + ' da anterior' : '&nbsp;') + '</em><em>' + (i ? P(e[2], ini) + ' do início' : 'o início') + '</em></div></div>'
+  })
+  h += '</div>'
+  if (!ini && !et.some(function (e) { return e[2] })) h += '<p class="nota" style="margin-top:12px">Ainda não há eventos do quiz nesse período. Os números aparecem assim que os primeiros visitantes abrirem o quiz (eventos de teste ficam de fora).</p>'
+  else if (qi > 0) h += '<p class="nota" style="margin-top:12px">Onde mais gente sai: <b>de "' + esc(et[qi - 1][0]) + '" para "' + esc(et[qi][0]) + '"</b>. Saíram ' + N(perda) + ' pessoa(s), ' + P(perda, et[qi - 1][2]) + ' de quem chegou em "' + esc(et[qi - 1][0]) + '".</p>'
+  h += '<p class="nota" style="margin-top:10px">Cada pessoa conta uma vez por etapa no período. Pedido criado e pago são do banco (pedidos que vieram pelo quiz), por isso podem passar do "Abriu o checkout" se algum evento não chegou.</p>'
+  return h + '</section>'
+}
+
 function caixaAnuncios(P0, T) {
-  var h = '<section class="box"><h2>Por anúncio ' + tagPer(P0) + '<small>V1, V2 e V3 da campanha do Clientes de Volta</small></h2>'
+  var h = '<section class="box"><h2>Por anúncio ' + tagPer(P0) + '<small>V1, V2 e V3, separados por caminho (site e quiz)</small></h2>'
   if (P0.vazio) return h + '<div class="vazio"><b>Nada nesse período</b>O painel começa em ' + dm(zeroDia()) + '.</div></section>'
   var m = T.meta, c = CP[P0.chave]
-  // linhas: V1, V2, V3 sempre; mais o que aparecer na Meta ou nos pedidos
-  var rot = { V1: 1, V2: 1, V3: 1 }, L = {}
-  var zera = function (k) { return L[k] || (L[k] = { k: k, nomes: [], gasto: 0, impressoes: 0, cliquesLink: 0, checkoutsMeta: 0, checkouts: 0, vendas: 0, fat: 0 }) }
-  if (m) m.anuncios.forEach(function (a) { var x = zera(a.anuncio || 'outro'); x.gasto += a.gasto; x.impressoes += a.impressoes; x.cliquesLink += a.cliquesLink; x.checkoutsMeta += a.checkoutsMeta; if (x.nomes.indexOf(a.nome) < 0) x.nomes.push(a.nome) })
-  T.checkouts.forEach(function (p) { zera(p.anuncio || 'sem').checkouts++ })
-  T.vendasProd.forEach(function (p) { var x = zera(p.anuncio || 'sem'); x.vendas++ })
-  T.vendas.forEach(function (p) { zera(p.anuncio || 'sem').fat += p.preco })
-  Object.keys(rot).forEach(zera)
-  var ordem = Object.keys(L).sort(function (a, b) { var f = function (k) { return k === 'sem' ? 'zz' : k === 'outro' ? 'zy' : k }; return f(a) < f(b) ? -1 : 1 })
-  var nome = function (x) { return x.k === 'sem' ? 'Sem anúncio identificado' : x.k === 'outro' ? 'Outros anúncios' : 'Anúncio ' + x.k }
-  var sub = function (x) { return x.k === 'sem' ? 'pedido sem o código do anúncio no link' : x.nomes.length ? x.nomes.join(' · ') : (m ? 'não rodou nesse período' : '') }
+  // linhas: V1, V2, V3 de cada caminho sempre; mais o que aparecer na Meta ou nos pedidos. Chave: anúncio|caminho
+  var L = {}
+  var vazio = function (k, an, cam) { return { k: k, an: an, cam: cam, nomes: [], gasto: 0, impressoes: 0, cliquesLink: 0, checkoutsMeta: 0, checkouts: 0, vendas: 0, fat: 0 } }
+  var zera = function (an, cam) { cam = cam || 'site'; var k = an + '|' + cam; return L[k] || (L[k] = vazio(k, an, cam)) }
+  if (m) m.anuncios.forEach(function (a) { var x = zera(a.anuncio || 'outro', a.caminho); x.gasto += a.gasto; x.impressoes += a.impressoes; x.cliquesLink += a.cliquesLink; x.checkoutsMeta += a.checkoutsMeta; if (x.nomes.indexOf(a.nome) < 0) x.nomes.push(a.nome) })
+  T.checkouts.forEach(function (p) { zera(p.anuncio || 'sem', p.caminho).checkouts++ })
+  T.vendasProd.forEach(function (p) { zera(p.anuncio || 'sem', p.caminho).vendas++ })
+  T.vendas.forEach(function (p) { zera(p.anuncio || 'sem', p.caminho).fat += p.preco })
+  ;['site', 'quiz'].forEach(function (cam) { ['V1', 'V2', 'V3'].forEach(function (an) { zera(an, cam) }) })
+  var fAn = function (k) { return k === 'sem' ? 'zz' : k === 'outro' ? 'zy' : k }
+  var ordem = Object.keys(L).sort(function (a, b) { var x = L[a], y = L[b]; if (x.cam !== y.cam) return x.cam === 'site' ? -1 : 1; return fAn(x.an) < fAn(y.an) ? -1 : 1 })
+  var nome = function (x) { return x.an === 'sem' ? 'Sem anúncio identificado' : x.an === 'outro' ? 'Outros anúncios' : 'Anúncio ' + x.an }
+  var sub = function (x) { return x.an === 'sem' ? 'pedido sem o código do anúncio no link' : x.nomes.length ? x.nomes.join(' · ') : (m ? 'não rodou nesse período' : '') }
   var gs = function (x) { return m ? R(x.gasto) : '—' }, cpa = function (x) { return m && x.vendas ? R(x.gasto / x.vendas) : '—' }
-  var tot = ordem.reduce(function (t, k) { var x = L[k]; t.gasto += x.gasto; t.impressoes += x.impressoes; t.cliquesLink += x.cliquesLink; t.checkoutsMeta += x.checkoutsMeta; t.checkouts += x.checkouts; t.vendas += x.vendas; t.fat += x.fat; return t }, { k: 'tot', nomes: [], gasto: 0, impressoes: 0, cliquesLink: 0, checkoutsMeta: 0, checkouts: 0, vendas: 0, fat: 0 })
+  var somaL = function (ks, k) { return ks.reduce(function (t, kk) { var x = L[kk]; t.gasto += x.gasto; t.impressoes += x.impressoes; t.cliquesLink += x.cliquesLink; t.checkoutsMeta += x.checkoutsMeta; t.checkouts += x.checkouts; t.vendas += x.vendas; t.fat += x.fat; return t }, vazio(k, '', '')) }
+  var grupos = ['site', 'quiz'].map(function (cam) { var ks = ordem.filter(function (k) { return L[k].cam === cam }); return { cam: cam, ks: ks, tot: somaL(ks, 'tot-' + cam) } })
+  var tot = somaL(ordem, 'tot')
+  var linha = function (x, rot, s, cls) { return '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td>' + rot + (s ? '<small>' + esc(s) + '</small>' : '') + '</td><td>' + gs(x) + '</td><td>' + (m ? N(x.impressoes) : '—') + '</td><td>' + (m ? N(x.cliquesLink) : '—') + '</td><td>' + (m ? N(x.checkoutsMeta) : '—') + '</td><td>' + N(x.checkouts) + '</td><td>' + N(x.vendas) + '</td><td>' + cpa(x) + '</td></tr>' }
   h += '<div class="rola so-pc"><table class="tab"><thead><tr><th>Anúncio</th><th>Gasto</th><th>Impressões</th><th>Cliques no link</th><th title="InitiateCheckout contado pela Meta">Compra iniciada (Meta)</th><th>Checkouts</th><th>Vendas</th><th>Custo por venda</th></tr></thead><tbody>'
-  ordem.forEach(function (k) { var x = L[k]; h += '<tr><td>' + nome(x) + '<small>' + esc(sub(x)) + '</small></td><td>' + gs(x) + '</td><td>' + (m ? N(x.impressoes) : '—') + '</td><td>' + (m ? N(x.cliquesLink) : '—') + '</td><td>' + (m ? N(x.checkoutsMeta) : '—') + '</td><td>' + N(x.checkouts) + '</td><td>' + N(x.vendas) + '</td><td>' + cpa(x) + '</td></tr>' })
-  h += '<tr class="tot"><td>Total</td><td>' + gs(tot) + '</td><td>' + (m ? N(tot.impressoes) : '—') + '</td><td>' + (m ? N(tot.cliquesLink) : '—') + '</td><td>' + (m ? N(tot.checkoutsMeta) : '—') + '</td><td>' + N(tot.checkouts) + '</td><td>' + N(tot.vendas) + '</td><td>' + cpa(tot) + '</td></tr></tbody></table></div>'
-  h += '<div class="ads">' + ordem.concat(['tot']).map(function (k) { var x = k === 'tot' ? tot : L[k]; return '<div class="ad"><b>' + (k === 'tot' ? 'Total' : nome(x)) + '</b>' + (k === 'tot' ? '' : '<small>' + esc(sub(x)) + '</small>') + '<div class="n">'
+  grupos.forEach(function (g) {
+    h += '<tr class="gr"><td colspan="8">' + chipCam(g.cam) + ' ' + (g.cam === 'quiz' ? 'Link pro quiz (/clientesdevolta/quiz)' : 'Link pro site (/clientesdevolta)') + '</td></tr>'
+    g.ks.forEach(function (k) { var x = L[k]; h += linha(x, nome(x) + ' · ' + g.cam, sub(x)) })
+    h += linha(g.tot, 'Total ' + g.cam, '', 'sub')
+  })
+  h += linha(tot, 'Total geral', 'site + quiz', 'tot') + '</tbody></table></div>'
+  var cartao = function (x, rot, s) { return '<div class="ad"><b>' + rot + '</b>' + (s ? '<small>' + esc(s) + '</small>' : '') + '<div class="n">'
     + '<div><span>Gasto</span><b>' + gs(x) + '</b></div><div><span>Cliques</span><b>' + (m ? N(x.cliquesLink) : '—') + '</b></div><div><span>Checkouts</span><b>' + N(x.checkouts) + '</b></div>'
-    + '<div><span>Vendas</span><b>' + N(x.vendas) + '</b></div><div><span>Por venda</span><b>' + cpa(x) + '</b></div><div><span>Faturou</span><b>' + R(x.fat) + '</b></div></div></div>' }).join('') + '</div>'
-  h += '<p class="nota" style="margin-top:12px">' + (m ? 'A venda é ligada ao anúncio pelo link que a pessoa clicou (V1, V2 ou V3 no utm_content).' : 'Gasto, impressões e cliques aparecem quando a Meta estiver disponível' + (c && c.erro ? ' (' + esc(c.erro) + ')' : '') + '. Checkouts e vendas já são do banco.') + '</p>'
+    + '<div><span>Vendas</span><b>' + N(x.vendas) + '</b></div><div><span>Por venda</span><b>' + cpa(x) + '</b></div><div><span>Faturou</span><b>' + R(x.fat) + '</b></div></div></div>' }
+  h += '<div class="ads">' + grupos.map(function (g) { return '<p class="sub-tit">' + chipCam(g.cam) + ' ' + (g.cam === 'quiz' ? 'Link pro quiz' : 'Link pro site') + '</p>' + g.ks.map(function (k) { var x = L[k]; return cartao(x, nome(x) + ' · ' + g.cam, sub(x)) }).join('') + cartao(g.tot, 'Total ' + g.cam, '') }).join('') + cartao(tot, 'Total geral', 'site + quiz') + '</div>'
+  h += '<p class="nota" style="margin-top:12px">' + (m ? 'A venda é ligada ao anúncio pelo link que a pessoa clicou (V1, V2 ou V3 no utm_content) e ao caminho pelo link do quiz ou do site. O gasto de cada linha vem da campanha (site ou quiz).' : 'Gasto, impressões e cliques aparecem quando a Meta estiver disponível' + (c && c.erro ? ' (' + esc(c.erro) + ')' : '') + '. Checkouts e vendas já são do banco.') + '</p>'
   return h + '</section>'
 }
 
@@ -258,7 +366,7 @@ function caixaPedidos(P0) {
   h += '<div class="lista">' + l.slice(0, 60).map(function (p) {
     var s = STATUS[p.status] || [p.status, '']
     var de = p.anuncio ? 'anúncio ' + p.anuncio + (p.campanha ? ' · ' + p.campanha : '') : p.campanha ? p.campanha : p.fonte ? p.fonte : 'sem anúncio'
-    return '<div class="lin"><div><div class="tt">' + esc(p.codigo) + ' <span class="chip ' + s[1] + '">' + s[0] + '</span>' + (levouExtra(p) ? '<span class="chip roxo">' + (p.tipo === 'bump' ? 'só o extra' : 'com o extra') + '</span>' : '') + (p.teste ? '<span class="chip">teste</span>' : '') + (p.dono ? '<span class="chip">navegador do dono</span>' : '') + '</div>'
+    return '<div class="lin"><div><div class="tt">' + esc(p.codigo) + ' <span class="chip ' + s[1] + '">' + s[0] + '</span>' + chipCam(p.caminho) + (levouExtra(p) ? '<span class="chip roxo">' + (p.tipo === 'bump' ? 'só o extra' : 'com o extra') + '</span>' : '') + (p.teste ? '<span class="chip">teste</span>' : '') + (p.dono ? '<span class="chip">navegador do dono</span>' : '') + '</div>'
       + '<div class="sub">' + esc((p.forma ? (FORMA[p.forma] || p.forma) + ' · ' : '') + de) + '</div></div><div class="dir"><b>' + R(p.preco) + '</b><small>' + dataHora(p.criado_em) + '</small></div></div>'
   }).join('') + '</div>'
   if (l.length > 60) h += '<p class="nota" style="margin-top:10px">Mostrando os 60 mais novos de ' + l.length + '. Escolha um período menor pra ver os outros.</p>'

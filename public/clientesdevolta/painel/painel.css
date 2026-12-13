@@ -123,8 +123,25 @@ main{max-width:1180px;margin:0 auto;padding:20px 24px 60px;display:grid;gap:16px
 .tab td:first-child{white-space:normal;font-weight:700;min-width:110px}
 .tab td small{display:block;font-weight:500;font-size:11.5px;color:var(--mut)}
 .tab tr.tot td{border-bottom:0;font-weight:800}
+.tab tr.sub td{font-weight:800;background:var(--card2)}
+.tab tr.gr td{padding:14px 0 6px;border-bottom:1px solid var(--bd2);font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);text-align:left}
+.tab tr.gr .chip{text-transform:none;letter-spacing:0;margin-right:4px}
 .rola{overflow-x:auto;-webkit-overflow-scrolling:touch}
+/* teste A/B: duas colunas, site e quiz */
+.tab.ab th:not(:first-child),.tab.ab td:not(:first-child){width:32%}
+.tab.ab th{font-size:12px;color:var(--tx2)}
+.tab.ab tbody tr:first-child td{padding-top:4px}
+.tab.ab tr.destaque td{font-weight:800}
+.lid{display:inline-flex;flex-direction:column;align-items:flex-end;background:var(--bombg);color:var(--bom);border-radius:9px;padding:3px 9px;line-height:1.25}
+.lid em{font-style:normal;font-size:10.5px;font-weight:800;text-transform:uppercase;letter-spacing:.05em}
+.ruim-t{color:var(--ruim);font-size:12px;font-weight:700;white-space:normal}
+/* funil do quiz: a etapa onde mais gente sai fica marcada */
+.fq .fe .q em+em{color:var(--faint)}
+.fe.queda{background:var(--ruimbg);border-radius:12px;margin:0 -8px;padding:4px 8px}
+.fe.queda .nm{color:var(--ruim)}
+.fe.queda .tr{background:#fff}
 .ads{display:none;gap:10px}
+.ads>.sub-tit{margin:6px 0 0}.ads>.sub-tit .chip{text-transform:none;letter-spacing:0;margin-right:4px}
 .ad{background:var(--card2);border-radius:14px;padding:12px 14px}
 .ad>b{display:block;font-size:14px;overflow-wrap:anywhere}
 .ad>small{display:block;color:var(--mut);font-size:12px;margin-bottom:8px}

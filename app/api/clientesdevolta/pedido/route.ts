@@ -21,6 +21,15 @@ function montaOrigem(req: NextRequest, o: any) {
   for (const k of ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'visitante']) if (o[k]) out[k] = k.startsWith('utm_c') ? dec(o[k]) : limpa(o[k], 200)
   if (o.teste === true || o.teste === 1 || o.teste === '1') out.teste = true
   if (o.dono === true) out.dono = true
+  // 13/12: de onde saiu o pedido (página de vendas ou quiz) e, se veio do quiz, as respostas e a estimativa mostrada
+  if (o.caminho === 'quiz' || o.caminho === 'site') out.caminho = o.caminho
+  if (o.quiz && typeof o.quiz === 'object') {
+    const q: any = {}
+    for (const k of ['ramo', 'clientes', 'ticket', 'retorno', 'contatos', 'tentou']) { const v = limpa(o.quiz[k], 30).replace(/[^A-Za-z0-9_-]/g, ''); if (v) q[k] = v }
+    const est = Number(o.quiz.estimativa)
+    if (Number.isFinite(est) && est >= 0) q.estimativa = Math.min(Math.round(est), 100_000_000)
+    if (Object.keys(q).length) out.quiz = q
+  }
   out.meta = rastroMeta(req, o)
   return out
 }

@@ -127,6 +127,8 @@ const nextConfig: NextConfig = {
         { source: '/clientesdevolta/', destination: '/clientesdevolta/index.html' },
         { source: '/clientesdevolta/painel', destination: '/clientesdevolta/painel/index.html' },
         { source: '/clientesdevolta/painel/', destination: '/clientesdevolta/painel/index.html' },
+        { source: '/clientesdevolta/quiz', destination: '/clientesdevolta/quiz/index.html' },
+        { source: '/clientesdevolta/quiz/', destination: '/clientesdevolta/quiz/index.html' },
         { source: '/teunegocioos', destination: '/teunegocio-os/index.html' },
         // 03/11: o painel de operação da Maia (equipe da escola, com senha)
         { source: '/maia/operacao', destination: '/maia/operacao/index.html' },
