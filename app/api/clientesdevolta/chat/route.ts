@@ -1,6 +1,6 @@
 // Clientes de Volta: o chat com a Maia dentro de cada missão. POST { t, missao, texto } → resposta em texto corrido (streaming).
 // Modelo claude-opus-5-5 (CDV_MODELO troca), pensamento adaptativo com esforço baixo (responde rápido), fallbacks "default" do servidor
-// (beta server-side-fallback-2026-07-01: se o modelo recusar, a própria API tenta outro), sistema com cache. Limite de 300 mensagens por aluno.
+// (beta server-side-fallback-2026-07-01: se o modelo recusar, a própria API tenta outro), sistema com cache. Limite de mensagens por aluno em config.ts (150 desde 13/12).
 // A conversa fica em cdv_mensagens (a pergunta antes de chamar a IA; a resposta só se veio inteira).
 import { NextRequest } from 'next/server'
 import Anthropic from '@anthropic-ai/sdk'
@@ -82,7 +82,10 @@ export async function POST(req: NextRequest) {
         if (final.stop_reason === 'max_tokens') { const extra = '\n\n(A resposta ficou longa e foi cortada. Peça "continue" que eu sigo.)'; manda(extra); tudo += extra }
         if (tudo.trim()) await db.insere('mensagens', { aluno_id: a.id, missao_id: missao.id, papel: 'assistant', texto: tudo })
         const u = final.usage || {}
-        await db.evento('chat', { aluno_id: a.id }, { missao: missao.id, modelo: final.model, entrada: u.input_tokens, saida: u.output_tokens, cache_lido: u.cache_read_input_tokens, cache_gravado: u.cache_creation_input_tokens, fim: final.stop_reason })
+        // 13/12 (Guto): grava quanto cada mensagem custou, pra medir o custo real por aluno.
+        // Preço do Opus 5.5 por milhão de tokens (US$): entrada 4, saída 20, cache lido 0,20, cache gravado 5. Outro modelo (recusa → reserva) entra no mesmo preço, como estimativa.
+        const custo_usd = +(((u.input_tokens || 0) * 4 + (u.output_tokens || 0) * 20 + (u.cache_read_input_tokens || 0) * 0.2 + (u.cache_creation_input_tokens || 0) * 5) / 1e6).toFixed(5)
+        await db.evento('chat', { aluno_id: a.id }, { missao: missao.id, modelo: final.model, entrada: u.input_tokens, saida: u.output_tokens, cache_lido: u.cache_read_input_tokens, cache_gravado: u.cache_creation_input_tokens, custo_usd, fim: final.stop_reason })
       } catch (e: any) {
         console.error('cdv/chat', a.id, String(e?.message || e).slice(0, 300))
         try { emite(true) } catch {}

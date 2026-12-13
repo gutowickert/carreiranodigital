@@ -9,8 +9,8 @@ export const cdvConfig = {
   // endereço público das páginas (obrigado, área do aluno, volta do Asaas)
   urlSite: (process.env.CDV_URL_SITE || 'https://www.carreiranodigital.com').replace(/\/$/, ''),
   // IA da área do aluno: limite de mensagens por aluno (aviso educado a partir do "aviso")
-  limiteMensagens: 300,
-  avisoMensagens: 270,
+  limiteMensagens: 150,   // 13/12 (Guto): era 300; 150 sobra pros 6 passos e segura o custo da IA (pior caso ~R$ 25-30 por aluno)
+  avisoMensagens: 130,
   modelo: process.env.CDV_MODELO || 'claude-opus-5-5',
   // ferramenta Lista e envio: no máximo 40 contatos por dia (o WhatsApp bloqueia número que manda demais de uma vez)
   ondaPorDia: 40,
