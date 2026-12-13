@@ -59,6 +59,12 @@ export async function POST(req: NextRequest) {
     const pm = { id: salvo.id, codigo: p.codigo, tipo: p.tipo, bump: p.bump, preco: p.preco, contato: p.contato, origem: p.origem }
     if (!p.origem.teste) after(async () => {
       await enviaMeta('InitiateCheckout', pm); await enviaMeta('AddPaymentInfo', pm)
+      // 13/12 (Guto): aviso de checkout igual ao do Recado (e-mail, celular e WhatsApp); a venda paga já avisa em pago.ts
+      try {
+        const { avisaDono } = await import('@/lib/recado/avisa-dono')
+        const oque = p.tipo === 'bump' ? 'só o extra' : (p.bump ? 'produto + extra' : 'produto')
+        await avisaDono('CHECKOUT Clientes de Volta', `${reais(p.preco)} · ${oque} · aguardando pagamento${cob.pix_id ? ' (Pix gerado)' : ''}\n${p.contato.nome || ''} · ${p.contato.email || ''}\nCampanha: ${p.origem?.utm_campaign || '(direto/orgânico)'} · ${p.origem?.utm_content || ''}\nPedido ${p.codigo}`, 'shopping_cart')
+      } catch { /* aviso nunca quebra o pedido */ }
       console.log('cdv/pedido', p.codigo, reais(p.preco))
     })
     return NextResponse.json({ codigo: p.codigo, preco: p.preco, pix: cob.pix ? { imagem: cob.pix.imagem, payload: cob.pix.payload } : null, cartao_url: cob.cartao_url })
