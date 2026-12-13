@@ -3,7 +3,7 @@
 // Mexer aqui muda o preço cobrado (o servidor calcula; a página não manda preço).
 export const cdvConfig = {
   marca: 'Clientes de Volta',
-  // 14/12 (Guto): preço cheio R$ 270; lançamento com 50% (R$ 135) até domingo 21/12 23h59 (Brasília). Depois sobe sozinho.
+  // 13/12 (Guto): preço cheio R$ 270; lançamento com 50% (R$ 135) até domingo 21/12 23h59 (Brasília). Depois sobe sozinho.
   precoCheio: 270,
   precoLancamento: 135,
   fimLancamento: '2026-12-21T23:59:59-03:00',
