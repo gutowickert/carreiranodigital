@@ -126,6 +126,19 @@ section{padding-block:56px 0}
 .preco .rs{font-size:26px;font-weight:800;margin-top:12px}
 .preco .num{font-size:84px;font-weight:800;line-height:1}
 .forma{color:var(--muted);font-weight:600;margin:4px 0 20px}
+/* promoção de lançamento (14/12) */
+.promo{margin-top:22px}
+.selo-promo{display:inline-block;font:800 12px var(--f-txt);letter-spacing:.08em;text-transform:uppercase;color:#fff;background:var(--accent);border-radius:999px;padding:7px 14px}
+.promo .de{margin:14px 0 0;font-family:var(--f-tit);font-stretch:80%;font-weight:800;font-size:40px;line-height:1;color:var(--muted)}
+.promo .de s{text-decoration-thickness:4px;text-decoration-color:#dc2626}
+.promo .por{margin:6px 0 -6px;color:var(--muted);font-weight:700}
+.prazo{margin:0 auto 20px;max-width:420px;background:var(--accent-bg);border:1px solid var(--line);border-radius:14px;padding:14px}
+.prazo-tx{margin:0 0 10px;color:var(--text-2);font-weight:600}
+.relogio{display:flex;justify-content:center;gap:8px}
+.relogio span{display:flex;flex-direction:column;align-items:center;min-width:58px;background:#fff;border-radius:10px;padding:8px 4px;font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.relogio b{font-family:var(--f-tit);font-stretch:80%;font-size:26px;line-height:1.1;color:var(--accent)}
+.risco{opacity:.7;font-weight:600;margin-right:2px}
+[hidden]{display:none!important}
 .oferta .cta{max-width:420px}
 .arrep{font-size:13.5px;color:var(--muted);margin-top:12px}
 

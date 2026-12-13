@@ -1,10 +1,14 @@
-// Clientes de Volta (12/12/2026): produto digital de R$ 97 da escola. A Maia ensina o dono de negócio local, passo a passo,
-// a trazer de volta pelo WhatsApp os clientes que já compraram e sumiram. Order bump de R$ 27: "Atendimento pronto no WhatsApp".
+// Clientes de Volta (12/12/2026): produto digital da escola (R$ 270; lançamento R$ 135 até 21/12). A Maia ensina o dono de negócio local, passo a passo,
+// a trazer de volta pelo WhatsApp os clientes que já compraram e sumiram. Order bump de R$ 25: "Atendimento pronto no WhatsApp".
 // Mexer aqui muda o preço cobrado (o servidor calcula; a página não manda preço).
 export const cdvConfig = {
   marca: 'Clientes de Volta',
-  preco: 97,
-  bump: { nome: 'Atendimento pronto no WhatsApp', preco: 27 },
+  // 14/12 (Guto): preço cheio R$ 270; lançamento com 50% (R$ 135) até domingo 21/12 23h59 (Brasília). Depois sobe sozinho.
+  precoCheio: 270,
+  precoLancamento: 135,
+  fimLancamento: '2026-12-21T23:59:59-03:00',
+  get preco() { return Date.now() <= Date.parse(this.fimLancamento) ? this.precoLancamento : this.precoCheio },
+  bump: { nome: 'Atendimento pronto no WhatsApp', preco: 25 },
   prefixo: 'VOLTA-',
   // endereço público das páginas (obrigado, área do aluno, volta do Asaas)
   urlSite: (process.env.CDV_URL_SITE || 'https://www.carreiranodigital.com').replace(/\/$/, ''),

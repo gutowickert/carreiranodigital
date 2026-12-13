@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Clientes de Volta: traga de volta quem já comprou de ti</title>
-<meta name="description" content="A Maia, uma inteligência artificial, te guia passo a passo pra trazer de volta pelo teu WhatsApp quem já comprou e sumiu. R$ 97 no Pix ou em até 12x no cartão.">
+<meta name="description" content="A Maia, uma inteligência artificial, te guia passo a passo pra trazer de volta pelo teu WhatsApp quem já comprou e sumiu. Lançamento com 50% de desconto: de R$ 270 por R$ 135, no Pix ou em até 12x no cartão.">
 <meta property="og:title" content="Teus clientes antigos ainda compram de ti. Só falta alguém chamar.">
 <meta property="og:description" content="Passo a passo guiado por IA pra chamar de volta, pelo teu WhatsApp, os clientes que já compraram e sumiram.">
 <meta property="og:type" content="website">
@@ -143,8 +143,17 @@
         <li>Acesso por 12 meses</li>
       </ul>
       <p class="vale">Uma venda pra um cliente antigo costuma pagar o acesso.</p>
-      <div class="preco"><span class="rs">R$</span><span class="num">97</span></div>
+      <div class="promo" data-promo>
+        <span class="selo-promo">50% de desconto · preço de lançamento</span>
+        <p class="de">de <s>R$ 270</s></p>
+        <p class="por">por</p>
+      </div>
+      <div class="preco"><span class="rs">R$</span><span class="num" data-preco>135</span></div>
       <p class="forma">no Pix ou em até 12x no cartão</p>
+      <div class="prazo" data-promo>
+        <p class="prazo-tx">O preço de lançamento vale até <b>domingo, 21/12, às 23h59</b>. Depois passa pra R$ 270.</p>
+        <div class="relogio" id="relogio" aria-live="off"><span><b data-r="d">0</b>dias</span><span><b data-r="h">00</b>horas</span><span><b data-r="m">00</b>min</span><span><b data-r="s">00</b>seg</span></div>
+      </div>
       <button type="button" class="cta largo" data-abrir>Começar agora</button>
       <p class="arrep">7 dias pra pedir o dinheiro de volta, como manda a lei do consumidor.</p>
     </div>
@@ -183,7 +192,7 @@
 
 <!-- barra fixa no celular -->
 <div class="barra" id="barra">
-  <button type="button" class="cta largo" data-abrir>Começar agora · R$ 97</button>
+  <button type="button" class="cta largo" data-abrir>Começar agora · <s class="risco" data-promo>R$ 270</s> R$ <span data-preco>135</span></button>
 </div>
 
 <!-- checkout -->
@@ -211,12 +220,12 @@
       <label class="bump">
         <input type="checkbox" name="bump" id="bump">
         <span class="bump-tx">
-          <b>Atendimento pronto no WhatsApp, <span class="nw">+ R$ 27</span></b>
+          <b>Atendimento pronto no WhatsApp, <span class="nw">+ R$ 25</span></b>
           <span>A Maia monta contigo a saudação, a mensagem de ausência e as respostas prontas pras perguntas que mais chegam.</span>
           <span>E organiza as etiquetas pra tu saber quem é quem nas conversas.</span>
         </span>
       </label>
-      <div class="total"><span>Total</span><b id="total">R$ 97</b></div>
+      <div class="total"><span>Total</span><b id="total">R$ 135</b></div>
       <p class="erro" id="erro" role="alert" hidden></p>
       <button type="submit" class="cta largo" id="enviar">Ir pro pagamento</button>
       <p class="ck-nota">No Pix ou em até 12x no cartão. 7 dias pra pedir o dinheiro de volta.</p>
@@ -237,7 +246,24 @@
   document.querySelectorAll('[data-fechar]').forEach(function(b){ b.addEventListener('click',fechar); });
   document.addEventListener('keydown',function(e){ if(e.key==='Escape'&&!modal.hidden) fechar(); });
 
-  bump.addEventListener('change',function(){ total.textContent=bump.checked?'R$ 124':'R$ 97'; });
+  // preço: lançamento R$ 135 (50% de R$ 270) até 21/12 23h59 de Brasília; depois R$ 270. O servidor cobra pela mesma data.
+  var FIM=Date.parse('2026-12-21T23:59:59-03:00'), BUMP=25;
+  function emPromo(){ return Date.now()<=FIM; }
+  function preco(){ return emPromo()?135:270; }
+  function pintaPreco(){
+    document.querySelectorAll('[data-preco]').forEach(function(e){ e.textContent=preco(); });
+    document.querySelectorAll('[data-promo]').forEach(function(e){ e.hidden=!emPromo(); });
+    total.textContent='R$ '+(preco()+(bump.checked?BUMP:0));
+  }
+  function relogio(){
+    var falta=Math.max(0,FIM-Date.now()), r=document.getElementById('relogio');
+    if(!falta){ pintaPreco(); return; }
+    var s=Math.floor(falta/1000), v={d:Math.floor(s/86400),h:Math.floor(s%86400/3600),m:Math.floor(s%3600/60),s:s%60};
+    r.querySelectorAll('[data-r]').forEach(function(e){ var k=e.getAttribute('data-r'); e.textContent=k==='d'?v[k]:String(v[k]).padStart(2,'0'); });
+    setTimeout(relogio,1000);
+  }
+  pintaPreco(); relogio();
+  bump.addEventListener('change',pintaPreco);
 
   // máscaras leves
   function so(v){ return (v||'').replace(/\D/g,''); }

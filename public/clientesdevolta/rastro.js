@@ -38,7 +38,7 @@
   origem.visitante = vis
   origem.checkout = function (valor) {
     icId = 'ic-' + vis + '-' + Date.now().toString(36)
-    if (!robo && !teste) try { fbq('track', 'InitiateCheckout', { content_ids: ['clientesdevolta'], content_type: 'product', value: +valor || 97, currency: 'BRL' }, { eventID: icId }) } catch (e) {}
+    if (!robo && !teste) try { fbq('track', 'InitiateCheckout', { content_ids: ['clientesdevolta'], content_type: 'product', value: +valor || 135, currency: 'BRL' }, { eventID: icId }) } catch (e) {}
     return icId
   }
   origem.compra = function (codigo, valor, produto) {
