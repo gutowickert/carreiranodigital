@@ -98,6 +98,11 @@
   }
   $('lista-missoes').addEventListener('click', function (e) { var b = e.target.closest('[data-m]'); if (b) location.hash = 'missao/' + b.getAttribute('data-m') })
   $('bt-abre-ferramenta').addEventListener('click', function () { location.hash = 'ferramenta/lista' })
+  // manual de contatos (13/12): abre a ferramenta já com a ajuda aberta e rola até ela
+  $('bt-abre-manual').addEventListener('click', function () {
+    location.hash = 'ferramenta/lista'
+    setTimeout(function () { var a = $('ajuda-contatos'); if (a) { a.open = true; a.scrollIntoView({ behavior: 'smooth', block: 'start' }) } }, 150)
+  })
   $('bt-editar-perfil').addEventListener('click', function () { location.hash = 'perfil' })
 
   // ---------- missão ----------
