@@ -10,8 +10,8 @@
 <meta property="og:type" content="website">
 <meta name="theme-color" content="#f6f4fb">
 <link rel="preload" href="/maia/fontes/bricolage-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="index.css">
-<script src="rastro.js"></script>
+<link rel="stylesheet" href="/clientesdevolta/index.css">
+<script src="/clientesdevolta/rastro.js"></script>
 </head>
 <body>
 
@@ -31,14 +31,14 @@
       <span class="selo">Pra quem tem negócio local e já tem clientes</span>
       <h1>Teus clientes antigos ainda compram de ti. <em>Só falta alguém chamar.</em></h1>
       <div class="fala">
-        <img class="foto-p" src="img/maia.jpg" alt="Rosto da Maia, a inteligência artificial" width="120" height="150" data-foto>
+        <img class="foto-p" src="/clientesdevolta/img/maia.jpg" alt="Rosto da Maia, a inteligência artificial" width="120" height="150" data-foto>
         <p>A Maia, uma inteligência artificial, te guia passo a passo pra trazer de volta pelo teu WhatsApp quem já comprou e sumiu. Ela escreve as mensagens contigo, organiza quem chamar e te ajuda a responder até fechar a venda.</p>
       </div>
       <button type="button" class="cta" data-abrir>Quero trazer meus clientes de volta</button>
       <p class="sob">Sem anúncio. Sem aparecer em vídeo. Sem precisar entender de marketing.</p>
     </div>
     <figure class="palco">
-      <img class="foto-g" src="img/maia-grande.jpg" alt="A Maia, inteligência artificial da Carreira no Digital" width="420" height="525" data-foto>
+      <img class="foto-g" src="/clientesdevolta/img/maia-grande.jpg" alt="A Maia, inteligência artificial da Carreira no Digital" width="420" height="525" data-foto>
       <figcaption class="etq"><b>Maia</b>inteligência artificial da Carreira no Digital</figcaption>
     </figure>
   </div>
@@ -96,7 +96,7 @@
     </div>
     <div class="zap" aria-label="Exemplo de conversa com a Maia">
       <div class="zap-topo">
-        <img src="img/maia.jpg" alt="" width="38" height="38" data-foto>
+        <img src="/clientesdevolta/img/maia.jpg" alt="" width="38" height="38" data-foto>
         <div><b>Maia</b><small>inteligência artificial</small></div>
       </div>
       <div class="zap-corpo">
@@ -122,7 +122,7 @@
 <section class="faixa">
   <div class="miolo estreito">
     <div class="quem cartao">
-      <img src="img/maia.jpg" alt="" width="72" height="72" data-foto>
+      <img src="/clientesdevolta/img/maia.jpg" alt="" width="72" height="72" data-foto>
       <div>
         <span class="rot">Quem fez</span>
         <p>A Maia é a inteligência artificial da Carreira no Digital, uma escola do interior do Rio Grande do Sul que implanta marketing com IA dentro de negócios locais: lotéricas, lojas, clínicas, fábricas. O que ela te ensina é o mesmo que a gente faz nesses negócios.</p>
@@ -275,7 +275,7 @@
       body:JSON.stringify({nome:nome,email:email,whatsapp:whatsapp,cpf:cpf,bump:bump.checked,origem:origem})})
       .then(function(r){ return r.json().catch(function(){ return {}; }).then(function(j){ return {ok:r.ok,j:j}; }); })
       .then(function(res){
-        if(res.ok && res.j && res.j.codigo){ location.href='obrigado.html?c='+encodeURIComponent(res.j.codigo); return; }
+        if(res.ok && res.j && res.j.codigo){ location.href='/clientesdevolta/obrigado.html?c='+encodeURIComponent(res.j.codigo); return; }
         throw new Error((res.j&&res.j.erro)||'Não deu pra criar o pedido agora. Tenta de novo em instantes.');
       })
       .catch(function(err){
