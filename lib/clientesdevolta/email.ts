@@ -5,7 +5,7 @@
 import { cdvConfig } from './config'
 
 export const SUPORTE = process.env.CDV_SUPORTE_EMAIL || 'contato@carreiranodigital.com'
-const esc = (s: string) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] as string))
+export const esc = (s: string) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] as string))
 
 // moldura clara no padrão da escola (lavanda, cartão branco, roxo da marca)
 export function moldura(titulo: string, textoHtml: string, botao: string, link: string) {
@@ -19,13 +19,16 @@ export function moldura(titulo: string, textoHtml: string, botao: string, link: 
 </div></div>`
 }
 
-export async function enviaEmail(para: string, assunto: string, html: string): Promise<{ enviado: boolean; id?: string; motivo?: string }> {
-  const chave = process.env.RESEND_API_KEY, de = process.env.CDV_EMAIL_DE
+// extra (13/12, lembretes): nomeDe troca o nome que aparece no remetente (o endereço continua o de CDV_EMAIL_DE); headers vão junto (ex.: List-Unsubscribe)
+export const remetenteComNome = (de: string, nome: string) => { const end = (de.match(/<([^>]+)>/) || [, de])[1]!.trim(); return `"${nome.replace(/"/g, '')}" <${end}>` }
+export async function enviaEmail(para: string, assunto: string, html: string, extra: { nomeDe?: string; headers?: Record<string, string> } = {}): Promise<{ enviado: boolean; id?: string; motivo?: string }> {
+  const chave = process.env.RESEND_API_KEY, de0 = process.env.CDV_EMAIL_DE
+  const de = de0 && extra.nomeDe ? remetenteComNome(de0, extra.nomeDe) : de0
   if (!chave || !de) return { enviado: false, motivo: !chave ? 'sem RESEND_API_KEY' : 'sem CDV_EMAIL_DE' }
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(para || '')) return { enviado: false, motivo: 'e-mail inválido' }
   try {
     const r = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { Authorization: 'Bearer ' + chave, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ from: de, to: [para], reply_to: SUPORTE, subject: assunto, html }), signal: AbortSignal.timeout(12000) })
+      body: JSON.stringify({ from: de, to: [para], reply_to: SUPORTE, subject: assunto, html, ...(extra.headers ? { headers: extra.headers } : {}) }), signal: AbortSignal.timeout(12000) })
     const j: any = await r.json().catch(() => ({}))
     return r.ok ? { enviado: true, id: j.id } : { enviado: false, motivo: 'Resend ' + r.status + ': ' + JSON.stringify(j).slice(0, 160) }
   } catch (e: any) { return { enviado: false, motivo: String(e?.message || e) } }

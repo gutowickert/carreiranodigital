@@ -118,6 +118,17 @@ input:focus,textarea:focus,select:focus{outline:3px solid var(--accent-bg);borde
 .fila-item .marcas button.on{background:var(--green-bg);border-color:var(--green);color:#0f6b33}
 .etiqueta{display:inline-block;font:700 12px var(--f-txt);padding:3px 9px;border-radius:999px;background:var(--surface-2);color:var(--text-2)}
 .etiqueta.verde{background:var(--green-bg);color:#0f6b33}.etiqueta.azul{background:var(--blue-bg);color:#1d4ed8}.etiqueta.ambar{background:var(--amber-bg);color:#7a3f05}
+/* ajuda recolhível "Não sei como tirar meus contatos" e anotação à mão */
+.ajuda{background:var(--surface);border:1px solid var(--border);border-radius:14px;margin:0 0 12px}
+.ajuda summary{cursor:pointer;list-style:none;padding:13px 16px;font:800 15px var(--f-txt);color:var(--accent);display:flex;justify-content:space-between;align-items:center;gap:10px}
+.ajuda summary::-webkit-details-marker{display:none}
+.ajuda summary::after{content:'+';font:800 20px var(--f-txt);line-height:1}
+.ajuda[open] summary::after{content:'\2212'}
+.ajuda-corpo{padding:0 16px 16px;border-top:1px solid var(--border)}
+.ajuda-corpo .rot{margin-top:12px}
+.ajuda .passos li{margin:6px 0}
+.painel-mao{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px}
+.copiar{margin-top:10px}
 .previa{background:#e7f8ec;border-radius:12px;padding:12px;font-size:15px;white-space:pre-wrap;border:1px solid #c9ecd4}
 
 /* pagamento */

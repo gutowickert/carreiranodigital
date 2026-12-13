@@ -147,6 +147,31 @@
     <span class="selo">Ferramenta</span>
     <h1 style="margin:10px 0 6px">Lista e envio</h1>
     <p class="mudo pequeno">A sua lista de clientes fica só neste celular. Nada dela vai pra internet: só os totais (enviados, respostas, vendas e valor) vão pro seu painel.</p>
+    <p class="pequeno" style="margin:0 0 10px"><b>A ferramenta é opcional.</b> Dá pra fazer o passo 4 direto no teu WhatsApp, sem exportar nada. Ela só ajuda a montar a fila com o nome de cada um.</p>
+    <details class="ajuda" id="ajuda-contatos">
+      <summary>Não sei como tirar meus contatos</summary>
+      <div class="ajuda-corpo">
+        <div class="rot">O caminho rápido, direto no WhatsApp</div>
+        <ol class="passos">
+          <li>Abre o WhatsApp do negócio. As conversas ficam por data: as mais novas em cima.</li>
+          <li>Rola pra baixo até as conversas de uns 3 meses atrás (ou o tempo que o teu cliente leva pra voltar). Dali pra baixo estão os clientes que sumiram.</li>
+          <li>No WhatsApp Business, filtra pela etiqueta de quem comprou.</li>
+          <li>Pula família, fornecedores e grupos.</li>
+          <li>Abre a conversa, cola a mensagem do grupo (na aba 2 tem o botão "Copiar mensagem"), troca {nome} pelo nome da pessoa e envia.</li>
+          <li>No máximo 40 por dia. Quem recebeu sobe pro topo com a data de hoje. No WhatsApp Business, põe a etiqueta "Chamado".</li>
+          <li>No fim do dia, anota os números na aba 4, em "Anotar à mão".</li>
+        </ol>
+        <p class="aviso pequeno">A agenda do celular mistura família, amigos e fornecedores com os clientes. Por isso o filtro bom é pelas conversas do WhatsApp. Se subir a agenda aqui, apaga da lista quem não é cliente.</p>
+        <div class="rot" style="margin-top:12px">Tirar a agenda do celular, por marca</div>
+        <ul class="passos">
+          <li><b>Samsung:</b> Contatos &gt; menu de 3 linhas &gt; Gerenciar contatos &gt; Importar ou exportar contatos &gt; Exportar.</li>
+          <li><b>Motorola e Google:</b> app Contatos &gt; Corrigir e gerenciar &gt; Exportar para arquivo.</li>
+          <li><b>Xiaomi:</b> Contatos &gt; Configurações &gt; Importar/exportar &gt; Exportar.</li>
+          <li><b>iPhone:</b> não exporta todos pelo celular. Usa o caminho rápido do WhatsApp ou, no computador, icloud.com &gt; Contatos &gt; selecionar todos &gt; engrenagem &gt; Exportar vCard.</li>
+        </ul>
+        <p class="mudo pequeno" style="margin:8px 0 0">Depois, aqui na aba 1, toca em "Escolher arquivo". O arquivo termina em .vcf e costuma estar em Downloads ou Meus arquivos. Travou? Conta pra Maia, no passo 1, qual é o teu celular.</p>
+      </div>
+    </details>
     <div class="abas" id="abas">
       <button type="button" data-aba="lista">1. Lista</button>
       <button type="button" data-aba="grupos">2. Grupos e mensagens</button>
@@ -196,6 +221,7 @@
       <div class="cartao liso">
         <div class="linha entre"><b id="q-hoje">Hoje</b><span class="etiqueta" id="q-falta"></span></div>
         <p class="mudo pequeno" style="margin:6px 0 0">No máximo 40 por dia, pra o WhatsApp não bloquear o seu número. Toque em "Abrir no WhatsApp", confira a mensagem e envie. Depois volte aqui.</p>
+        <p class="mudo pequeno" style="margin:6px 0 0">Prefere mandar direto do WhatsApp, sem a fila? Também vale: copia a mensagem na aba 2 e anota os números na aba 4.</p>
       </div>
       <div id="q-fila"></div>
       <div class="rot" style="margin-top:18px">Já enviados: marque quem respondeu e quem comprou</div>
@@ -208,6 +234,18 @@
       <div class="cartao" style="margin-top:14px">
         <h3>Por grupo</h3>
         <div id="pn-grupos" style="margin-top:8px"></div>
+      </div>
+      <div class="cartao" style="margin-top:14px">
+        <h3>Anotar à mão</h3>
+        <p class="mudo pequeno" style="margin:6px 0 0">Mandou direto pelo WhatsApp, sem a fila? Anota aqui o total até agora. Soma com o que a fila já contou.</p>
+        <div class="painel-mao">
+          <div><label for="mao-enviados">Mensagens enviadas</label><input type="number" min="0" inputmode="numeric" id="mao-enviados" placeholder="0"></div>
+          <div><label for="mao-responderam">Responderam</label><input type="number" min="0" inputmode="numeric" id="mao-responderam" placeholder="0"></div>
+          <div><label for="mao-vendas">Compraram</label><input type="number" min="0" inputmode="numeric" id="mao-vendas" placeholder="0"></div>
+          <div><label for="mao-valor">Valor das vendas (R$)</label><input type="text" inputmode="decimal" id="mao-valor" placeholder="0,00"></div>
+        </div>
+        <div id="mao-msg"></div>
+        <button class="bt sec" type="button" id="bt-mao" style="margin-top:12px">Salvar os números</button>
       </div>
       <p class="mudo pequeno" id="pn-sinc"></p>
     </div>

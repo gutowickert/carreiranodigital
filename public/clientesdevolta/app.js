@@ -398,7 +398,8 @@
       return '<div class="cartao" data-g="' + g.id + '"><div class="linha entre"><span class="rot">Grupo ' + (i + 1) + ' · ' + qtd + ' contato' + (qtd === 1 ? '' : 's') + '</span>' + (gs.length > 1 ? '<button class="bt link" type="button" data-apaga-g>Apagar grupo</button>' : '') + '</div>' +
         '<label>Nome do grupo</label><input type="text" data-campo="nome" value="' + esc(g.nome) + '">' +
         '<label>Mensagem</label><textarea data-campo="msg">' + esc(g.msg) + '</textarea>' +
-        '<div class="rot" style="margin-top:10px">Como chega' + (ex ? ' (pra ' + esc(primeiroNome(ex.nome)) + ')' : '') + '</div><div class="previa">' + esc(mensagemPara(ex || { nome: 'Maria', grupo: g.id })) + '</div></div>'
+        '<div class="rot" style="margin-top:10px">Como chega' + (ex ? ' (pra ' + esc(primeiroNome(ex.nome)) + ')' : '') + '</div><div class="previa">' + esc(mensagemPara(ex || { nome: 'Maria', grupo: g.id })) + '</div>' +
+        '<button class="bt peq sec copiar" type="button" data-copia>Copiar mensagem</button><div class="dica">Pra mandar direto no WhatsApp: cola na conversa e troca {nome} pelo nome da pessoa.</div></div>'
     }).join('')
     $('g-todos').innerHTML = gs.map(function (g) { return '<option value="' + g.id + '">' + esc(g.nome) + '</option>' }).join('')
     var opts = function (sel) { return gs.map(function (g) { return '<option value="' + g.id + '"' + (sel === g.id ? ' selected' : '') + '>' + esc(g.nome) + '</option>' }).join('') }
@@ -415,7 +416,15 @@
     tempoGrupo = setTimeout(function () { var ex = lista().contatos.find(function (c) { return grupoDe(c).id === g.id && primeiroNome(c.nome) }); card.querySelector('.previa').textContent = mensagemPara(ex || { nome: 'Maria', grupo: g.id }) }, 250)
   })
   $('g-grupos').addEventListener('change', function (e) { if (e.target.getAttribute('data-campo') === 'nome') desenhaGrupos() })
+  // copia a mensagem do grupo (pra quem manda direto no WhatsApp, sem a fila)
+  function copia(texto, bt) {
+    var feito = function () { var t = bt.textContent; bt.textContent = 'Copiada'; setTimeout(function () { bt.textContent = t }, 2500) }
+    var reserva = function () { var ta = document.createElement('textarea'); ta.value = texto; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); feito() } catch (e) { alert('Não deu pra copiar. Toque e segure no texto da mensagem pra copiar.') } document.body.removeChild(ta) }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(texto).then(feito, reserva); else reserva()
+  }
   $('g-grupos').addEventListener('click', function (e) {
+    var bc = e.target.closest('[data-copia]')
+    if (bc) { var gc = grupos().find(function (x) { return x.id === bc.closest('[data-g]').getAttribute('data-g') }); if (gc) copia(gc.msg || MSG_PADRAO, bc); return }
     if (!e.target.closest('[data-apaga-g]')) return
     var id = e.target.closest('[data-g]').getAttribute('data-g'), L = lista()
     if (!confirm('Apagar este grupo? Quem estava nele fica sem grupo.')) return
@@ -492,14 +501,22 @@
   $('q-busca').addEventListener('input', desenhaEnviados)
 
   // ---- quanto voltou ----
-  function totais() {
+  // "Anotar à mão": pra quem manda direto pelo WhatsApp, sem a fila. Fica neste celular e soma com a fila.
+  var CHAVE_MAO = 'cdv_mao_' + (T || 'x').slice(0, 10)
+  function mao() { try { return JSON.parse(ls(CHAVE_MAO) || 'null') } catch (e) { return null } }
+  function totaisFila() {
     var cs = lista().contatos.filter(function (c) { return c.enviado_em })
     return { enviados: cs.length, responderam: cs.filter(function (c) { return c.respondeu }).length, vendas: cs.filter(function (c) { return c.comprou }).length, valor: cs.reduce(function (s, c) { return s + (c.comprou ? +c.valor || 0 : 0) }, 0) }
   }
+  function totais() {
+    var t = totaisFila(), m = mao()
+    if (m) { t.enviados += +m.enviados || 0; t.responderam += +m.responderam || 0; t.vendas += +m.vendas || 0; t.valor = Math.round((t.valor + (+m.valor || 0)) * 100) / 100 }
+    return t
+  }
   function painel(id) {
     var t = totais()
-    // sem lista neste celular (trocou de aparelho): mostra o que já foi salvo no servidor
-    if (!lista().contatos.length && A.resultado && A.resultado.enviados) t = A.resultado
+    // sem lista e sem anotação neste celular (trocou de aparelho): mostra o que já foi salvo no servidor
+    if (!lista().contatos.length && !mao() && A.resultado && A.resultado.enviados) t = A.resultado
     $(id).innerHTML = '<div class="grande"><small>Voltou pro caixa</small><b>' + reais(t.valor) + '</b></div><div><small>Vendas</small><b>' + (t.vendas || 0) + '</b></div><div><small>Responderam</small><b>' + (t.responderam || 0) + '</b></div><div><small>Mensagens enviadas</small><b>' + (t.enviados || 0) + '</b></div>'
   }
   function desenhaPainel() {
@@ -511,7 +528,22 @@
       return '<div class="contato"><div class="quem"><b>' + esc(g.nome) + '</b><span>' + cs.length + ' enviadas · ' + cs.filter(function (c) { return c.respondeu }).length + ' responderam · ' + v.length + ' vendas</span></div><b class="num">' + reais(soma) + '</b></div>'
     }).join('')
     $('pn-sinc').textContent = 'Os totais vão pro seu painel sozinhos. A lista de clientes continua só neste celular.'
+    // preenche a anotação à mão: o que está neste celular, ou (celular novo, sem fila) o que já está salvo no servidor
+    var m = mao(), r = A.resultado || {}
+    if (!m && !L.contatos.length && +r.enviados) m = { enviados: r.enviados, responderam: r.responderam, vendas: r.vendas, valor: r.valor }
+    m = m || {}
+    $('mao-enviados').value = +m.enviados || ''; $('mao-responderam').value = +m.responderam || ''; $('mao-vendas').value = +m.vendas || ''
+    $('mao-valor').value = +m.valor ? String(m.valor).replace('.', ',') : ''
+    msg('mao-msg', '', '')
   }
+  $('bt-mao').addEventListener('click', function () {
+    var n = function (id) { return Math.max(0, Math.floor(+$(id).value || 0)) }
+    var v = String($('mao-valor').value).replace(/[^\d.,]/g, ''); if (v.indexOf(',') >= 0) v = v.replace(/\./g, '').replace(',', '.')
+    var m = { enviados: n('mao-enviados'), responderam: n('mao-responderam'), vendas: n('mao-vendas'), valor: Math.max(0, Math.round((parseFloat(v) || 0) * 100) / 100) }
+    if (m.responderam > m.enviados || m.vendas > m.enviados) { msg('mao-msg', 'erro', 'Responderam e compraram não podem passar do número de mensagens enviadas.'); return }
+    if (!m.enviados && !m.responderam && !m.vendas && !m.valor) ls(CHAVE_MAO, null); else ls(CHAVE_MAO, JSON.stringify(m))
+    agendaResultado(); painel('painel-ferramenta'); msg('mao-msg', 'ok', 'Números salvos. Eles somam com a fila e vão pro teu painel.')
+  })
   var tempoRes = null, ultimoEnvio = ''
   function agendaResultado() {
     clearTimeout(tempoRes)
