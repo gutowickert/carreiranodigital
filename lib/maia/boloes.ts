@@ -8,6 +8,7 @@ import { emJson } from './ia'
 import { doNeg } from './artigo'
 import { horaLocal, fusoDo, podeFalar } from './horario'
 import { premioDasMsgs, doJogo } from './premio-codigo'
+import { lotericaDo } from './ramo'
 
 export type Bolao = { recebido?: string | null; hash?: string | null; jogo: string; concurso?: string | null; sorteio?: string | null; premio_estimado?: string | null; numeros_por_jogo?: number | null; jogos?: number | null; cotas?: number | null; preco_cota?: number | null; obs?: string | null; esgotado?: boolean; foto?: string | null }
 
@@ -15,7 +16,8 @@ const semAc = (s: string) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g
 export const hojeBR = () => new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10)
 
 // só negócio de bolão: nicho lotérica, ou o cadastro fala de bolão
-export const vendeBolao = (neg: any) => /loter/.test(semAc(neg?.nicho)) || /bolao|boloes/.test(semAc(JSON.stringify(neg?.contexto || {})))
+// 12/12 (ramo.ts): o ramo decide primeiro (lotérica sim; advocacia, ótica etc. nunca). Sem ramo definido, como era
+export const vendeBolao = (neg: any) => { const l = lotericaDo(neg); return l !== null ? l : /loter/.test(semAc(neg?.nicho)) || /bolao|boloes/.test(semAc(JSON.stringify(neg?.contexto || {}))) }
 const JOGOS = /\b(mega|quina|lotofacil|lotomania|timemania|dupla ?sena|dia de sorte|super ?sete|milionaria|federal|loteca|virada)\b/
 
 // "esgotou o de 10", "acabou o bolão da quina", "o de 25 esgotou"

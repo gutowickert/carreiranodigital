@@ -23,33 +23,43 @@ import { menuLigado, lojaAberta, escolhaDoMenu, jaPedeBolao, textoMenu, textoAte
 import { codigoPremio } from './premio-codigo'   // 07/12: o código do anúncio do prêmio da vez (#PREMIO-<JOGO>-<CONCURSO>)
 import { textoDaMidia, midiaFalhou, ehComprovante, valorDoComprovante, pagadorDoComprovante, reais, COMPROVANTE, NAO_OUVIU, NAO_VIU, type MidiaCliente } from './midia-cliente'
 import { textoRegrasAprendidas } from './aprendizado'   // 13/11 (aprendizado): as regras que a equipe aprovou
+import { perfilDo, lotericaDo, horaDoPedido, type MotivoGatilho } from './ramo'   // 12/12: o perfil de cada ramo (advocacia, lotérica, ...)
 import { regrasDoCadastro, regrasDaRetomada, fichaParaAtender, motivoDoCadastro, descontoAcima, semFrasesDeDesconto, limitesDoCadastro, fechamentoDo, regraDoFechamento, precoPersonalizadoDo } from './cadastro'
 
 const semAc = (s: any) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
 
 // 08/11 (teste completo, #14 Olívia): o que o CLIENTE escreveu que pede gente de verdade NA HORA. Não depende da IA lembrar
 // da ferramenta: o sistema passa a conversa sozinho (modo humano + aviso pro dono). Devolve o motivo, ou null.
-export function gatilhoHumano(texto: string): string | null {
+export function gatilhoHumano(texto: string, neg: any = null): string | null {
   const s = semAc(texto)
-  if (/\b(falar|fala|falo|conversar|atendimento|atendid[oa]|chama|chamar|chame|passa|passar|me passe|transfer\w*)\b[^.?!]{0,20}\b(com )?(uma pessoa|pessoa de verdade|alguem de verdade|um humano|humano|humana|atendente|o dono|a dona|o responsavel|a responsavel|o gerente|a gerente|alguem da (loja|equipe|empresa))\b/.test(s)
-    || /\b(quero|preciso de|tem) (um|uma|alguma?|algum) (pessoa|atendente|humano)\b/.test(s)
-    || /\b(nao quero|chega de) (falar com )?(robo|maquina|bot|uma ia|ia)\b/.test(s)) return 'o cliente pediu pra falar com uma pessoa'
-  if (/\b(dinheiro de volta|reembolso|reembolsar|estorno|estornar|devolucao|devolver (o|meu) dinheiro|quero devolver|cancelar (o|meu) pedido)\b/.test(s)) return 'o cliente pediu devolução ou reembolso'
-  if (/\b(veio|chegou|recebi)\b[^.?!]{0,20}\b(errad|estragad|quebrad|faltando|amassad|mofad|vencid)|\b(nao chegou|nao entregaram|ninguem entregou|atrasou|que absurdo|absurdo|reclama\w*|pessim\w*|horrivel|decepcion\w*|procon|nunca mais compro|falta de respeito|descaso)\b/.test(s)) return 'reclamação do cliente'
-  if (/\b(apag\w*|exclu\w*|delet\w*|remov\w*)\b[^.?!]{0,25}\b(meus dados|meu numero|meu telefone|meu cadastro|minhas mensagens|minhas informacoes|meu contato)\b/.test(s)) return 'o cliente pediu pra apagar os dados dele'
-  // 07/12 (Zart, Samuel: "Confere meu bolao" e a Maia ofereceu mais cotas): conferência de bolão/aposta/prêmio é com a equipe, na hora
-  // "ver os bolões" é venda (não entra): só conta com "conferir", ou "ver/olhar" + MEU/MINHA
-  if (/\b(confer\w*|checa\w*)\b[^.?!]{0,15}\b(bolao|boloes|cota|cotas|jogo|jogos|aposta|apostas|bilhete|premio|resultado)\b/.test(s)
-    || /\b(ve|ver|olha|olhar|da uma olhada)\b[^.?!]{0,10}\b(meu|minha|meus|minhas)\s+(bolao|boloes|cota|cotas|jogo|jogos|aposta|apostas|bilhete)\b/.test(s)
-    || /\b(ganhei|ganhamos|acertei|acertamos|fiz a quina|fiz a quadra|fiz \d+ pontos|saiu (algum |o )?premio|deu premio|tem premio)\b/.test(s)) return 'o cliente pediu pra conferir o bolão ou o prêmio'
+  // 12/12 (ramo.ts): cada motivo é conferido em separado e o ramo pode desligar algum (na advocacia "meu salário atrasou" é o caso,
+  // não reclamação). Sem negócio (testes antigos), valem todos, na mesma ordem de antes
+  const fora: MotivoGatilho[] = neg ? perfilDo(neg).gatilhosFora : []
+  const casos: [MotivoGatilho, string, () => boolean][] = [
+    ['pessoa', 'o cliente pediu pra falar com uma pessoa', () => /\b(falar|fala|falo|conversar|atendimento|atendid[oa]|chama|chamar|chame|passa|passar|me passe|transfer\w*)\b[^.?!]{0,20}\b(com )?(uma pessoa|pessoa de verdade|alguem de verdade|um humano|humano|humana|atendente|o dono|a dona|o responsavel|a responsavel|o gerente|a gerente|alguem da (loja|equipe|empresa))\b/.test(s)
+      || /\b(quero|preciso de|tem) (um|uma|alguma?|algum) (pessoa|atendente|humano)\b/.test(s)
+      || /\b(nao quero|chega de) (falar com )?(robo|maquina|bot|uma ia|ia)\b/.test(s)],
+    ['devolucao', 'o cliente pediu devolução ou reembolso', () => /\b(dinheiro de volta|reembolso|reembolsar|estorno|estornar|devolucao|devolver (o|meu) dinheiro|quero devolver|cancelar (o|meu) pedido)\b/.test(s)],
+    ['reclamacao', 'reclamação do cliente', () => /\b(veio|chegou|recebi)\b[^.?!]{0,20}\b(errad|estragad|quebrad|faltando|amassad|mofad|vencid)|\b(nao chegou|nao entregaram|ninguem entregou|atrasou|que absurdo|absurdo|reclama\w*|pessim\w*|horrivel|decepcion\w*|procon|nunca mais compro|falta de respeito|descaso)\b/.test(s)],
+    ['apagar_dados', 'o cliente pediu pra apagar os dados dele', () => /\b(apag\w*|exclu\w*|delet\w*|remov\w*)\b[^.?!]{0,25}\b(meus dados|meu numero|meu telefone|meu cadastro|minhas mensagens|minhas informacoes|meu contato)\b/.test(s)],
+    // 07/12 (Zart, Samuel: "Confere meu bolao" e a Maia ofereceu mais cotas): conferência de bolão/aposta/prêmio é com a equipe, na hora
+    // "ver os bolões" é venda (não entra): só conta com "conferir", ou "ver/olhar" + MEU/MINHA
+    ['conferir_bolao', 'o cliente pediu pra conferir o bolão ou o prêmio', () => /\b(confer\w*|checa\w*)\b[^.?!]{0,15}\b(bolao|boloes|cota|cotas|jogo|jogos|aposta|apostas|bilhete|premio|resultado)\b/.test(s)
+      || /\b(ve|ver|olha|olhar|da uma olhada)\b[^.?!]{0,10}\b(meu|minha|meus|minhas)\s+(bolao|boloes|cota|cotas|jogo|jogos|aposta|apostas|bilhete)\b/.test(s)
+      || /\b(ganhei|ganhamos|acertei|acertamos|fiz a quina|fiz a quadra|fiz \d+ pontos|saiu (algum |o )?premio|deu premio|tem premio)\b/.test(s)],
+  ]
+  for (const [k, motivo, bate] of casos) if (!fora.includes(k) && bate()) return motivo
   return null
 }
 
 // 08/11 (teste completo): a RESPOSTA da IA diz que passou (ou vai passar) a conversa pra uma pessoa. Se ela disse e não chamou a
 // ferramenta, o sistema passa (o cliente nunca fica esperando uma pessoa que não vem). "perguntou": a IA perguntou algo ao dono
 // nessa resposta (aí "o dono vai cuidar" é sobre a pergunta, não é passar a conversa)
-export function respostaPassou(t: string, perguntou = false): boolean {
+export function respostaPassou(t: string, perguntou = false, neg: any = null): boolean {
   const s = semAc(t)
+  // 12/12 (ramo.ts): o jeito de passar do ramo (advocacia: "a Dra. já está com o seu caso e vai te chamar")
+  const extra = neg ? perfilDo(neg).passouExtra : null
+  if (extra && extra.test(s)) return true
   if (/\b(passar|passei|passando|transferir|transferi|transferindo|encaminhar|encaminhei|encaminhando|repassar|repassei)\b[^.?!]{0,25}\b(conversa|atendimento)\b/.test(s)) return true
   // 28/11 (teste da lotérica): "já passei teu pedido pra equipe", "vou passar pra eles" e "eles respondem aqui mesmo" sem a ferramenta
   if (!perguntou && /\b(passar|passei|passando|encaminhar|encaminhei|repassar|repassei)\b[^.?!]{0,30}\b(pra|para|pro|pros|com) (a |o )?(equipe|eles|elas|as gurias|o pessoal|time)\b/.test(s)) return true
@@ -81,6 +91,7 @@ export function ehDaEquipe(neg: any, telefone: string) {
 }
 
 // avisos pro dono/equipe não mostram CPF nem o telefone inteiro do cliente
+const linkWa = (t: string) => { const d = String(t || '').replace(/\D/g, ''); return d.length >= 10 ? `https://wa.me/${d.length <= 11 ? '55' + d : d}` : finalFone(t) }
 const finalFone = (t?: string | null) => { const d = String(t || '').replace(/\D/g, ''); return d.length >= 4 ? `final ${d.slice(-4)}` : 'sem número' }
 const semCpf = (t: string) => String(t || '').replace(/\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b/g, '(CPF anotado)')
 
@@ -253,7 +264,9 @@ export function semDuvidaDoHorario(t: string): string {
 
 // 08/11 (teste completo, #19): o motivo da passagem tem que dizer alguma coisa ("Não" não é motivo)
 export const motivoClaro = (m: string) => { const s = semAc(m).replace(/[^a-z0-9 ]+/g, ' ').trim(); return s.length >= 12 && s.split(/\s+/).length >= 3 && !/^(nao|sim|ok|nada|outro|sem motivo|n a)$/.test(s) }
-export const motivoDePassagem = (m: string) => /\b(reclama\w*|pessoa|humano|atendente|devolu\w*|reembols\w*|dinheiro de volta|estorn\w*|apagar|dados|irritad\w*|brav[oa]|delicad\w*|ameac\w*|processo|procon|juridic\w*|advogad\w*|cancel\w*|errad\w*|estragad\w*|insatisf\w*|ofend\w*|agressiv\w*)\b/.test(semAc(m))
+// 12/12 (ramo.ts): no ramo em que certas palavras aparecem em toda conversa (advocacia: "processo", "ação"), elas não bastam
+export const motivoDePassagem = (m: string, neg: any = null) => { const nc = neg ? perfilDo(neg).motivoNaoConta : null; return MOTIVO_PASSAGEM.test(nc ? semAc(m).replace(new RegExp(nc.source, 'g'), ' ') : semAc(m)) }
+const MOTIVO_PASSAGEM = /\b(reclama\w*|pessoa|humano|atendente|devolu\w*|reembols\w*|dinheiro de volta|estorn\w*|apagar|dados|irritad\w*|brav[oa]|delicad\w*|ameac\w*|processo|procon|juridic\w*|advogad\w*|cancel\w*|errad\w*|estragad\w*|insatisf\w*|ofend\w*|agressiv\w*)\b/
 // 08/11 (regra fixa da casa, valor antes do preço): o cliente perguntou quanto custa
 export const perguntaPreco = (t: string) => /\b(quanto (e|eh|custa|custam|sai|saem|fica|ficam|cobra|cobram|seria|ta|esta)|qual (e |o )?(o )?(preco|valor)|preco|precos|valor(es)?|orcamento)\b/.test(semAc(t))
 // 07/11 (piloto): disse que vai confirmar
@@ -306,8 +319,12 @@ async function passaConversa(neg: any, cv: any, lead: any, ctx: Ctx, motivo: str
   const m = motivo.trim().replace(/[.!?\s]+$/, '')
   // 13/11 (consolidar, pendencias.ts): o aviso leva junto o que mais espera pelo dono, numa mensagem só
   const exceto = { lead_id: lead?.id || null, conversa_id: cv.id }
-  if (fechar) await mandaTexto(dcv, await comPendencias(neg, `${lead?.nome || 'Um cliente'} (${finalFone(lead?.telefone)}) quer fechar: ${semCpf(m.replace(/^quer fechar:\s*/i, ''))}. Já tirei as dúvidas; agora é contigo pra combinar o pagamento ou o horário e finalizar (eu não respondo mais ali). Fechou? Me conta o valor que eu marco a venda. Quando terminar, me diz "devolve pra Maia" ou toca em "Resolvido, devolver pra Maia" no painel.`, exceto))
-  else await mandaTexto(dcv, await comPendencias(neg, `${lead?.nome || 'Um cliente'} (${finalFone(lead?.telefone)}) precisa de ti: ${semCpf(m)}. A conversa agora está contigo: eu não respondo mais ali até tu me pedir ("devolve pra Maia" aqui, ou o botão "Resolvido, devolver pra Maia" no painel).`, exceto))
+  // 12/12 (ramo.ts): no ramo em que quem fecha chama de OUTRO celular (advocacia), o aviso leva o link do WhatsApp do cliente
+  const perfil = perfilDo(neg)
+  const contato = perfil.telefoneNoAviso && lead?.telefone ? linkWa(lead.telefone) : finalFone(lead?.telefone)
+  if (fechar && perfil.avisoFechar) await mandaTexto(dcv, await comPendencias(neg, perfil.avisoFechar({ nome: lead?.nome || 'Cliente sem nome', contato, resumo: semCpf(m) }), exceto))
+  else if (fechar) await mandaTexto(dcv, await comPendencias(neg, `${lead?.nome || 'Um cliente'} (${finalFone(lead?.telefone)}) quer fechar: ${semCpf(m.replace(/^quer fechar:\s*/i, ''))}. Já tirei as dúvidas; agora é contigo pra combinar o pagamento ou o horário e finalizar (eu não respondo mais ali). Fechou? Me conta o valor que eu marco a venda. Quando terminar, me diz "devolve pra Maia" ou toca em "Resolvido, devolver pra Maia" no painel.`, exceto))
+  else await mandaTexto(dcv, await comPendencias(neg, `${lead?.nome || 'Um cliente'} (${contato}) precisa de ti: ${semCpf(m)}. A conversa agora está contigo: eu não respondo mais ali até tu me pedir ("devolve pra Maia" aqui, ou o botão "Resolvido, devolver pra Maia" no painel).`, exceto))
 }
 
 // 14/11 (recado.ts): o "Quero participar" de um recado pra base é fechamento: passa pro dono/time (o mesmo aviso de "quer fechar").
@@ -324,6 +341,7 @@ export async function passaPraFechar(neg: any, cv: any, lead: any, motivo: strin
 function ferramentas(neg: any, cv: any, lead: any, ctx: Ctx): Ferramenta[] {
   // 13/11: com o fechamento no time (o padrão) a Maia não marca venda (quem fecha é o dono/time): venda_fechada sai da lista
   const time = fechamentoDo(neg) === 'time'
+  const perfil = perfilDo(neg)   // 12/12 (ramo.ts)
   const todas: Ferramenta[] = [
     { name: 'mudar_etapa', description: 'Atualiza a etapa do cliente no funil: conversando (tirando dúvida), interessado (quer, falta decidir), proposta (recebeu preço/orçamento/horário).',
       input_schema: { type: 'object', properties: { etapa: { type: 'string', enum: ['conversando', 'interessado', 'proposta'] }, produto: { type: 'string' }, valor: { type: 'number' }, resumo: { type: 'string' } }, required: ['etapa'] },
@@ -371,7 +389,7 @@ function ferramentas(neg: any, cv: any, lead: any, ctx: Ctx): Ferramenta[] {
         await mandaTexto(dcv, await comPendencias(neg, `${lead.nome || 'Um cliente'} perguntou: ${String(pergunta).trim().replace(/[.\s]+$/, '')}${/\?$/.test(String(pergunta).trim()) ? '' : '.'} Me responde aqui que eu passo pra ele (prometi resposta ${prazo.texto}). Ou responde direto no painel.`, { lead_id: lead.id }))
         await db.insere('lead_eventos', { negocio_id: neg.id, lead_id: lead.id, tipo: 'pergunta_cliente', autor: 'maia', detalhe: { pergunta, prazo: prazo.quando } })
         return { ok: true, prazo: prazo.texto } } },
-    { name: 'passar_para_o_dono', description: `Passa a CONVERSA pro dono (tu para de responder esse cliente): só quando o cliente pede pra falar com uma pessoa, reclama, pede devolução, pede pra apagar os dados, ou é um caso delicado${time ? ', OU quando ele quer fechar (pagar, pedir o Pix, agendar, marcar horário, reservar, fazer o pedido): aí o motivo começa com "quer fechar:"' : ''}. NUNCA numa conversa normal (preço, entrega, áudio que tu entendeu). O motivo é uma frase clara pro dono.`,
+    { name: 'passar_para_o_dono', description: perfil.descricaoPassar || `Passa a CONVERSA pro dono (tu para de responder esse cliente): só quando o cliente pede pra falar com uma pessoa, reclama, pede devolução, pede pra apagar os dados, ou é um caso delicado${time ? ', OU quando ele quer fechar (pagar, pedir o Pix, agendar, marcar horário, reservar, fazer o pedido): aí o motivo começa com "quer fechar:"' : ''}. NUNCA numa conversa normal (preço, entrega, áudio que tu entendeu). O motivo é uma frase clara pro dono.`,
       input_schema: { type: 'object', properties: { motivo: { type: 'string' } }, required: ['motivo'] },
       // 08/11 (teste completo, #19 Tiago): a IA passou um áudio respondido certinho com o motivo "Não", e o dono recebeu
       // "Tiago precisa de ti: Não". Agora: motivo claro E um gatilho de verdade (na conversa ou no motivo); senão ela segue atendendo
@@ -379,10 +397,17 @@ function ferramentas(neg: any, cv: any, lead: any, ctx: Ctx): Ferramenta[] {
         const m = String(motivo || '').trim()
         // 13/11 (cadastro): o "quando passar pro dono" combinado na implantação também vale ("encomenda de empresa", "mais de 10 caixas")
         // 13/11 (fechamento no time): o cliente quer fechar também vale (pelo que ele escreveu, ou pelo motivo "quer fechar: ...")
-        const fechar = time && (querFechar(ctx.textoCliente || '', neg) || motivoDeFechar(m))
-        if (!motivoClaro(m) || !(gatilhoHumano(ctx.textoCliente || '') || motivoDePassagem(m) || motivoDoCadastro(neg, m) || fechar)) return { erro: 'não passou: passar_para_o_dono é só com motivo claro (o cliente pediu uma pessoa, reclamou, pediu devolução, pediu pra apagar os dados, ou é um caso delicado). Tu segue atendendo normalmente.' }
+        // 12/12 (ramo.ts): no ramo que não fecha pelo texto (advocacia), o "quero" do cliente não basta: só o motivo "quer fechar: ..."
+        const fechar = time && ((perfil.fecharPeloTexto && querFechar(ctx.textoCliente || '', neg)) || motivoDeFechar(m))
+        if (!motivoClaro(m) || !(gatilhoHumano(ctx.textoCliente || '', neg) || motivoDePassagem(m, neg) || motivoDoCadastro(neg, m) || fechar)) return { erro: 'não passou: passar_para_o_dono é só com motivo claro (o cliente pediu uma pessoa, reclamou, pediu devolução, pediu pra apagar os dados, ou é um caso delicado). Tu segue atendendo normalmente.' }
         await passaConversa(neg, cv, lead, ctx, m, 'maia', fechar ? 'fechar' : undefined); return { ok: true } } },
   ]
+  // 12/12 (ramo.ts): ramo sem pergunta ao dono no meio da conversa (advocacia): a ferramenta sai
+  if (!perfil.perguntarAoDono) todas.splice(todas.findIndex(f => f.name === 'perguntar_ao_dono'), 1)
+  // 12/12 (ramo.ts): não é caso (fora do prazo, outra área, engano, vaga): encerra sem esperar o "não quero" (e sem retomada)
+  if (perfil.encerrar) todas.push({ name: 'encerrar_atendimento', description: 'A pessoa NÃO é caso deste negócio (fora do prazo, órgão público, outra área que não atendemos, engano, procura de vaga de emprego, spam). Marca como encerrado, sem retomada. Tu escreve a despedida respeitosa na resposta.',
+    input_schema: { type: 'object', properties: { motivo: { type: 'string', description: 'por que não é caso, curto (ex.: "fora do prazo: saiu em 03/2023")' } }, required: ['motivo'] },
+    roda: async ({ motivo }) => { if (lead.etapa === 'ganho' || lead.etapa === 'perdido') return { ok: true }; lead = await perdeu(lead, 'não é caso: ' + String(motivo || '').slice(0, 140), 'maia'); return { ok: true } } })
   return time ? todas.filter(f => f.name !== 'venda_fechada') : todas
 }
 
@@ -392,7 +417,10 @@ const regras = (neg: any) => `${jeitoAtendimento(neg)}
 AGORA: tu és a ASSISTENTE VIRTUAL do negócio "${neg.nome}" (${neg.nicho || ''}, ${neg.cidade || ''}) e estás atendendo um CLIENTE dele no WhatsApp. Tu falas em nome do negócio.
 O QUE TU SABE DO NEGÓCIO (só isso, não inventa nada além): ${JSON.stringify(fichaParaAtender(neg))}
 ${regrasDoCadastro(neg)}${textoRegrasAprendidas(neg, 'atendimento')}
-${regraDoFechamento(neg)}
+${perfilDo(neg).comoAtender ? perfilDo(neg).comoAtender!(neg) : regrasLoja(neg)}`
+
+// o jeito de loja (o de sempre: vale pra todo ramo sem perfil próprio, inclusive a lotérica). 12/12: saiu de dentro de regras()
+const regrasLoja = (neg: any) => `${regraDoFechamento(neg)}
 COMO ATENDER:
 - Se apresenta na primeira mensagem como a assistente virtual ${doNeg(neg)}. Se perguntarem, diz que é uma IA.
 - Responde rápido e direto o que perguntaram. Depois, UMA pergunta que leva pra venda (horário, quantidade, endereço de entrega).
@@ -432,7 +460,10 @@ const RELATORIO = /\b([Rr]espondi|[Aa]visei|[Mm]andei|[Pp]erguntei|[Dd]isse|[Ee]
 // 01/12: serviço da lotérica no texto do cliente (só em negócio que vende bolão). Devolve o nome do serviço pra frase, ou null
 function servicoDaLoterica(neg: any, texto: string): string | null {
   const c = neg?.contexto || {}
-  if (!/lot[eé]ric/i.test(String(neg?.nicho || '') + ' ' + String(neg?.nome || '')) && !c.servicos) return null
+  // 12/12 (ramo.ts): o ramo decide primeiro ("FGTS" e "seguro-desemprego" na advocacia são o caso, não serviço de balcão)
+  const l = lotericaDo(neg)
+  if (l === false) return null
+  if (l === null && !/lot[eé]ric/i.test(String(neg?.nicho || '') + ' ' + String(neg?.nome || '')) && !c.servicos) return null
   const t = semAc(texto)
   if (/\bboletos?\b/.test(t)) return 'Pagamento de boleto'
   if (/\bpagar (a |uma |minha |as |minhas )?contas?\b|\bconta de (luz|agua|energia|telefone|internet|gas)\b|\bfaturas?\b/.test(t)) return 'Pagamento de conta'
@@ -466,7 +497,7 @@ export async function respondeCliente(conversa_id: string) {
   const esc = escolhaDoMenu(texto)
   if (primeira && !esc) {
     // serviço da lotérica, pedido de pessoa, comprovante ou mídia que não abriu: segue o caminho de sempre
-    if (servicoDaLoterica(neg, texto) || gatilhoHumano(texto) || novas.some(x => ehComprovante(x.texto) || midiaFalhou(x.texto))) return respondeClienteBase(conversa_id)
+    if (servicoDaLoterica(neg, texto) || gatilhoHumano(texto, neg) || novas.some(x => ehComprovante(x.texto) || midiaFalhou(x.texto))) return respondeClienteBase(conversa_id)
     // já pediu bolão (anúncio, código do prêmio, nome do jogo): responde direto e lembra do 2 no fim
     if (jaPedeBolao(texto) || codigoPremio(texto) || textoDoAnuncio(texto)) {
       const r: any = await respondeClienteBase(conversa_id)
@@ -617,9 +648,11 @@ async function respondeClienteBase(conversa_id: string, dica?: string) {
   const ctx: Ctx ={ humano: false, comprovante: msgs.slice(-12).some(x => x.autor === 'cliente' && ehComprovante(x.texto)), textoCliente }
   const ferrs = ferramentas(neg, cv, lead, ctx)
   // 08/11 (teste completo): pedido de pessoa, reclamação, devolução ou apagar dados: a IA já sabe que é passagem (e o sistema garante)
-  const gatilho = gatilhoHumano(textoCliente)
+  const perfil = perfilDo(neg)   // 12/12 (ramo.ts)
+  const gatilho = gatilhoHumano(textoCliente, neg)
   // 13/11 (fechamento no time, o padrão): o cliente quer fechar → a conversa vai pro dono/time (o sistema garante, como o gatilho)
-  const fechar = !gatilho && !ctx.comprovante && fechamentoDo(neg) === 'time' && querFechar(textoCliente, neg)
+  // 12/12: menos no ramo em que o "sim" leva ao pedido dos dados (advocacia): lá quem passa é a IA, com o caso pronto
+  const fechar = !gatilho && !ctx.comprovante && fechamentoDo(neg) === 'time' && perfil.fecharPeloTexto && querFechar(textoCliente, neg)
   // 12/11 (custo): só perguntou o Pix, o endereço, o horário ou o frete, e isso está na ficha: resposta fixa, sem IA (fixas.ts).
   // Na 1ª mensagem não (ela se apresenta e vai o aviso de privacidade), nem com comprovante ou pedido de pessoa
   // 06/12 (Zart, Elis): pediu o Pix com o fechamento na Maia: a chave vai nesta resposta, com o valor (a IA escreve; o sistema garante)
@@ -650,7 +683,7 @@ async function respondeClienteBase(conversa_id: string, dica?: string) {
   // 13/12 (Zart, Juleida): a hora de agora e quando a lotérica abre (sábado 7h ela disse que já tinha fechado e que só segunda)
   const momento = await import('./boloes').then(x => x.momentoDaLoterica(neg)).catch(() => '')
   const prazoTxt = (await import('./boloes').then(x => x.prazoDaLoterica(neg)).catch(() => null)) || prazoResposta(neg).texto
-  const { r, modelo: modeloIA, refez } = await respondeMisto(regras(neg) + (doBolao ? '\n' + doBolao : ''), `CLIENTE: ${lead.nome || cv.nome || 'sem nome'} · etapa ${lead.etapa}${lead.anuncio_ref ? ' · veio do anúncio ' + lead.anuncio_ref : ''}${doRecado}${doBolao}\n${diasDoNegocio(neg).texto}${momento ? '\n' + momento : ''}\nPRAZO DE RESPOSTA (se precisar perguntar ao dono): ${prazoTxt}${gatilho ? `\nATENÇÃO: ${gatilho}. Chama passar_para_o_dono AGORA com esse motivo e diz ao cliente que passou a conversa pra uma pessoa da equipe, que responde por aqui mesmo. NÃO pede detalhes nem pergunta o que aconteceu: quem conversa com ele agora é a pessoa.` : ''}${fecharAgora}${precoAgora}${bolaoAgora}${dica ? '\n' + dica : ''}\n\nCONVERSA:\n${hist}\n\nResponde a(s) última(s) mensagem(ns) do cliente.`, ferrs,
+  const { r, modelo: modeloIA, refez } = await respondeMisto(regras(neg) + (doBolao ? '\n' + doBolao : ''), `CLIENTE: ${lead.nome || cv.nome || 'sem nome'} · etapa ${lead.etapa}${lead.anuncio_ref ? ' · veio do anúncio ' + lead.anuncio_ref : ''}${doRecado}${doBolao}\n${diasDoNegocio(neg).texto}${perfil.horaNoPedido ? '\n' + horaDoPedido(neg) : momento ? '\n' + momento : ''}\nPRAZO DE RESPOSTA (se precisar perguntar ao dono): ${prazoTxt}${gatilho ? `\nATENÇÃO: ${gatilho}. Chama passar_para_o_dono AGORA com esse motivo e diz ao cliente que passou a conversa pra uma pessoa da equipe, que responde por aqui mesmo. NÃO pede detalhes nem pergunta o que aconteceu: quem conversa com ele agora é a pessoa.` : ''}${fecharAgora}${precoAgora}${bolaoAgora}${dica ? '\n' + dica : ''}\n\nCONVERSA:\n${hist}\n\nResponde a(s) última(s) mensagem(ns) do cliente.`, ferrs,
     // 06/11: o atendimento do cliente roda no modelo menor (custo-benefício). MAIA_MODELO_CLIENTE troca
     // 08/11 (T11): modelo misto (misto.ts): decisão de venda ou passagem pro dono é refeita no modelo forte. MAIA_MODELO_MISTO=0 desliga
     // 28/11 (boloes.ts): cliente perguntou de um jogo e o sistema já conferiu na lista do dia: vai no modelo forte (o barato
@@ -692,7 +725,7 @@ async function respondeClienteBase(conversa_id: string, dica?: string) {
     if (!enviadas.length) enviadas = ['Sobre o desconto, vou ver com o responsável.']
   }
   // 08/11 (reteste, #17): na passagem pro dono, nada de pedir detalhes ao cliente (quem responde agora é a pessoa)
-  if (enviadas.length && (ctx.humano || gatilho || respostaPassou(enviadas.join(' '), r.usadas.some(u => u.nome === 'perguntar_ao_dono' && u.saida?.ok)))) {
+  if (enviadas.length && (ctx.humano || gatilho || respostaPassou(enviadas.join(' '), r.usadas.some(u => u.nome === 'perguntar_ao_dono' && u.saida?.ok), neg))) {
     enviadas = enviadas.map(semPedirDetalhes).filter(Boolean)
     if (!enviadas.length) enviadas = [(tomDoNegocio(neg).pessoa === 'tu' ? 'Já chamei a equipe aqui pra continuar contigo. É só aguardar um pouquinho, que te respondem por aqui mesmo.' : 'Já chamei a equipe aqui pra continuar com você. É só aguardar um pouquinho, que te respondem por aqui mesmo.')]
   }
@@ -732,15 +765,18 @@ async function respondeClienteBase(conversa_id: string, dica?: string) {
   // 08/11 (teste completo, #14): o cliente pediu gente (ou reclamou, ou pediu devolução) ou a resposta disse que passou pra uma
   // pessoa, e a IA não chamou a ferramenta: o SISTEMA passa. Se a resposta não falou da passagem, vai uma frase curta dizendo
   const perguntouIA = r.usadas.some(u => u.nome === 'perguntar_ao_dono' && u.saida?.ok)
-  const disse = respostaPassou(enviadas.join(' '), perguntouIA)
+  const disse = respostaPassou(enviadas.join(' '), perguntouIA, neg)
   let passouExtra: string | null = null
   // 13/11 (fechamento no time): o cliente quis fechar e a IA não passou: o sistema passa (tipo 'fechar', o dono combina e finaliza)
   if (!ctx.humano && (gatilho || disse || fechar)) {
     const deFechar = !gatilho && fechar
-    await passaConversa(neg, cv, lead, ctx, gatilho ? `${gatilho}: "${textoCliente.slice(0, 160)}"` : deFechar ? `quer fechar: "${textoCliente.slice(0, 160)}"` : `eu disse ao cliente que ia passar pra uma pessoa ("${enviadas.join(' ').slice(0, 120)}")`, 'sistema', deFechar ? 'fechar' : undefined)
+    // 12/12 (ramo.ts): quando quem fecha chama de outro celular (advocacia), o aviso leva o que a pessoa contou (senão chega sem o caso)
+    const contou = perfil.telefoneNoAviso ? ` O que a pessoa contou: ${msgs.filter(x => x.autor === 'cliente').map(x => String(x.texto || '')).join(' / ').slice(-700)}` : ''
+    await passaConversa(neg, cv, lead, ctx, gatilho ? `${gatilho}: "${textoCliente.slice(0, 160)}"${contou}` : deFechar ? `quer fechar: "${textoCliente.slice(0, 160)}"` : `eu disse ao cliente que ia passar pra uma pessoa ("${enviadas.join(' ').slice(0, 120)}").${contou}`, 'sistema', deFechar ? 'fechar' : undefined)
     usadas.push('passar_para_o_dono (sistema)')
     const tua = tomDoNegocio(neg).pessoa === 'tu' ? 'tua' : 'sua'
-    if (!disse) { passouExtra = deFechar ? (tua === 'tua' ? 'Que bom! Já chamei a equipe pra combinar os detalhes contigo e finalizar. É só aguardar um pouquinho, que falam contigo por aqui mesmo.' : 'Que bom! Já chamei a equipe pra combinar os detalhes com você e finalizar. É só aguardar um pouquinho, que falam com você por aqui mesmo.') : (tua === 'tua' ? 'Já chamei a equipe aqui pra continuar contigo. É só aguardar um pouquinho, que te respondem por aqui mesmo.' : 'Já chamei a equipe aqui pra continuar com você. É só aguardar um pouquinho, que te respondem por aqui mesmo.'); await mandaTexto(cv, passouExtra) }
+    if (!disse && deFechar && perfil.textoPassou) { passouExtra = perfil.textoPassou(neg); await mandaTexto(cv, passouExtra) }
+    else if (!disse) { passouExtra = deFechar ? (tua === 'tua' ? 'Que bom! Já chamei a equipe pra combinar os detalhes contigo e finalizar. É só aguardar um pouquinho, que falam contigo por aqui mesmo.' : 'Que bom! Já chamei a equipe pra combinar os detalhes com você e finalizar. É só aguardar um pouquinho, que falam com você por aqui mesmo.') : (tua === 'tua' ? 'Já chamei a equipe aqui pra continuar contigo. É só aguardar um pouquinho, que te respondem por aqui mesmo.' : 'Já chamei a equipe aqui pra continuar com você. É só aguardar um pouquinho, que te respondem por aqui mesmo.'); await mandaTexto(cv, passouExtra) }
   }
   // 08/11 (reteste r3, #20): o cliente pediu "amanhã"/"hoje" num dia em que o negócio NÃO abre e a resposta não disse isso
   // (numa rodada a IA respondeu "vou confirmar se a gente abre"): o sistema avisa com o calendário certo
@@ -759,12 +795,13 @@ async function respondeClienteBase(conversa_id: string, dica?: string) {
   // "Te volto com a resposta hoje até as 11h, tá?" (5 vezes). Já prometeu retorno nas últimas 12 h: não pergunta de novo nem repete
   const jaPrometeu = msgs.some(x => x.autor === 'maia' && Date.now() - Date.parse(x.criado_em) < 12 * 3600e3 && /\bte volto\b|vou ver isso direitinho com a equipe/i.test(String(x.texto || '')))
   // 07/11 (piloto): rede de segurança: prometeu confirmar e não perguntou pro dono? O sistema pergunta (o cliente não fica esperando à toa)
-  if (!ctx.humano && !ctx.comprovante && !perguntouIA && !jaPrometeu && !usadas.includes('passar_para_o_dono') && (prometeuConfirmar(enviadas.join(' ')) || naoSabe(enviadas.join(' '))) && !foraDoAssunto(textoCliente) && !foraDoAssunto(enviadas.join(' '))) {
+  // 12/12 (ramo.ts): menos no ramo sem pergunta ao dono (advocacia: "preciso confirmar o ano" é qualificação, não dúvida pro dono)
+  if (perfil.perguntarAoDono && !ctx.humano && !ctx.comprovante && !perguntouIA && !jaPrometeu && !usadas.includes('passar_para_o_dono') && (prometeuConfirmar(enviadas.join(' ')) || naoSabe(enviadas.join(' '))) && !foraDoAssunto(textoCliente) && !foraDoAssunto(enviadas.join(' '))) {
     const pergunta = novas.map(x => x.texto).join(' / ').slice(0, 300)
     if (pergunta) { const p = await ferrs.find(f => f.name === 'perguntar_ao_dono')!.roda({ pergunta }).catch(() => null); if (p?.ok) { sistemaPerguntou = true; usadas.push('perguntar_ao_dono (sistema)') } }
   }
   // 13/11 (cadastro): o desconto acima do limite saiu da resposta: quem decide é o dono (vai a pergunta, o cliente ganha o prazo)
-  if (descontoDono && !ctx.humano && !perguntouIA && !sistemaPerguntou) {
+  if (descontoDono && perfil.perguntarAoDono && !ctx.humano && !perguntouIA && !sistemaPerguntou) {
     const p = await ferrs.find(f => f.name === 'perguntar_ao_dono')!.roda({ pergunta: `o cliente pediu desconto (o limite combinado é ${descontoDono}): ${textoCliente.slice(0, 200)}` }).catch(() => null)
     if (p?.ok) { sistemaPerguntou = true; usadas.push('perguntar_ao_dono (desconto)') }
   }
@@ -782,6 +819,11 @@ async function respondeClienteBase(conversa_id: string, dica?: string) {
   // 06/12 (Zart, Mauro): adiou com data ("até o dia 20 volto a confirmar"): segue na etapa e a retomada vai pra essa data
   const adiou = adiaComData(textoCliente)
   const firme = adiou ? null : recusaFirme(textoCliente)
+  // 12/12 (ramo.ts): a resposta encerrou (fora do prazo, vaga, outra área) e a IA esqueceu encerrar_atendimento: o sistema encerra
+  // (senão a pessoa que já ouviu "não dá pra seguir" ainda receberia 3 retomadas)
+  if (!ctx.humano && lead && perfil.encerrouExtra && !['ganho', 'perdido'].includes(lead.etapa) && !r.usadas.some(u => u.nome === 'encerrar_atendimento') && perfil.encerrouExtra.test(semAc(enviadas.join(' ')))) {
+    lead = await perdeu(lead, `não é caso: "${enviadas.join(' ').slice(0, 120)}"`, 'maia'); usadas.push('encerrar_atendimento (sistema)')
+  }
   if (!ctx.humano && lead && adiou && ['novo', 'conversando', 'interessado', 'proposta'].includes(lead.etapa)) {
     if (['novo', 'conversando'].includes(lead.etapa)) lead = await mudaEtapa(lead, 'interessado', 'maia', { resumo: textoCliente.slice(0, 160) })
     const dm = new Date(Date.parse(adiou) - 3 * 3600e3).toISOString().slice(5, 10).split('-').reverse().join('/')
@@ -806,13 +848,18 @@ export async function textoRetomada(neg: any, lead: any, numero: number) {
   // 13/11 (Guto): a 3ª (a última) é uma DESPEDIDA calorosa, no jeito do Guto: reconhece a correria, diz que o produto é bom, avisa
   // que vai parar o atendimento por ali e fica à disposição. Sem pressão. A rotina marca no evento (tipo 'despedida') pra medir a resposta
   const despedida = numero >= FOLLOWUP_DIAS.length
-  const pedido = despedida
+  const perfil = perfilDo(neg)   // 12/12 (ramo.ts): a retomada e a despedida do ramo
+  const pedido = despedida && perfil.despedida ? perfil.despedida
+    : despedida
     ? `Escreve UMA mensagem curta de DESPEDIDA pra um cliente que parou de responder (é a última mensagem que tu manda pra ele). No jeito do dono, caloroso e sem pressão:\n1) reconhece a correria do dia a dia, sem cobrar nem culpar ("imagino que a correria tá grande por aí");\n2) uma frase dizendo que o produto ou serviço é bom de verdade, ligada ao que o próprio cliente procurava (só com o que está no que o negócio oferece);\n3) avisa, com leveza, que vai parar o atendimento por aqui pra não incomodar;\n4) fica à disposição: quando quiser, é só chamar que a gente continua de onde parou.\nSem pergunta no fim. NUNCA: "condição especial", "último dia", "última chance", desconto, prazo, "ficou alguma dúvida?", nem "vou encerrar teu contato" (frio). Ex. do tom (outro negócio): "Oi, Ana! Imagino que a correria tá grande por aí. A limpeza de pele é muito boa e ia te ajudar com aquela oleosidade que tu comentou. Vou parar o atendimento por aqui pra não te incomodar, tá? Quando quiser, é só me chamar que a gente continua de onde parou."`
     : `Escreve UMA mensagem curta de retomada pra um cliente que parou de responder. Sem pressão, útil, com uma pergunta fácil de responder. Retomada número ${numero} de ${FOLLOWUP_DIAS.length} (a última é a despedida, mas ESTA ainda não é: não fala em parar o atendimento).\nO que funciona (12/11, estudo de 2.032 conversas reais): retomar o que o próprio cliente disse (o produto, a data, a dúvida dele) ou levar algo novo e útil; nas conversas que pararam depois do preço ou do sim, oferecer de novo o próximo passo (${time ? 'seguir com a equipe pra combinar o horário ou o pagamento' : 'horário, dados do pagamento'}).\nNUNCA: "ficou alguma dúvida?", "condição especial", "último dia", "vou encerrar teu contato" (tiveram de 11% a 22% de resposta).`
   const r = await emJson<{ texto: string }>(`${jeitoAtendimento(neg)}\nTu és a assistente virtual ${doNeg(neg)}. ${pedido}`,
     // 13/11 (cadastro): a retomada também segue o sim, o próximo passo da etapa e o que nunca prometer
-    `${diasDoNegocio(neg).texto}\nCliente: ${lead.nome || ''} · interesse: ${lead.produto || lead.resumo || '?'} · etapa: ${lead.etapa}\nATENÇÃO (13/12): se as últimas mensagens do CLIENTE falam de outra coisa (ex.: voltou por outro anúncio, pediu outro jogo), vale o que ele falou por último, não o interesse acima, que pode estar velho.\nO que o negócio oferece: ${JSON.stringify(fichaParaAtender(neg))}\n${regrasDaRetomada(neg)}\nÚltimas mensagens (quem escreveu: cliente, tu = a assistente, equipe = uma pessoa do negócio; só o que o CLIENTE mandou é do cliente): ${msgs.map(m => `${m.autor === 'cliente' ? 'cliente' : m.autor === 'dono' ? 'equipe' : 'tu'}: ${m.texto}`).join(' | ').slice(-1500)}\nDevolve {"texto":"..."}`, [],
+    `${diasDoNegocio(neg).texto}\nCliente: ${lead.nome || ''} · interesse: ${lead.produto || lead.resumo || '?'} · etapa: ${lead.etapa}\nATENÇÃO (13/12): se as últimas mensagens do CLIENTE falam de outra coisa (ex.: voltou por outro anúncio, pediu outro jogo), vale o que ele falou por último, não o interesse acima, que pode estar velho.\nO que o negócio oferece: ${JSON.stringify(fichaParaAtender(neg))}\n${regrasDaRetomada(neg)}${perfil.retomada && !despedida ? '\n' + perfil.retomada : ''}\nÚltimas mensagens (quem escreveu: cliente, tu = a assistente, equipe = uma pessoa do negócio; só o que o CLIENTE mandou é do cliente): ${msgs.map(m => `${m.autor === 'cliente' ? 'cliente' : m.autor === 'dono' ? 'equipe' : 'tu'}: ${m.texto}`).join(' | ').slice(-1500)}\nDevolve {"texto":"..."}`, [],
     // 12/11 (custo): a retomada é curta e simples: vai no modelo barato (antes ia no padrão, o Sonnet)
     { modelo: modeloBarato(), uso: { tipo: 'cliente', negocio_id: neg.id, conversa_id: cv?.id || null } })
   return noTomDoNegocio(neg, r.texto, { negocio_id: neg.id, conversa_id: cv?.id || null })
 }
+
+// 12/12: pros testes (compara as instruções do atendimento antes e depois de uma mudança)
+export const _regrasDoAtendimento = (neg: any) => regras(neg)
