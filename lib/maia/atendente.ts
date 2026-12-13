@@ -647,7 +647,10 @@ async function respondeClienteBase(conversa_id: string, dica?: string) {
   // 07/12 (premio-codigo.ts): veio do anúncio do prêmio da vez: abre pelos bolões daquele jogo (vai no modelo forte, como o bolaoAgora)
   const doPremio = await import('./premio-codigo').then(x => x.blocoDoPremio(neg, msgs)).catch(() => '')
   const bolaoAgora = (await import('./boloes').then(x => x.blocoDoPedido(neg, textoCliente)).catch(() => '')) + doPremio
-  const { r, modelo: modeloIA, refez } = await respondeMisto(regras(neg) + (doBolao ? '\n' + doBolao : ''), `CLIENTE: ${lead.nome || cv.nome || 'sem nome'} · etapa ${lead.etapa}${lead.anuncio_ref ? ' · veio do anúncio ' + lead.anuncio_ref : ''}${doRecado}${doBolao}\n${diasDoNegocio(neg).texto}\nPRAZO DE RESPOSTA (se precisar perguntar ao dono): ${prazoResposta(neg).texto}${gatilho ? `\nATENÇÃO: ${gatilho}. Chama passar_para_o_dono AGORA com esse motivo e diz ao cliente que passou a conversa pra uma pessoa da equipe, que responde por aqui mesmo. NÃO pede detalhes nem pergunta o que aconteceu: quem conversa com ele agora é a pessoa.` : ''}${fecharAgora}${precoAgora}${bolaoAgora}${dica ? '\n' + dica : ''}\n\nCONVERSA:\n${hist}\n\nResponde a(s) última(s) mensagem(ns) do cliente.`, ferrs,
+  // 13/12 (Zart, Juleida): a hora de agora e quando a lotérica abre (sábado 7h ela disse que já tinha fechado e que só segunda)
+  const momento = await import('./boloes').then(x => x.momentoDaLoterica(neg)).catch(() => '')
+  const prazoTxt = (await import('./boloes').then(x => x.prazoDaLoterica(neg)).catch(() => null)) || prazoResposta(neg).texto
+  const { r, modelo: modeloIA, refez } = await respondeMisto(regras(neg) + (doBolao ? '\n' + doBolao : ''), `CLIENTE: ${lead.nome || cv.nome || 'sem nome'} · etapa ${lead.etapa}${lead.anuncio_ref ? ' · veio do anúncio ' + lead.anuncio_ref : ''}${doRecado}${doBolao}\n${diasDoNegocio(neg).texto}${momento ? '\n' + momento : ''}\nPRAZO DE RESPOSTA (se precisar perguntar ao dono): ${prazoTxt}${gatilho ? `\nATENÇÃO: ${gatilho}. Chama passar_para_o_dono AGORA com esse motivo e diz ao cliente que passou a conversa pra uma pessoa da equipe, que responde por aqui mesmo. NÃO pede detalhes nem pergunta o que aconteceu: quem conversa com ele agora é a pessoa.` : ''}${fecharAgora}${precoAgora}${bolaoAgora}${dica ? '\n' + dica : ''}\n\nCONVERSA:\n${hist}\n\nResponde a(s) última(s) mensagem(ns) do cliente.`, ferrs,
     // 06/11: o atendimento do cliente roda no modelo menor (custo-benefício). MAIA_MODELO_CLIENTE troca
     // 08/11 (T11): modelo misto (misto.ts): decisão de venda ou passagem pro dono é refeita no modelo forte. MAIA_MODELO_MISTO=0 desliga
     // 28/11 (boloes.ts): cliente perguntou de um jogo e o sistema já conferiu na lista do dia: vai no modelo forte (o barato
@@ -752,8 +755,11 @@ async function respondeClienteBase(conversa_id: string, dica?: string) {
     }
   }
   let sistemaPerguntou = false
+  // 13/12 (Zart, Juleida): a dúvida do cartão foi pra equipe e a cada mensagem dela a Maia perguntava de novo e repetia
+  // "Te volto com a resposta hoje até as 11h, tá?" (5 vezes). Já prometeu retorno nas últimas 12 h: não pergunta de novo nem repete
+  const jaPrometeu = msgs.some(x => x.autor === 'maia' && Date.now() - Date.parse(x.criado_em) < 12 * 3600e3 && /\bte volto\b|vou ver isso direitinho com a equipe/i.test(String(x.texto || '')))
   // 07/11 (piloto): rede de segurança: prometeu confirmar e não perguntou pro dono? O sistema pergunta (o cliente não fica esperando à toa)
-  if (!ctx.humano && !ctx.comprovante && !perguntouIA && !usadas.includes('passar_para_o_dono') && (prometeuConfirmar(enviadas.join(' ')) || naoSabe(enviadas.join(' '))) && !foraDoAssunto(textoCliente) && !foraDoAssunto(enviadas.join(' '))) {
+  if (!ctx.humano && !ctx.comprovante && !perguntouIA && !jaPrometeu && !usadas.includes('passar_para_o_dono') && (prometeuConfirmar(enviadas.join(' ')) || naoSabe(enviadas.join(' '))) && !foraDoAssunto(textoCliente) && !foraDoAssunto(enviadas.join(' '))) {
     const pergunta = novas.map(x => x.texto).join(' / ').slice(0, 300)
     if (pergunta) { const p = await ferrs.find(f => f.name === 'perguntar_ao_dono')!.roda({ pergunta }).catch(() => null); if (p?.ok) { sistemaPerguntou = true; usadas.push('perguntar_ao_dono (sistema)') } }
   }
@@ -765,9 +771,9 @@ async function respondeClienteBase(conversa_id: string, dica?: string) {
   // 08/11: perguntou pro dono e a resposta não deu o horário? O cliente nunca fica sem prazo: vai uma frase curta com ele
   let prazoExtra: string | null = null
   // 08/11 (teste completo, #12): só quando a pergunta foi MESMO pro dono (pergunta recusada pela ferramenta não promete retorno)
-  if ((perguntouIA || sistemaPerguntou) && !/até[^.?!]{0,25}\s(as|às) \d{1,2}h/i.test(enviadas.join(' '))) {
+  if ((perguntouIA || sistemaPerguntou) && !jaPrometeu && !/até[^.?!]{0,25}\s(as|às) \d{1,2}h/i.test(enviadas.join(' '))) {
     // quem só disse "não tenho essa informação" ganha a frase inteira (vai confirmar + prazo)
-    prazoExtra = sistemaPerguntou && !prometeuConfirmar(enviadas.join(' ')) ? `Vou ver isso direitinho com a equipe e te volto ${prazoResposta(neg).texto}, tá?` : `Te volto com a resposta ${prazoResposta(neg).texto}, tá?`
+    prazoExtra = sistemaPerguntou && !prometeuConfirmar(enviadas.join(' ')) ? `Vou ver isso direitinho com a equipe e te volto ${prazoTxt}, tá?` : `Te volto com a resposta ${prazoTxt}, tá?`
     await mandaTexto(cv, prazoExtra)
   }
   if (aviso) await mandaTexto(cv, aviso)
@@ -805,7 +811,7 @@ export async function textoRetomada(neg: any, lead: any, numero: number) {
     : `Escreve UMA mensagem curta de retomada pra um cliente que parou de responder. Sem pressão, útil, com uma pergunta fácil de responder. Retomada número ${numero} de ${FOLLOWUP_DIAS.length} (a última é a despedida, mas ESTA ainda não é: não fala em parar o atendimento).\nO que funciona (12/11, estudo de 2.032 conversas reais): retomar o que o próprio cliente disse (o produto, a data, a dúvida dele) ou levar algo novo e útil; nas conversas que pararam depois do preço ou do sim, oferecer de novo o próximo passo (${time ? 'seguir com a equipe pra combinar o horário ou o pagamento' : 'horário, dados do pagamento'}).\nNUNCA: "ficou alguma dúvida?", "condição especial", "último dia", "vou encerrar teu contato" (tiveram de 11% a 22% de resposta).`
   const r = await emJson<{ texto: string }>(`${jeitoAtendimento(neg)}\nTu és a assistente virtual ${doNeg(neg)}. ${pedido}`,
     // 13/11 (cadastro): a retomada também segue o sim, o próximo passo da etapa e o que nunca prometer
-    `${diasDoNegocio(neg).texto}\nCliente: ${lead.nome || ''} · interesse: ${lead.produto || lead.resumo || '?'} · etapa: ${lead.etapa}\nO que o negócio oferece: ${JSON.stringify(fichaParaAtender(neg))}\n${regrasDaRetomada(neg)}\nÚltimas mensagens (quem escreveu: cliente, tu = a assistente, equipe = uma pessoa do negócio; só o que o CLIENTE mandou é do cliente): ${msgs.map(m => `${m.autor === 'cliente' ? 'cliente' : m.autor === 'dono' ? 'equipe' : 'tu'}: ${m.texto}`).join(' | ').slice(-1500)}\nDevolve {"texto":"..."}`, [],
+    `${diasDoNegocio(neg).texto}\nCliente: ${lead.nome || ''} · interesse: ${lead.produto || lead.resumo || '?'} · etapa: ${lead.etapa}\nATENÇÃO (13/12): se as últimas mensagens do CLIENTE falam de outra coisa (ex.: voltou por outro anúncio, pediu outro jogo), vale o que ele falou por último, não o interesse acima, que pode estar velho.\nO que o negócio oferece: ${JSON.stringify(fichaParaAtender(neg))}\n${regrasDaRetomada(neg)}\nÚltimas mensagens (quem escreveu: cliente, tu = a assistente, equipe = uma pessoa do negócio; só o que o CLIENTE mandou é do cliente): ${msgs.map(m => `${m.autor === 'cliente' ? 'cliente' : m.autor === 'dono' ? 'equipe' : 'tu'}: ${m.texto}`).join(' | ').slice(-1500)}\nDevolve {"texto":"..."}`, [],
     // 12/11 (custo): a retomada é curta e simples: vai no modelo barato (antes ia no padrão, o Sonnet)
     { modelo: modeloBarato(), uso: { tipo: 'cliente', negocio_id: neg.id, conversa_id: cv?.id || null } })
   return noTomDoNegocio(neg, r.texto, { negocio_id: neg.id, conversa_id: cv?.id || null })

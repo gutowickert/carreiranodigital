@@ -179,7 +179,8 @@ export async function blocoParaAtender(neg: any) {
   const foraHorario = aberto ? '' : `\nAGORA É FORA DO HORÁRIO COMERCIAL DA LOTÉRICA (${String(neg?.contexto?.horario || '').replace(/^Atendimento pelo WhatsApp:\s*/i, '')}). Regra da lotérica (VALE MAIS que as outras): a MEGA DA VIRADA vende normalmente, 24 horas: mostra, tira as dúvidas e, se a pessoa quiser, pede o nome completo e o CPF pra cota e, depois que ela mandar, passa o Pix. Depois do Pix, deixa BEM CLARO: a cota fica garantida e a confirmação dela (a foto ou o vídeo da cota, do jeito que está no que tu sabe do negócio) chega assim que a equipe retomar o atendimento, quando a lotérica abrir (é quando a equipe confere o comprovante). Diz isso com naturalidade, sem parecer problema. Os BOLÕES DO DIA não oferece agora: se a pessoa perguntar deles (ou de outro jogo, como Mega-Sena, Lotofácil ou Quina, ou "pra amanhã"), NUNCA ignora o pedido: diz com jeito que os bolões do dia ficam prontos de manhã, quando a lotérica abrir, e que de manhã ela recebe aqui; enquanto isso, se quiser, tem a Mega da Virada. (O sistema manda os do dia de manhã pra quem perguntou.)`
   // 02/12 (vídeo da Amanda): com foto pra mandar, a Maia não escreve a lista: abre em 1 linha e o sistema manda as fotos e pergunta
   const comoMostrar = (tf.dia || tf.virada ? `
-COMO MOSTRAR OS BOLÕES (02/12, igual a equipe faz; VALE MAIS que as instruções de listar acima): quando for mostrar os bolões (cliente chegou, pediu os bolões, perguntou da Virada ou do jogo de hoje), NÃO escreve a lista em texto e NÃO pergunta qual ele quer. Escreve só UMA linha curta de abertura, ex.: "Oi! ${apresentacaoDo(neg)}. Vou te enviar nossas opções de bolões." O sistema manda logo depois as fotos${tf.dia ? " dos bolões de hoje" : ""}${tf.dia && tf.virada ? " e" : ""}${tf.virada ? " da Mega da Virada" : ""}: no MÁXIMO 3 (as 3 mais baratas), sem repetir, e fecha com "Tenho mais opções, quer ver?". Se o cliente pedir pra ver mais opções (ou disser sim pro "quer ver?"), ou pedir pra ver de novo, escreve só UMA linha curta ("Claro, seguem as outras opções:") e o sistema manda as fotos. Se o cliente perguntar de um bolão específico, de preço, de cotas ou de como funciona, aí responde em texto normal e curto. Se as fotos já foram mandadas nesta conversa, não oferece mandar de novo.` : "") + foraHorario + `
+COMO MOSTRAR OS BOLÕES (02/12, igual a equipe faz; VALE MAIS que as instruções de listar acima): quando for mostrar os bolões (cliente chegou, pediu os bolões, perguntou da Virada ou do jogo de hoje), NÃO escreve a lista em texto e NÃO pergunta qual ele quer. Escreve só UMA linha curta de abertura, ex.: "Oi! ${apresentacaoDo(neg)}. Vou te enviar nossas opções de bolões." O sistema manda logo depois as fotos${tf.dia ? " dos bolões de hoje" : ""}${tf.dia && tf.virada ? " e" : ""}${tf.virada ? " da Mega da Virada" : ""}: no MÁXIMO 3 (as 3 mais baratas), sem repetir, e fecha com "Tenho mais opções, quer ver?". Se o cliente pedir pra ver mais opções (ou disser sim pro "quer ver?"), ou pedir pra ver de novo, escreve só UMA linha curta ("Claro, seguem as outras opções:") e o sistema manda as fotos. Se o cliente perguntar de um bolão específico, de preço, de cotas ou de como funciona, aí responde em texto normal e curto. Se as fotos já foram mandadas nesta conversa, não oferece mandar de novo.
+O ANÚNCIO (13/12): quem chega pelo anúncio veio pelos bolões da Mega da Virada. NUNCA diz que não consegue ver o anúncio, que não sabe qual é ou pede pro cliente descrever. Se ele pedir "as do anúncio", "mais dezenas" ou "com mais números", são os bolões da Virada com mais números: escreve só UMA linha curta ("Claro, seguem as outras opções:") e o sistema manda.` : "") + foraHorario + `
 NUNCA PROMETE MANDAR MENSAGEM DEPOIS (02/12): tu não escreves pro cliente sozinha. Nada de "amanhã te mando os bolões", "te chamo amanhã", "te aviso quando chegar". Se a pessoa vai pensar ou voltar depois, diz que é só chamar aqui quando quiser. Única exceção: os bolões do dia de manhã (o sistema manda), e só se ELA perguntou dos bolões do dia ou de outro jogo: quem veio pela Mega da Virada e só falou da Virada não ouve nada sobre os bolões do dia.`
   // 03/12 (venda do Samuel): ele respondeu "Essa" em cima da foto e a Maia perguntou qual era; e ela pediu o CPF e mandou o Pix
   // juntos, ele pagou sem mandar o CPF e a Amanda teve que pedir
@@ -208,6 +209,41 @@ export function lotericaAberta(neg: any, agora = new Date()) {
   if (!semana) return podeFalar(neg, agora)
   const f = dia === 0 ? null : dia === 6 ? sabado : semana
   return !!f && f.some(([a, b]) => min >= a && min < b)
+}
+// 13/12 (Zart, Juleida): sábado 7h16 a Maia disse "hoje já passou do nosso horário, a confirmação chega na segunda", mas sábado a
+// loja abre às 8h45. O pedido levava só o dia (HOJE/AMANHÃ), não a hora nem quando a loja abre. Agora vai a hora de agora, se a
+// lotérica está aberta e, fechada, quando abre de novo (achado andando de 15 em 15 min pelo mesmo horário do cadastro)
+const SEMANA_BR = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado']
+const hBR = (h: { hora: number; minuto: number }) => h.minuto ? `${h.hora}h${String(h.minuto).padStart(2, '0')}` : `${h.hora}h`
+export function proximaVirada(neg: any, agora = new Date()): Date | null {
+  const aberto = lotericaAberta(neg, agora), q = 15 * 60e3
+  for (let t = Math.ceil(agora.getTime() / q) * q, fim = agora.getTime() + 4 * 86400e3; t < fim; t += q)
+    if (lotericaAberta(neg, new Date(t)) !== aberto) return new Date(t)
+  return null
+}
+export function momentoDaLoterica(neg: any, agora = new Date()) {
+  if (!vendeBolao(neg)) return ''
+  const fuso = fusoDo(neg), h = horaLocal(agora, fuso), quando = proximaVirada(neg, agora)
+  const agoraTxt = `AGORA: ${SEMANA_BR[h.diaSemana]}, ${hBR(h)}.`
+  if (!quando) return agoraTxt
+  const q = horaLocal(quando, fuso)
+  const dias = Math.round((Date.parse(q.data) - Date.parse(h.data)) / 86400e3)
+  const dia = dias <= 0 ? 'hoje' : dias === 1 ? `amanhã (${SEMANA_BR[q.diaSemana]})` : SEMANA_BR[q.diaSemana]
+  if (lotericaAberta(neg, agora)) return `${agoraTxt} A lotérica está ABERTA agora e a equipe está trabalhando (fecha hoje às ${hBR(q)}).`
+  return `${agoraTxt} A lotérica está fechada agora e ABRE ${dia.toUpperCase()} ÀS ${hBR(q)}: é aí que a equipe confere o Pix e responde o que ficou pendente.${dias <= 0 ? ' Ela ainda vai abrir HOJE: NÃO diz que "já passou do horário", que "já fechou" nem que a equipe só volta outro dia.' : ''} Quando falar de quando a equipe responde ou confere, usa esse dia e hora, e diz isso UMA vez só na conversa.`
+}
+// o prazo que a Maia promete pra resposta da equipe numa lotérica: fechada, 2 h depois de abrir (não "hoje até as 15h" com a loja
+// fechada até segunda); aberta, 2 h ou até o fechamento
+export function prazoDaLoterica(neg: any, agora = new Date()): string | null {
+  if (!vendeBolao(neg)) return null
+  const fuso = fusoDo(neg), quando = proximaVirada(neg, agora)
+  if (!quando) return null
+  const aberto = lotericaAberta(neg, agora)
+  const alvo = aberto ? new Date(Math.min(agora.getTime() + 2 * 3600e3, quando.getTime())) : new Date(quando.getTime() + 2 * 3600e3)
+  const a = horaLocal(alvo, fuso), hj = horaLocal(agora, fuso)
+  const horaCheia = a.minuto > 0 ? a.hora + 1 : a.hora
+  const dias = Math.round((Date.parse(a.data) - Date.parse(hj.data)) / 86400e3)
+  return `${dias <= 0 ? 'hoje' : dias === 1 ? 'amanhã' : SEMANA_BR[a.diaSemana]} até as ${horaCheia}h`
 }
 // 02/12 (Zart): a lista da Virada vai junto, separada da do dia
 async function blocoVirada(neg: any) {
@@ -358,8 +394,13 @@ export const MAIS_OPCOES = 'Tenho mais opções, quer ver? Se gostou de alguma d
 const SIM = /^\s*(sim|s|ss|quero|quero sim|quero ver|pode|pode ser|pode mandar|manda|mostra|claro|bora|ok|okay|beleza|blz|por favor|isso|aham|uhum)\b/
 export function pedidoDeVer(textoCliente: string, nossaAntes = '') {
   const c = semAc(semCitacao(textoCliente)).trim(), a = semAc(nossaAntes)
+  // 13/12 (Zart, Adriana): respondeu "Quero este" em cima da foto de R$ 40 e o "quero" virou o sim do "Tenho mais opções, quer
+  // ver?": foram mais 4 fotos caras logo depois de ela escolher. Escolha (em cima de uma foto, ou "quero esse/o de 40") não é pedir mais
+  const escolheu = /\(respondendo a:\s*\(imagem\)/i.test(String(textoCliente || "")) || /\b(quero|vou querer|fico com|pode ser|vou de|manda)\s+(est[ae]|ess[ae]|aquel[ae]|o de|a de|o do|a do|uma cota|1 cota|uma|um)\b/.test(c)
+  // 13/12 (Zart): "Essas do anúncio" / "Demais dezenas" e a Maia respondeu que não via o anúncio: é pedido de mais opções (maiores)
+  if (!escolheu && /\b(demais|mais|outras) (dezenas|numeros)\b|\b(com|de) mais (dezenas|numeros)\b|\b(essas?|esses?|as|os|aquel[ae]s?) do anuncio\b/.test(c)) return "mais"
   const mais = /\b(mais opcoes|outras opcoes|outros bol\w*|ver mais|ver as outras|ver os outros|ver todas|ver todos|mostra (as |os )?(outr|demais|resto|todas|todos)|manda (as |os )?(outr|demais|resto|todas|todos)|todas as opcoes|todos os bol\w*|tem mais (algum|alguma|opc|bol)|tem (uns |algum |alguma )?(maior|maiores|mais caros?|mais altos?|mais grandes?)|(os|uns|algum) (maiores|mais caros|mais altos)|bol\w* (maiores|mais caros|mais altos))\b/.test(c)
-    || (/mais opcoes,? quer ver/.test(a) && SIM.test(c))
+    || (/mais opcoes,? quer ver/.test(a) && SIM.test(c) && !escolheu)
   const denovo = (/\b(de novo|novamente|outra vez)\b/.test(c) && /\b(opco\w*|bol\w*|mostra|manda|ver|fotos?)\b/.test(c))
     || (/(mostre|mostrar|mande|mandar) de novo/.test(a) && SIM.test(c))
   return mais ? 'mais' : denovo ? 'denovo' : null
