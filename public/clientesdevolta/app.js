@@ -108,6 +108,26 @@
   // ---------- missão ----------
   var M = null, enviando = false
   var fotoMaia = '<span class="quem"><img src="/clientesdevolta/img/maia.jpg" alt="">Maia</span>'
+  // 13/12 (Guto): o passo a passo aparece onde a dúvida surge. Passo 1: como tirar os contatos. Passo 4: como mandar pelo WhatsApp.
+  // O conteúdo é o mesmo da ajuda da ferramenta (uma fonte só, em app.html #ajuda-contatos).
+  function ajudaNaMissao(id) {
+    var caixa = $('m-ajuda'), corpo = document.querySelector('#ajuda-contatos .ajuda-corpo')
+    caixa.innerHTML = ''
+    if (!corpo || (id !== 'lista' && id !== 'envio')) return
+    var d = document.createElement('details'); d.className = 'ajuda'
+    var s = document.createElement('summary')
+    var c = corpo.cloneNode(true)
+    if (id === 'lista') {
+      s.textContent = 'Não sei como tirar meus contatos'
+      var ult = c.querySelector('p.mudo:last-child')
+      if (ult) ult.textContent = 'Se exportar a agenda: abre a ferramenta Lista e envio e, na aba 1, toca em "Escolher arquivo". O arquivo termina em .vcf e costuma estar em Downloads ou Meus arquivos. Travou? Conta pra Maia aqui embaixo qual é o teu celular.'
+    } else {
+      s.textContent = 'Como mandar pelo WhatsApp, um por um'
+      var tira = false
+      Array.prototype.slice.call(c.children).forEach(function (el) { if (el.classList.contains('aviso')) tira = true; if (tira) el.remove() })
+    }
+    d.appendChild(s); d.appendChild(c); caixa.appendChild(d)
+  }
   function telaMissao(id) {
     M = A.missoes.find(function (m) { return m.id === id })
     if (!M) { location.hash = ''; return }
@@ -126,6 +146,7 @@
     var marcados = lista().check[M.id] || {}
     $('m-checklist').innerHTML = M.checklist.map(function (c, i) { return '<label class="check"><input type="checkbox" data-i="' + i + '"' + (marcados[i] ? ' checked' : '') + '><span>' + esc(c) + '</span></label>' }).join('')
     mostra('bt-m-ferramenta', !!M.usa_ferramenta)
+    ajudaNaMissao(M.id)
     $('m-entrega').value = A.entregas[M.id] || ''
     msg('m-entrega-msg', '', '')
     botaoConcluir()
