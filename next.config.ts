@@ -122,6 +122,9 @@ const nextConfig: NextConfig = {
         { source: '/imersaodeuvenda/:c(portoalegre|porto-alegre)', destination: '/imersao/porto-alegre.html' },
         { source: '/imersaodeuvenda/lajeado', destination: '/imersao/lajeado.html' },
         { source: '/deuvenda', destination: '/imersao/deu-venda.html' },
+        // 12/12: Clientes de Volta (produto digital de R$ 97, public/clientesdevolta)
+        { source: '/clientesdevolta', destination: '/clientesdevolta/index.html' },
+        { source: '/clientesdevolta/', destination: '/clientesdevolta/index.html' },
         { source: '/teunegocioos', destination: '/teunegocio-os/index.html' },
         // 03/11: o painel de operação da Maia (equipe da escola, com senha)
         { source: '/maia/operacao', destination: '/maia/operacao/index.html' },

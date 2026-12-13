@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#f6f4fb">
+<title>Meu passo a passo · Clientes de Volta</title>
+<link rel="stylesheet" href="/clientesdevolta/app.css">
+<script src="/clientesdevolta/rastro.js"></script>
+</head>
+<body>
+<header class="topo"><div class="miolo">
+  <button class="voltar oculto" id="bt-voltar" type="button">Voltar</button>
+  <img src="/clientesdevolta/img/maia.jpg" alt="Maia" id="topo-foto">
+  <div class="marca">Clientes de Volta<small id="topo-sub">com a Maia</small></div>
+</div></header>
+
+<main class="miolo">
+  <div id="carregando" class="tela mudo">Abrindo o seu passo a passo...</div>
+
+  <!-- sem acesso: pede o e-mail e reenvia o link -->
+  <section id="t-entrar" class="tela oculto">
+    <div class="cartao">
+      <span class="selo">Área do aluno</span>
+      <h1 style="margin:12px 0 8px">Entrar no Clientes de Volta</h1>
+      <p class="mudo" id="entrar-texto">Pra entrar, use o link que chegou no seu e-mail depois da compra. Não acha o e-mail? Escreva abaixo o e-mail da compra que a gente manda o link de novo.</p>
+      <label for="entrar-email">Seu e-mail</label>
+      <input type="email" id="entrar-email" autocomplete="email" inputmode="email" placeholder="voce@email.com">
+      <div id="entrar-msg"></div>
+      <button class="bt" id="bt-reenviar" type="button" style="margin-top:14px">Mandar o link pro meu e-mail</button>
+    </div>
+  </section>
+
+  <!-- perfil do negócio -->
+  <section id="t-perfil" class="tela oculto">
+    <span class="selo">Antes de começar</span>
+    <h1 style="margin:12px 0 8px">Me conte do seu negócio</h1>
+    <p class="mudo">Com isso eu dou exemplos do seu ramo em cada missão. Leva 2 minutos e dá pra mudar depois.</p>
+    <div class="cartao">
+      <label for="p-ramo">Qual é o ramo do seu negócio?</label>
+      <input type="text" id="p-ramo" placeholder="Ex.: loja de roupa, salão, ótica, padaria">
+      <label for="p-cidade">Cidade</label>
+      <input type="text" id="p-cidade" placeholder="Ex.: Lajeado/RS">
+      <label for="p-vende">O que você vende?</label>
+      <textarea id="p-vende" placeholder="Os produtos ou serviços que mais saem"></textarea>
+      <label for="p-ticket">Quanto um cliente gasta, em média, numa compra?</label>
+      <input type="text" id="p-ticket" inputmode="decimal" placeholder="Ex.: R$ 150">
+      <label for="p-contatos">Onde estão hoje os contatos dos seus clientes?</label>
+      <select id="p-contatos">
+        <option value="">Escolha</option>
+        <option>Nas conversas do WhatsApp</option>
+        <option>Na agenda do celular</option>
+        <option>Num sistema ou planilha</option>
+        <option>Num caderno ou fichas de papel</option>
+        <option>Em vários lugares</option>
+        <option>Ainda não guardo os contatos</option>
+      </select>
+      <label for="p-qtd">Quantos clientes você já atendeu, mais ou menos?</label>
+      <select id="p-qtd">
+        <option value="">Escolha</option>
+        <option>Menos de 100</option>
+        <option>De 100 a 300</option>
+        <option>De 300 a 1.000</option>
+        <option>Mais de 1.000</option>
+      </select>
+      <div id="perfil-msg"></div>
+    </div>
+    <div class="rodape-fixo"><div class="miolo"><button class="bt" id="bt-perfil" type="button">Salvar e ver as missões</button></div></div>
+  </section>
+
+  <!-- início: painel e missões -->
+  <section id="t-inicio" class="tela oculto">
+    <h1 id="ola" style="margin:4px 0 6px">Olá</h1>
+    <p class="mudo" id="ola-sub">Cada missão é um passo. Faça na ordem, no seu ritmo.</p>
+
+    <div class="rot" style="margin-top:16px">Quanto voltou</div>
+    <div class="painel" id="painel-inicio"></div>
+
+    <div class="cartao liso" style="margin-top:14px">
+      <div class="linha entre"><b>Seu progresso</b><span class="mudo pequeno" id="prog-txt"></span></div>
+      <div class="barra"><i id="prog-barra" style="width:0"></i></div>
+    </div>
+
+    <div id="aviso-limite"></div>
+    <div class="rot" style="margin-top:18px">Missões</div>
+    <div id="lista-missoes"></div>
+
+    <button class="bt sec" type="button" id="bt-abre-ferramenta" style="margin-top:8px">Abrir a ferramenta Lista e envio</button>
+    <p class="centro" style="margin-top:12px"><button class="bt link" type="button" id="bt-editar-perfil">Mudar o perfil do negócio</button></p>
+  </section>
+
+  <!-- missão -->
+  <section id="t-missao" class="tela oculto">
+    <span class="selo" id="m-num">Missão</span>
+    <h1 id="m-titulo" style="margin:10px 0 8px"></h1>
+
+    <div id="m-trancada" class="cartao oculto">
+      <h2 style="margin-bottom:8px">Missão extra</h2>
+      <p id="m-trancada-texto" class="mudo"></p>
+      <label for="m-cpf">CPF (pra pagar com Pix aqui mesmo)</label>
+      <input type="text" id="m-cpf" inputmode="numeric" autocomplete="off" placeholder="Só os números">
+      <div class="dica">Sem CPF, você paga no cartão.</div>
+      <div id="m-bump-msg"></div>
+      <button class="bt" type="button" id="bt-bump" style="margin-top:14px"></button>
+    </div>
+
+    <div id="m-aberta">
+      <div class="cartao">
+        <div class="rot">Objetivo</div>
+        <p id="m-objetivo"></p>
+        <div class="rot" style="margin-top:6px">O que você entrega no fim</div>
+        <p id="m-entrega-desc" style="margin:0"></p>
+      </div>
+
+      <div class="cartao">
+        <div class="rot">Passo a passo</div>
+        <div id="m-checklist"></div>
+        <button class="bt sec oculto" type="button" id="bt-m-ferramenta" style="margin-top:12px">Abrir a ferramenta Lista e envio</button>
+      </div>
+
+      <div class="rot" style="margin-top:18px">Converse com a Maia</div>
+      <div class="chat" id="chat"></div>
+      <div id="chat-aviso"></div>
+
+      <div class="cartao" style="margin-top:16px">
+        <div class="rot">Minha entrega</div>
+        <p class="mudo pequeno" style="margin-bottom:8px">Toque em "Salvar como minha entrega" numa resposta da Maia, ou escreva aqui.</p>
+        <textarea id="m-entrega" placeholder="A sua entrega desta missão"></textarea>
+        <div id="m-entrega-msg"></div>
+        <button class="bt sec" type="button" id="bt-salvar-entrega" style="margin-top:10px">Salvar entrega</button>
+      </div>
+
+      <button class="bt verde" type="button" id="bt-concluir" style="margin-top:6px">Concluir missão</button>
+    </div>
+
+    <div class="rodape-fixo" id="m-rodape"><div class="miolo">
+      <div class="caixa-chat">
+        <textarea id="chat-texto" rows="1" placeholder="Escreva pra Maia"></textarea>
+        <button class="bt" type="button" id="bt-enviar">Enviar</button>
+      </div>
+    </div></div>
+  </section>
+
+  <!-- ferramenta Lista e envio (tudo neste celular) -->
+  <section id="t-ferramenta" class="tela oculto">
+    <span class="selo">Ferramenta</span>
+    <h1 style="margin:10px 0 6px">Lista e envio</h1>
+    <p class="mudo pequeno">A sua lista de clientes fica só neste celular. Nada dela vai pra internet: só os totais (enviados, respostas, vendas e valor) vão pro seu painel.</p>
+    <div class="abas" id="abas">
+      <button type="button" data-aba="lista">1. Lista</button>
+      <button type="button" data-aba="grupos">2. Grupos e mensagens</button>
+      <button type="button" data-aba="fila">3. Enviar</button>
+      <button type="button" data-aba="painel">4. Quanto voltou</button>
+    </div>
+
+    <div id="aba-lista" class="aba">
+      <div class="cartao">
+        <h3>Juntar os contatos</h3>
+        <p class="mudo pequeno" style="margin-top:6px">Cole os contatos (um por linha, nome e celular) ou suba o arquivo dos contatos do celular (.vcf) ou uma planilha (.csv).</p>
+        <label for="f-colar">Colar contatos</label>
+        <textarea id="f-colar" placeholder="Maria Souza 51 99999-1234&#10;João (51) 98888-5678"></textarea>
+        <button class="bt" type="button" id="bt-colar" style="margin-top:10px">Adicionar à lista</button>
+        <label for="f-arquivo" style="margin-top:18px">Ou subir um arquivo (.vcf ou .csv)</label>
+        <input type="file" id="f-arquivo" accept=".vcf,.csv,.txt,text/vcard,text/x-vcard,text/csv,text/plain">
+        <label for="f-ddd">DDD de quem está sem DDD</label>
+        <input type="tel" id="f-ddd" maxlength="2" inputmode="numeric" style="max-width:120px">
+        <div id="f-msg"></div>
+      </div>
+      <div class="cartao">
+        <div class="linha entre"><h3 id="f-total">0 contatos</h3><button class="bt link" type="button" id="bt-apagar-lista">Apagar a lista</button></div>
+        <input type="text" id="f-busca" placeholder="Procurar na lista" style="margin-top:10px">
+        <div id="f-contatos" style="margin-top:6px"></div>
+      </div>
+    </div>
+
+    <div id="aba-grupos" class="aba oculto">
+      <div class="cartao liso">
+        <p class="mudo pequeno" style="margin:0">Cada grupo recebe a sua mensagem. Onde estiver {nome}, entra o primeiro nome da pessoa. As mensagens começam com o que você salvou nas missões e dá pra mudar aqui.</p>
+        <button class="bt link" type="button" id="bt-puxar">Puxar de novo das minhas entregas</button>
+      </div>
+      <div id="g-grupos"></div>
+      <button class="bt sec" type="button" id="bt-novo-grupo">Novo grupo</button>
+      <div class="cartao" style="margin-top:14px">
+        <h3>Quem vai em cada grupo</h3>
+        <div class="linha" style="margin-top:10px;flex-wrap:wrap">
+          <span class="pequeno">Colocar quem está sem grupo em</span>
+          <select id="g-todos" style="width:auto"></select>
+          <button class="bt peq" type="button" id="bt-g-todos">Aplicar</button>
+        </div>
+        <div id="g-contatos" style="margin-top:8px"></div>
+      </div>
+    </div>
+
+    <div id="aba-fila" class="aba oculto">
+      <div class="cartao liso">
+        <div class="linha entre"><b id="q-hoje">Hoje</b><span class="etiqueta" id="q-falta"></span></div>
+        <p class="mudo pequeno" style="margin:6px 0 0">No máximo 40 por dia, pra o WhatsApp não bloquear o seu número. Toque em "Abrir no WhatsApp", confira a mensagem e envie. Depois volte aqui.</p>
+      </div>
+      <div id="q-fila"></div>
+      <div class="rot" style="margin-top:18px">Já enviados: marque quem respondeu e quem comprou</div>
+      <input type="text" id="q-busca" placeholder="Procurar quem já recebeu">
+      <div id="q-enviados" style="margin-top:8px"></div>
+    </div>
+
+    <div id="aba-painel" class="aba oculto">
+      <div class="painel" id="painel-ferramenta"></div>
+      <div class="cartao" style="margin-top:14px">
+        <h3>Por grupo</h3>
+        <div id="pn-grupos" style="margin-top:8px"></div>
+      </div>
+      <p class="mudo pequeno" id="pn-sinc"></p>
+    </div>
+  </section>
+</main>
+
+<script src="/clientesdevolta/app.js"></script>
+</body>
+</html>

@@ -58,3 +58,5 @@ maia-oficina/.env
 .next-teste-lanc/
 # Maia: teste do histórico da coexistência (27/11)
 .teste-maia-historico/
+# Clientes de Volta: build de teste (12/12)
+.next-cdv/
