@@ -88,12 +88,14 @@ export async function conferePagamento(p: { codigo: string; gateway_id?: string 
   }
   // 2) qualquer cobrança com o código do pedido (o pagamento feito pelo link do cartão leva o externalReference do link)
   const lista = await asaas(`/payments?externalReference=${encodeURIComponent(p.codigo)}&limit=20`).catch(() => null)
-  const achou = (lista?.data || []).find((x: any) => PAGO.includes(x.status))
+  // 12/12: o Asaas ignora filtro que não conhece e devolve qualquer pagamento da conta (um pedido de teste virou "pago" sozinho).
+  // Por isso só vale a cobrança que traz o código deste pedido ou o id do link deste pedido.
+  const achou = (lista?.data || []).find((x: any) => PAGO.includes(x.status) && String(x.externalReference || '') === p.codigo)
   if (achou) return leitura(achou)
   // 3) reserva: as cobranças geradas pelo link do cartão (se o Asaas não copiar o externalReference)
   if (p.cartao_id) {
     const l2 = await asaas(`/payments?paymentLink=${encodeURIComponent(p.cartao_id)}&limit=20`).catch(() => null)
-    const a2 = (l2?.data || []).find((x: any) => PAGO.includes(x.status))
+    const a2 = (l2?.data || []).find((x: any) => PAGO.includes(x.status) && String(x.paymentLink || '') === p.cartao_id)
     if (a2) return leitura(a2)
   }
   return { pago: false, forma: null, taxa: null }
