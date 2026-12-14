@@ -198,3 +198,20 @@ input:focus,textarea:focus,select:focus{outline:3px solid var(--accent-bg);borde
 .porque li.soma em{font-size:17px}
 .conta{margin:12px 0 0;background:var(--accent-bg);border-radius:10px;padding:10px 12px;font-size:14.5px;color:var(--text-2)}
 .conta b{color:var(--accent)}
+
+/* obrigado: colar avaliações do Google (opcional, enquanto o raio-x gera) */
+.colar{margin-top:14px}
+.colar h2{margin:8px 0 8px}
+.av-slot{border-top:1px solid var(--border);padding-top:12px;margin-top:12px}
+.av-slot label{display:block;font-weight:800;font-size:15px;margin-bottom:6px}
+.av-slot textarea{min-height:96px}
+.av-meta{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:8px}
+.av-meta input{flex:1 1 200px}
+.estrelas{display:flex;align-items:center;gap:6px}
+.estrelas span{font-size:14px;color:var(--text-muted);margin-right:2px}
+.estrelas button{width:38px;height:38px;border-radius:10px;border:1.5px solid var(--border-strong);background:#fff;color:var(--text-2);font:800 15px var(--f-txt);cursor:pointer}
+.estrelas button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.colar #av-mais{display:block;margin:10px 0 12px}
+/* relatório: convite pra colar avaliações no chat */
+.convite-av{background:var(--accent-bg);border:0}
+.convite-av .bt{margin-top:6px}

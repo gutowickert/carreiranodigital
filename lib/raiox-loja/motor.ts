@@ -5,3 +5,6 @@
 export { previaGoogle } from '@/lib/raiox/previa'
 export { gerarRaioX } from '@/lib/raiox/motor'
 export type { Entrada, Previa, RaioX, Negocio, NotaArea, Area } from '@/lib/raiox/tipos'
+// as avaliações que o cliente cola entram pela coleta (fontes do Google embrulhadas em lib/raiox-loja/avaliacoes.ts)
+export { fontesReais } from '@/lib/raiox/coleta'
+export type { Fontes, Avaliacao, FichaGoogle } from '@/lib/raiox/coleta'

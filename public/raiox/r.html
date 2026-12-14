@@ -180,17 +180,22 @@
     })
     h += '</section>'
 
-    // o que os clientes dizem
-    var cd = r.clientes_dizem || {}
-    var lis = function (arr, vazio) { return arr && arr.length ? '<ul class="lista">' + arr.map(function (t) { return '<li>' + esc(t) + '</li>' }).join('') + '</ul>' : '<p class="mudo">' + vazio + '</p>' }
-    h += '<section class="sec"><span class="rot">O que os clientes dizem</span><h2>Lendo as avaliações do Google</h2><div class="duas">'
-      + '<div class="cartao"><h3>O que elogiam em ti</h3>' + lis(cd.elogios_voce, 'Não achei elogios suficientes pra tirar um padrão.') + '</div>'
-      + '<div class="cartao"><h3>O que reclamam de ti</h3>' + lis(cd.reclamacoes_voce, 'Nenhuma reclamação que se repita. Bom sinal.') + '</div>'
-      + '<div class="cartao" style="grid-column:1/-1"><h3>O que elogiam neles e tu ainda não tem</h3>' + lis(cd.elogios_deles_que_voce_nao_tem, 'Nada que eles tenham e tu não.') + '</div></div>'
-    if (cd.sem_resposta && cd.sem_resposta.length) {
-      h += '<div class="cartao" style="margin-top:12px"><h3>Avaliações tuas sem resposta (' + cd.sem_resposta.length + ')</h3><p class="mudo pequeno">Responder mostra pra quem lê que tem alguém cuidando. A resposta já está pronta: copia e cola no Google.</p>'
-      cd.sem_resposta.forEach(function (s) { h += '<div class="aval"><p class="q"><b>' + esc(s.autor) + ' · ' + mil(s.nota) + ' de 5</b><br>"' + esc(s.texto) + '"</p><div class="rot">Resposta pronta</div>' + bloco(s.resposta_pronta) + '</div>' })
+    // o que os clientes dizem: o Google não libera o texto das avaliações; o que tiver veio das que o cliente colou (fonte: 'cliente').
+    // Nunca fica buraco: card vazio não aparece, e sem nada vira o convite pra colar as avaliações no chat.
+    var cd = r.clientes_dizem || {}, chatAberto = !!(D.chat && D.chat.aberto)
+    var lis = function (arr) { return '<ul class="lista">' + arr.map(function (t) { return '<li>' + esc(t) + '</li>' }).join('') + '</ul>' }
+    var cards = [['O que elogiam em ti', cd.elogios_voce], ['O que reclamam de ti', cd.reclamacoes_voce], ['O que elogiam neles e tu ainda não tem', cd.elogios_deles_que_voce_nao_tem]].filter(function (c) { return c[1] && c[1].length })
+    var resps = cd.sem_resposta || []
+    var convite = function (tit, txt) { return '<div class="cartao convite-av"' + (cards.length || resps.length ? ' style="margin-top:12px"' : '') + '><h3>' + tit + '</h3><p class="mudo" style="margin-bottom:8px">' + txt + '</p>' + (chatAberto ? '<button type="button" class="bt" data-colar>Colar avaliações no chat</button>' : '<p class="pequeno mudo" style="margin:0">O chat com a Maia já encerrou.</p>') + '</div>' }
+    h += '<section class="sec"><span class="rot">' + (cards.length ? 'O que os clientes dizem' : 'Tuas avaliações') + '</span><h2>' + (resps.length ? 'Respostas prontas pras tuas avaliações' : cards.length ? 'Pelas avaliações que tu colou' : 'Respostas pras tuas avaliações') + '</h2>'
+    if (cards.length) { h += '<div class="duas">'; cards.forEach(function (c, i) { h += '<div class="cartao"' + (cards.length % 2 && i === cards.length - 1 ? ' style="grid-column:1/-1"' : '') + '><h3>' + c[0] + '</h3>' + lis(c[1]) + '</div>' }); h += '</div>' }
+    if (resps.length) {
+      h += '<div class="cartao"' + (cards.length ? ' style="margin-top:12px"' : '') + '><p class="mudo pequeno">Responder mostra pra quem lê que tem alguém cuidando. A resposta já está pronta: copia e cola no Google, em "Responder".</p>'
+      resps.forEach(function (x) { h += '<div class="aval"><p class="q"><b>' + esc(x.autor || 'Cliente') + (x.nota ? ' · ' + mil(x.nota) + ' de 5' : '') + '</b><br>"' + esc(x.texto) + '"</p><div class="rot">Resposta pronta</div>' + bloco(x.resposta_pronta) + '</div>' })
       h += '</div>'
+      h += convite('Quer resposta pra outra avaliação?', 'Cola no chat que a Maia escreve no teu jeito.')
+    } else {
+      h += convite('Cola as avaliações que tu quer responder', 'O Google mostra a nota e o número de avaliações, mas não libera o texto de cada uma por fora. Tu cola as avaliações que quer responder e a Maia escreve as respostas no teu jeito.')
     }
     h += '</section>'
 
@@ -238,6 +243,13 @@
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(feito, function () { fallback(txt); feito() })
     else { fallback(txt); feito() }
   })
+  // convite: leva pro chat com o começo da mensagem pronto
+  document.addEventListener('click', function (e) {
+    if (!e.target.closest('[data-colar]')) return
+    var t = $('chat-texto'); $('sec-chat').scrollIntoView({ behavior: 'smooth', block: 'start' })
+    if (!t.value.trim()) t.value = 'Escreve a resposta pra estas avaliações do Google que eu colei:\n\n'
+    setTimeout(function () { t.focus(); t.setSelectionRange(t.value.length, t.value.length); t.dispatchEvent(new Event('input')) }, 400)
+  })
   function fallback(txt) { var t = document.createElement('textarea'); t.value = txt; document.body.appendChild(t); t.select(); try { document.execCommand('copy') } catch (e) {} document.body.removeChild(t) }
 
   // ---- chat com a Maia ----
@@ -254,6 +266,9 @@
     bolha('assistant', 'Oi' + (D.nome ? ', ' + D.nome : '') + '. Eu li o teu raio-x inteiro. Quer que eu explique alguma nota, ou prefere começar pelo que dá mais resultado nesta semana?')
     ;(D.chat.mensagens || []).forEach(function (m) { bolha(m.papel, m.texto) })
     infoChat()
+    // avaliações coladas no obrigado com o relatório já pronto: vão direto pra Maia responder
+    var chave = 'rx_colar_' + T, colar = null; try { colar = localStorage.getItem(chave); localStorage.removeItem(chave) } catch (e) {}
+    if (colar && D.chat.aberto) { $('chat-texto').value = colar; setTimeout(function () { $('sec-chat').scrollIntoView({ behavior: 'smooth', block: 'start' }); $('chat-form').requestSubmit ? $('chat-form').requestSubmit() : $('chat-form').dispatchEvent(new Event('submit', { cancelable: true })) }, 600) }
   }
   $('chat-form').addEventListener('submit', function (e) {
     e.preventDefault(); if (enviando) return

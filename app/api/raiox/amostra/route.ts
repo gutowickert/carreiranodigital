@@ -1,17 +1,17 @@
 // Raio-X do Negócio: a amostra grátis da prévia. POST { place_id, negocio?, ramo? } → { amostra: { autor, nota, quando, texto, resposta } | null }
 // Lê a avaliação mais recente (com texto) da ficha do Google do negócio e a Maia escreve UMA resposta pronta, curta (claude-haiku-5-5, barato).
+// AVISO 14/12: a Places API da nossa chave devolve o texto das avaliações sempre vazio. Hoje a amostra quase sempre volta null e a página mostra o EXEMPLO.
 // É o "1 das coisas prontas" do raio-x completo, mostrado antes do preço. Sem avaliação com texto (ou se algo falhar): amostra null e a página mostra o exemplo.
 // Custo: 1 consulta de detalhes do Google com avaliações + 1 resposta curta do Haiku. Limite: 6 por hora por IP, e guarda por 6 h a resposta de cada ficha.
 import { NextRequest } from 'next/server'
-import Anthropic from '@anthropic-ai/sdk'
 import { fontesReais } from '@/lib/raiox/coleta'
 import { rxDb as db, modoLocal } from '@/lib/raiox-loja/db'
 import { limpa } from '@/lib/raiox-loja/config'
 import { resposta } from '@/lib/raiox-loja/http'
+import { escreveResposta } from '@/lib/raiox-loja/avaliacoes'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 30
-const MODELO = process.env.RX_MODELO_AMOSTRA || 'claude-haiku-5-5'
 const porIp = new Map<string, number[]>()
 const guardado = new Map<string, { em: number; amostra: any }>()
 
@@ -41,18 +41,10 @@ export async function POST(req: NextRequest) {
     // a mais recente (o Google manda a data quando tem; sem data, fica a primeira da lista)
     const av = [...avs].sort((x, y) => String(y.data || '').localeCompare(String(x.data || '')))[0]
     const negocio = limpa(b?.negocio, 120) || ficha?.nome || 'o negócio', ramo = limpa(b?.ramo, 60)
-    const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY })
-    const r: any = await client.messages.create({
-      model: MODELO, max_tokens: 300,
-      system: `Você escreve, em nome do negócio "${negocio}"${ramo ? ` (${ramo})` : ''}, a resposta pública a uma avaliação do Google. Português do Brasil simples, educado, sem emoji, sem gíria.
-Regras: 1 a 3 frases curtas (no máximo 300 caracteres). Começa pelo primeiro nome de quem avaliou. Agradece. Se a avaliação traz uma reclamação, reconhece sem se defender e diz o que o negócio faz a respeito, sem prometer o que não dá pra saber. Não invente fatos, preços, horários nem nomes. Não assine. Responda só com o texto da resposta, nada mais.`,
-      messages: [{ role: 'user', content: `Avaliação de ${av.autor || 'um cliente'}${av.nota != null ? ` (${av.nota} de 5 estrelas)` : ''}:\n"${String(av.texto).slice(0, 1200)}"` }],
-    })
-    const texto = String((r.content || []).filter((c: any) => c.type === 'text').map((c: any) => c.text).join('')).replace(/^["\s]+|["\s]+$/g, '').slice(0, 600)
-    const amostra = texto ? { autor: av.autor || 'Cliente', nota: av.nota, quando: av.quando || null, texto: String(av.texto).slice(0, 500), resposta: texto } : null
+    const r = await escreveResposta(av, negocio, ramo)
+    const amostra = r ? { autor: av.autor || 'Cliente', nota: av.nota, quando: av.quando || null, texto: String(av.texto).slice(0, 500), resposta: r.texto } : null
     guardado.set(pid, { em: agora, amostra })
-    const u = r.usage || {}
-    db.evento('amostra', null, { place_id: pid, ok: !!amostra, modelo: r.model, entrada: u.input_tokens, saida: u.output_tokens })
+    db.evento('amostra', null, { place_id: pid, ok: !!amostra, modelo: r?.modelo, entrada: r?.uso?.input_tokens, saida: r?.uso?.output_tokens })
     return resposta({ amostra })
   } catch (e: any) {
     console.error('rx/amostra', String(e?.message || e).slice(0, 300))

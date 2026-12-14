@@ -21,5 +21,5 @@ export const emailPronto = (nome: string, negocio: string, nota: number | null, 
   `${nome ? esc(nome.split(' ')[0]) + ', o' : 'O'} ${refeito ? 'teu novo' : 'teu'} raio-x está pronto`,
   `Eu sou a Maia, especialista de marketing da Carreira no Digital. Terminei o raio-x ${negocio ? 'do <b>' + esc(negocio) + '</b>' : 'do teu negócio'}`
   + (nota != null ? `: a nota geral ficou em <b>${String(nota.toFixed(1)).replace('.', ',')}</b>, lado a lado com os 3 concorrentes da tua cidade.` : ', lado a lado com os 3 concorrentes da tua cidade.')
-  + ' Lá dentro tem o porquê de cada nota, o que os clientes dizem, os textos prontos pra copiar e o plano de 30 dias. E eu fico no chat pra tirar as tuas dúvidas.',
+  + ' Lá dentro tem o porquê de cada nota, os textos prontos pra copiar e o plano de 30 dias. E eu fico no chat pra tirar as tuas dúvidas.',
   'Abrir meu raio-x', link)

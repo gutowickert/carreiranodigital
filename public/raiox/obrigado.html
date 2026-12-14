@@ -57,6 +57,17 @@
       <p class="pequeno mudo" style="margin:0">Leva de 2 a 4 minutos. Pode deixar esta página aberta: quando terminar, ela abre o teu relatório. O link também vai pro teu e-mail.</p>
       <ul class="passos-g" id="historico"></ul>
     </div>
+
+    <!-- opcional: o Google não libera o texto das avaliações; o cliente cola as que quer responder -->
+    <div class="cartao colar" id="colar">
+      <span class="rot">Enquanto isso, se quiser</span>
+      <h2>Respostas prontas pras tuas avaliações</h2>
+      <p class="mudo" id="av-rotulo">Cola aqui até 3 avaliações do Google que tu quer responder (copia do Google Maps). A Maia escreve a resposta de cada uma no teu jeito, e elas vêm no teu raio-x.</p>
+      <div id="av-lista"></div>
+      <button type="button" class="bt link" id="av-mais">Colar outra avaliação</button>
+      <button type="button" class="bt" id="av-enviar">Mandar pra Maia</button>
+      <div id="av-msg"></div>
+    </div>
   </section>
 
   <!-- pronto -->
@@ -81,13 +92,14 @@
   var c = (new URLSearchParams(location.search).get('c') || '').toUpperCase().replace(/[^A-Z0-9-]/g, '')
   var reais = function (v) { return 'R$ ' + (+v || 0).toFixed(2).replace('.', ',') }
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (x) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[x] }) }
-  var timer = null, comPix = false, tentativas = 0, frases = []
+  var timer = null, comPix = false, tentativas = 0, frases = [], T = '', enviadas = 0, enviandoAv = false, indo = false
+  var tokenDe = function (u) { var m = /[?&]t=([^&]+)/.exec(u || ''); return m ? decodeURIComponent(m[1]) : '' }
   if (!c) { mostra('carregando', false); $('erro').textContent = 'Não encontramos o código do pedido no endereço. Abre pelo link que chegou no teu e-mail.'; mostra('erro', true); return }
 
   function compra(d) { try { window.rxRastro && rxRastro.compra(c, d.preco, 'raiox') } catch (e) {} }   // Purchase 1 vez, event_id = código
 
   function progresso(d) {
-    clearTimeout(timer); compra(d)
+    clearTimeout(timer); compra(d); if (d.relatorio_url) T = tokenDe(d.relatorio_url)
     mostra('pagar', false); mostra('carregando', false); mostra('gerando', true)
     var f = d.progresso || 'Começando o teu raio-x...'
     if (frases[frases.length - 1] !== f) frases.push(f)
@@ -102,11 +114,55 @@
   }
 
   function pronto(d) {
-    clearTimeout(timer); compra(d)
+    clearTimeout(timer); compra(d); T = tokenDe(d.relatorio_url)
+    // a pessoa estava colando avaliações: manda antes de abrir (com o relatório pronto, elas vão pro chat da Maia)
+    if (pendentes().length || enviandoAv) { $('av-msg').innerHTML = '<div class="ok">Teu raio-x ficou pronto. Levando as tuas avaliações pro chat da Maia...</div>'; if (!enviandoAv) envia(d.relatorio_url); else indo = d.relatorio_url; return }
     mostra('pagar', false); mostra('gerando', false); mostra('carregando', false); mostra('pronto', true)
     $('bt-abrir').href = d.relatorio_url
     setTimeout(function () { location.href = d.relatorio_url }, 1800)
   }
+
+  // ---- avaliações coladas (até 3) ----
+  var slots = 0
+  function novoSlot() {
+    if (slots + enviadas >= 3) return
+    slots++
+    var d = document.createElement('div'); d.className = 'av-slot'
+    d.innerHTML = '<label>Avaliação ' + (enviadas + slots) + '</label><textarea rows="4" placeholder="Cola aqui o texto da avaliação"></textarea>'
+      + '<div class="av-meta"><input type="text" placeholder="Nome de quem escreveu (se quiser)" maxlength="40">'
+      + '<div class="estrelas" role="group" aria-label="Quantas estrelas"><span>Estrelas</span>' + [1, 2, 3, 4, 5].map(function (n) { return '<button type="button" data-n="' + n + '">' + n + '</button>' }).join('') + '</div></div>'
+    d.querySelectorAll('.estrelas button').forEach(function (b) { b.addEventListener('click', function () { var on = !b.classList.contains('on'); d.querySelectorAll('.estrelas button').forEach(function (x) { x.classList.remove('on') }); if (on) b.classList.add('on') }) })
+    $('av-lista').appendChild(d)
+    $('av-mais').classList.toggle('oculto', slots + enviadas >= 3)
+  }
+  function pendentes() {
+    return [].map.call(document.querySelectorAll('.av-slot'), function (d) { var e = d.querySelector('.estrelas .on'); return { texto: d.querySelector('textarea').value.trim(), autor: d.querySelector('input').value.trim(), nota: e ? +e.getAttribute('data-n') : null } }).filter(function (a) { return a.texto.length >= 10 })
+  }
+  function paraChat(lista) {
+    return 'Escreve a resposta pra estas avaliações do Google que eu colei:\n\n' + lista.map(function (a, i) { return (i + 1) + '. ' + (a.autor || 'Cliente') + (a.nota ? ' (' + a.nota + ' de 5)' : '') + ': "' + a.texto + '"' }).join('\n\n')
+  }
+  function envia(abrir) {
+    var lista = pendentes()
+    if (!lista.length) { if (abrir) location.href = abrir; else $('av-msg').innerHTML = '<div class="aviso">Cola o texto da avaliação (pelo menos uma frase).</div>'; return }
+    if (!T) { $('av-msg').innerHTML = '<div class="aviso">Só um instante, ainda estou confirmando o pagamento. Tenta de novo em alguns segundos.</div>'; return }
+    enviandoAv = true; $('av-enviar').disabled = true; $('av-enviar').textContent = 'Mandando...'
+    fetch('/api/raiox/avaliacoes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ t: T, avaliacoes: lista }) })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j } }) })
+      .then(function (x) {
+        var destino = abrir || indo
+        if (x.ok && x.j.pronto) { try { localStorage.setItem('rx_colar_' + T, paraChat(lista)) } catch (e) {} location.href = destino || '/raiox/r?t=' + encodeURIComponent(T); return }
+        if (!x.ok) { $('av-msg').innerHTML = '<div class="aviso">' + esc(x.j.erro || 'Não deu pra mandar agora. Tenta de novo.') + '</div>'; if (destino) location.href = destino; return }
+        enviadas = x.j.total || (enviadas + lista.length); slots = 0; $('av-lista').innerHTML = ''
+        $('av-msg').innerHTML = '<div class="ok">Recebi ' + (enviadas === 1 ? '1 avaliação' : enviadas + ' avaliações') + '. A resposta pronta de cada uma vem no teu raio-x.</div>'
+        if (destino) { location.href = destino; return }
+        if (enviadas < 3) novoSlot(); else { $('av-enviar').classList.add('oculto'); $('av-mais').classList.add('oculto') }
+      })
+      .catch(function () { $('av-msg').innerHTML = '<div class="aviso">Sem conexão agora. Tenta de novo.</div>'; if (abrir || indo) location.href = abrir || indo })
+      .then(function () { enviandoAv = false; $('av-enviar').disabled = false; $('av-enviar').textContent = 'Mandar pra Maia' })
+  }
+  $('av-mais').addEventListener('click', novoSlot)
+  $('av-enviar').addEventListener('click', function () { envia(null) })
+  novoSlot()
 
   function preenche(d) {
     mostra('carregando', false); mostra('pagar', true)

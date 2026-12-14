@@ -33,7 +33,8 @@ create table if not exists rx_pedidos (
   refazer_em timestamptz,                     -- a partir de quando o botão "refazer meu raio-x" libera (pronto_em + 30 dias)
   refeito boolean not null default false,     -- já usou o refazer (1 vez)
   raiox_anterior jsonb,                       -- o primeiro relatório, guardado quando refaz (pra mostrar a nota de antes)
-  mensagens_usadas integer not null default 0 -- mensagens mandadas pra Maia no chat (limite 60)
+  mensagens_usadas integer not null default 0, -- mensagens mandadas pra Maia no chat (limite 60)
+  avaliacoes_coladas jsonb                    -- até 3 avaliações do Google que o cliente colou no obrigado: [{autor, nota, texto, em}] (o Google não libera o texto por fora)
 );
 create index if not exists rx_pedidos_status_criado on rx_pedidos (status, criado_em desc);
 create index if not exists rx_pedidos_gateway on rx_pedidos (gateway_id);
