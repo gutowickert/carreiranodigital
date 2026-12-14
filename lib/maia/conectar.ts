@@ -10,10 +10,15 @@ export function assinaLink(negocio_id: string, ate = Date.now() + VALIDADE_DIAS 
   const sig = createHmac('sha256', SEGREDO()).update(`${negocio_id}.${exp}`).digest('base64url').slice(0, 32)
   return `${exp}.${sig}`
 }
+// 14/12: o link que foi nas instruções da análise do app da Meta (24/11) venceu em 07/12 e a análise ainda não saiu: o revisor
+// daria com "Esse link venceu". Só pra esse negócio de teste (pausado e vazio) o prazo não conta; a assinatura continua valendo.
+// Tirar depois que a análise sair.
+const REVISAO_META = 'b2f7bc3e-eabf-4a08-bf44-686eafae2af2'
+
 export function linkOk(negocio_id: string, t: string) {
   const [exp, sig] = String(t || '').split('.')
   if (!negocio_id || !exp || !sig || !SEGREDO()) return false
-  if (Number(exp) * 1000 < Date.now()) return false
+  if (Number(exp) * 1000 < Date.now() && negocio_id !== REVISAO_META) return false
   const certo = createHmac('sha256', SEGREDO()).update(`${negocio_id}.${exp}`).digest('base64url').slice(0, 32)
   const a = Buffer.from(sig), b = Buffer.from(certo)
   return a.length === b.length && timingSafeEqual(a, b)
