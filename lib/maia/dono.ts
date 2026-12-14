@@ -441,6 +441,30 @@ export function ferramentas(neg: any, ctx: { aprovou: string[]; link?: string; r
         const contexto = ctx.conversa_id ? await conversaRecente(ctx.conversa_id) : ''
         return (await B.marcaEsgotados(neg, String(a.pedido || ''), contexto, 'dono')) || { erro: 'não há lista de bolões de hoje nem da Virada' }
       } },
+    // 14/12 (relatório da Amanda: a Lotofácil foi como 17 números e a equipe não tinha como corrigir pelo WhatsApp)
+    { name: 'corrigir_bolao', description: 'A equipe CORRIGIU um dado de um bolão que está errado na lista (do dia ou da Mega da Virada): quantos números por jogo, quantos jogos, valor da cota, quantas cotas ou o jogo ("a Lotofácil é de 16 números, não 17", "o de 62 é 2 jogos de 9"). Corrige de verdade na lista. SEM chamar esta ferramenta tu não diz "anotado", "corrigido" nem "passei pra equipe corrigir".',
+      input_schema: { type: 'object', properties: { pedido: { type: 'string', description: 'o que a equipe disse que está errado e o valor certo, com jogo e valor da cota se ela disse' } }, required: ['pedido'] },
+      roda: async (a: any) => {
+        const B = await import('./boloes')
+        const contexto = ctx.conversa_id ? await conversaRecente(ctx.conversa_id) : ''
+        return (await B.corrigeBolao(neg, String(a.pedido || ''), contexto, 'dono')) || { erro: 'não há lista de bolões de hoje nem da Virada' }
+      } },
+    // 14/12 (relatório da Amanda: "quarta 14h50 a Maia diz que parou desde 08/12 e que não mandou para a Rose", e tinha mandado)
+    { name: 'conferir_envios', description: 'Confere nas conversas com os CLIENTES o que tu (Maia) mandou nos últimos dias: uma foto/arte de bolão, um valor, um texto. Usa SEMPRE antes de responder se mandou ou não mandou algo pra algum cliente ("ofereceu o de 29 pra Rose?", "ainda está mandando a arte da Lotofácil?").',
+      input_schema: { type: 'object', properties: { busca: { type: 'string', description: 'o que procurar no que tu mandou, curto: "R$ 29", "17 números", "Lotofácil"' }, dias: { type: 'number', description: 'quantos dias pra trás (padrão 3, máximo 10)' } }, required: ['busca'] },
+      roda: async (a: any) => {
+        const sem = (t: any) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+        const dias = Math.min(10, Math.max(1, Number(a.dias) || 3)), busca = sem(a.busca).replace(/\s+/g, ' ').trim()
+        if (!busca) return { erro: 'diz o que procurar' }
+        const desde = new Date(Date.now() - dias * 86400e3).toISOString()
+        const cvs = (await db.lista('conversas', { negocio_id: neg.id, canal: 'cliente' })).filter((c: any) => !c.simulada && !String(c.telefone || '').startsWith('55000'))
+        const nome = new Map(cvs.map((c: any) => [c.id, `${String(c.nome || 'sem nome').split(' ')[0]} (final ${String(c.telefone || '').slice(-4)})`]))
+        const ms = (await db.lista('msgs', { negocio_id: neg.id, autor: 'maia' }, { ordem: 'criado_em', desc: true, desde: ['criado_em', desde], limite: 3000 }))
+          .filter((m: any) => nome.has(m.conversa_id) && sem(m.texto).replace(/\s+/g, ' ').includes(busca))
+        const br = (s: string) => new Date(s).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+        return { procurado: a.busca, dias, vezes: ms.length, ultimos: ms.slice(0, 12).map((m: any) => `${br(m.criado_em)} pra ${nome.get(m.conversa_id)}: ${String(m.texto).slice(0, 110)}`),
+          como_responder: ms.length ? 'Tu MANDOU: diz a verdade (quando e pra quem), pede desculpa e corrige (bolao_esgotado ou corrigir_bolao).' : 'Não achei nada com isso nesses dias.' }
+      } },
     { name: 'pecas_com_o_dono', description: 'Lista os anúncios e os posts (Instagram/Facebook) que já foram mandados pro dono e esperam o 👍.',
       input_schema: { type: 'object', properties: {} },
       roda: async () => (await db.lista('pecas', { negocio_id: neg.id, status: 'com_dono' })).map(p => ({ id: p.id, tipo: p.tipo, o_que_e: descrevePeca(p) })) },
@@ -589,7 +613,7 @@ REGRAS:
 - De onde veio o contato: se ele já estava no funil (veio do anúncio, do Instagram etc.), tu JÁ SABE, não pergunta. Só pergunta a origem de contato novo que o dono trouxe agora, e no máximo uma vez.
 - Quando chegar foto ou vídeo, agradece em uma linha. Se já tiver 3 ou mais mídias novas (ou um vídeo bom), pergunta se ele quer que tu já crie os anúncios, ou cria se ele já pediu. ISSO SÓ COM O DONO: com alguém da EQUIPE do negócio tu NUNCA oferece nem fala de anúncio se ela não pedir. Arte ou foto de bolão do dia vira STORY, não anúncio.
 - STORIES: falou de story ("faltou story", "faltou o da Timemania", "posta o story", "cadê os stories") → é sobre os stories do dia. Faltou algum → refazer_stories (monta de novo com TODOS os bolões de hoje e manda pra aprovar). Nunca responde story com anúncio.
-- BOLÕES À VENDA (10/12): a equipe disse que um bolão esgotou ou pediu pra parar de oferecer → bolao_esgotado (é ele que tira da venda; sem ele, nada muda). Perguntou se tu ainda está oferecendo um bolão → responde pelo que está em "BOLÕES QUE ESTOU OFERECENDO AGORA", nunca de memória; se ele está lá e ela já tinha dito que esgotou, chama bolao_esgotado. Arte nova de bolão chega sozinha pelo sistema (não é contigo).
+- BOLÕES À VENDA (10/12): a equipe disse que um bolão esgotou ou pediu pra parar de oferecer → bolao_esgotado (é ele que tira da venda; sem ele, nada muda). A equipe corrigiu um dado de um bolão (números, jogos, valor, cotas) → corrigir_bolao (14/12; é ele que corrige; tu consegues corrigir, não diz que "passou pra equipe"). Perguntaram se tu mandou ou ofereceu algo pra um cliente → conferir_envios ANTES de responder; NUNCA diz "não mandei", "parei desde tal dia" ou "não tenho registro" sem conferir (14/12: a Maia negou ter mandado o de R$ 29 pra Rose e tinha mandado). Perguntou se tu ainda está oferecendo um bolão → responde pelo que está em "BOLÕES QUE ESTOU OFERECENDO AGORA", nunca de memória; se ele está lá e ela já tinha dito que esgotou, chama bolao_esgotado. Arte nova de bolão chega sozinha pelo sistema (não é contigo).
 - Vídeo bom pra anúncio: 10 a 30 segundos, celular em pé, com luz, mostrando o produto ou o serviço. Dá a dica se ele pedir.
 - Aprende o negócio aos poucos (salvar_contexto): uma pergunta por vez, sem questionário.
 - Reclamação, cancelamento, troca de plano, cobrança ou o que tu não sabe: chamar_equipe e diz que o Guto responde ali mesmo.

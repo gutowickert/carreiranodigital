@@ -271,6 +271,8 @@ export function semCpfNaResposta(t: string, cpfsDoCliente: string[] = [], tu = t
   return s.replace(/\bo o (teu|seu) CPF/gi, 'o $1 CPF').replace(/\s{2,}/g, ' ').trim()
 }
 export const cpfsDasMsgs = (ms: any[]) => ms.filter(m => m.autor === 'cliente').flatMap(m => String(m.texto || '').match(new RegExp(String.raw`(?<!\d)${CPF_NUM}(?!\d)`, 'g')) || [])
+// 14/12: a Maia pedindo pro cliente explicar ("tu quer dizer qual delas?", "não entendi", "me explica melhor")
+export const ehDuvidaDaMaia = (t: string) => /\b(nao entendi|nao consegui entender|nao ficou claro|nao sei se entendi|(tu|voce) quer(es)? dizer|quis dizer|pode(s)? (me )?explicar( melhor)?|me explica melhor|me explica de novo)\b/.test(semAc(t))
 export function semDuvidaDoHorario(t: string): string {
   return String(t || '').replace(DUVIDA_HORARIO, (m, off: number, todo: string) => {
     if (!/\b(abr\w*|abert[oa]s?|funcion\w*|atend\w*|expediente|hor[aá]rio)\b/i.test(m)) return m
@@ -724,6 +726,16 @@ async function respondeClienteBase(conversa_id: string, dica?: string) {
   enviadas = enviadas.map(semDuvidaDoHorario).filter(Boolean)
   // 13/12 (Zart, Laís): o CPF do cliente não volta escrito na resposta
   { const cpfs = cpfsDasMsgs(msgs); const tu = tomDoNegocio(neg).pessoa === 'tu'; enviadas = enviadas.map(m => semCpfNaResposta(m, cpfs, tu)).filter(Boolean) }
+  // 14/12 (relatório da Amanda, Zart: "se não entender o que ele quer, passar a conversa pra uma atendente"): a Maia já pediu pro
+  // cliente explicar e, na resposta seguinte, pede de novo: em vez da 2ª pergunta, a conversa vai pra equipe
+  let naoEntendeu = false
+  if (!ctx.humano && !gatilho && enviadas.length && ehDuvidaDaMaia(enviadas.join(' '))) {
+    const ant = [...msgs].reverse().find((m: any) => m.autor === 'maia' && !/^\((imagem|v[ií]deo|áudio|audio|modelo)/i.test(String(m.texto || '')))
+    if (ant && ehDuvidaDaMaia(ant.texto)) {
+      naoEntendeu = true
+      enviadas = [tomDoNegocio(neg).pessoa === 'tu' ? 'Pra não te fazer perder tempo, vou chamar uma pessoa da equipe pra te ajudar. Já te respondem por aqui mesmo.' : 'Pra você não perder tempo, vou chamar uma pessoa da equipe pra ajudar. Já respondem você por aqui mesmo.']
+    }
+  }
   // 08/11 (regra fixa da casa, conferência depois da resposta): perguntou o preço e a frase com o R$ veio antes do valor?
   // Reescreve mudando só a ordem (preco.ts). O preço nunca some nem vai pra outra mensagem
   let reordenou = false
@@ -787,15 +799,15 @@ async function respondeClienteBase(conversa_id: string, dica?: string) {
   const disse = respostaPassou(enviadas.join(' '), perguntouIA, neg)
   let passouExtra: string | null = null
   // 13/11 (fechamento no time): o cliente quis fechar e a IA não passou: o sistema passa (tipo 'fechar', o dono combina e finaliza)
-  if (!ctx.humano && (gatilho || disse || fechar)) {
-    const deFechar = !gatilho && fechar
+  if (!ctx.humano && (gatilho || disse || fechar || naoEntendeu)) {
+    const deFechar = !gatilho && !naoEntendeu && fechar
     // 12/12 (ramo.ts): quando quem fecha chama de outro celular (advocacia), o aviso leva o que a pessoa contou (senão chega sem o caso)
     const contou = perfil.telefoneNoAviso ? ` O que a pessoa contou: ${msgs.filter(x => x.autor === 'cliente').map(x => String(x.texto || '')).join(' / ').slice(-700)}` : ''
-    await passaConversa(neg, cv, lead, ctx, gatilho ? `${gatilho}: "${textoCliente.slice(0, 160)}"${contou}` : deFechar ? `quer fechar: "${textoCliente.slice(0, 160)}"` : `eu disse ao cliente que ia passar pra uma pessoa ("${enviadas.join(' ').slice(0, 120)}").${contou}`, 'sistema', deFechar ? 'fechar' : undefined)
+    await passaConversa(neg, cv, lead, ctx, naoEntendeu ? `a Maia não entendeu o que o cliente quer (pediu pra explicar 2 vezes): "${textoCliente.slice(0, 160)}"` : gatilho ? `${gatilho}: "${textoCliente.slice(0, 160)}"${contou}` : deFechar ? `quer fechar: "${textoCliente.slice(0, 160)}"` : `eu disse ao cliente que ia passar pra uma pessoa ("${enviadas.join(' ').slice(0, 120)}").${contou}`, 'sistema', deFechar ? 'fechar' : undefined)
     usadas.push('passar_para_o_dono (sistema)')
     const tua = tomDoNegocio(neg).pessoa === 'tu' ? 'tua' : 'sua'
     if (!disse && deFechar && perfil.textoPassou) { passouExtra = perfil.textoPassou(neg); await mandaTexto(cv, passouExtra) }
-    else if (!disse) { passouExtra = deFechar ? (tua === 'tua' ? 'Que bom! Já chamei a equipe pra combinar os detalhes contigo e finalizar. É só aguardar um pouquinho, que falam contigo por aqui mesmo.' : 'Que bom! Já chamei a equipe pra combinar os detalhes com você e finalizar. É só aguardar um pouquinho, que falam com você por aqui mesmo.') : (tua === 'tua' ? 'Já chamei a equipe aqui pra continuar contigo. É só aguardar um pouquinho, que te respondem por aqui mesmo.' : 'Já chamei a equipe aqui pra continuar com você. É só aguardar um pouquinho, que te respondem por aqui mesmo.'); await mandaTexto(cv, passouExtra) }
+    else if (!disse && !naoEntendeu) { passouExtra = deFechar ? (tua === 'tua' ? 'Que bom! Já chamei a equipe pra combinar os detalhes contigo e finalizar. É só aguardar um pouquinho, que falam contigo por aqui mesmo.' : 'Que bom! Já chamei a equipe pra combinar os detalhes com você e finalizar. É só aguardar um pouquinho, que falam com você por aqui mesmo.') : (tua === 'tua' ? 'Já chamei a equipe aqui pra continuar contigo. É só aguardar um pouquinho, que te respondem por aqui mesmo.' : 'Já chamei a equipe aqui pra continuar com você. É só aguardar um pouquinho, que te respondem por aqui mesmo.'); await mandaTexto(cv, passouExtra) }
   }
   // 08/11 (reteste r3, #20): o cliente pediu "amanhã"/"hoje" num dia em que o negócio NÃO abre e a resposta não disse isso
   // (numa rodada a IA respondeu "vou confirmar se a gente abre"): o sistema avisa com o calendário certo

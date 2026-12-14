@@ -84,6 +84,11 @@ export async function concursosCaixa(opc: { direto?: boolean } = {}): Promise<Co
   }))
   let lista = JOGOS.map(([api]) => out.find(o => o.api === api)).filter(Boolean) as Concurso[]
   ultimaFalhaCaixa = falhas.length ? falhas.join('; ') : ''
+  // 14/12: só no teste local (MAIA_LOCAL, fora da Vercel), finge que a Caixa só respondeu estes jogos (ex.: "megasena,timemania")
+  if (process.env.MAIA_LOCAL === '1' && !process.env.VERCEL && process.env.MAIA_TESTE_CAIXA_SO) {
+    const so = process.env.MAIA_TESTE_CAIXA_SO.split(',')
+    return lista.filter(c => so.includes(c.api))
+  }
   // 10/12 (Zart: Lotofácil das 8h sem o prêmio): na nuvem a Caixa E a guidi dão 403, e o herokuapp parou em 08/12. Do PC do Guto a
   // Caixa responde: scripts/caixa-do-pc.mts busca de hora em hora e guarda em sistema/caixa-concursos.json. Aqui entra a cópia do PC
   // pro jogo que faltou, só se ainda está em dia (o próximo sorteio não passou) e tem no máximo 36 h
@@ -745,18 +750,45 @@ export async function limpaStoriesAntigos(neg: any, relogio = new Date(), dias =
 }
 
 // a rotina de hora em hora (rotina.ts): às 8h (Brasília) os resultados e os próximos sorteios, 1 vez por dia
+// 14/12 (relatório da Amanda, Zart: em 10/12 e 12/12 o story de resultados saiu só com Mega-Sena e Timemania): a Caixa bloqueia
+// o servidor e a reserva às vezes falha. Story pela metade NÃO sai: com jogo faltando, tenta de novo às 9h e às 10h; às 11h, se
+// ainda faltar, não posta e avisa a operação e a equipe (uma vez)
 export async function rotinaStories(relogio = new Date(), opc: { forcar?: boolean } = {}) {
-  if (!opc.forcar && horaBR(relogio) !== 8) return []
+  const hora = horaBR(relogio)
+  if (!opc.forcar && (hora < 8 || hora > 11)) return []
   const feitos: any[] = []
   let cs: Concurso[] | null = null
   for (const neg of (await db.lista('negocios')).filter((n: any) => storiesLigado(n) && !['cancelado', 'pausado'].includes(n.status))) {
     await limpaStoriesAntigos(neg, relogio).catch(() => null)   // 07/12: a limpeza diária das artes antigas
     if (await loteDoDia(neg.id, 'manha').catch(() => null)) continue
+    if (!opc.forcar && hora > 8 && !(await esperandoResultados(neg.id))) continue   // 8h já deu certo de outro jeito, ou já desistiu hoje
     cs = cs || await concursosCaixa()
-    const r = await loteManha(neg, 'rotina_8h', cs)
+    if (!opc.forcar && cs.length < JOGOS.length) {
+      const faltam = JOGOS.filter(([api]) => !cs!.some(c => c.api === api)).map(j => j[1])
+      if (hora < 11) {
+        await db.evento('stories_rotina', neg.id, { data: hojeBR(), origem: 'rotina_' + hora + 'h', ok: false, esperando: true, jogos: cs.length, faltam, caixa: ultimaFalhaCaixa.slice(0, 300) })
+        feitos.push({ negocio: neg.id, esperando: true, jogos: cs.length })
+        continue
+      }
+      await db.evento('stories_rotina', neg.id, { data: hojeBR(), origem: 'rotina_11h', ok: false, desistiu: true, jogos: cs.length, faltam, caixa: ultimaFalhaCaixa.slice(0, 300) })
+      const { conversaDaOperacao, mandaTexto, avisaEquipe } = await import('./canal')
+      const cv = await conversaDaOperacao(neg).catch(() => null)
+      if (cv) await mandaTexto(cv, `Hoje o site da Caixa não me passou todos os resultados (faltou ${faltam.join(', ')}), então não postei os stories de resultados e próximos sorteios pela metade. Se quiserem, postem à mão hoje.`).catch(() => null)
+      await avisaEquipe('Stories da manhã sem resultados completos', `${neg.nome}: até as 11h a Caixa não respondeu ${faltam.join(', ')} (só ${cs.length} de ${JOGOS.length} jogos). Os stories de resultados não saíram. Conferir a cópia do PC (scripts/caixa-do-pc.mts).`, neg.id).catch(() => null)
+      feitos.push({ negocio: neg.id, desistiu: true, jogos: cs.length })
+      continue
+    }
+    const r = await loteManha(neg, hora === 8 ? 'rotina_8h' : 'rotina_' + hora + 'h', cs)
     feitos.push({ negocio: neg.id, ...r })
   }
   return feitos
+}
+
+// 14/12: hoje a rotina esperou (8h, 9h ou 10h com jogo faltando) e ainda não desistiu
+async function esperandoResultados(negocio_id: string) {
+  const evs = await db.lista('eventos', { negocio_id, tipo: 'stories_rotina' }, { ordem: 'criado_em', desc: true, limite: 6 }).catch(() => [] as any[])
+  const deHoje = evs.filter((e: any) => e.detalhe?.data === hojeBR())
+  return deHoje.some((e: any) => e.detalhe?.esperando) && !deHoje.some((e: any) => e.detalhe?.desistiu)
 }
 
 // 01/12: o lote 'manha' (resultados + próximos sorteios) gerado e mandado pra aprovação, com a marca no banco (evento
