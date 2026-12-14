@@ -182,7 +182,7 @@
 
   // ---------- checkout (igual ao da página de vendas) ----------
   var modal = $('modal'), form = $('ck'), erro = $('erro'), enviar = $('enviar'), ultimoFoco = null
-  function abrir() { etapa('checkout'); ultimoFoco = document.activeElement; modal.hidden = false; document.body.classList.add('travado'); setTimeout(function () { form.nome.focus() }, 60) }
+  function abrir() { etapa('checkout'); try { if (window.cdvRastro && typeof cdvRastro.checkout === 'function') cdvRastro.checkout(preco()) } catch (_) {} ultimoFoco = document.activeElement; modal.hidden = false; document.body.classList.add('travado'); setTimeout(function () { form.nome.focus() }, 60) }
   function fechar() { modal.hidden = true; document.body.classList.remove('travado'); if (ultimoFoco) ultimoFoco.focus() }
   document.querySelectorAll('[data-abrir]').forEach(function (b) { b.addEventListener('click', abrir) })
   document.querySelectorAll('[data-fechar]').forEach(function (b) { b.addEventListener('click', fechar) })

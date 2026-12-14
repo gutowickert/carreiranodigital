@@ -37,6 +37,7 @@
   }
   origem.visitante = vis
   origem.checkout = function (valor) {
+    if (icId) return icId   // 14/12: dispara 1 vez, ao ABRIR o pagamento (antes só no envio: a Meta ficava sem sinal)
     icId = 'ic-' + vis + '-' + Date.now().toString(36)
     if (!robo && !teste) try { fbq('track', 'InitiateCheckout', { content_ids: ['clientesdevolta'], content_type: 'product', value: +valor || 135, currency: 'BRL' }, { eventID: icId }) } catch (e) {}
     return icId

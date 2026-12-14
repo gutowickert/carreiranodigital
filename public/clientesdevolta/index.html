@@ -240,7 +240,7 @@
   var bump=document.getElementById('bump'), total=document.getElementById('total'), enviar=document.getElementById('enviar');
   var ultimoFoco=null;
 
-  function abrir(){ ultimoFoco=document.activeElement; modal.hidden=false; document.body.classList.add('travado');
+  function abrir(){ try{ if(window.cdvRastro && typeof cdvRastro.checkout==='function') cdvRastro.checkout(); }catch(_){} ultimoFoco=document.activeElement; modal.hidden=false; document.body.classList.add('travado');
     setTimeout(function(){ form.nome.focus(); },60); }
   function fechar(){ modal.hidden=true; document.body.classList.remove('travado'); if(ultimoFoco) ultimoFoco.focus(); }
   document.querySelectorAll('[data-abrir]').forEach(function(b){ b.addEventListener('click',abrir); });
