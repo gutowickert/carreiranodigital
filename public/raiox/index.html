@@ -1,0 +1,408 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Raio-X do Negócio com a Maia: a nota do teu negócio contra os 3 concorrentes da tua cidade</title>
+<meta name="description" content="A Maia, especialista de marketing da Carreira no Digital, compara o teu negócio com os 3 concorrentes que aparecem na busca do Google na tua cidade: Google, Instagram, site, atendimento e anúncios. Prévia grátis na hora.">
+<meta property="og:title" content="Qual a nota do teu negócio contra os 3 concorrentes da tua cidade?">
+<meta property="og:description" content="Prévia grátis na hora. O raio-x completo traz o que os clientes dizem, o que funciona no teu Instagram, textos prontos e o plano de 30 dias.">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#f6f4fb">
+<link rel="preload" href="/maia/fontes/bricolage-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/raiox/index.css">
+<script src="/raiox/rastro.js"></script>
+</head>
+<body>
+
+<header class="nav faixa">
+  <div class="miolo">
+    <span class="marca">Raio-X do Negócio</span>
+    <span class="escola">com a Maia · Carreira no Digital</span>
+    <button type="button" class="cta cta-p" data-ir-busca>Ver a prévia grátis</button>
+  </div>
+</header>
+
+<main>
+<!-- 1. topo: a pergunta e o formulário curto -->
+<section class="hero faixa">
+  <div class="miolo hero-grid">
+    <div class="hero-tx">
+      <span class="selo">Prévia grátis na hora</span>
+      <h1 class="rx">Qual a nota do teu negócio contra os <em>3 concorrentes da tua cidade</em>? <span class="h1-2">E o que fazer amanhã pra passar na frente.</span></h1>
+      <div class="fala">
+        <img class="foto-p" src="/raiox/maia.jpg" alt="Rosto da Maia, a especialista de marketing da escola" width="120" height="150">
+        <p>Eu sou a Maia, especialista de marketing da Carreira no Digital. Me diz o nome do teu negócio e a cidade: eu busco agora no Google e te mostro os 3 concorrentes que aparecem quando alguém procura o que tu vende.</p>
+      </div>
+
+      <form class="cartao busca" id="busca" novalidate>
+        <h2>Começa por aqui</h2>
+        <p class="ck-sub">Leva uns segundos. A prévia é grátis.</p>
+        <label class="campo">Nome do negócio
+          <input name="negocio" autocomplete="organization" placeholder="Como aparece no Google" required>
+        </label>
+        <div class="dupla-c">
+          <label class="campo">Cidade
+            <input name="cidade" autocomplete="address-level2" placeholder="Ex.: Campinas" required>
+          </label>
+          <label class="campo">Ramo
+            <select name="ramo" required>
+              <option value="">Escolhe</option>
+              <option>Restaurante</option><option>Lanchonete</option><option>Pizzaria</option><option>Padaria</option><option>Confeitaria</option>
+              <option>Salão de beleza</option><option>Barbearia</option><option>Estética</option><option>Clínica odontológica</option>
+              <option>Academia</option><option>Pet shop</option><option>Clínica veterinária</option><option>Loja de roupas</option>
+              <option>Ótica</option><option>Oficina mecânica</option><option>Imobiliária</option><option>Farmácia</option><option>Mercado</option>
+              <option value="outro">Outro</option>
+            </select>
+          </label>
+        </div>
+        <label class="campo" id="campo-outro" hidden>Qual é o teu ramo?
+          <input name="outro" placeholder="Ex.: loja de material de construção">
+        </label>
+        <label class="campo">Instagram <span class="opc">(se tiver)</span>
+          <input name="instagram" autocapitalize="none" autocomplete="off" placeholder="@teunegocio">
+        </label>
+        <label class="campo">Site <span class="opc">(se tiver)</span>
+          <input name="site" type="url" inputmode="url" autocapitalize="none" autocomplete="url" placeholder="teunegocio.com.br">
+        </label>
+        <p class="erro" id="erro-busca" role="alert" hidden></p>
+        <button type="submit" class="cta" id="bt-busca">Ver a nota do meu negócio</button>
+        <p class="sob">Sem cadastro e sem ninguém te ligar depois.</p>
+      </form>
+    </div>
+    <figure class="palco">
+      <img class="foto-g" src="/raiox/maia.jpg" alt="Rosto da Maia, a especialista de marketing da escola" width="400" height="500">
+      <figcaption class="etq"><b>Maia</b>especialista de marketing da Carreira no Digital</figcaption>
+    </figure>
+  </div>
+</section>
+
+<!-- 2. a prévia (aparece depois da busca) -->
+<section class="previa faixa" id="previa" hidden aria-live="polite">
+  <div class="miolo estreito" id="previa-corpo"></div>
+</section>
+
+<!-- 3. o que o raio-x completo traz (valor antes do preço) -->
+<section class="faixa" id="traz">
+  <div class="miolo">
+    <span class="rot">O raio-x completo</span>
+    <h2>A nota tu acha de graça. Aqui tu recebe escrito o que postar, responder e mandar amanhã, com o nome dos teus concorrentes.</h2>
+    <ol class="cinco">
+      <li><h3>Contra os concorrentes de verdade</h3><p>Os 3 concorrentes que apareceram na busca de hoje no Google, do teu ramo e da tua cidade, lado a lado contigo e com nome: nota e avaliações no Google, fotos, horário, site (velocidade no celular, WhatsApp, pixel) e Instagram (postagens do mês, curtidas e comentários por post, vídeos).</p></li>
+      <li><h3>O que os clientes dizem</h3><p>A Maia lê as avaliações do Google, as tuas e as deles: o que elogiam, o que reclamam, o que os concorrentes têm de elogio que tu ainda não tem, e as avaliações tuas que estão sem resposta.</p></li>
+      <li><h3>O que funciona no teu Instagram</h3><p>Das tuas últimas 18 postagens: as 3 que mais engajaram, as 3 que menos, e o padrão por trás (tipo de post e assunto).</p></li>
+      <li><h3>Tudo pronto pra usar, não dica</h3><p>Bio nova do Instagram, 3 posts escritos com o que mostrar na foto, a resposta pronta pra cada avaliação sem resposta, a mensagem pra pedir avaliação aos clientes, o texto de 1 anúncio e o plano de 30 dias, semana por semana.</p></li>
+      <li><h3>A Maia junto por 30 dias e um segundo raio-x</h3><p>Tu conversa com a Maia sobre o teu raio-x por 30 dias. No dia 30 tu refaz o raio-x e compara com hoje.</p></li>
+    </ol>
+  </div>
+</section>
+
+<!-- 4. um pedaço do que vem pronto (exemplo marcado), antes do preço; a nota fica em segundo plano -->
+<section class="faixa" id="pedaco">
+  <div class="miolo estreito">
+    <span class="rot">Um pedaço do que tu recebe pronto</span>
+    <h2>Um pedaço do que tu recebe pronto</h2>
+    <p class="txt">Exemplo de uma padaria. O teu vem escrito com o nome do teu negócio, dos teus clientes e dos teus concorrentes, pronto pra copiar e colar.</p>
+
+    <div class="cartao pronto-ex">
+      <span class="tag-ex">Exemplo</span>
+      <h3>Resposta pronta pra uma avaliação de 3 estrelas</h3>
+      <p class="aval-q"><b>Rogério S. · 3 de 5</b>"Bom pão, mas no sábado a fila é enorme."</p>
+      <div class="pronto-tx">Rogério, obrigado pela sinceridade. No sábado, dá pra encomendar pelo WhatsApp e só retirar, sem fila.</div>
+    </div>
+    <div class="cartao pronto-ex">
+      <span class="tag-ex">Exemplo</span>
+      <h3>Bio nova do Instagram</h3>
+      <div class="pronto-tx">Padaria artesanal no centro da cidade
+Pão de fermentação natural às 6h e às 16h
+Encomendas pelo WhatsApp: toca no link</div>
+    </div>
+    <div class="cartao pronto-ex">
+      <span class="tag-ex">Exemplo</span>
+      <h3>Legenda de post</h3>
+      <p class="mostrar-ex"><b>O que mostrar:</b> vídeo de 10 segundos abrindo o forno.</p>
+      <div class="pronto-tx">Seis da manhã e o primeiro pão já saiu. Fermentação natural, 24 horas de calma pra ficar assim. Passa aqui antes do trabalho.</div>
+    </div>
+
+    <div class="cartao nota-ex">
+      <span class="tag-ex">Exemplo</span>
+      <h3>E a nota de cada área, com a conta à vista</h3>
+      <p class="mostrar-ex">Google: <b>6,7 de 10</b>. Cada regra vale uma parte dos 10 pontos, a mesma pra ti e pros concorrentes.</p>
+      <ul class="porque">
+        <li><i class="ok"></i><span>Nota média no Google <small>vale 3,3</small></span><em>3,1</em></li>
+        <li><i class="nok"></i><span>Avaliações comparadas aos outros <small>vale 3,3</small></span><em>1,4</em></li>
+        <li><i class="ok"></i><span>Tem fotos na ficha <small>vale 1,1</small></span><em>1,1</em></li>
+        <li><i class="ok"></i><span>Tem horário de funcionamento <small>vale 1,1</small></span><em>1,1</em></li>
+        <li><i class="nok"></i><span>Tem site na ficha <small>vale 1,1</small></span><em>0</em></li>
+      </ul>
+      <p class="ex-nota">Soma: 3,1 + 1,4 + 1,1 + 1,1 + 0 = 6,7. Números de exemplo; o teu relatório traz os teus.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 5. oferta -->
+<section class="faixa" id="oferta">
+  <div class="miolo estreito">
+    <div class="cartao oferta" id="preco">
+      <span class="rot">Raio-X do Negócio com a Maia</span>
+      <ul class="recebe">
+        <li>Tu contra os 3 concorrentes da tua cidade, com nome</li>
+        <li>O que os clientes dizem de ti e deles</li>
+        <li>O que funciona no teu Instagram</li>
+        <li>Bio, 3 posts, respostas, mensagem e anúncio prontos</li>
+        <li>Plano de 30 dias, semana por semana</li>
+        <li>Chat com a Maia por 30 dias e, no dia 30, um segundo raio-x pra comparar com hoje</li>
+      </ul>
+      <p class="vale">Pronto em uns 3 minutos depois do pagamento, aqui na tela e no teu e-mail.</p>
+      <div class="preco"><span class="rs">R$</span><span class="num">90</span></div>
+      <p class="forma">No Pix ou em até 12x no cartão</p>
+      <button type="button" class="cta largo" data-comprar>Quero o meu raio-x completo</button>
+      <p class="arrep">7 dias pra pedir o dinheiro de volta, sem precisar explicar.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 6. perguntas -->
+<section class="faixa">
+  <div class="miolo estreito">
+    <span class="rot">Perguntas</span>
+    <h2>O que costumam perguntar</h2>
+    <div class="perg">
+      <details><summary>Por que pagar se existe raio-x grátis?</summary><p>A nota tu acha de graça. Aqui tu recebe escrito o que postar, responder e mandar amanhã, com o nome dos teus concorrentes: a resposta pronta pra cada avaliação sem resposta, a bio nova, 3 posts com legenda, a mensagem pra pedir avaliação, o texto de 1 anúncio e o plano de 30 dias. E a Maia fica 30 dias no chat pra ajustar contigo.</p></details>
+      <details><summary>E se eu não tenho Instagram ou site?</summary><p>Sem problema. A área que não deu pra ver aparece como "sem dado" e não entra na conta da nota. O relatório diz o que faltou e por quê, sem inventar.</p></details>
+      <details><summary>E se o meu negócio não aparece no Google?</summary><p>Na prévia tu escolhe entre os negócios parecidos que a Maia achou, ou segue sem. Aí o raio-x mostra os concorrentes da tua cidade e o que tu precisa pra aparecer.</p></details>
+      <details><summary>Quanto tempo leva?</summary><p>Uns 2 a 4 minutos depois do pagamento. Tu acompanha na tela o que a Maia está fazendo, e o link chega no teu e-mail.</p></details>
+      <details><summary>Como funciona o chat com a Maia?</summary><p>Na página do teu relatório tem um chat com a Maia, que conhece o teu raio-x inteiro. São até 60 mensagens, por 30 dias, pra tirar dúvidas e pedir textos.</p></details>
+      <details><summary>A Maia é uma pessoa?</summary><p>A Maia é uma inteligência artificial da Carreira no Digital, treinada pela equipe da escola. Os números do relatório saem das regras e dos dados públicos, não da imaginação dela.</p></details>
+    </div>
+    <div class="fim"><button type="button" class="cta" data-comprar>Quero o meu raio-x completo</button></div>
+  </div>
+</section>
+</main>
+
+<footer class="rodape faixa">
+  <div class="miolo">
+    <p>Direito de arrependimento: tu tem 7 dias, a contar da compra, pra pedir o dinheiro de volta (art. 49 do Código de Defesa do Consumidor). É só responder o e-mail do pedido.</p>
+    <p>Raio-X do Negócio é um produto da Carreira no Digital · <a href="mailto:contato@carreiranodigital.com">contato@carreiranodigital.com</a></p>
+  </div>
+</footer>
+
+<div class="barra" id="barra">
+  <button type="button" class="cta largo" id="barra-bt" data-ir-busca>Ver a nota do meu negócio</button>
+</div>
+
+<!-- checkout -->
+<div class="modal" id="modal" hidden>
+  <div class="fundo" data-fechar></div>
+  <div class="caixa" role="dialog" aria-modal="true" aria-labelledby="ck-tit">
+    <button type="button" class="fechar" data-fechar aria-label="Fechar">&times;</button>
+    <h2 id="ck-tit">Teu raio-x completo</h2>
+    <p class="ck-sub" id="ck-sub">Preenche os dados e tu vai direto pro pagamento.</p>
+    <form id="ck" novalidate>
+      <label>Teu nome
+        <input name="nome" autocomplete="name" required>
+      </label>
+      <label>E-mail
+        <input name="email" type="email" inputmode="email" autocomplete="email" required>
+        <small>O link do relatório chega também por aqui.</small>
+      </label>
+      <label>WhatsApp com DDD
+        <input name="whatsapp" type="tel" inputmode="tel" autocomplete="tel" placeholder="(51) 99999-9999" required>
+      </label>
+      <label>CPF <span class="opc">(só se for pagar no Pix)</span>
+        <input name="cpf" inputmode="numeric" placeholder="000.000.000-00">
+        <small>No cartão, pode deixar em branco.</small>
+      </label>
+      <div class="total"><span>Total</span><b>R$ 90</b></div>
+      <p class="erro" id="erro" role="alert" hidden></p>
+      <button type="submit" class="cta largo" id="enviar">Ir pro pagamento</button>
+      <p class="ck-nota">No Pix ou em até 12x no cartão. 7 dias pra pedir o dinheiro de volta.</p>
+    </form>
+  </div>
+</div>
+
+<script>
+(function(){
+  var PRECO=90;
+  var $=function(id){ return document.getElementById(id); };
+  var busca=$('busca'), erroB=$('erro-busca'), btB=$('bt-busca'), sec=$('previa'), corpo=$('previa-corpo');
+  var modal=$('modal'), form=$('ck'), erro=$('erro'), enviar=$('enviar'), barraBt=$('barra-bt');
+  var entrada=null, previa=null, ultimoFoco=null;
+  function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+  function n1(v){ return v==null||isNaN(+v) ? '-' : (+v).toFixed(1).replace('.',','); }
+  function mil(v){ return (+v||0).toLocaleString('pt-BR'); }
+  function so(v){ return (v||'').replace(/\D/g,''); }
+
+  // ---- busca / prévia ----
+  busca.ramo.addEventListener('change',function(){ $('campo-outro').hidden=this.value!=='outro'; if(this.value==='outro') busca.outro.focus(); });
+  busca.addEventListener('input',function(e){ e.target.removeAttribute('aria-invalid'); erroB.hidden=true; });
+  function irBusca(){ busca.scrollIntoView({behavior:'smooth',block:'start'}); setTimeout(function(){ (busca.negocio.value?busca.cidade:busca.negocio).focus({preventScroll:true}); },350); }
+  document.querySelectorAll('[data-ir-busca]').forEach(function(b){ b.addEventListener('click',function(){ if(entrada&&this===barraBt) return abrir(); irBusca(); }); });
+
+  function erroBusca(m,campo){ erroB.textContent=m; erroB.hidden=false; if(campo){ campo.setAttribute('aria-invalid','true'); campo.focus(); } }
+  busca.addEventListener('submit',function(e){
+    e.preventDefault(); erroB.hidden=true;
+    var ramo=busca.ramo.value==='outro' ? busca.outro.value.trim() : busca.ramo.value;
+    var d={ negocio:busca.negocio.value.trim(), cidade:busca.cidade.value.trim(), ramo:ramo, instagram:busca.instagram.value.trim(), site:busca.site.value.trim() };
+    if(d.negocio.length<2) return erroBusca('Escreve o nome do teu negócio.',busca.negocio);
+    if(d.cidade.length<2) return erroBusca('Escreve a cidade.',busca.cidade);
+    if(!busca.ramo.value) return erroBusca('Escolhe o ramo.',busca.ramo);
+    if(ramo.length<2) return erroBusca('Escreve qual é o teu ramo.',busca.outro);
+    pedePrevia(d);
+  });
+
+  function pedePrevia(d){
+    btB.disabled=true; var txt=btB.textContent; btB.textContent='Buscando no Google...';
+    sec.hidden=false; corpo.innerHTML='<div class="cartao carregando"><i class="gira"></i>Procurando o '+esc(d.negocio)+' e os concorrentes em '+esc(d.cidade)+'...</div>';
+    sec.scrollIntoView({behavior:'smooth',block:'start'});
+    var vis=''; try{ vis=window.rxRastro&&rxRastro.visitante||''; }catch(_){}
+    fetch('/api/raiox/previa',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({},d,{visitante:vis}))})
+      .then(function(r){ return r.json().catch(function(){ return {}; }).then(function(j){ return {ok:r.ok,j:j}; }); })
+      .then(function(x){
+        btB.disabled=false; btB.textContent=txt;
+        if(!x.ok||!x.j.previa) throw new Error(x.j&&x.j.erro||'Não consegui buscar agora. Tenta de novo em instantes.');
+        entrada=x.j.entrada; previa=x.j.previa; pinta();
+      })
+      .catch(function(err){
+        btB.disabled=false; btB.textContent=txt;
+        var m=err&&err.message||''; if(/fetch|network|Failed/i.test(m)) m='Sem conexão agora. Confere a internet e tenta de novo.';
+        corpo.innerHTML='<div class="cartao nada"><p class="erro" style="margin:0">'+esc(m)+'</p></div>';
+      });
+  }
+
+  function pinta(){
+    var p=previa, e=entrada, h='';
+    if(p.achado && p.achado.place_id && !e.place_id) e.place_id=p.achado.place_id;   // o raio-x completo usa a mesma ficha que a prévia achou
+    var temCand=!p.achado && p.candidatos && p.candidatos.length && !e.place_id && !e._sem;
+    if(p.achado){
+      var a=p.achado;
+      h+='<div class="cartao achado"><span class="rot">Achamos o teu negócio no Google</span><div><b class="nome">'+esc(a.nome)+'</b><small>'+esc(a.endereco)+'</small></div>'
+        +'<div class="nota-g"><b>'+n1(a.nota)+'</b><span>'+mil(a.avaliacoes)+' avaliações</span></div></div>';
+    } else if(temCand){
+      h+='<div class="cartao nada"><span class="rot">Qual destes é o teu?</span><p class="txt" style="margin-top:4px">Achei estes negócios parecidos com "'+esc(e.negocio)+'" em '+esc(e.cidade)+'. Toca no teu.</p><ul class="cands">';
+      p.candidatos.slice(0,5).forEach(function(c,i){ h+='<li><button type="button" data-cand="'+i+'"><b>'+esc(c.nome)+'</b><small>'+esc(c.endereco)+'</small></button></li>'; });
+      h+='</ul><button type="button" class="link-b" data-sem>Não é nenhum destes, seguir sem</button></div>';
+    } else {
+      h+='<div class="cartao nada"><span class="rot">Não achei o teu negócio no Google</span><p class="txt" style="margin-top:4px">Sem ficha no Google, quem procura '+esc(e.ramo.toLowerCase())+' em '+esc(e.cidade)+' só encontra os concorrentes. O raio-x completo mostra o que eles têm e o que tu precisa pra aparecer.</p></div>';
+    }
+    if(p.concorrentes && p.concorrentes.length){
+      h+='<p class="conc-tit">'+(p.concorrentes.length===1?'O concorrente que apareceu na busca de hoje':'Os '+p.concorrentes.length+' concorrentes que apareceram na busca de hoje')+' por '+esc(e.ramo.toLowerCase())+' em '+esc(e.cidade)+'</p><ol class="conc">';
+      p.concorrentes.slice(0,3).forEach(function(c,i){
+        h+='<li><span class="l">'+'ABC'[i]+'</span><div><b>'+esc(c.nome)+'</b><small>'+esc(c.endereco)+'</small></div><div class="n">'+n1(c.nota)+'<span>'+mil(c.avaliacoes)+' aval.</span></div></li>';
+      });
+      h+='</ol>';
+      // barras de avaliações: tu x eles (só números que vieram)
+      var lin=[]; if(p.achado) lin.push({n:'Tu',v:+p.achado.avaliacoes||0,eu:1});
+      p.concorrentes.slice(0,3).forEach(function(c,i){ lin.push({n:'ABC'[i]+' · '+c.nome,v:+c.avaliacoes||0}); });
+      var max=Math.max.apply(null,lin.map(function(l){ return l.v; }))||1;
+      h+='<div class="cartao barras"><span class="rot">Avaliações no Google</span>';
+      lin.forEach(function(l){ h+='<div class="bl'+(l.eu?' eu':'')+'"><span>'+esc(l.n)+'</span><i style="width:'+Math.max(1,Math.round(l.v/max*100))+'%"></i><em>'+mil(l.v)+'</em></div>'; });
+      h+='</div>';
+    }
+    if(p.destaque) h+='<div class="destaque">'+esc(p.destaque)+'</div>';
+    if(!temCand) h+='<div id="amostra"></div>';
+    if(!temCand){
+      h+='<div class="depois"><p class="txt" style="margin:0 0 14px">Isso é só a ficha do Google. O raio-x completo põe tu e os concorrentes lado a lado em 5 áreas, lê o que os clientes escrevem e te entrega os textos prontos e o plano de 30 dias.</p>'
+        +'<button type="button" class="cta" data-comprar>Quero o raio-x completo · R$ 90</button>'
+        +'<p class="sob">Ou <a href="#traz">vê antes o que ele traz</a>.</p></div>';
+      barraBt.textContent='Quero o raio-x completo · R$ 90';
+    }
+    corpo.innerHTML=h;
+    corpo.querySelectorAll('[data-cand]').forEach(function(b){ b.addEventListener('click',function(){
+      var c=previa.candidatos[+this.getAttribute('data-cand')]; pedePrevia(Object.assign({},entrada,{place_id:c.place_id})); }); });
+    var sem=corpo.querySelector('[data-sem]'); if(sem) sem.addEventListener('click',function(){ entrada._sem=1; pinta(); });
+    corpo.querySelectorAll('[data-comprar]').forEach(function(b){ b.addEventListener('click',comprar); });
+    if(!temCand) amostra();
+  }
+
+  // 1 resposta pronta de graça, pra avaliação mais recente do Google (se tiver); senão, o exemplo marcado
+  var EXEMPLO={autor:'Rogério S.',nota:3,texto:'Bom pão, mas no sábado a fila é enorme.',resposta:'Rogério, obrigado pela sinceridade. No sábado, dá pra encomendar pelo WhatsApp e só retirar, sem fila.'};
+  var amostraFeita={};
+  function pintaAmostra(a,ex){
+    var box=document.getElementById('amostra'); if(!box) return;
+    box.className='cartao amostra';
+    box.innerHTML=(ex?'<span class="tag-ex">Exemplo</span>':'')
+      +'<span class="rot">'+(ex?'Assim vem cada resposta pronta':'Fiz uma de graça pra ti')+'</span>'
+      +'<h3>'+(ex?'Resposta pronta pra avaliação':'Resposta pronta pra tua avaliação mais recente no Google')+'</h3>'
+      +'<p class="aval-q"><b>'+esc(a.autor)+(a.nota!=null?' · '+a.nota+' de 5':'')+'</b>"'+esc(a.texto)+'"</p>'
+      +'<div class="pronto-tx">'+esc(a.resposta)+'</div>'
+      +(ex?'':'<button type="button" class="bt-copiar">Copiar resposta</button>')
+      +'<p class="uma">'+(ex?'No raio-x completo, a resposta pronta vem pra cada avaliação tua sem resposta (até 5), e mais de 10 outras coisas prontas.':'Isso é 1 das mais de 10 coisas prontas do raio-x completo.')+'</p>';
+    var bc=box.querySelector('.bt-copiar'); if(bc) bc.addEventListener('click',function(){ var t=a.resposta;
+      var ok=function(){ bc.textContent='Copiado. Cola no Google, em "responder"'; };
+      if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(ok,ok); else ok(); });
+  }
+  function amostra(){
+    var box=document.getElementById('amostra'); if(!box) return;
+    var pid=previa&&previa.achado&&previa.achado.place_id;
+    if(!pid) return pintaAmostra(EXEMPLO,true);
+    if(amostraFeita[pid]!==undefined) return amostraFeita[pid]?pintaAmostra(amostraFeita[pid],false):pintaAmostra(EXEMPLO,true);
+    box.className='cartao carregando'; box.innerHTML='<i class="gira"></i>A Maia está escrevendo a resposta pra tua avaliação mais recente...';
+    fetch('/api/raiox/amostra',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({place_id:pid,negocio:previa.achado.nome,ramo:entrada.ramo})})
+      .then(function(r){ return r.json(); })
+      .then(function(j){ amostraFeita[pid]=j&&j.amostra||null; if(j&&j.amostra) pintaAmostra(j.amostra,false); else pintaAmostra(EXEMPLO,true); })
+      .catch(function(){ pintaAmostra(EXEMPLO,true); });
+  }
+
+  // ---- checkout ----
+  function comprar(){
+    if(!entrada){ irBusca(); erroBusca('Primeiro me diz qual é o teu negócio: o raio-x é feito pra ele.'); return; }
+    abrir();
+  }
+  document.querySelectorAll('[data-comprar]').forEach(function(b){ b.addEventListener('click',comprar); });
+  function abrir(){
+    try{ if(window.rxRastro && typeof rxRastro.checkout==='function') rxRastro.checkout(PRECO); }catch(_){}   // InitiateCheckout 1 vez, ao ABRIR
+    $('ck-sub').textContent='Raio-x de '+(previa&&previa.achado&&previa.achado.nome||entrada.negocio)+' ('+entrada.cidade+'). Preenche os dados e tu vai direto pro pagamento.';
+    ultimoFoco=document.activeElement; modal.hidden=false; document.body.classList.add('travado');
+    setTimeout(function(){ form.nome.focus(); },60);
+  }
+  function fechar(){ modal.hidden=true; document.body.classList.remove('travado'); if(ultimoFoco) ultimoFoco.focus(); }
+  document.querySelectorAll('[data-fechar]').forEach(function(b){ b.addEventListener('click',fechar); });
+  document.addEventListener('keydown',function(e){ if(e.key==='Escape'&&!modal.hidden) fechar(); });
+
+  form.whatsapp.addEventListener('input',function(){ var d=so(this.value).slice(0,11);
+    this.value=d.length>6?'('+d.slice(0,2)+') '+d.slice(2,d.length-4)+'-'+d.slice(-4):d.length>2?'('+d.slice(0,2)+') '+d.slice(2):d; });
+  form.cpf.addEventListener('input',function(){ var d=so(this.value).slice(0,11);
+    this.value=d.replace(/(\d{3})(\d)/,'$1.$2').replace(/(\d{3})\.(\d{3})(\d)/,'$1.$2.$3').replace(/\.(\d{3})(\d{1,2})$/,'.$1-$2'); });
+  function cpfOk(c){ c=so(c); if(c.length!==11||/^(\d)\1{10}$/.test(c)) return false;
+    for(var t=9;t<11;t++){ var s=0; for(var i=0;i<t;i++) s+=+c[i]*(t+1-i); var d=(s*10)%11%10; if(d!==+c[t]) return false; }
+    return true; }
+  function emailOk(e){ return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e); }
+  function zapOk(z){ z=so(z); return z.length===11&&z[2]==='9'&&+z.slice(0,2)>=11; }
+  function mostrarErro(msg,campo){ erro.textContent=msg; erro.hidden=false; if(campo){ campo.setAttribute('aria-invalid','true'); campo.focus(); } }
+  form.addEventListener('input',function(e){ e.target.removeAttribute('aria-invalid'); erro.hidden=true; });
+
+  form.addEventListener('submit',function(e){
+    e.preventDefault(); erro.hidden=true;
+    var nome=form.nome.value.trim(), email=form.email.value.trim(), whatsapp=so(form.whatsapp.value), cpf=so(form.cpf.value);
+    if(nome.length<3) return mostrarErro('Escreve o teu nome.',form.nome);
+    if(!emailOk(email)) return mostrarErro('Confere o e-mail: parece que falta alguma coisa.',form.email);
+    if(!zapOk(whatsapp)) return mostrarErro('Confere o WhatsApp: precisa do DDD e dos 9 números do celular.',form.whatsapp);
+    if(cpf && !cpfOk(cpf)) return mostrarErro('Esse CPF não confere. Dá uma olhada nos números.',form.cpf);
+    var origem={}; try{ origem=window.rxRastro ? rxRastro() : {}; }catch(_){}
+    var ent=Object.assign({},entrada); delete ent._sem;
+    enviar.disabled=true; var txt=enviar.textContent; enviar.textContent='Preparando o pagamento...';
+    fetch('/api/raiox/pedido',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({entrada:ent,previa:previa,nome:nome,email:email,whatsapp:whatsapp,cpf:cpf,origem:origem||{}})})
+      .then(function(r){ return r.json().catch(function(){ return {}; }).then(function(j){ return {ok:r.ok,j:j}; }); })
+      .then(function(res){
+        if(res.ok && res.j && res.j.codigo){ location.href='/raiox/obrigado.html?c='+encodeURIComponent(res.j.codigo); return; }
+        throw new Error((res.j&&res.j.erro)||'Não deu pra criar o pedido agora. Tenta de novo em instantes.');
+      })
+      .catch(function(err){
+        var m=err&&err.message||''; if(/fetch|network|Failed/i.test(m)) m='Sem conexão agora. Confere a internet e tenta de novo.';
+        mostrarErro(m); enviar.disabled=false; enviar.textContent=txt;
+      });
+  });
+
+  // barra fixa: some quando o formulário, a prévia ou o preço estão à vista
+  var barra=$('barra');
+  if('IntersectionObserver' in window){
+    var vis=new Set();
+    var io=new IntersectionObserver(function(es){ es.forEach(function(x){ if(x.isIntersecting) vis.add(x.target); else vis.delete(x.target); }); barra.classList.toggle('some',vis.size>0); },{threshold:.2});
+    [busca,$('preco'),sec].forEach(function(el){ io.observe(el); });
+  }
+})();
+</script>
+</body>
+</html>

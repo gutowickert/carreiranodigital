@@ -1,9 +1,11 @@
 // Clientes de Volta (13/12/2026): dados do painel do produto, no jeito de app/api/recado/painel. SÓ LEITURA.
 // Senha: CDV_PAINEL_SENHA (se existir) ou a mesma do Recado (RECADO_PAINEL_SENHA), no cabeçalho x-senha.
-// GET ?o=tudo                     -> pedidos (sem contato, com o caminho site/quiz), alunos (só números), custo da IA por dia, eventos do quiz, regras
-// GET ?o=meta&de=AAAA-MM-DD&ate=  -> Meta ao vivo das campanhas do Clientes de Volta (site e quiz): por dia, por anúncio e por caminho (cache de 3 min)
+// GET ?o=tudo                     -> pedidos (sem contato; caminho = site/quiz ou o produto novo), alunos (só números), custo da IA por dia, eventos do quiz e dos produtos novos, regras
+// GET ?o=meta&de=AAAA-MM-DD&ate=  -> Meta ao vivo das campanhas das ofertas em teste (site, quiz, Raio-X, Mais estrelas, Datas que vendem):
+//                                    por dia, por anúncio e por oferta (cache de 3 min)
+// 14/12: os pedidos dos produtos novos (rx_, est_, dat_) vêm na mesma lista, com caminho = a oferta; tabela que não existe vira "ainda sem dados".
 import { NextRequest, NextResponse } from 'next/server'
-import { dadosPainel, metaPainel, missoesPainel, cdvPainel, senhaPainel, ETAPAS_QUIZ } from '@/lib/clientesdevolta/painel'
+import { dadosPainel, metaPainel, missoesPainel, cdvPainel, senhaPainel, ETAPAS_QUIZ, ofertasPainel } from '@/lib/clientesdevolta/painel'
 import { cdvConfig } from '@/lib/clientesdevolta/config'
 import { hojeBR } from '@/lib/periodos'
 
@@ -28,7 +30,8 @@ export async function GET(req: NextRequest) {
     const d = await dadosPainel()
     return NextResponse.json({
       ...d, missoes: missoesPainel(),
-      regras: { zero: cdvPainel.zero, dolar: cdvPainel.dolar, impostoPct: cdvPainel.impostoPct, preco: cdvConfig.preco, bump: cdvConfig.bump, metaLigada: !!process.env.FB_ADS_TOKEN, quizInicio: cdvPainel.quizInicio, etapasQuiz: ETAPAS_QUIZ },
+      regras: { zero: cdvPainel.zero, dolar: cdvPainel.dolar, impostoPct: cdvPainel.impostoPct, preco: cdvConfig.preco, bump: cdvConfig.bump, metaLigada: !!process.env.FB_ADS_TOKEN, quizInicio: cdvPainel.quizInicio, etapasQuiz: ETAPAS_QUIZ,
+        testeInicio: cdvPainel.testeInicio, ofertas: ofertasPainel(cdvConfig.preco) },
       agora: new Date().toISOString(),
     }, sem)
   } catch (e: any) {

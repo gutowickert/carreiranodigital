@@ -1,19 +1,20 @@
 <!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow"><meta name="theme-color" content="#f6f4fb">
-<title>Clientes de Volta · números</title>
+<title>Testes de oferta · números</title>
 <link rel="icon" href="/clientesdevolta/painel/icone.svg" type="image/svg+xml">
 <link rel="preload" href="/maia/fontes/manrope-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/clientesdevolta/painel/painel.css">
 </head><body>
 <!-- Painel do Clientes de Volta (13/12/2026): funil, dinheiro, anúncios e alunos do produto de R$ 97. Mesmo jeito do painel do Recado.
+     14/12: virou o painel dos testes de oferta (seletor de oferta no topo, #oferta= no endereço).
      Dados: /api/clientesdevolta/painel (senha do painel; a mesma do Recado). Lógica em /clientesdevolta/painel/painel.js -->
 
 <div id="login" hidden>
   <form id="flogin" autocomplete="on">
     <div class="chapa"><img src="/recado/painel/escola.webp" alt="Carreira no Digital"></div>
-    <h1>Painel do Clientes de Volta</h1>
-    <p>O produto de R$ 97: funil, custos, anúncios e alunos.</p>
+    <h1>Painel dos testes de oferta</h1>
+    <p>Clientes de Volta, Raio-X, Mais estrelas e Datas que vendem: funil, custos, anúncios e pedidos.</p>
     <input type="text" name="username" value="dono" autocomplete="username" hidden aria-hidden="true" tabindex="-1">
     <input id="senha" type="password" placeholder="Senha do painel" autocomplete="current-password" aria-label="Senha do painel" required>
     <button class="bt p" type="submit">Entrar</button>
@@ -24,10 +25,10 @@
 <div id="app" hidden>
   <header><div class="topo">
     <div class="chapa"><img src="/recado/painel/escola.webp" alt="Carreira no Digital"></div>
-    <div class="nome"><b>Clientes de Volta</b><span id="atualizado">Carregando...</span></div>
+    <div class="nome"><b>Testes de oferta</b><span id="atualizado">Carregando...</span></div>
     <button class="ico" id="bAtualiza" type="button" aria-label="Atualizar"><svg class="i" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 4v5h-5"/></svg></button>
     <button class="ico" id="bSair" type="button" aria-label="Sair"><svg class="i" viewBox="0 0 24 24"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 17l-5-5 5-5"/><path d="M5 12h11"/></svg></button>
-  </div><div class="per" id="barraPer" aria-label="Escolha o período"></div></header>
+  </div><div class="per of" id="barraOf" aria-label="Escolha a oferta"></div><div class="per" id="barraPer" aria-label="Escolha o período"></div></header>
   <main id="corpo"><div class="esq"></div><div class="esq"></div></main>
 </div>
 <div id="toast" hidden></div>

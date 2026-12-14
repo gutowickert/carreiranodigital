@@ -63,6 +63,18 @@
     {
       "path": "/api/clientesdevolta/varre",
       "schedule": "*/15 * * * *"
+    },
+    {
+      "path": "/api/datas/varre",
+      "schedule": "*/15 * * * *"
+    },
+    {
+      "path": "/api/estrelas/varre",
+      "schedule": "*/15 * * * *"
+    },
+    {
+      "path": "/api/raiox/varre",
+      "schedule": "*/2 * * * *"
     }
   ]
 }

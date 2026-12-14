@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#f6f4fb">
+<title>Minha campanha · Datas que vendem</title>
+<link rel="stylesheet" href="/datas/app.css">
+<script src="/datas/rastro.js"></script>
+</head>
+<body>
+<header class="topo"><div class="miolo">
+  <button class="voltar oculto" id="bt-voltar" type="button">Voltar</button>
+  <img src="/datas/maia.jpg" alt="Maia" id="topo-foto">
+  <div class="marca">Datas que vendem<small id="topo-sub">com a Maia</small></div>
+</div></header>
+
+<main class="miolo">
+  <div id="carregando" class="tela mudo">Abrindo a tua campanha...</div>
+
+  <!-- sem acesso: pede o e-mail e reenvia o link -->
+  <section id="t-entrar" class="tela oculto">
+    <div class="cartao">
+      <span class="selo">Área do aluno</span>
+      <h1 style="margin:12px 0 8px">Entrar na tua campanha</h1>
+      <p class="mudo" id="entrar-texto">Pra entrar, usa o link que chegou no teu e-mail depois da compra. Não achas o e-mail? Escreve abaixo o e-mail da compra que a gente manda o link de novo.</p>
+      <label for="entrar-email">Teu e-mail</label>
+      <input type="email" id="entrar-email" autocomplete="email" inputmode="email" placeholder="voce@email.com">
+      <div id="entrar-msg"></div>
+      <button class="bt" id="bt-reenviar" type="button" style="margin-top:14px">Mandar o link pro meu e-mail</button>
+    </div>
+  </section>
+
+  <!-- perfil do negócio -->
+  <section id="t-perfil" class="tela oculto">
+    <span class="selo">Antes de começar</span>
+    <h1 style="margin:12px 0 8px">Me conta do teu negócio</h1>
+    <p class="mudo">Com isso eu monto a campanha com a cara do teu negócio. Leva 2 minutos e dá pra mudar depois.</p>
+    <div class="cartao">
+      <label for="p-negocio">Nome do teu negócio</label>
+      <input type="text" id="p-negocio" maxlength="80" placeholder="Como o cliente conhece (vai na arte)">
+      <label for="p-ramo">Qual é o ramo do teu negócio?</label>
+      <input type="text" id="p-ramo" placeholder="Ex.: loja de roupa, salão, ótica, doceria">
+      <label for="p-cidade">Cidade</label>
+      <input type="text" id="p-cidade" placeholder="Ex.: Campinas/SP">
+      <label for="p-vende">O que tu vendes?</label>
+      <textarea id="p-vende" placeholder="Os produtos ou serviços que mais saem"></textarea>
+      <label for="p-ticket">Quanto um cliente gasta, em média, numa compra?</label>
+      <input type="text" id="p-ticket" inputmode="decimal" placeholder="Ex.: R$ 150">
+      <label for="p-contatos">Onde estão hoje os contatos dos teus clientes?</label>
+      <select id="p-contatos">
+        <option value="">Escolhe</option>
+        <option>Nas conversas do WhatsApp</option>
+        <option>Na agenda do celular</option>
+        <option>Num sistema ou planilha</option>
+        <option>Num caderno ou fichas de papel</option>
+        <option>Em vários lugares</option>
+        <option>Ainda não guardo os contatos</option>
+      </select>
+      <label for="p-qtd">Quantos clientes tu já atendeste, mais ou menos?</label>
+      <select id="p-qtd">
+        <option value="">Escolhe</option>
+        <option>Menos de 100</option>
+        <option>De 100 a 300</option>
+        <option>De 300 a 1.000</option>
+        <option>Mais de 1.000</option>
+      </select>
+      <div id="perfil-msg"></div>
+    </div>
+    <div class="rodape-fixo"><div class="miolo"><button class="bt" id="bt-perfil" type="button">Salvar e ver a campanha</button></div></div>
+  </section>
+
+  <!-- início: calendário, resultado e missões -->
+  <section id="t-inicio" class="tela oculto">
+    <span class="selo" id="data-selo">Tua campanha</span>
+    <h1 id="ola" style="margin:10px 0 6px">Olá</h1>
+    <p class="mudo" id="ola-sub">Seis passos, na ordem. Cerca de 1 hora do começo ao fim.</p>
+
+    <div class="cartao liso" style="margin-top:14px">
+      <div class="linha entre"><b>Teu progresso</b><span class="mudo pequeno" id="prog-txt"></span></div>
+      <div class="barra"><i id="prog-barra" style="width:0"></i></div>
+    </div>
+
+    <div id="aviso-limite"></div>
+    <div class="rot" style="margin-top:18px">Os passos</div>
+    <div id="lista-missoes"></div>
+
+    <div class="cartao" style="margin-top:6px">
+      <div class="rot">O calendário da campanha</div>
+      <p class="mudo pequeno" style="margin:0 0 6px">Na véspera de cada etapa eu te mando um e-mail dizendo o que fazer.</p>
+      <ol class="cal-a" id="cal-inicio"></ol>
+    </div>
+
+    <div class="rot" style="margin-top:18px">Resultado da data</div>
+    <div class="painel" id="painel-inicio"></div>
+
+    <button class="bt sec" type="button" id="bt-abre-ferramenta" style="margin-top:14px">Abrir a ferramenta Lista e envio</button>
+    <p class="mudo pequeno outras-datas" id="outras-datas" style="margin-top:12px"></p>
+    <p class="centro" style="margin-top:12px"><button class="bt link" type="button" id="bt-editar-perfil">Mudar o perfil do negócio</button></p>
+  </section>
+
+  <!-- missão -->
+  <section id="t-missao" class="tela oculto">
+    <span class="selo" id="m-num">Passo</span>
+    <h1 id="m-titulo" style="margin:10px 0 8px"></h1>
+
+    <div class="cartao">
+      <div class="rot">Objetivo</div>
+      <p id="m-objetivo"></p>
+      <div class="rot" style="margin-top:6px">O que tu entregas no fim</div>
+      <p id="m-entrega-desc" style="margin:0"></p>
+    </div>
+
+    <div class="cartao">
+      <div class="rot">Passo a passo</div>
+      <div id="m-checklist"></div>
+      <button class="bt sec oculto" type="button" id="bt-m-ferramenta" style="margin-top:12px">Abrir a ferramenta Lista e envio</button>
+    </div>
+
+    <div class="rot" style="margin-top:18px">Conversa com a Maia</div>
+    <div class="chat" id="chat"></div>
+    <div id="chat-aviso"></div>
+
+    <!-- gerador de arte (missão 4) -->
+    <div class="cartao oculto" id="m-arte" style="margin-top:16px">
+      <div class="linha entre"><div class="rot" style="margin:0">Gerador de arte</div><button class="bt link" type="button" id="a-puxar">Puxar da minha entrega</button></div>
+      <div class="posts-sel" id="a-posts"></div>
+      <div class="arte-grid" style="margin-top:10px">
+        <div>
+          <label for="a-negocio">Nome do negócio</label>
+          <input type="text" id="a-negocio" maxlength="40">
+          <label for="a-titulo">Título (a oferta, até 6 palavras)</label>
+          <input type="text" id="a-titulo" maxlength="60">
+          <label for="a-apoio">Apoio (o que a pessoa ganha)</label>
+          <input type="text" id="a-apoio" maxlength="110">
+          <label for="a-chamada">Chamada (o prazo e o próximo passo)</label>
+          <input type="text" id="a-chamada" maxlength="50">
+          <label>Modelo</label>
+          <div class="modelos" id="a-modelos">
+            <button type="button" data-m="faixa" class="on">Faixa</button>
+            <button type="button" data-m="cartao">Cartão</button>
+            <button type="button" data-m="foto">Foto</button>
+          </div>
+          <label>Cor da tua marca</label>
+          <div class="cores" id="a-cores">
+            <button type="button" data-c="#6d28d9" style="background:#6d28d9" aria-label="Roxo"></button>
+            <button type="button" data-c="#b91c1c" style="background:#b91c1c" aria-label="Vermelho"></button>
+            <button type="button" data-c="#15803d" style="background:#15803d" aria-label="Verde"></button>
+            <button type="button" data-c="#1d4ed8" style="background:#1d4ed8" aria-label="Azul"></button>
+            <button type="button" data-c="#c2410c" style="background:#c2410c" aria-label="Laranja"></button>
+            <button type="button" data-c="#17122a" style="background:#17122a" aria-label="Preto"></button>
+            <button type="button" data-c="#f4c430" style="background:#f4c430" aria-label="Amarelo"></button>
+            <input type="color" id="a-cor" value="#6d28d9" aria-label="Outra cor">
+          </div>
+          <label for="a-foto">Foto real do teu produto ou da tua loja (opcional)</label>
+          <input type="file" id="a-foto" accept="image/*">
+          <div class="dica">A foto não sai do teu celular: ela só vai junto na imagem que tu baixar.</div>
+        </div>
+        <div class="arte-prev">
+          <canvas id="a-canvas" width="1080" height="1350" aria-label="Prévia da arte"></canvas>
+          <button class="bt" type="button" id="a-baixar" style="margin-top:10px">Baixar a arte</button>
+          <div class="dica centro">Imagem 1080x1350, a medida do feed. Serve no status do WhatsApp.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="cartao" style="margin-top:16px">
+      <div class="rot">Minha entrega</div>
+      <p class="mudo pequeno" style="margin-bottom:8px">Toca em "Salvar como minha entrega" numa resposta da Maia, ou escreve aqui.</p>
+      <textarea id="m-entrega" placeholder="A tua entrega deste passo"></textarea>
+      <div id="m-entrega-msg"></div>
+      <button class="bt sec" type="button" id="bt-salvar-entrega" style="margin-top:10px">Salvar entrega</button>
+    </div>
+
+    <button class="bt verde" type="button" id="bt-concluir" style="margin-top:6px">Concluir passo</button>
+
+    <div class="rodape-fixo" id="m-rodape"><div class="miolo">
+      <div class="caixa-chat">
+        <textarea id="chat-texto" rows="1" placeholder="Escreve pra Maia"></textarea>
+        <button class="bt" type="button" id="bt-enviar">Enviar</button>
+      </div>
+    </div></div>
+  </section>
+
+  <!-- ferramenta Lista e envio (tudo neste celular) -->
+  <section id="t-ferramenta" class="tela oculto">
+    <span class="selo">Ferramenta</span>
+    <h1 style="margin:10px 0 6px">Lista e envio</h1>
+    <p class="mudo pequeno">A tua lista de clientes fica só neste celular. Nada dela vai pra internet: só os totais (enviados, respostas, vendas e valor) vão pro teu resultado.</p>
+    <p class="pequeno" style="margin:0 0 10px"><b>A ferramenta é opcional.</b> Dá pra mandar tudo direto do teu WhatsApp. Ela só ajuda a montar a fila com o nome de cada um.</p>
+    <div class="abas" id="abas">
+      <button type="button" data-aba="lista">1. Lista</button>
+      <button type="button" data-aba="mensagens">2. Mensagens</button>
+      <button type="button" data-aba="fila">3. Enviar</button>
+      <button type="button" data-aba="painel">4. Resultado</button>
+    </div>
+
+    <div id="aba-lista" class="aba">
+      <div class="cartao">
+        <h3>Juntar os contatos</h3>
+        <p class="mudo pequeno" style="margin-top:6px">Cola os contatos (um por linha, nome e celular) ou sobe o arquivo dos contatos do celular (.vcf) ou uma planilha (.csv).</p>
+        <label for="f-colar">Colar contatos</label>
+        <textarea id="f-colar" placeholder="Maria Souza 11 99999-1234&#10;João (21) 98888-5678"></textarea>
+        <button class="bt" type="button" id="bt-colar" style="margin-top:10px">Adicionar à lista</button>
+        <label for="f-arquivo" style="margin-top:18px">Ou subir um arquivo (.vcf ou .csv)</label>
+        <input type="file" id="f-arquivo" accept=".vcf,.csv,.txt,text/vcard,text/x-vcard,text/csv,text/plain">
+        <label for="f-ddd">DDD de quem está sem DDD</label>
+        <input type="tel" id="f-ddd" maxlength="2" inputmode="numeric" style="max-width:120px">
+        <div id="f-msg"></div>
+      </div>
+      <div class="cartao">
+        <div class="linha entre"><h3 id="f-total">0 contatos</h3><button class="bt link" type="button" id="bt-apagar-lista">Apagar a lista</button></div>
+        <input type="text" id="f-busca" placeholder="Procurar na lista" style="margin-top:10px">
+        <div id="f-contatos" style="margin-top:6px"></div>
+      </div>
+    </div>
+
+    <div id="aba-mensagens" class="aba oculto">
+      <div class="cartao liso">
+        <p class="mudo pequeno" style="margin:0">As 3 mensagens da data começam com o que tu salvaste no passo 3 e dá pra mudar aqui. Onde estiver {nome}, entra o primeiro nome da pessoa.</p>
+        <button class="bt link" type="button" id="bt-puxar">Puxar de novo da minha entrega</button>
+      </div>
+      <div id="g-msgs"></div>
+    </div>
+
+    <div id="aba-fila" class="aba oculto">
+      <div class="cartao liso">
+        <div class="rot">Qual mensagem agora</div>
+        <div class="rodadas" id="q-rodadas">
+          <button type="button" data-r="aviso" class="on">Aviso</button>
+          <button type="button" data-r="lembrete">Lembrete</button>
+          <button type="button" data-r="ultima">Última chamada</button>
+        </div>
+        <div class="linha entre"><b id="q-hoje">Hoje</b><span class="etiqueta" id="q-falta"></span></div>
+        <p class="mudo pequeno" style="margin:6px 0 0" id="q-regra">No máximo 40 por dia, pra o WhatsApp não bloquear o teu número. Toca em "Abrir no WhatsApp", confere a mensagem e envia. Depois volta aqui.</p>
+      </div>
+      <div id="q-fila"></div>
+      <div class="rot" style="margin-top:18px">Já receberam: marca quem respondeu e quem comprou</div>
+      <input type="text" id="q-busca" placeholder="Procurar quem já recebeu">
+      <div id="q-enviados" style="margin-top:8px"></div>
+    </div>
+
+    <div id="aba-painel" class="aba oculto">
+      <div class="painel" id="painel-ferramenta"></div>
+      <div class="cartao" style="margin-top:14px">
+        <h3>Anotar à mão</h3>
+        <p class="mudo pequeno" style="margin:6px 0 0">Mandou direto pelo WhatsApp, sem a fila? Anota aqui o total até agora. Soma com o que a fila já contou.</p>
+        <div class="painel-mao">
+          <div><label for="mao-enviados">Mensagens enviadas</label><input type="number" min="0" inputmode="numeric" id="mao-enviados" placeholder="0"></div>
+          <div><label for="mao-responderam">Responderam</label><input type="number" min="0" inputmode="numeric" id="mao-responderam" placeholder="0"></div>
+          <div><label for="mao-vendas">Compraram</label><input type="number" min="0" inputmode="numeric" id="mao-vendas" placeholder="0"></div>
+          <div><label for="mao-valor">Valor das vendas (R$)</label><input type="text" inputmode="decimal" id="mao-valor" placeholder="0,00"></div>
+        </div>
+        <div id="mao-msg"></div>
+        <button class="bt sec" type="button" id="bt-mao" style="margin-top:12px">Salvar os números</button>
+      </div>
+      <p class="mudo pequeno" id="pn-sinc"></p>
+    </div>
+  </section>
+</main>
+
+<script src="/datas/arte.js"></script>
+<script src="/datas/app.js"></script>
+</body>
+</html>

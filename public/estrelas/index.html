@@ -1,0 +1,417 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Mais estrelas no Google: pede avaliação pra todo cliente, do jeito certo</title>
+<meta name="description" content="A Maia, uma inteligência artificial, te guia a pedir avaliação no Google pra todo cliente atendido, do jeito certo e dentro das regras do Google, e a responder cada avaliação. R$ 130 no Pix ou em até 12x no cartão.">
+<meta property="og:title" content="Tu és melhor. Por que o cliente liga pra ele?">
+<meta property="og:description" content="Veja de graça a tua ficha no Google contra a dos concorrentes. Depois, a Maia te ajuda a pedir avaliação pra todo cliente, do jeito certo.">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#f6f4fb">
+<link rel="preload" href="/maia/fontes/bricolage-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/estrelas/index.css">
+<script src="/estrelas/rastro.js"></script>
+</head>
+<body>
+
+<header class="nav faixa">
+  <div class="miolo">
+    <span class="marca">Mais estrelas no Google</span>
+    <span class="escola">por Carreira no Digital</span>
+    <a class="cta cta-p" href="#previa" style="text-decoration:none">Ver minha ficha grátis</a>
+  </div>
+</header>
+
+<main>
+<!-- 1. topo: a dor -->
+<section class="hero faixa">
+  <div class="miolo hero-grid">
+    <div class="hero-tx">
+      <span class="selo">Pra quem tem negócio local: loja, salão, oficina, ótica, pet shop</span>
+      <h1>Quem procura <span data-ramo-tx>teu ramo</span> no Google compara as fichas antes de ligar, e <em>a tua conta menos histórias que a do concorrente.</em></h1>
+      <div class="fala">
+        <img class="foto-p" src="/estrelas/maia-rosto-oficial.jpg" alt="Rosto da Maia, a inteligência artificial" width="120" height="150">
+        <p>Tu atende bem, mas no Google quem aparece é o concorrente com mais avaliações. A Maia, uma inteligência artificial, te guia a pedir avaliação pra todo cliente atendido, com a mensagem pronta no WhatsApp, e a responder cada uma. Do jeito certo, dentro das regras do Google.</p>
+      </div>
+      <a class="cta" href="#previa" style="text-decoration:none">Ver de graça a minha ficha contra a dos concorrentes</a>
+      <p class="sob">Sem comprar avaliação. Sem brinde em troca. Sem plaquinha parada no balcão.</p>
+    </div>
+    <figure class="palco">
+      <img class="foto-g" src="/estrelas/maia-rosto-oficial.jpg" alt="A Maia, inteligência artificial da Carreira no Digital" width="420" height="525">
+      <figcaption class="etq"><b>Maia</b>inteligência artificial da Carreira no Digital</figcaption>
+    </figure>
+  </div>
+</section>
+
+<!-- 2. tu és melhor, ele aparece -->
+<section class="faixa">
+  <div class="miolo estreito">
+    <span class="rot">Tu és melhor. Ele aparece.</span>
+    <h2>Quem procura no Google não conhece nenhum dos dois. Ele escolhe pelas estrelas.</h2>
+    <p class="txt">A pessoa digita "ótica perto de mim" ou "oficina em [tua cidade]", olha as fichas do mapa, compara a nota, quantas avaliações cada uma tem e o que os clientes escreveram, e liga pra quem passa mais confiança. Não é que o outro trabalha melhor: é que os clientes dele contaram no Google, e os teus não.</p>
+    <div class="busca" aria-label="Exemplo de busca no Google">
+      <span class="exemplo">Exemplo, números ilustrativos</span>
+      <div class="busca-q">ótica em <span data-cidade-tx>tua cidade</span></div>
+      <div class="res"><b>Ótica do concorrente</b><span class="nt">4,8 <i class="estrela"></i> (312 avaliações)</span></div>
+      <div class="res"><b>Outra ótica</b><span class="nt">4,6 <i class="estrela"></i> (148 avaliações)</span></div>
+      <div class="res tu"><b>A tua ótica</b><span class="nt">4,9 <i class="estrela"></i> (23 avaliações)</span></div>
+    </div>
+    <div class="ponte">Nota melhor e mesmo assim menos procurado. Quantas pessoas contaram é uma das coisas que o Google e o cliente olham.</div>
+  </div>
+</section>
+
+<!-- 3. a prévia grátis (valor antes do preço) -->
+<section class="faixa" id="previa">
+  <div class="miolo estreito">
+    <div class="cartao previa-caixa">
+      <span class="rot">Grátis, agora, sem cadastro</span>
+      <h2>Vê a tua ficha no Google contra a dos teus concorrentes.</h2>
+      <p class="txt" style="margin-top:8px">A Maia procura o teu negócio no Google e mostra a tua nota e o número de avaliações ao lado dos 3 concorrentes do teu ramo com mais avaliações na tua cidade. Dados reais, lidos na hora.</p>
+      <form class="pv-form" id="pv" novalidate>
+        <label class="inteiro">Nome do teu negócio
+          <input name="negocio" autocomplete="organization" placeholder="Ex.: Ótica Visão" required>
+          <small>Do jeito que aparece no Google.</small>
+        </label>
+        <label>Cidade
+          <input name="cidade" autocomplete="address-level2" placeholder="Ex.: Joinville SC" required>
+        </label>
+        <label>Ramo
+          <input name="ramo" placeholder="Ex.: ótica, oficina, salão">
+          <small>Pra achar os concorrentes.</small>
+        </label>
+        <p class="erro inteiro" id="pv-erro" role="alert" hidden></p>
+        <button type="submit" class="cta largo inteiro" id="pv-bt">Ver a minha ficha</button>
+      </form>
+      <div id="pv-res" class="pv-res" hidden></div>
+    </div>
+  </div>
+</section>
+
+<!-- 4. por que tu não tens avaliações -->
+<section class="faixa">
+  <div class="miolo">
+    <span class="rot">Por que teus clientes não avaliam</span>
+    <h2>Teus clientes gostam de ti. Só que ninguém pediu do jeito certo.</h2>
+    <ul class="motivos">
+      <li><b>Ninguém pede</b><p>Dá vergonha, falta tempo, o balcão está cheio. O cliente sai contente, vai pra casa e nunca mais pensa nisso.</p></li>
+      <li><b>Pede errado</b><p>"Avalia a gente lá no Google" sem o link. O cliente teria que procurar a ficha, achar o botão, entrar na conta. Desiste no meio.</p></li>
+      <li><b>Pede e esquece</b><p>Pediu numa semana, parou na outra. Avaliação chega quando pedir vira rotina, depois de todo atendimento.</p></li>
+    </ul>
+    <div class="placa">
+      <div><h3>A plaquinha no balcão</h3><p>O cliente vê, pensa "depois eu faço" e vai embora. Fica parada, esperando alguém lembrar dela.</p></div>
+      <div class="bom"><h3>A mensagem no WhatsApp dele</h3><p>Chega no celular do cliente no mesmo dia, com o nome dele e o link que abre direto a tela das estrelas. Um toque e pronto.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- 5. como funciona -->
+<section class="faixa" id="passos">
+  <div class="miolo">
+    <span class="rot">Como funciona</span>
+    <h2>Seis missões com a Maia, uma de cada vez.</h2>
+    <ol class="passos">
+      <li class="passo"><span class="k">1</span><h3>Tua ficha do Google em dia</h3><p>Fotos, horário, descrição e categoria certos. E o link curto que leva o cliente direto pra tela de avaliar: a Maia te mostra onde pegar.</p></li>
+      <li class="passo"><span class="k">2</span><h3>Quem pedir primeiro</h3><p>Os clientes atendidos nas últimas semanas, direto do teu WhatsApp ou do caderno, uma vez só. Depois, o pedido vai logo após cada atendimento. A lista não sai do teu celular.</p></li>
+      <li class="passo"><span class="k">3</span><h3>A mensagem no teu jeito</h3><p>O pedido pronto pro WhatsApp, a frase pro balcão e o cartão com código QR pra imprimir. Na hora certa: logo depois do atendimento.</p></li>
+      <li class="passo"><span class="k">4</span><h3>Mandar em levas sem ser chato</h3><p>A ferramenta monta a fila, até 40 por dia, e abre cada conversa no teu WhatsApp com o nome e o link. Tu só confere e envia.</p></li>
+      <li class="passo"><span class="k">5</span><h3>Responder cada avaliação</h3><p>Tu cola a avaliação, a Maia escreve a resposta no teu tom. A ruim, com cuidado, sem briga e sem expor ninguém.</p></li>
+      <li class="passo"><span class="k">6</span><h3>A rotina pra nunca mais parar</h3><p>Pedir em todo atendimento, e o painel Estrelas mostrando quantas avaliações chegaram desde o começo.</p></li>
+    </ol>
+  </div>
+</section>
+
+<!-- 6. a mensagem que o cliente recebe -->
+<section class="faixa">
+  <div class="miolo dupla">
+    <div>
+      <span class="rot">O que teu cliente recebe</span>
+      <h2>Uma mensagem tua, não uma propaganda.</h2>
+      <p class="txt">A Maia escreve contigo, no teu jeito de falar: o nome do cliente, o que ele fez contigo, e o link que abre direto as estrelas da tua ficha. Pra todo cliente atendido, pedindo a opinião sincera. Sem oferecer nada em troca, sem pedir nota.</p>
+    </div>
+    <div class="zap" aria-label="Exemplo de mensagem de pedido de avaliação">
+      <div class="zap-topo">
+        <div><b>Ótica Visão</b><small>tu, no teu WhatsApp</small></div>
+      </div>
+      <div class="zap-corpo">
+        <span class="dia">Exemplo de mensagem</span>
+        <div class="msg eu">Oi, Marta, tudo bem? Aqui é a Carla, da Ótica Visão. Espero que os óculos novos estejam bons pra leitura. Se puder, conta no Google como foi o atendimento, tua opinião sincera ajuda outras pessoas da cidade a nos achar. Leva um minuto: g.page/r/otica-visao/review. Obrigada!<span class="h">17:40</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 6b. a ferramenta por dentro (o que separa do "eu mesmo mando de graça") -->
+<section class="faixa">
+  <div class="miolo">
+    <span class="rot">Por dentro da área do aluno</span>
+    <h2>Pedir tu mesmo dá. O que trava é fazer isso todo dia.</h2>
+    <p class="txt">Achar quem atendeste, escrever cada mensagem, lembrar do link, saber quem já recebeu, mandar um lembrete só, responder cada avaliação sem perder a calma. A ferramenta e a Maia fazem essa parte contigo.</p>
+    <div class="dupla" style="margin-top:22px;align-items:start">
+      <div class="cartao mock">
+        <span class="exemplo">Exemplo da tela, dados fictícios</span>
+        <div class="mock-topo"><b>Hoje: 12 de 40 pedidos</b><span class="mock-etq">28 na fila</span></div>
+        <div class="mock-item">
+          <b>Marta Silveira</b><small>(47) 99812-0000</small>
+          <div class="mock-msg">Oi, Marta, tudo bem? Aqui é a Carla, da Ótica Visão. Espero que os óculos novos estejam bons pra leitura. Se puder, conta no Google como foi o atendimento, tua opinião sincera ajuda outras pessoas da cidade a nos achar. Leva um minuto: g.page/r/otica-visao/review</div>
+          <span class="mock-bt">Abrir no WhatsApp</span>
+        </div>
+        <div class="mock-item">
+          <b>Jorge Antunes</b><small>(47) 99734-0000</small>
+          <div class="mock-msg">Oi, Jorge, tudo bem? Aqui é a Carla, da Ótica Visão. Espero que a lente nova esteja boa no trabalho. Se puder, conta no Google como foi...</div>
+          <span class="mock-bt">Abrir no WhatsApp</span>
+        </div>
+        <p class="mock-nota">Um toque abre a conversa no teu WhatsApp com o nome e o link certos. Tu confere e envia. Uma de cada vez, só pra quem já foi teu cliente.</p>
+      </div>
+      <div class="cartao mock">
+        <span class="exemplo">Exemplo de resposta escrita com a Maia</span>
+        <div class="mock-av"><b>Roberto P.</b><span class="mock-est"><i class="estrela"></i><i class="estrela"></i><i class="estrela"></i></span>
+          <p>"Gostei do óculos, mas demorou uma semana a mais do que me falaram."</p></div>
+        <div class="mock-resp"><small>Resposta do proprietário</small>
+          <p>Roberto, obrigada por contar. Tu tens razão: o prazo que te passamos não foi cumprido, e isso não é o nosso jeito de trabalhar. Já mudamos o aviso de prazo pras lentes que vêm de fora. Que bom que gostaste do óculos. Se precisar de qualquer ajuste, me chama no WhatsApp (47) 3000-0000. Carla, Ótica Visão</p></div>
+        <p class="mock-nota">Tu cola a avaliação, a Maia escreve no teu tom. Sem briga, sem expor o cliente, e mostrando pra quem lê que tem gente cuidando do negócio.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 7. o lado limpo -->
+<section class="faixa">
+  <div class="miolo estreito">
+    <span class="rot">Dentro das regras do Google</span>
+    <h2>Comprar avaliação ou filtrar só quem gostou faz o Google apagar avaliações e restringir tua ficha.</h2>
+    <p class="txt">A gente te ajuda a pedir do jeito certo. O que a Maia não faz, e explica por quê:</p>
+    <ul class="limpo">
+      <li><div>Comprar avaliação ou trocar avaliação com outro negócio<span>O Google detecta, apaga as avaliações e pode restringir ou suspender a ficha.</span></div></li>
+      <li><div>Dar brinde, desconto ou sorteio em troca de avaliação<span>É proibido pelas regras do Google, mesmo que seja um mimo pequeno.</span></div></li>
+      <li><div>Pedir só avaliação 5 estrelas ou sugerir a nota<span>O pedido é pela opinião sincera. Avaliação honesta deixa a ficha mais confiável.</span></div></li>
+      <li><div>Pedir só pra quem gostou, ou mandar quem não gostou pra outro lugar<span>Filtrar quem vai avaliar é proibido. A Maia te ajuda a pedir pra todo cliente atendido.</span></div></li>
+      <li><div>Funcionário, família ou amigo avaliando<span>Só cliente de verdade avalia. E do celular dele, não de um tablet da loja.</span></div></li>
+    </ul>
+    <div class="certo"><b>O jeito certo</b>Pedir pra todo cliente atendido, logo depois do atendimento, com a mensagem pronta no WhatsApp e o link certo. E responder cada avaliação, a boa e a ruim.</div>
+  </div>
+</section>
+
+<!-- 8. quem fez -->
+<section class="faixa">
+  <div class="miolo estreito">
+    <div class="quem cartao">
+      <img src="/estrelas/maia.jpg" alt="" width="72" height="72">
+      <div>
+        <span class="rot">Quem fez</span>
+        <p>A Maia é a inteligência artificial da Carreira no Digital, uma escola que implanta marketing com IA dentro de negócios locais: lotéricas, lojas, oficinas, fábricas. O que ela te ensina aqui é o que a gente faz nesses negócios: ficha em dia, pedido em todo atendimento, resposta pra cada avaliação.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 9. o que tu recebes + preço -->
+<section class="faixa" id="preco">
+  <div class="miolo estreito">
+    <div class="oferta cartao">
+      <span class="rot">O que tu recebe</span>
+      <ul class="recebe">
+        <li>As 6 missões guiadas pela Maia, no teu ritmo</li>
+        <li>A Maia escrevendo contigo: descrição da ficha, pedidos e respostas</li>
+        <li>O passo a passo pra pegar o link curto de avaliação</li>
+        <li>A ferramenta de envio em levas, até 40 por dia, pelo teu WhatsApp</li>
+        <li>O cartão com código QR pronto pra imprimir</li>
+        <li>O painel Estrelas: avaliações no começo e agora, lidas do Google</li>
+        <li>Acesso por 12 meses</li>
+      </ul>
+      <p class="vale">Cada avaliação nova fica na tua ficha e trabalha por ti todo dia, pra todo mundo que procura teu ramo na cidade. Sem pagar anúncio.</p>
+      <div class="tua-ficha" id="tua-ficha" hidden></div>
+      <div class="preco"><span class="rs">R$</span><span class="num">130</span></div>
+      <p class="forma">no Pix ou em até 12x no cartão</p>
+      <button type="button" class="cta largo" data-abrir>Começar agora</button>
+      <p class="meta-nota">A meta que o painel acompanha é de 30 avaliações novas em 30 dias. É meta, não promessa: depende de quantos clientes tu atende e pede.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 10. perguntas -->
+<section class="faixa">
+  <div class="miolo estreito">
+    <span class="rot">Perguntas</span>
+    <h2>O que mais perguntam</h2>
+    <div class="perg">
+      <details><summary>Preciso entender de tecnologia?</summary><p>Não. Se tu usa o WhatsApp, consegue. A Maia explica cada toque, com o nome do botão que aparece na tua tela.</p></details>
+      <details><summary>Não tenho ficha no Google, ou não consigo mexer nela. Serve pra mim?</summary><p>Serve. A primeira missão começa por aí: criar a ficha ou pedir o acesso a ela. A verificação do Google pode levar alguns dias, e dá pra adiantar as outras missões enquanto isso.</p></details>
+      <details><summary>Isso é permitido pelo Google?</summary><p>Sim. O Google incentiva o negócio a pedir avaliação aos clientes. O que ele proíbe é comprar, dar algo em troca, pedir nota alta e pedir só pra quem gostou. A Maia segue essas regras e te explica cada uma.</p></details>
+      <details><summary>Quantas avaliações eu vou ter?</summary><p>Ninguém sério pode prometer isso: depende de quantos clientes tu atende e pra quantos tu pede. O painel Estrelas mostra quantas chegaram desde o começo, e a meta que a gente acompanha contigo é de 30 em 30 dias.</p></details>
+      <details><summary>Meu WhatsApp pode ser bloqueado?</summary><p>Pode bloquear se muita gente marcar como spam. Por isso a ferramenta abre uma conversa por vez, só pra quem já foi teu cliente, e é melhor começar com poucas por dia (no máximo 40). As levas são só pra quem foi atendido nas últimas semanas, uma vez; depois, o pedido sai logo após cada atendimento.</p></details>
+      <details><summary>E se eu receber uma avaliação ruim?</summary><p>Acontece com todo negócio, e uma resposta calma conta a teu favor pra quem lê. A Maia escreve a resposta contigo, sem briga e sem expor o cliente. E te mostra como denunciar avaliação falsa.</p></details>
+      <details><summary>Os dados dos meus clientes ficam com vocês?</summary><p>Não. A lista fica só no teu aparelho.</p></details>
+      <details><summary>Como recebo o acesso?</summary><p>Na hora, assim que o pagamento é confirmado, na própria página e no teu e-mail. Vale por 12 meses.</p></details>
+      <details><summary>E se eu não gostar?</summary><p>Tu tem 7 dias pra pedir o dinheiro de volta, como manda a lei do consumidor.</p></details>
+    </div>
+    <div class="fim">
+      <button type="button" class="cta" data-abrir>Começar agora</button>
+    </div>
+  </div>
+</section>
+</main>
+
+<!-- 11. rodapé -->
+<footer class="rodape faixa">
+  <div class="miolo">
+    <p><b>Carreira no Digital</b> · CNPJ 62.512.432/0001-39</p>
+    <p>Direito de arrependimento de 7 dias (art. 49 do Código de Defesa do Consumidor).</p>
+    <p>Google e Google Maps são marcas da Google LLC. Este produto não tem ligação com o Google.</p>
+    <p><a href="/termos">Termos de uso</a> · <a href="/politica-privacidade">Política de privacidade</a></p>
+  </div>
+</footer>
+
+<!-- barra fixa no celular -->
+<div class="barra" id="barra">
+  <a class="cta largo" href="#previa" id="barra-bt" style="text-decoration:none">Ver minha ficha grátis</a>
+</div>
+
+<!-- checkout -->
+<div class="modal" id="modal" hidden>
+  <div class="fundo" data-fechar></div>
+  <div class="caixa" role="dialog" aria-modal="true" aria-labelledby="ck-tit">
+    <button type="button" class="fechar" data-fechar aria-label="Fechar">&times;</button>
+    <h2 id="ck-tit">Começar o Mais estrelas no Google</h2>
+    <p class="ck-sub">Preenche os dados e tu vai direto pro pagamento.</p>
+    <form id="ck" novalidate>
+      <label>Nome
+        <input name="nome" autocomplete="name" required>
+      </label>
+      <label>E-mail
+        <input name="email" type="email" inputmode="email" autocomplete="email" required>
+        <small>O acesso chega também por aqui.</small>
+      </label>
+      <label>WhatsApp com DDD
+        <input name="whatsapp" type="tel" inputmode="tel" autocomplete="tel" placeholder="(47) 99999-9999" required>
+      </label>
+      <label>CPF <span class="opc">(só se for pagar no Pix)</span>
+        <input name="cpf" inputmode="numeric" placeholder="000.000.000-00">
+        <small>No cartão, pode deixar em branco.</small>
+      </label>
+      <div class="total"><span>Total</span><b>R$ 130</b></div>
+      <p class="erro" id="erro" role="alert" hidden></p>
+      <button type="submit" class="cta largo" id="enviar">Ir pro pagamento</button>
+      <p class="ck-nota">No Pix ou em até 12x no cartão. 7 dias pra pedir o dinheiro de volta.</p>
+    </form>
+  </div>
+</div>
+
+<script>
+(function(){
+  var $=function(id){ return document.getElementById(id); };
+  var esc=function(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); };
+  var modal=$('modal'), form=$('ck'), erro=$('erro'), enviar=$('enviar');
+  var ultimoFoco=null, PREVIA=null;
+
+  // ---------- checkout ----------
+  function abrir(){ try{ if(window.estRastro && typeof estRastro.checkout==='function') estRastro.checkout(130); }catch(_){} ultimoFoco=document.activeElement; modal.hidden=false; document.body.classList.add('travado');
+    setTimeout(function(){ form.nome.focus(); },60); }
+  function fechar(){ modal.hidden=true; document.body.classList.remove('travado'); if(ultimoFoco) ultimoFoco.focus(); }
+  document.querySelectorAll('[data-abrir]').forEach(function(b){ b.addEventListener('click',abrir); });
+  document.querySelectorAll('[data-fechar]').forEach(function(b){ b.addEventListener('click',fechar); });
+  document.addEventListener('keydown',function(e){ if(e.key==='Escape'&&!modal.hidden) fechar(); });
+
+  function so(v){ return (v||'').replace(/\D/g,''); }
+  form.whatsapp.addEventListener('input',function(){ var d=so(this.value).slice(0,11);
+    this.value=d.length>6?'('+d.slice(0,2)+') '+d.slice(2,d.length-4)+'-'+d.slice(-4):d.length>2?'('+d.slice(0,2)+') '+d.slice(2):d; });
+  form.cpf.addEventListener('input',function(){ var d=so(this.value).slice(0,11);
+    this.value=d.replace(/(\d{3})(\d)/,'$1.$2').replace(/(\d{3})\.(\d{3})(\d)/,'$1.$2.$3').replace(/\.(\d{3})(\d{1,2})$/,'.$1-$2'); });
+  function cpfOk(c){ c=so(c); if(c.length!==11||/^(\d)\1{10}$/.test(c)) return false;
+    for(var t=9;t<11;t++){ var s=0; for(var i=0;i<t;i++) s+=+c[i]*(t+1-i); var d=(s*10)%11%10; if(d!==+c[t]) return false; }
+    return true; }
+  function emailOk(e){ return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e); }
+  function zapOk(z){ z=so(z); return z.length===11&&z[2]==='9'&&+z.slice(0,2)>=11; }
+  function mostrarErro(msg,campo){ erro.textContent=msg; erro.hidden=false; if(campo){ campo.setAttribute('aria-invalid','true'); campo.focus(); } }
+  form.addEventListener('input',function(e){ e.target.removeAttribute('aria-invalid'); erro.hidden=true; });
+  function origemDoEndereco(){ var o={}, p=new URLSearchParams(location.search);
+    ['utm_source','utm_medium','utm_campaign','utm_content','utm_term','fbclid'].forEach(function(k){ if(p.get(k)) o[k]=p.get(k); });
+    return o; }
+
+  form.addEventListener('submit',function(e){
+    e.preventDefault(); erro.hidden=true;
+    var nome=form.nome.value.trim(), email=form.email.value.trim(), whatsapp=so(form.whatsapp.value), cpf=so(form.cpf.value);
+    if(nome.length<3) return mostrarErro('Escreve o teu nome.',form.nome);
+    if(!emailOk(email)) return mostrarErro('Confere o e-mail: parece que falta alguma coisa.',form.email);
+    if(!zapOk(whatsapp)) return mostrarErro('Confere o WhatsApp: precisa do DDD e dos 9 números do celular.',form.whatsapp);
+    if(cpf && !cpfOk(cpf)) return mostrarErro('Esse CPF não confere. Dá uma olhada nos números.',form.cpf);
+    try{ if(window.estRastro && typeof estRastro.checkout==='function') estRastro.checkout(130); }catch(_){}
+    var origem; try{ origem=window.estRastro ? estRastro() : origemDoEndereco(); }catch(_){ origem=origemDoEndereco(); }
+    origem=origem||{}; origem.caminho='site';
+    if(PREVIA) origem.previa=PREVIA;
+    enviar.disabled=true; var txt=enviar.textContent; enviar.textContent='Preparando o pagamento...';
+    fetch('/api/estrelas/pedido',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({nome:nome,email:email,whatsapp:whatsapp,cpf:cpf,origem:origem})})
+      .then(function(r){ return r.json().catch(function(){ return {}; }).then(function(j){ return {ok:r.ok,j:j}; }); })
+      .then(function(res){
+        if(res.ok && res.j && res.j.codigo){ location.href='/estrelas/obrigado.html?c='+encodeURIComponent(res.j.codigo); return; }
+        throw new Error((res.j&&res.j.erro)||'Não deu pra criar o pedido agora. Tenta de novo em instantes.');
+      })
+      .catch(function(err){
+        var m=err&&err.message||''; if(/fetch|network|Failed/i.test(m)) m='Sem conexão agora. Confere a internet e tenta de novo.';
+        mostrarErro(m); enviar.disabled=false; enviar.textContent=txt;
+      });
+  });
+
+  // ---------- prévia grátis ----------
+  var pv=$('pv'), pvRes=$('pv-res'), pvErro=$('pv-erro'), pvBt=$('pv-bt');
+  var num=function(n){ return (+n||0).toLocaleString('pt-BR'); };
+  var notaTx=function(n){ return n ? String(n).replace('.',',')+' <i class="estrela"></i>' : 'sem nota'; };
+  function linha(f,tu,max){
+    var w=max?Math.max(3,Math.round((f.total||0)*100/max)):3;
+    return '<div class="pv-linha'+(tu?' tu':'')+'"><div class="nm">'+(tu?'Tu: ':'')+esc(f.nome)+'<small>'+notaTx(f.nota)+(f.endereco?' · '+esc(String(f.endereco).split(',').slice(0,2).join(',')):'')+'</small></div>'+
+      '<div class="tt">'+num(f.total)+'<small>avaliações</small></div><div class="br"><i style="width:'+w+'%"></i></div></div>';
+  }
+  function desenha(d,ramo){
+    var voce=d.voce, conc=d.concorrentes||[];
+    var max=Math.max.apply(null,[voce.total||0].concat(conc.map(function(c){ return c.total||0; })))||1;
+    var h='<span class="rot">Lido agora no Google</span>'+linha(voce,true,max)+conc.map(function(c){ return linha(c,false,max); }).join('');
+    var lider=conc[0];
+    if(lider && lider.total>voce.total){
+      var falta=lider.total-voce.total;
+      h+='<div class="pv-conclusao">Quem procura '+esc(ramo||'o teu ramo')+' na tua cidade compara essas fichas, e as outras contam muito mais histórias de clientes que a tua. A mais avaliada tem <b>'+num(lider.total)+'</b>: são <b>'+num(falta)+'</b> a mais que tu. Teus clientes já existem: falta pedir pra cada um contar no Google.</div>';
+    } else if(conc.length){
+      h+='<div class="pv-conclusao">Tu já está na frente em número de avaliações. O trabalho agora é não parar: avaliação recente e resposta pra cada uma mantêm a ficha forte, e quem está atrás pode estar pedindo.</div>';
+    } else {
+      h+='<div class="pv-conclusao">Achei a tua ficha: <b>'+num(voce.total)+'</b> avaliações'+(voce.nota?' e nota <b>'+String(voce.nota).replace('.',',')+'</b>':'')+'. '+(ramo?'Não consegui comparar com concorrentes agora.':'Escreve o teu ramo acima pra comparar com os concorrentes.')+'</div>';
+    }
+    if(d.outras && d.outras.length) h+='<p class="pv-outro">Não é o teu negócio? Confere o nome do jeito que está no Google e busca de novo.</p>';
+    h+='<a class="cta largo" href="#preco" style="text-decoration:none;margin-top:16px">Quero mais avaliações, do jeito certo</a>';
+    pvRes.innerHTML=h; pvRes.hidden=false;
+    $('tua-ficha').innerHTML='Tua ficha hoje: <b>'+num(voce.total)+'</b> avaliações'+(voce.nota?', nota '+String(voce.nota).replace('.',','):'')+'. O painel Estrelas começa a contar daqui.';
+    $('tua-ficha').hidden=false;
+  }
+  pv.addEventListener('submit',function(e){
+    e.preventDefault(); pvErro.hidden=true;
+    var negocio=pv.negocio.value.trim(), cidade=pv.cidade.value.trim(), ramo=pv.ramo.value.trim();
+    if(negocio.length<2){ pvErro.textContent='Escreve o nome do teu negócio.'; pvErro.hidden=false; pv.negocio.focus(); return; }
+    if(cidade.length<2){ pvErro.textContent='Escreve a cidade.'; pvErro.hidden=false; pv.cidade.focus(); return; }
+    pvBt.disabled=true; var t=pvBt.textContent; pvBt.textContent='Procurando no Google...';
+    pvRes.hidden=false; pvRes.innerHTML='<p class="pv-carregando">A Maia está lendo o Google. Leva uns segundos'+(ramo?', e os concorrentes um pouco mais':'')+'.</p>';
+    fetch('/api/estrelas/previa',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({negocio:negocio,cidade:cidade,ramo:ramo})})
+      .then(function(r){ return r.json().catch(function(){ return {}; }).then(function(j){ return {ok:r.ok,j:j}; }); })
+      .then(function(x){
+        var d=x.j||{};
+        if(!x.ok) throw new Error(d.erro||'Não deu pra ler o Google agora.');
+        if(!d.achou){ pvRes.innerHTML='<div class="pv-conclusao">Não achei "'+esc(negocio)+'" em '+esc(cidade)+' no Google. Confere o nome do jeito que aparece no Maps. Se o teu negócio ainda não tem ficha, a primeira missão começa justamente por aí.</div>'; PREVIA={negocio:negocio,cidade:cidade,ramo:ramo}; return; }
+        PREVIA={negocio:negocio,cidade:cidade,ramo:ramo,total:d.voce.total,nota:d.voce.nota,nome_google:d.voce.nome};
+        if(ramo) document.querySelectorAll('[data-ramo-tx]').forEach(function(el){ el.textContent=ramo; });
+        desenha(d,ramo);
+      })
+      .catch(function(err){ pvRes.hidden=true; pvErro.textContent=(err&&err.message)||'Não deu pra ler o Google agora.'; pvErro.hidden=false; })
+      .then(function(){ pvBt.disabled=false; pvBt.textContent=t; });
+  });
+
+  // barra fixa: antes da prévia leva pra ela; depois do preço some; com a prévia feita vira "Começar agora"
+  var barra=$('barra'), barraBt=$('barra-bt'), preco=$('preco'), secPrevia=$('previa');
+  if('IntersectionObserver' in window){
+    var vis={};
+    var io=new IntersectionObserver(function(es){ es.forEach(function(x){ vis[x.target.id]=x.isIntersecting; }); barra.classList.toggle('some',!!(vis.preco||vis.previa)); },{threshold:.2});
+    io.observe(preco); io.observe(secPrevia);
+  }
+  barraBt.addEventListener('click',function(e){ if(PREVIA){ e.preventDefault(); abrir(); } });
+  var obsPrevia=setInterval(function(){ if(PREVIA){ barraBt.textContent='Começar agora · R$ 130'; clearInterval(obsPrevia); } },500);
+})();
+</script>
+</body>
+</html>

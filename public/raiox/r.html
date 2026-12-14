@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#f6f4fb">
+<title>Teu raio-x · Raio-X do Negócio</title>
+<link rel="stylesheet" href="/raiox/app.css">
+</head>
+<body>
+<header class="topo"><div class="miolo">
+  <img src="/raiox/maia.jpg" alt="Maia">
+  <div class="marca">Raio-X do Negócio<small id="topo-neg">com a Maia · Carreira no Digital</small></div>
+</div></header>
+
+<main class="miolo tela">
+  <div id="carregando" class="cartao liso centro mudo">Carregando o teu raio-x...</div>
+  <div id="erro" class="erro oculto"></div>
+
+  <section id="gerando" class="oculto">
+    <div class="cartao gerando">
+      <img src="/raiox/maia.jpg" alt="Maia">
+      <span class="selo">Montando o teu raio-x</span>
+      <p class="frase" id="frase" aria-live="polite">Começando...</p>
+      <div class="trilho" aria-hidden="true"><i></i></div>
+      <p class="pequeno mudo" style="margin:0">Leva de 2 a 4 minutos. Esta página abre o relatório sozinha quando terminar.</p>
+    </div>
+  </section>
+
+  <div id="relatorio" class="oculto"></div>
+
+  <!-- chat com a Maia -->
+  <section id="sec-chat" class="sec oculto">
+    <span class="rot">Converse com a Maia</span>
+    <h2>Ficou alguma dúvida? Pergunta pra mim</h2>
+    <div class="cartao">
+      <div class="chat" id="chat"></div>
+      <div id="chat-aviso"></div>
+      <form class="caixa-chat" id="chat-form">
+        <textarea id="chat-texto" rows="1" placeholder="Escreve tua pergunta" aria-label="Tua mensagem pra Maia"></textarea>
+        <button class="bt" id="chat-bt" type="submit">Enviar</button>
+      </form>
+      <p class="dica" id="chat-info"></p>
+    </div>
+  </section>
+
+  <section id="sec-refazer" class="sec oculto">
+    <div class="cartao refazer">
+      <span class="rot">Teu segundo raio-x</span>
+      <h2 style="margin:6px 0 8px" id="ref-tit">Refazer meu raio-x</h2>
+      <p class="mudo" id="ref-txt"></p>
+      <button class="bt" id="ref-bt" type="button">Refazer meu raio-x</button>
+    </div>
+  </section>
+
+  <section id="sec-fim" class="sec oculto"></section>
+</main>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id) }
+  var mostra = function (id, sim) { $(id).classList.toggle('oculto', !sim) }
+  var T = (new URLSearchParams(location.search).get('t') || '').replace(/[^A-Za-z0-9_-]/g, '')
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (x) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[x] }) }
+  var n1 = function (v) { return v == null || isNaN(+v) ? null : (+v).toFixed(1).replace('.', ',') }
+  var mil = function (v) { return v == null || isNaN(+v) ? '-' : (+v).toLocaleString('pt-BR') }
+  var data = function (iso) { try { return new Date(iso).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }) } catch (e) { return '' } }
+  var AREA = { google: 'Google', instagram: 'Instagram', site: 'Site', atendimento: 'Atendimento e WhatsApp', anuncios: 'Anúncios' }
+  var ORDEM = ['google', 'instagram', 'site', 'atendimento', 'anuncios']
+  var copias = [], D = null, timer = null, enviando = false
+  if (!T) { mostra('carregando', false); $('erro').textContent = 'Falta o código do relatório no endereço. Abre pelo link que chegou no teu e-mail.'; mostra('erro', true); return }
+
+  function copiar(txt) { var i = copias.push(txt) - 1; return '<button type="button" class="bt copiar" data-copia="' + i + '">Copiar</button>' }
+  function bloco(txt) { return '<div class="copiavel">' + esc(txt) + '</div>' + copiar(txt) }
+
+  function carrega() {
+    fetch('/api/raiox/relatorio?t=' + encodeURIComponent(T), { cache: 'no-store' })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j } }) })
+      .then(function (x) {
+        mostra('carregando', false)
+        if (!x.ok) { $('erro').textContent = x.j.erro === 'relatório não encontrado' ? 'Relatório não encontrado. Confere o link do e-mail.' : 'Não deu pra carregar agora. Recarrega a página.'; mostra('erro', true); return }
+        D = x.j
+        if (D.negocio) { $('topo-neg').textContent = D.negocio; document.title = 'Raio-x de ' + D.negocio }
+        if (D.status === 'pronto' && D.raiox) return pinta()
+        mostra('gerando', true); mostra('relatorio', false); mostra('sec-chat', false); mostra('sec-refazer', false); mostra('sec-fim', false)
+        if (D.status === 'erro') { $('frase').textContent = D.progresso || 'Não consegui terminar o teu raio-x agora. A equipe já foi avisada e te chama.'; document.querySelector('.trilho').classList.add('oculto'); return }
+        $('frase').textContent = D.progresso || 'Preparando o teu raio-x...'
+        timer = setTimeout(carrega, 3000)
+      })
+      .catch(function () { timer = setTimeout(carrega, 6000) })
+  }
+
+  // a conta de cada área (o motor manda peso e pontos de 0 a 1 em cada regra; pontos null = não deu pra ver, fica fora da conta):
+  // nota = soma(peso × pontos) ÷ soma dos pesos com pontos × 10. Cada regra "vale" peso ÷ soma × 10 e "fez" vale × pontos.
+  // Arredonda em décimos pelo maior resto, pra os "vale" somarem 10 e os "fez" somarem a nota da área: a conta fecha à vista.
+  function reparte(brutos, alvo) {
+    var base = brutos.map(function (v) { return Math.floor(v * 10 + 1e-9) }), falta = Math.round(alvo * 10) - base.reduce(function (a, b) { return a + b }, 0)
+    brutos.map(function (v, i) { return { i: i, r: v * 10 - base[i] } }).sort(function (a, b) { return b.r - a.r }).forEach(function (x) { if (falta > 0) { base[x.i]++; falta-- } })
+    return base.map(function (v) { return v / 10 })
+  }
+  function contaArea(x) {
+    if (!x || x.nota == null || !x.porque.length || !x.porque.every(function (p) { return typeof p.peso === 'number' && p.peso > 0 })) return null
+    var dentro = x.porque.filter(function (p) { return p.pontos != null }), total = dentro.reduce(function (s, p) { return s + p.peso }, 0); if (!total) return null
+    var vales = reparte(dentro.map(function (p) { return p.peso / total * 10 }), 10)
+    var fezes = reparte(dentro.map(function (p) { return p.peso / total * 10 * Math.max(0, Math.min(1, +p.pontos)) }), x.nota)
+    var k = 0
+    return { linhas: x.porque.map(function (p) { if (p.pontos == null) return { fora: true }; var o = { vale: vales[k], fez: fezes[k] }; k++; return o }), fezes: fezes }
+  }
+  function todos(r) { return [r.voce].concat(r.concorrentes || []) }
+  function areaDe(n, a) { return (n.areas || []).filter(function (x) { return x.area === a })[0] || null }
+
+  function pinta() {
+    var r = D.raiox, v = r.voce, h = '', lista = todos(r)
+    copias = []
+    mostra('gerando', false)
+    // abertura da Maia
+    h += '<div class="cartao"><div class="r-abre"><img src="/raiox/maia.jpg" alt="Maia"><div><div class="quem">Maia, especialista de marketing da Carreira no Digital</div><p>' + esc(r.resumo_maia) + '</p></div></div></div>'
+
+    // nota geral e ranking
+    var ord = lista.slice().sort(function (a, b) { return (b.nota_geral == null ? -1 : b.nota_geral) - (a.nota_geral == null ? -1 : a.nota_geral) })
+    h += '<section class="sec"><span class="rot">Nota geral</span><div class="cartao"><div class="nota-geral"><div class="num">' + (n1(v.nota_geral) || '-') + '<small>/10</small></div><p>'
+    h += r.posicao ? '<b>Tu está em ' + r.posicao + 'º de ' + lista.length + '</b>contra os 3 concorrentes que apareceram na busca do Google em ' + esc(r.entrada.cidade) + '.' : '<b>Sem posição no ranking</b>faltaram dados pra comparar.'
+    h += '</p></div>'
+    if (D.anterior && D.anterior.nota != null && v.nota_geral != null) {
+      var dif = v.nota_geral - D.anterior.nota
+      h += '<span class="antes' + (dif < 0 ? ' caiu' : '') + '">No primeiro raio-x (' + data(D.anterior.gerado_em) + '): ' + n1(D.anterior.nota) + (dif ? ' · ' + (dif > 0 ? 'subiu ' : 'caiu ') + n1(Math.abs(dif)) : ' · igual') + '</span>'
+    }
+    h += '<ol class="rank">'
+    ord.forEach(function (n) {
+      var pos = n.nota_geral == null ? '-' : (ord.filter(function (o) { return o.nota_geral != null }).indexOf(n) + 1) + 'º'
+      h += '<li' + (n.ehVoce ? ' class="eu"' : '') + '><span class="p">' + pos + '</span><span>' + esc(n.ehVoce ? n.nome + ' (tu)' : n.nome) + '</span>' + (n.nota_geral == null ? '<span class="sd">sem dado</span>' : '<b>' + n1(n.nota_geral) + '</b>') + '</li>'
+    })
+    h += '</ol></div></section>'
+
+    // tu x eles (números de verdade, lado a lado)
+    var lin = [
+      ['Nota no Google', function (n) { return n.google ? (n1(n.google.nota) || '-') : '-' }],
+      ['Avaliações', function (n) { return n.google ? mil(n.google.avaliacoes) : '-' }],
+      ['Fotos no Google', function (n) { return n.google ? mil(n.google.fotos) : '-' }],
+      ['Seguidores', function (n) { return n.instagram ? mil(n.instagram.seguidores) : '-' }],
+      ['Posts em 30 dias', function (n) { return n.instagram ? mil(n.instagram.posts_30d) : '-' }],
+      ['Dias desde o último', function (n) { return n.instagram && n.instagram.dias_ultimo != null ? mil(n.instagram.dias_ultimo) : '-' }],
+      ['Curtidas+coment. por post', function (n) { return n.instagram ? mil(Math.round(n.instagram.engaj_medio)) : '-' }],
+      ['Vídeos nos últimos 9', function (n) { return n.instagram ? mil(n.instagram.videos_ult9) : '-' }],
+      ['Site no celular (0-100)', function (n) { return n.site && n.site.velocidade_celular != null ? mil(n.site.velocidade_celular) : '-' }],
+      ['WhatsApp no site', function (n) { return n.site ? (n.site.whatsapp ? 'sim' : 'não') : '-' }],
+      ['Anúncios no ar', function (n) { return n.anuncios && n.anuncios.ativos != null ? mil(n.anuncios.ativos) : '-' }],
+    ]
+    h += '<section class="sec"><span class="rot">Tu e eles, lado a lado</span><div class="cartao"><div class="tabela-w"><table class="tabela"><thead><tr><th></th>'
+    lista.forEach(function (n) { h += '<th' + (n.ehVoce ? ' class="eu"' : '') + '>' + esc(n.ehVoce ? 'Tu' : n.nome) + '</th>' })
+    h += '</tr></thead><tbody>'
+    lin.forEach(function (l) { h += '<tr><td>' + l[0] + '</td>'; lista.forEach(function (n) { h += '<td' + (n.ehVoce ? ' class="eu"' : '') + '>' + l[1](n) + '</td>' }); h += '</tr>' })
+    h += '</tbody></table></div><p class="pequeno mudo" style="margin:10px 0 0">"-" é dado que não deu pra ver de fora.</p></div></section>'
+
+    // as 5 áreas
+    h += '<section class="sec"><span class="rot">As 5 áreas</span><h2>Por que cada nota</h2>'
+    ORDEM.forEach(function (a, i) {
+      var x = areaDe(v, a); if (!x) return
+      var nt = x.nota == null ? '<span class="nt sd">sem dado</span>' : '<span class="nt">' + n1(x.nota) + '</span>'
+      var deles = (r.concorrentes || []).map(function (c) { var y = areaDe(c, a); return '<b>' + esc(c.nome) + '</b> ' + (y && y.nota != null ? n1(y.nota) : 'sem dado') }).join(' · ')
+      // a conta à vista: com o peso e os pontos de cada regra (vêm do motor), cada regra mostra quanto vale dos 10 e quanto fez
+      var conta = contaArea(x)
+      h += '<details class="area"' + (i === 0 ? ' open' : '') + '><summary><span><b>' + AREA[a] + '</b><small>' + (x.nota == null ? 'Não deu pra ver de fora' : conta ? 'Toca pra ver a conta: cada regra vale uma parte dos 10' : x.porque.filter(function (p) { return p.ok }).length + ' de ' + x.porque.length + ' regras cumpridas') + '</small></span>' + nt
+        + '<span class="medidor"><i style="width:' + (x.nota == null ? 0 : Math.max(2, x.nota * 10)) + '%"></i></span></summary><div class="area-corpo"><ul class="porque">'
+      x.porque.forEach(function (p, k) {
+        var c = conta && conta.linhas[k]
+        h += '<li><i class="' + (p.ok ? 'sim' : 'nao') + '" aria-label="' + (p.ok ? 'cumpre' : 'não cumpre') + '"></i><span>' + esc(p.regra)
+          + (c ? '<small class="vale">' + esc(p.valor) + (c.fora ? ' · fora da conta (não deu pra ver)' : ' · vale ' + n1(c.vale) + (c.vale === 1 ? ' ponto' : ' pontos')) + '</small>' : '')
+          + '</span><em>' + (c ? (c.fora ? '-' : 'fez ' + n1(c.fez)) : esc(p.valor)) + '</em></li>'
+      })
+      h += '</ul>'
+      if (conta) h += '<p class="conta">A conta: ' + conta.fezes.map(function (v) { return n1(v) }).join(' + ') + ' = <b>' + n1(x.nota) + ' de 10</b>.' + (conta.linhas.some(function (l) { return l.fora }) ? ' O que não deu pra ver fica fora da conta (não tira ponto).' : '') + '</p>'
+      if (deles) h += '<p class="conc-l">Concorrentes nesta área: ' + deles + '</p>'
+      if (a === 'anuncios') {
+        var links = lista.filter(function (n) { return n.anuncios && n.anuncios.link_biblioteca })
+        if (links.length) { h += '<p class="pequeno" style="margin:10px 0 4px">Abre e vê quantos anúncios cada um tem no ar:</p><ul class="lista">'; links.forEach(function (n) { h += '<li><a href="' + esc(n.anuncios.link_biblioteca) + '" target="_blank" rel="noopener">' + esc(n.ehVoce ? 'Os teus anúncios' : n.nome) + '</a></li>' }); h += '</ul>' }
+      }
+      h += '</div></details>'
+    })
+    h += '</section>'
+
+    // o que os clientes dizem
+    var cd = r.clientes_dizem || {}
+    var lis = function (arr, vazio) { return arr && arr.length ? '<ul class="lista">' + arr.map(function (t) { return '<li>' + esc(t) + '</li>' }).join('') + '</ul>' : '<p class="mudo">' + vazio + '</p>' }
+    h += '<section class="sec"><span class="rot">O que os clientes dizem</span><h2>Lendo as avaliações do Google</h2><div class="duas">'
+      + '<div class="cartao"><h3>O que elogiam em ti</h3>' + lis(cd.elogios_voce, 'Não achei elogios suficientes pra tirar um padrão.') + '</div>'
+      + '<div class="cartao"><h3>O que reclamam de ti</h3>' + lis(cd.reclamacoes_voce, 'Nenhuma reclamação que se repita. Bom sinal.') + '</div>'
+      + '<div class="cartao" style="grid-column:1/-1"><h3>O que elogiam neles e tu ainda não tem</h3>' + lis(cd.elogios_deles_que_voce_nao_tem, 'Nada que eles tenham e tu não.') + '</div></div>'
+    if (cd.sem_resposta && cd.sem_resposta.length) {
+      h += '<div class="cartao" style="margin-top:12px"><h3>Avaliações tuas sem resposta (' + cd.sem_resposta.length + ')</h3><p class="mudo pequeno">Responder mostra pra quem lê que tem alguém cuidando. A resposta já está pronta: copia e cola no Google.</p>'
+      cd.sem_resposta.forEach(function (s) { h += '<div class="aval"><p class="q"><b>' + esc(s.autor) + ' · ' + mil(s.nota) + ' de 5</b><br>"' + esc(s.texto) + '"</p><div class="rot">Resposta pronta</div>' + bloco(s.resposta_pronta) + '</div>' })
+      h += '</div>'
+    }
+    h += '</section>'
+
+    // instagram
+    var ig = r.instagram_funciona
+    h += '<section class="sec"><span class="rot">Instagram</span><h2>O que funciona no teu Instagram</h2>'
+    if (ig) {
+      var posts = function (arr) { return (arr || []).map(function (p) { return '<div class="post"><a href="' + esc(p.link) + '" target="_blank" rel="noopener">' + esc(p.tipo) + '</a><span class="e">' + mil(p.engaj) + ' interações</span><p>' + esc(p.por_que) + '</p></div>' }).join('') }
+      h += '<div class="duas"><div class="cartao"><h3>Os 3 que mais engajaram</h3>' + posts(ig.melhores) + '</div><div class="cartao"><h3>Os 3 que menos engajaram</h3>' + posts(ig.piores) + '</div></div>'
+      if (ig.padrao) h += '<div class="padrao">' + esc(ig.padrao) + '</div>'
+    } else h += '<div class="cartao liso"><p class="mudo" style="margin:0">Não deu pra ver as postagens do teu Instagram (perfil pessoal, privado ou não informado). O motivo está no fim do relatório.</p></div>'
+    h += '</section>'
+
+    // tudo pronto
+    var pr = r.pronto || {}
+    h += '<section class="sec"><span class="rot">Tudo pronto pra usar</span><h2>Copia e usa hoje</h2>'
+    if (pr.bio) h += '<div class="cartao"><h3>Bio nova do Instagram</h3>' + bloco(pr.bio) + '</div>'
+    ;(pr.posts || []).forEach(function (p, i) { h += '<div class="cartao"><h3>Post ' + (i + 1) + '</h3><p class="mostrar"><b>O que mostrar:</b> ' + esc(p.o_que_mostrar) + '</p>' + bloco(p.legenda) + '</div>' })
+    if (pr.pedir_avaliacao) h += '<div class="cartao"><h3>Mensagem pra pedir avaliação</h3><p class="mostrar">Manda pelo WhatsApp pros clientes que gostaram do atendimento.</p>' + bloco(pr.pedir_avaliacao) + '</div>'
+    if (pr.anuncio) h += '<div class="cartao"><h3>Texto de 1 anúncio</h3><div class="rot">Título</div>' + bloco(pr.anuncio.titulo) + '<div class="rot" style="margin-top:12px">Texto</div>' + bloco(pr.anuncio.texto) + '</div>'
+    h += '</section>'
+
+    // plano
+    if (r.plano && r.plano.length) {
+      h += '<section class="sec"><span class="rot">Plano de 30 dias</span><h2>Uma semana de cada vez</h2><div class="cartao">'
+      r.plano.forEach(function (s) { h += '<div class="semana"><div class="k">' + s.semana + '<small>semana</small></div><div><b>' + esc(s.foco) + '</b><ul>' + (s.tarefas || []).map(function (t) { return '<li>' + esc(t) + '</li>' }).join('') + '</ul></div></div>' })
+      h += '</div></section>'
+    }
+    $('relatorio').innerHTML = h; mostra('relatorio', true)
+
+    // premissas e faltou (no fim)
+    var f = '<div class="cartao liso fim-r"><h3>Como a nota foi calculada</h3><ul class="lista">' + (r.premissas || []).map(function (t) { return '<li>' + esc(t) + '</li>' }).join('') + '</ul>'
+    if (r.faltou && r.faltou.length) f += '<h3 style="margin-top:14px">O que não deu pra ver</h3><ul class="lista">' + r.faltou.map(function (t) { return '<li>' + esc(t) + '</li>' }).join('') + '</ul>'
+    f += '<p style="margin:14px 0 0">Raio-x feito em ' + data(r.gerado_em) + ' com dados públicos do Google, do Instagram e dos sites.</p></div>'
+    $('sec-fim').innerHTML = f; mostra('sec-fim', true)
+
+    chat(); refazer()
+  }
+
+  // ---- copiar ----
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-copia]'); if (!b) return
+    var txt = copias[+b.getAttribute('data-copia')] || ''
+    var feito = function () { b.textContent = 'Copiado'; b.classList.add('feito'); setTimeout(function () { b.textContent = 'Copiar'; b.classList.remove('feito') }, 2500) }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(feito, function () { fallback(txt); feito() })
+    else { fallback(txt); feito() }
+  })
+  function fallback(txt) { var t = document.createElement('textarea'); t.value = txt; document.body.appendChild(t); t.select(); try { document.execCommand('copy') } catch (e) {} document.body.removeChild(t) }
+
+  // ---- chat com a Maia ----
+  var fotoMaia = '<div class="quem"><img src="/raiox/maia.jpg" alt="">Maia</div>'
+  function bolha(papel, texto) { var d = document.createElement('div'); d.className = 'msg ' + (papel === 'user' ? 'eu' : 'maia'); d.innerHTML = (papel === 'user' ? '' : fotoMaia) + '<span class="corpo"></span>'; d.querySelector('.corpo').innerHTML = fmt(texto); $('chat').appendChild(d); return d }
+  function fmt(t) { return esc(t).replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>').replace(/^#{1,4} +/gm, '') }   // se a Maia escapar um negrito, mostra negrito em vez de asterisco
+  function infoChat() {
+    var c = D.chat
+    $('chat-info').textContent = c.aberto ? 'Restam ' + c.restantes + ' de ' + c.limite + ' mensagens · chat aberto até ' + data(c.ate) + '.' : ''
+    if (!c.aberto) { $('chat-form').classList.add('oculto'); $('chat-aviso').innerHTML = '<div class="aviso">' + (c.restantes <= 0 ? 'Tu usou as ' + c.limite + ' mensagens com a Maia.' : 'O chat com a Maia ficou aberto por 30 dias e já encerrou.') + ' O relatório continua aqui.</div>' }
+  }
+  function chat() {
+    mostra('sec-chat', true); $('chat').innerHTML = ''
+    bolha('assistant', 'Oi' + (D.nome ? ', ' + D.nome : '') + '. Eu li o teu raio-x inteiro. Quer que eu explique alguma nota, ou prefere começar pelo que dá mais resultado nesta semana?')
+    ;(D.chat.mensagens || []).forEach(function (m) { bolha(m.papel, m.texto) })
+    infoChat()
+  }
+  $('chat-form').addEventListener('submit', function (e) {
+    e.preventDefault(); if (enviando) return
+    var t = $('chat-texto').value.trim(); if (!t) return
+    enviando = true; $('chat-bt').disabled = true; $('chat-texto').value = ''
+    bolha('user', t)
+    var m = bolha('assistant', 'Escrevendo...'), corpo = m.querySelector('.corpo'); m.classList.add('digitando')
+    m.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+    fetch('/api/raiox/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ t: T, texto: t }) })
+      .then(function (r) {
+        if (!r.ok) return r.json().catch(function () { return {} }).then(function (j) { corpo.textContent = j.erro || 'A Maia não conseguiu responder agora. Tenta de novo em instantes.'; m.classList.remove('digitando'); if (j.limite) { D.chat.aberto = false; D.chat.restantes = 0; infoChat() } })
+        var rest = r.headers.get('X-Restantes'); if (rest != null) { D.chat.restantes = +rest; D.chat.usadas = D.chat.limite - +rest }
+        var texto = ''
+        if (!r.body || !r.body.getReader) return r.text().then(function (x) { m.classList.remove('digitando'); corpo.textContent = x })
+        var leitor = r.body.getReader(), dec = new TextDecoder()
+        return (function le() {
+          return leitor.read().then(function (p) {
+            if (p.done) return
+            if (!texto) m.classList.remove('digitando')
+            texto += dec.decode(p.value, { stream: true }); corpo.innerHTML = fmt(texto)
+            return le()
+          })
+        })()
+      })
+      .catch(function () { corpo.textContent = 'Sem conexão agora. Confere a internet e tenta de novo.'; m.classList.remove('digitando') })
+      .then(function () { enviando = false; $('chat-bt').disabled = false; if (D.chat.restantes <= 0) D.chat.aberto = false; infoChat() })
+  })
+  $('chat-texto').addEventListener('input', function () { this.style.height = 'auto'; this.style.height = Math.min(160, this.scrollHeight + 2) + 'px' })
+
+  // ---- refazer (libera no 30º dia, 1 vez) ----
+  function refazer() {
+    var f = D.refazer || {}
+    mostra('sec-refazer', true)
+    if (f.feito) { $('ref-tit').textContent = 'Este é o teu segundo raio-x'; $('ref-txt').textContent = 'Tu já usou o refazer. Compara a nota de agora com a do primeiro, lá em cima.'; mostra('ref-bt', false); return }
+    if (f.liberado) { $('ref-txt').textContent = 'Chegou o dia 30. Refaz agora e compara com o primeiro raio-x. Tu pode fazer isso 1 vez.'; $('ref-bt').disabled = false; return }
+    $('ref-txt').textContent = 'No dia 30 tu refaz o raio-x e compara com hoje. Libera em ' + data(f.em) + '. Até lá, o plano de 30 dias é o caminho.'
+    $('ref-bt').disabled = true; $('ref-bt').textContent = 'Libera em ' + data(f.em)
+  }
+  $('ref-bt').addEventListener('click', function () {
+    var b = this; if (b.disabled) return
+    if (!confirm('Refazer o raio-x agora? Tu só pode fazer isso 1 vez.')) return
+    b.disabled = true; b.textContent = 'Começando...'
+    fetch('/api/raiox/refazer', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ t: T }) })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j } }) })
+      .then(function (x) { if (!x.ok) { $('ref-txt').textContent = x.j.erro || 'Não deu agora. Tenta de novo em instantes.'; b.textContent = 'Refazer meu raio-x'; b.disabled = false; return } window.scrollTo(0, 0); carrega() })
+      .catch(function () { b.textContent = 'Refazer meu raio-x'; b.disabled = false })
+  })
+
+  carrega()
+})()
+</script>
+</body>
+</html>

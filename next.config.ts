@@ -129,6 +129,19 @@ const nextConfig: NextConfig = {
         { source: '/clientesdevolta/painel/', destination: '/clientesdevolta/painel/index.html' },
         { source: '/clientesdevolta/quiz', destination: '/clientesdevolta/quiz/index.html' },
         { source: '/clientesdevolta/quiz/', destination: '/clientesdevolta/quiz/index.html' },
+        // 13/12: Datas que vendem (produto digital de R$ 90 por data, public/datas)
+        { source: '/datas', destination: '/datas/index.html' },
+        { source: '/datas/', destination: '/datas/index.html' },
+        // 13/12: Mais estrelas no Google (produto digital de R$ 130, public/estrelas): página de vendas, pagamento e área do aluno
+        { source: '/estrelas', destination: '/estrelas/index.html' },
+        { source: '/estrelas/', destination: '/estrelas/index.html' },
+        { source: '/estrelas/obrigado', destination: '/estrelas/obrigado.html' },
+        { source: '/estrelas/app', destination: '/estrelas/app.html' },
+        // 14/12: Raio-X do Negócio com a Maia (produto digital de R$ 90, public/raiox): página de vendas, obrigado e relatório (/raiox/r?t=TOKEN)
+        { source: '/raiox', destination: '/raiox/index.html' },
+        { source: '/raiox/', destination: '/raiox/index.html' },
+        { source: '/raiox/obrigado', destination: '/raiox/obrigado.html' },
+        { source: '/raiox/r', destination: '/raiox/r.html' },
         { source: '/teunegocioos', destination: '/teunegocio-os/index.html' },
         // 03/11: o painel de operação da Maia (equipe da escola, com senha)
         { source: '/maia/operacao', destination: '/maia/operacao/index.html' },

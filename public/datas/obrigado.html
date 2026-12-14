@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#f6f4fb">
+<title>Pagamento · Datas que vendem</title>
+<link rel="stylesheet" href="/datas/app.css">
+<script src="/datas/rastro.js"></script>
+</head>
+<body>
+<header class="topo"><div class="miolo">
+  <img src="/datas/maia.jpg" alt="Maia">
+  <div class="marca">Datas que vendem<small>Carreira no Digital</small></div>
+</div></header>
+
+<main class="miolo tela">
+  <div id="carregando" class="cartao liso centro mudo">Carregando o teu pedido...</div>
+  <div id="erro" class="erro oculto"></div>
+
+  <!-- esperando o pagamento -->
+  <section id="pagar" class="oculto">
+    <span class="selo" id="pagar-selo">Falta só o pagamento</span>
+    <h1 style="margin:12px 0 8px" id="pagar-titulo">Paga com Pix e entra agora</h1>
+    <p class="mudo" id="pagar-sub">Assim que o pagamento cair, esta página libera a tua campanha sozinha. Não precisa fazer mais nada.</p>
+
+    <div id="caixa-pix" class="cartao oculto">
+      <div class="linha entre"><span class="rot">Pix</span><b class="num" id="valor-pix"></b></div>
+      <img id="qr" class="qr oculto" alt="QR Code do Pix">
+      <p class="pequeno mudo centro" id="qr-dica">Abre o app do banco, escolhe Pix e aponta a câmera pro código.</p>
+      <div class="rot" style="margin-top:8px">Ou copia o código (Pix copia e cola)</div>
+      <div class="copia" id="copia"></div>
+      <button class="bt" id="bt-copiar" type="button">Copiar código Pix</button>
+      <ol class="passos">
+        <li>Toca em "Copiar código Pix".</li>
+        <li>No app do banco, escolhe Pix e depois "Pix copia e cola".</li>
+        <li>Cola o código e confirma. Volta pra esta página.</li>
+      </ol>
+    </div>
+
+    <div class="cartao liso">
+      <div class="linha entre"><span class="rot">Cartão de crédito</span><b class="num" id="valor-cartao"></b></div>
+      <p class="pequeno mudo" id="cartao-texto">Preferes o cartão? Dá pra parcelar em até 12x no cartão.</p>
+      <a class="bt sec" id="bt-cartao" href="#" target="_blank" rel="noopener">Prefiro pagar no cartão (até 12x)</a>
+    </div>
+    <p class="pequeno mudo centro oculto" id="sem-pix">Queres pagar no Pix? <a href="#" id="volta-pix">Volta e preenche o CPF</a> no formulário.</p>
+    <p class="pequeno mudo centro" id="conferindo">Conferindo o pagamento...</p>
+  </section>
+
+  <!-- UPSELL: janeiro por R$ 60, só nesta tela, logo depois do pagamento do Natal -->
+  <section id="upsell" class="upsell oculto" aria-labelledby="up-tit">
+    <span class="selo">Só nesta tela</span>
+    <h2 id="up-tit">Teu Natal tá em produção. Quer deixar janeiro pronto também?</h2>
+    <p class="mudo" style="margin:0">O saldão pós-Natal é quando sobra estoque e o movimento cai. A campanha da liquidação de janeiro, junto com a do Natal:</p>
+    <ul class="lista-up">
+      <li>A oferta pra desovar o estoque que sobrar, sem queimar a margem</li>
+      <li>As mensagens de WhatsApp pra tua lista de clientes</li>
+      <li>Os posts com a arte da tua marca</li>
+      <li>O calendário de 26/12 a 31/1, com a Maia avisando na véspera</li>
+      <li>Pronta até <span id="up-ate">26/12</span>. A Maia já conhece o teu negócio, então sai mais rápido</li>
+    </ul>
+    <div class="up-preco"><b>R$ <span id="up-preco">60</span></b><s>sozinha custa R$ <span id="up-cheio">90</span></s></div>
+    <p class="pequeno mudo" style="margin:0 0 12px">Os teus dados já estão aqui: é só escolher Pix ou cartão (até 12x) na próxima tela.</p>
+    <div id="up-msg"></div>
+    <button class="bt" type="button" id="bt-up-sim">Quero janeiro também</button>
+    <button class="up-nao" type="button" id="bt-up-nao">Não, só o Natal</button>
+  </section>
+
+  <!-- pago -->
+  <section id="pago" class="oculto centro">
+    <img src="/datas/maia.jpg" alt="Maia" style="width:110px;height:110px;border-radius:50%;object-fit:cover;border:4px solid #fff;box-shadow:var(--sombra);margin:10px auto 6px;display:block">
+    <span class="selo" style="background:var(--green-bg);color:#0f6b33">Pagamento confirmado</span>
+    <h1 style="margin:12px 0 10px" id="pago-titulo">Tudo certo. Vamos montar tua campanha?</h1>
+    <p class="mudo" id="pago-texto">Eu sou a Maia e vou montar contigo a campanha, passo a passo: a oferta, as mensagens, os posts com a arte e o calendário. O link de acesso também foi pro teu e-mail.</p>
+    <a class="bt verde" id="bt-entrar" href="#">Montar minha campanha</a>
+    <p class="pequeno mudo" style="margin-top:14px">Guarda esta página nos favoritos ou usa o link do e-mail pra voltar depois.</p>
+  </section>
+
+  <section id="outro" class="oculto cartao liso">
+    <h2 id="outro-titulo">Pedido sem pagamento</h2>
+    <p class="mudo" id="outro-texto"></p>
+  </section>
+</main>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id) }
+  var mostra = function (id, sim) { $(id).classList.toggle('oculto', !sim) }
+  var c = (new URLSearchParams(location.search).get('c') || '').toUpperCase().replace(/[^A-Z0-9-]/g, '')
+  var reais = function (v) { return 'R$ ' + (+v || 0).toFixed(2).replace('.', ',') }
+  var timer = null, comPix = false, tentativas = 0
+  if (!c) { mostra('carregando', false); $('erro').textContent = 'Não achamos o código do pedido no endereço. Abre pelo link que chegou no teu e-mail.'; mostra('erro', true); return }
+
+  function pago(d) {
+    clearTimeout(timer)
+    mostra('pagar', false); mostra('carregando', false); mostra('pago', true)
+    if (d.tipo === 'upsell') { $('pago-titulo').textContent = 'Janeiro também está liberado'; $('pago-texto').textContent = 'A campanha da liquidação de janeiro já está na tua área, separada da do Natal. A Maia já conhece o teu negócio. O link também foi pro teu e-mail.'; $('bt-entrar').textContent = 'Abrir a campanha de janeiro' }
+    else if (d.data_nome) $('pago-titulo').textContent = 'Tudo certo. Vamos montar tua campanha de ' + d.data_nome.replace(/\s*\d{4}$/, '') + '?'
+    if (d.acesso_url) { $('bt-entrar').href = d.acesso_url; try { var t = new URL(d.acesso_url, location.href).searchParams.get('t'); if (t) localStorage.setItem('dat_t', t) } catch (e) {} }
+    else $('bt-entrar').href = '/datas/app.html'
+    try { window.datRastro && datRastro.compra(c, d.preco, 'datas/' + (d.data_id || 'data') + (d.tipo === 'upsell' ? '/upsell' : '')) } catch (e) {}
+    if (d.tipo !== 'upsell') upsell()
+  }
+
+  // ---- upsell: só aparece se o servidor disser que está valendo (Natal pago, sem recusa, dentro do tempo da tela) ----
+  var codigoUp = null
+  function upsell() {
+    fetch('/api/datas/upsell?c=' + encodeURIComponent(c), { cache: 'no-store' }).then(function (r) { return r.json() }).then(function (u) {
+      if (!u || !u.disponivel) return
+      codigoUp = u.codigo || null
+      $('up-preco').textContent = u.preco; $('up-cheio').textContent = u.cheio; $('up-ate').textContent = u.pronta_ate
+      mostra('upsell', true)
+      // o bloco vem antes de tudo: sobe pro topo da página
+      var main = document.querySelector('main'); main.insertBefore($('upsell'), main.firstChild); window.scrollTo(0, 0)
+      post('viu'); try { window.datRastro && datRastro.upsellVisto(c) } catch (e) {}
+    }).catch(function () {})
+  }
+  function post(acao, extra) {
+    return fetch('/api/datas/upsell', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ c: c, acao: acao }, extra || {})) })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j } }) })
+  }
+  $('bt-up-sim').addEventListener('click', function () {
+    var bt = this; bt.disabled = true; bt.textContent = 'Preparando o pagamento...'
+    if (codigoUp) { location.href = '/datas/obrigado.html?c=' + encodeURIComponent(codigoUp); return }
+    try { window.datRastro && datRastro.checkout(60, 'datas/liquidacao-janeiro-2027/upsell') } catch (e) {}
+    var origem = {}; try { origem = window.datRastro ? datRastro() : {} } catch (e) {}
+    post('aceitou', { origem: origem }).then(function (x) {
+      if (x.ok && x.j.codigo) { location.href = '/datas/obrigado.html?c=' + encodeURIComponent(x.j.codigo); return }
+      throw new Error(x.j.erro || 'Não deu agora. Tenta de novo em instantes.')
+    }).catch(function (e) { $('up-msg').innerHTML = '<div class="erro"></div>'; $('up-msg').firstChild.textContent = e.message; bt.disabled = false; bt.textContent = 'Quero janeiro também' })
+  })
+  $('bt-up-nao').addEventListener('click', function () { post('recusou'); mostra('upsell', false) })
+
+  function preenche(d) {
+    mostra('carregando', false); mostra('pagar', true)
+    if (d.tipo === 'upsell') { $('pagar-selo').textContent = 'Janeiro junto com o Natal'; $('pagar-sub').textContent = 'Assim que o pagamento cair, esta página libera a campanha de janeiro sozinha.' }
+    $('valor-pix').textContent = reais(d.preco); $('valor-cartao').textContent = reais(d.preco)
+    if (d.cartao_url) $('bt-cartao').href = d.cartao_url; else { $('bt-cartao').classList.add('oculto'); $('cartao-texto').textContent = 'O cartão não está disponível neste pedido agora.' }
+    if (d.pix && d.pix.payload) {
+      comPix = true; mostra('caixa-pix', true)
+      if (d.pix.imagem) { $('qr').src = 'data:image/png;base64,' + d.pix.imagem; mostra('qr', true) } else mostra('qr-dica', false)
+      $('copia').textContent = d.pix.payload
+    } else if (d.tem_pix && tentativas < 3) {
+      tentativas++; setTimeout(function () { consulta(true) }, 3000)
+    } else if (!d.tem_pix && d.cartao_url) {
+      $('pagar-titulo').textContent = 'Paga no cartão e entra agora'
+      $('cartao-texto').textContent = 'Em até 12x no cartão de crédito.'
+      $('bt-cartao').textContent = 'Pagar no cartão (até 12x)'; $('bt-cartao').classList.remove('sec')
+      if (d.tipo !== 'upsell') mostra('sem-pix', true)
+    }
+    if (!d.cartao_url && !comPix && !d.tem_pix) $('cartao-texto').textContent = 'Não conseguimos gerar o pagamento agora. Recarrega a página em instantes ou responde o e-mail do pedido.'
+  }
+
+  function consulta(comQr) {
+    fetch('/api/datas/status?c=' + encodeURIComponent(c) + (comQr ? '&pix=1' : ''), { cache: 'no-store' })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j } }) })
+      .then(function (x) {
+        var d = x.j
+        if (!x.ok) { mostra('carregando', false); $('erro').textContent = d.erro === 'pedido não encontrado' ? 'Pedido não encontrado. Confere o link.' : 'Não deu pra carregar agora. Recarrega a página.'; mostra('erro', true); return }
+        if (d.status === 'pago') return pago(d)
+        if (d.status !== 'aguardando_pagamento') { mostra('carregando', false); mostra('pagar', false); mostra('outro', true); $('outro-texto').textContent = 'Este pedido está como "' + d.status + '". Se tu já pagaste, responde o e-mail do pedido que a gente resolve.'; return }
+        if (comQr) preenche(d)
+        timer = setTimeout(function () { consulta(false) }, 4000)
+      })
+      .catch(function () { timer = setTimeout(function () { consulta(false) }, 6000) })
+  }
+
+  $('bt-copiar').addEventListener('click', function () {
+    var txt = $('copia').textContent, bt = this
+    var feito = function () { bt.textContent = 'Código copiado. Agora cola no app do banco'; setTimeout(function () { bt.textContent = 'Copiar código Pix' }, 5000) }
+    try { window.datRastro && datRastro.pagar(c) } catch (e) {}
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(feito, function () { selecionaECopia(txt); feito() })
+    else { selecionaECopia(txt); feito() }
+  })
+  function selecionaECopia(txt) { var t = document.createElement('textarea'); t.value = txt; document.body.appendChild(t); t.select(); try { document.execCommand('copy') } catch (e) {} document.body.removeChild(t) }
+  $('volta-pix').addEventListener('click', function (e) { e.preventDefault(); if (history.length > 1) history.back(); else location.href = '/datas/' })
+  $('bt-cartao').addEventListener('click', function () { try { window.datRastro && datRastro.pagar(c) } catch (e) {} })
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && !$('pagar').classList.contains('oculto')) { clearTimeout(timer); consulta(false) } })
+  consulta(true)
+})()
+</script>
+</body>
+</html>

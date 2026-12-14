@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Pagamento · Raio-X do Negócio</title>
+<link rel="stylesheet" href="/raiox/app.css">
+<script src="/raiox/rastro.js"></script>
+</head>
+<body>
+<header class="topo"><div class="miolo">
+  <img src="/raiox/maia.jpg" alt="Maia">
+  <div class="marca">Raio-X do Negócio<small>com a Maia · Carreira no Digital</small></div>
+</div></header>
+
+<main class="miolo tela">
+  <div id="carregando" class="cartao liso centro mudo">Carregando o teu pedido...</div>
+  <div id="erro" class="erro oculto"></div>
+
+  <!-- esperando o pagamento -->
+  <section id="pagar" class="oculto">
+    <span class="selo">Falta só o pagamento</span>
+    <h1 style="margin:12px 0 8px" id="pagar-titulo">Paga com Pix e a Maia começa na hora</h1>
+    <p class="mudo" id="pagar-sub">Assim que o pagamento cair, esta página mostra a Maia montando o teu raio-x. Não precisa fazer mais nada.</p>
+
+    <div id="caixa-pix" class="cartao oculto">
+      <div class="linha entre"><span class="rot">Pix</span><b class="num" id="valor-pix"></b></div>
+      <img id="qr" class="qr oculto" alt="QR Code do Pix">
+      <p class="pequeno mudo centro" id="qr-dica">Abre o app do banco, escolhe Pix e aponta a câmera para o código.</p>
+      <div class="rot" style="margin-top:8px">Ou copia o código (Pix copia e cola)</div>
+      <div class="copia" id="copia"></div>
+      <button class="bt" id="bt-copiar" type="button">Copiar código Pix</button>
+      <ol class="passos">
+        <li>Toca em "Copiar código Pix".</li>
+        <li>No app do banco, escolhe Pix e depois "Pix copia e cola".</li>
+        <li>Cola o código e confirma. Volta pra esta página.</li>
+      </ol>
+    </div>
+
+    <div class="cartao liso">
+      <div class="linha entre"><span class="rot">Cartão de crédito</span><b class="num" id="valor-cartao"></b></div>
+      <p class="pequeno mudo" id="cartao-texto">Prefere o cartão? Dá pra parcelar em até 12x.</p>
+      <a class="bt sec" id="bt-cartao" href="#" target="_blank" rel="noopener">Prefiro pagar no cartão (até 12x)</a>
+    </div>
+    <p class="pequeno mudo centro oculto" id="sem-pix">Quer pagar no Pix? <a href="#" id="volta-pix">Volta e preenche o CPF</a> no formulário.</p>
+    <p class="pequeno mudo centro" id="conferindo">Conferindo o pagamento...</p>
+  </section>
+
+  <!-- pago: a Maia montando o raio-x (progresso real, vindo do motor) -->
+  <section id="gerando" class="oculto">
+    <div class="cartao gerando">
+      <img src="/raiox/maia.jpg" alt="Maia">
+      <span class="selo" style="background:var(--green-bg);color:#0f6b33">Pagamento confirmado</span>
+      <p class="frase" id="frase" aria-live="polite">Começando o teu raio-x...</p>
+      <div class="trilho" aria-hidden="true"><i></i></div>
+      <p class="pequeno mudo" style="margin:0">Leva de 2 a 4 minutos. Pode deixar esta página aberta: quando terminar, ela abre o teu relatório. O link também vai pro teu e-mail.</p>
+      <ul class="passos-g" id="historico"></ul>
+    </div>
+  </section>
+
+  <!-- pronto -->
+  <section id="pronto" class="oculto centro">
+    <img src="/raiox/maia.jpg" alt="Maia" style="width:110px;height:110px;border-radius:50%;object-fit:cover;border:4px solid #fff;box-shadow:var(--sombra);margin:10px auto 6px;display:block">
+    <span class="selo" style="background:var(--green-bg);color:#0f6b33">Pronto</span>
+    <h1 style="margin:12px 0 10px">Teu raio-x está pronto</h1>
+    <p class="mudo">Abrindo o relatório...</p>
+    <a class="bt verde" id="bt-abrir" href="#">Abrir meu raio-x</a>
+  </section>
+
+  <section id="outro" class="oculto cartao liso">
+    <h2 id="outro-titulo">Pedido sem pagamento</h2>
+    <p class="mudo" id="outro-texto"></p>
+  </section>
+</main>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id) }
+  var mostra = function (id, sim) { $(id).classList.toggle('oculto', !sim) }
+  var c = (new URLSearchParams(location.search).get('c') || '').toUpperCase().replace(/[^A-Z0-9-]/g, '')
+  var reais = function (v) { return 'R$ ' + (+v || 0).toFixed(2).replace('.', ',') }
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (x) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[x] }) }
+  var timer = null, comPix = false, tentativas = 0, frases = []
+  if (!c) { mostra('carregando', false); $('erro').textContent = 'Não encontramos o código do pedido no endereço. Abre pelo link que chegou no teu e-mail.'; mostra('erro', true); return }
+
+  function compra(d) { try { window.rxRastro && rxRastro.compra(c, d.preco, 'raiox') } catch (e) {} }   // Purchase 1 vez, event_id = código
+
+  function progresso(d) {
+    clearTimeout(timer); compra(d)
+    mostra('pagar', false); mostra('carregando', false); mostra('gerando', true)
+    var f = d.progresso || 'Começando o teu raio-x...'
+    if (frases[frases.length - 1] !== f) frases.push(f)
+    $('frase').textContent = f
+    $('historico').innerHTML = frases.slice(-6, -1).map(function (x) { return '<li class="feito">' + esc(x) + '</li>' }).join('')
+    if (d.status === 'erro') {
+      $('frase').textContent = d.progresso || 'Não consegui terminar o teu raio-x agora.'
+      $('historico').innerHTML = '<li>A equipe da escola já foi avisada e te chama no WhatsApp. Se preferir, responde o e-mail do pedido.</li>'
+      document.querySelector('.trilho').classList.add('oculto'); return
+    }
+    timer = setTimeout(function () { consulta(false) }, 3000)
+  }
+
+  function pronto(d) {
+    clearTimeout(timer); compra(d)
+    mostra('pagar', false); mostra('gerando', false); mostra('carregando', false); mostra('pronto', true)
+    $('bt-abrir').href = d.relatorio_url
+    setTimeout(function () { location.href = d.relatorio_url }, 1800)
+  }
+
+  function preenche(d) {
+    mostra('carregando', false); mostra('pagar', true)
+    $('valor-pix').textContent = reais(d.preco); $('valor-cartao').textContent = reais(d.preco)
+    if (d.cartao_url) $('bt-cartao').href = d.cartao_url; else { $('bt-cartao').classList.add('oculto'); $('cartao-texto').textContent = 'O cartão não está disponível neste pedido agora.' }
+    if (d.pix && d.pix.payload) {
+      comPix = true; mostra('caixa-pix', true)
+      if (d.pix.imagem) { $('qr').src = 'data:image/png;base64,' + d.pix.imagem; mostra('qr', true) } else mostra('qr-dica', false)
+      $('copia').textContent = d.pix.payload
+    } else if (d.tem_pix && tentativas < 3) {
+      tentativas++; setTimeout(function () { consulta(true) }, 3000)
+    } else if (!d.tem_pix && d.cartao_url) {
+      $('pagar-titulo').textContent = 'Paga no cartão e a Maia começa na hora'
+      $('cartao-texto').textContent = 'Em até 12x no cartão de crédito.'
+      $('bt-cartao').textContent = 'Pagar no cartão (até 12x)'; $('bt-cartao').classList.remove('sec')
+      mostra('sem-pix', true)
+    }
+    if (!d.cartao_url && !comPix && !d.tem_pix) $('cartao-texto').textContent = 'Não conseguimos gerar o pagamento agora. Recarrega a página em instantes ou responde o e-mail do pedido.'
+  }
+
+  function consulta(comQr) {
+    fetch('/api/raiox/status?c=' + encodeURIComponent(c) + (comQr ? '&pix=1' : ''), { cache: 'no-store' })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j } }) })
+      .then(function (x) {
+        var d = x.j
+        if (!x.ok) { mostra('carregando', false); $('erro').textContent = d.erro === 'pedido não encontrado' ? 'Pedido não encontrado. Confere o link.' : 'Não deu pra carregar agora. Recarrega a página.'; mostra('erro', true); return }
+        if (d.status === 'pronto' && d.relatorio_url) return pronto(d)
+        if (d.status === 'pago' || d.status === 'gerando' || d.status === 'erro') return progresso(d)
+        if (d.status !== 'aguardando_pagamento') { mostra('carregando', false); mostra('pagar', false); mostra('outro', true); $('outro-texto').textContent = 'Este pedido está como "' + d.status + '". Se tu já pagou, responde o e-mail do pedido que a gente resolve.'; return }
+        if (comQr) preenche(d)
+        timer = setTimeout(function () { consulta(false) }, 4000)
+      })
+      .catch(function () { timer = setTimeout(function () { consulta(false) }, 6000) })
+  }
+
+  $('bt-copiar').addEventListener('click', function () {
+    var txt = $('copia').textContent, bt = this
+    var feito = function () { bt.textContent = 'Código copiado. Agora cola no app do banco'; setTimeout(function () { bt.textContent = 'Copiar código Pix' }, 5000) }
+    try { window.rxRastro && rxRastro.pagar(c) } catch (e) {}
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(feito, function () { selecionaECopia(txt); feito() })
+    else { selecionaECopia(txt); feito() }
+  })
+  function selecionaECopia(txt) { var t = document.createElement('textarea'); t.value = txt; document.body.appendChild(t); t.select(); try { document.execCommand('copy') } catch (e) {} document.body.removeChild(t) }
+  $('volta-pix').addEventListener('click', function (e) { e.preventDefault(); if (history.length > 1) history.back(); else location.href = '/raiox/' })
+  $('bt-cartao').addEventListener('click', function () { try { window.rxRastro && rxRastro.pagar(c) } catch (e) {} })
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && !$('pagar').classList.contains('oculto')) { clearTimeout(timer); consulta(false) } })
+  consulta(true)
+})()
+</script>
+</body>
+</html>

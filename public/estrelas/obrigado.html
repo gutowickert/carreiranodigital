@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Pagamento · Mais estrelas no Google</title>
+<link rel="stylesheet" href="/estrelas/app.css">
+<script src="/estrelas/rastro.js"></script>
+</head>
+<body>
+<header class="topo"><div class="miolo">
+  <img src="/estrelas/maia.jpg" alt="Maia">
+  <div class="marca">Mais estrelas no Google<small>Carreira no Digital</small></div>
+</div></header>
+
+<main class="miolo tela">
+  <div id="carregando" class="cartao liso centro mudo">Carregando o teu pedido...</div>
+  <div id="erro" class="erro oculto"></div>
+
+  <!-- esperando o pagamento -->
+  <section id="pagar" class="oculto">
+    <span class="selo">Falta só o pagamento</span>
+    <h1 style="margin:12px 0 8px" id="pagar-titulo">Paga com Pix e entra agora</h1>
+    <p class="mudo">Assim que o pagamento cair, esta página libera o teu passo a passo sozinha. Não precisa fazer mais nada.</p>
+
+    <div id="caixa-pix" class="cartao oculto">
+      <div class="linha entre"><span class="rot">Pix</span><b class="num" id="valor-pix"></b></div>
+      <img id="qr" class="qr oculto" alt="QR Code do Pix">
+      <p class="pequeno mudo centro" id="qr-dica">Abre o app do banco, escolhe Pix e aponta a câmera pro código.</p>
+      <div class="rot" style="margin-top:8px">Ou copia o código (Pix copia e cola)</div>
+      <div class="copia" id="copia"></div>
+      <button class="bt" id="bt-copiar" type="button">Copiar código Pix</button>
+      <ol class="passos">
+        <li>Toca em "Copiar código Pix".</li>
+        <li>No app do banco, escolhe Pix e depois "Pix copia e cola".</li>
+        <li>Cola o código e confirma. Volta pra esta página.</li>
+      </ol>
+    </div>
+
+    <div class="cartao liso">
+      <div class="linha entre"><span class="rot">Cartão de crédito</span><b class="num" id="valor-cartao"></b></div>
+      <p class="pequeno mudo" id="cartao-texto">Prefere o cartão? Dá pra parcelar em até 12x no cartão.</p>
+      <a class="bt sec" id="bt-cartao" href="#" target="_blank" rel="noopener">Prefiro pagar no cartão (até 12x)</a>
+    </div>
+    <!-- pedido sem CPF: não tem Pix, só o cartão -->
+    <p class="pequeno mudo centro oculto" id="sem-pix">Quer pagar no Pix? <a href="#" id="volta-pix">Volta e preenche o CPF</a> no formulário.</p>
+
+    <p class="pequeno mudo centro" id="conferindo">Conferindo o pagamento...</p>
+  </section>
+
+  <!-- pago -->
+  <section id="pago" class="oculto centro">
+    <img src="/estrelas/maia.jpg" alt="Maia" style="width:110px;height:110px;border-radius:50%;object-fit:cover;border:4px solid #fff;box-shadow:var(--sombra);margin:10px auto 6px;display:block">
+    <span class="selo" style="background:var(--green-bg);color:#0f6b33">Pagamento confirmado</span>
+    <h1 style="margin:12px 0 10px" id="pago-titulo">Tudo certo. Vamos começar?</h1>
+    <p class="mudo" id="pago-texto">Eu sou a Maia e vou junto contigo, missão por missão, da tua ficha do Google em dia até os primeiros pedidos de avaliação saírem. O link de acesso também foi pro teu e-mail.</p>
+    <a class="bt verde" id="bt-entrar" href="#">Entrar no meu passo a passo</a>
+    <p class="pequeno mudo" style="margin-top:14px">Guarda esta página nos favoritos ou usa o link do e-mail pra voltar depois.</p>
+  </section>
+
+  <section id="outro" class="oculto cartao liso">
+    <h2 id="outro-titulo">Pedido sem pagamento</h2>
+    <p class="mudo" id="outro-texto"></p>
+  </section>
+</main>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id) }
+  var mostra = function (id, sim) { $(id).classList.toggle('oculto', !sim) }
+  var c = (new URLSearchParams(location.search).get('c') || '').toUpperCase().replace(/[^A-Z0-9-]/g, '')
+  var reais = function (v) { return 'R$ ' + (+v || 0).toFixed(2).replace('.', ',') }
+  var timer = null, comPix = false, tentativas = 0
+  if (!c) { mostra('carregando', false); $('erro').textContent = 'Não encontramos o código do pedido no endereço. Abre pelo link que chegou no teu e-mail.'; mostra('erro', true); return }
+
+  function pago(d) {
+    clearTimeout(timer)
+    mostra('pagar', false); mostra('carregando', false); mostra('pago', true)
+
+    if (d.acesso_url) { $('bt-entrar').href = d.acesso_url; try { var t = new URL(d.acesso_url, location.href).searchParams.get('t'); if (t) localStorage.setItem('est_t', t) } catch (e) {} }
+    else { $('bt-entrar').href = '/estrelas/app.html' }
+    try { window.estRastro && estRastro.compra(c, d.preco, 'estrelas') } catch (e) {}
+  }
+
+  function preenche(d) {
+    mostra('carregando', false); mostra('pagar', true)
+    $('valor-pix').textContent = reais(d.preco); $('valor-cartao').textContent = reais(d.preco)
+    if (d.cartao_url) $('bt-cartao').href = d.cartao_url; else { $('bt-cartao').classList.add('oculto'); $('cartao-texto').textContent = 'O cartão não está disponível neste pedido agora.' }
+    if (d.pix && d.pix.payload) {
+      comPix = true; mostra('caixa-pix', true)
+      if (d.pix.imagem) { $('qr').src = 'data:image/png;base64,' + d.pix.imagem; mostra('qr', true) } else mostra('qr-dica', false)
+      $('copia').textContent = d.pix.payload
+    } else if (d.tem_pix && tentativas < 3) {
+      // o QR Code às vezes demora um instante pra sair do banco: tenta de novo
+      tentativas++; setTimeout(function () { consulta(true) }, 3000)
+    } else if (!d.tem_pix && d.cartao_url) {
+      // pedido sem CPF: só o cartão. O cartão vira o caminho principal e fica o aviso de como ter o Pix.
+      $('pagar-titulo').textContent = 'Paga no cartão e entra agora'
+      $('cartao-texto').textContent = 'Em até 12x no cartão de crédito.'
+      $('bt-cartao').textContent = 'Pagar no cartão (até 12x)'; $('bt-cartao').classList.remove('sec')
+      mostra('sem-pix', true)
+    }
+    if (!d.cartao_url && !comPix && !d.tem_pix) $('cartao-texto').textContent = 'Não conseguimos gerar o pagamento agora. Recarrega a página.em instantes ou responda o e-mail do pedido.'
+  }
+
+  function consulta(comQr) {
+    fetch('/api/estrelas/status?c=' + encodeURIComponent(c) + (comQr ? '&pix=1' : ''), { cache: 'no-store' })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j } }) })
+      .then(function (x) {
+        var d = x.j
+        if (!x.ok) { mostra('carregando', false); $('erro').textContent = d.erro === 'pedido não encontrado' ? 'Pedido não encontrado. Confere o link.' : 'Não deu pra carregar agora. Recarrega a página.'; mostra('erro', true); return }
+        if (d.status === 'pago') return pago(d)
+        if (d.status !== 'aguardando_pagamento') { mostra('carregando', false); mostra('pagar', false); mostra('outro', true); $('outro-texto').textContent = 'Este pedido está como "' + d.status + '". Se tu já pagou, responde o e-mail do pedido que a gente resolve.'; return }
+        if (comQr) preenche(d)
+        timer = setTimeout(function () { consulta(false) }, 4000)
+      })
+      .catch(function () { timer = setTimeout(function () { consulta(false) }, 6000) })
+  }
+
+  $('bt-copiar').addEventListener('click', function () {
+    var txt = $('copia').textContent, bt = this
+    var feito = function () { bt.textContent = 'Código copiado. Agora cola no app do banco'; setTimeout(function () { bt.textContent = 'Copiar código Pix' }, 5000) }
+    try { window.estRastro && estRastro.pagar(c) } catch (e) {}
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(feito, function () { selecionaECopia(txt); feito() })
+    else { selecionaECopia(txt); feito() }
+  })
+  function selecionaECopia(txt) { var t = document.createElement('textarea'); t.value = txt; document.body.appendChild(t); t.select(); try { document.execCommand('copy') } catch (e) {} document.body.removeChild(t) }
+  $('volta-pix').addEventListener('click', function (e) { e.preventDefault(); if (history.length > 1) history.back(); else location.href = '/estrelas/' })
+  $('bt-cartao').addEventListener('click', function () { try { window.estRastro && estRastro.pagar(c) } catch (e) {} })
+  // voltou do app do banco: confere na hora
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && !$('pagar').classList.contains('oculto')) { clearTimeout(timer); consulta(false) } })
+  consulta(true)
+})()
+</script>
+</body>
+</html>

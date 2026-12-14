@@ -24,6 +24,24 @@ export async function POST(req: NextRequest) {
   if (!seg || (req.nextUrl.searchParams.get('s') !== seg && req.headers.get('asaas-access-token') !== seg)) return new NextResponse(null, { status: 401 })
   try {
     const corpo: any = await req.json()
+    // 14/12: o Raio-X do Negócio (pedidos "RX-") usa a mesma conta do Asaas e este mesmo aviso: repassa pra loja dele e para aqui
+    if (String(corpo?.payment?.externalReference || '').startsWith('RX-')) {
+      const { trataAviso } = await import('@/lib/raiox-loja/pago'), { lerAviso } = await import('@/lib/raiox-loja/gateway')
+      await trataAviso(lerAviso(corpo))
+      return NextResponse.json({ ok: true })
+    }
+    // 13/12: Mais estrelas no Google (pedidos "EST-") usa a mesma conta do Asaas e este mesmo aviso: repassa pro produto dele e para aqui
+    if (String(corpo?.payment?.externalReference || '').startsWith('EST-')) {
+      const { avisoEstrelas } = await import('@/lib/estrelas/aviso')
+      await avisoEstrelas(corpo)
+      return NextResponse.json({ ok: true })
+    }
+    // 13/12: Datas que vendem (pedidos "DAT-") também usa esta conta e este aviso: repassa pro produto dele e para aqui
+    if (String(corpo?.payment?.externalReference || '').startsWith('DAT-')) {
+      const { trataAviso } = await import('@/lib/datas/pago')
+      await trataAviso(corpo)
+      return NextResponse.json({ ok: true })
+    }
     let a: any = gateway.lerAviso(corpo)
     if (gateway.nome() === 'mercadopago') {
       if (!a.mp_id) return NextResponse.json({ ok: true })
@@ -34,7 +52,19 @@ export async function POST(req: NextRequest) {
     if (!a.codigo && !a.link) return NextResponse.json({ ok: true })
     let [p] = a.codigo ? await db.busca('pedidos', `codigo=eq.${encodeURIComponent(a.codigo)}&select=id,status`) : []
     if (!p && a.link) [p] = await db.busca('pedidos', `gateway_id=eq.${encodeURIComponent(a.link)}&select=id,status`)
-    if (!p) return NextResponse.json({ ok: true })
+    if (!p) {
+      // 14/12: reserva do Raio-X (pagamento pelo link do cartão que chega sem o código "RX-"): acha pelo id do link/cobrança guardado no pedido
+      if (gateway.nome() === 'asaas') try {
+        const { trataAviso } = await import('@/lib/raiox-loja/pago'), { lerAviso } = await import('@/lib/raiox-loja/gateway')
+        await trataAviso(lerAviso(corpo))
+      } catch (e) { console.error('recado/pagamento repasse raio-x', String(e).slice(0, 200)) }
+      // 13/12: a mesma reserva pro Mais estrelas no Google (acha pelo id do link/cobrança guardado em est_pedidos; não acha, não faz nada)
+      if (gateway.nome() === 'asaas') try {
+        const { avisoEstrelas } = await import('@/lib/estrelas/aviso')
+        await avisoEstrelas(corpo)
+      } catch (e) { console.error('recado/pagamento repasse estrelas', String(e).slice(0, 200)) }
+      return NextResponse.json({ ok: true })
+    }
     await db.evento(p.id, 'aviso_pagamento', { pago: a.pago, forma: a.forma })
     if (a.pago && p.status === 'aguardando_pagamento') {
       await db.atualiza('pedidos', `id=eq.${p.id}`, { status: 'pago', pago_em: new Date().toISOString(), forma_pagamento: a.forma || null, taxa_gateway: a.taxa ?? null })

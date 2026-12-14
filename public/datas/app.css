@@ -1,0 +1,185 @@
+/* Datas que vendem: área do aluno e página de pagamento (copiado do Clientes de Volta). Padrão claro da escola (pagina-clara.css):
+   lavanda #f6f4fb, cartão branco, roxo da marca, Manrope no texto e Bricolage nos títulos e números. Celular primeiro, sem emoji, sem tema escuro. */
+@font-face{font-family:'Manrope';font-style:normal;font-weight:400 800;font-display:swap;src:url(/maia/fontes/manrope-latin.woff2) format('woff2')}
+@font-face{font-family:'Bricolage Grotesque';font-style:normal;font-weight:300 800;font-stretch:75% 100%;font-display:swap;src:url(/maia/fontes/bricolage-latin.woff2) format('woff2')}
+:root{
+  --bg:#f6f4fb;--surface:#fff;--surface-2:#f1eef8;--border:#e4dff0;--border-strong:#cfc8e3;
+  --text:#17122a;--text-2:#3d3654;--text-muted:#6e6885;--text-faint:#9891ad;
+  --accent:#6d28d9;--accent-bg:#ede7fb;--on-accent:#fff;
+  --green:#15a34a;--green-bg:#d6f5e0;--red:#dc2626;--red-bg:#fde7e7;--amber:#c2680c;--amber-bg:#fdeecb;--blue:#2563eb;--blue-bg:#dce9fe;
+  --grad:linear-gradient(135deg,#7c3aed,#c026d3);--sombra:0 14px 40px rgba(76,29,149,.10);
+  --f-tit:'Bricolage Grotesque',system-ui,sans-serif;--f-txt:'Manrope',system-ui,-apple-system,'Segoe UI',sans-serif;color-scheme:light}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--text);font:17px/1.55 var(--f-txt);-webkit-text-size-adjust:100%}
+h1,h2,h3{margin:0;line-height:1.1;font-family:var(--f-tit);font-variation-settings:'opsz' 96,'wdth' 85;letter-spacing:-.01em;text-wrap:balance}
+h1{font-size:30px;font-weight:800}
+h2{font-size:23px;font-weight:800}
+h3{font-size:19px;font-weight:700}
+p{margin:0 0 12px}
+a{color:var(--accent)}
+.num{font-family:var(--f-tit);font-variation-settings:'opsz' 96,'wdth' 80;font-variant-numeric:tabular-nums}
+.miolo{max-width:680px;margin:0 auto;padding:0 16px}
+.oculto{display:none!important}
+.mudo{color:var(--text-muted);font-size:15px}
+.pequeno{font-size:14px}
+.selo{display:inline-block;font:800 11px var(--f-txt);letter-spacing:.12em;text-transform:uppercase;color:var(--accent);background:var(--accent-bg);border-radius:999px;padding:5px 12px}
+
+/* topo */
+.topo{position:sticky;top:0;z-index:20;background:rgba(246,244,251,.94);backdrop-filter:blur(8px);border-bottom:1px solid var(--border)}
+.topo .miolo{display:flex;align-items:center;gap:10px;min-height:58px}
+.topo img{width:38px;height:38px;border-radius:50%;object-fit:cover;border:2px solid #fff;box-shadow:0 2px 8px rgba(76,29,149,.18)}
+.topo .marca{font:800 16px var(--f-tit);font-variation-settings:'opsz' 96,'wdth' 85;flex:1}
+.topo .marca small{display:block;font:600 12px var(--f-txt);color:var(--text-muted)}
+.voltar{background:none;border:0;color:var(--accent);font:700 15px var(--f-txt);padding:8px 4px;cursor:pointer}
+
+/* cartões e blocos */
+.tela{padding:18px 0 120px}
+.miolo.tela{padding:18px 16px 120px}
+.cartao{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:18px;margin:0 0 14px;box-shadow:var(--sombra)}
+.cartao.liso{box-shadow:none}
+.rot{font:800 11px var(--f-txt);letter-spacing:.12em;text-transform:uppercase;color:var(--text-muted);margin:0 0 6px}
+.linha{display:flex;gap:10px;align-items:center}
+.entre{justify-content:space-between}
+
+/* botões: grandes, fáceis de tocar */
+.bt{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:52px;padding:12px 22px;border-radius:999px;border:0;background:var(--accent);color:var(--on-accent);font:800 17px var(--f-txt);text-decoration:none;cursor:pointer;width:100%;text-align:center}
+.bt:disabled{opacity:.55;cursor:default}
+.bt.sec{background:var(--surface);color:var(--accent);border:2px solid var(--accent-bg)}
+.bt.verde{background:var(--green)}
+.bt.peq{min-height:40px;padding:8px 14px;font-size:15px;width:auto}
+.bt.link{background:none;color:var(--accent);min-height:auto;padding:6px 0;width:auto;font-size:15px;text-decoration:underline}
+.rodape-fixo{position:fixed;left:0;right:0;bottom:0;z-index:15;background:rgba(255,255,255,.96);border-top:1px solid var(--border);padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px))}
+.rodape-fixo .miolo{padding:0}
+
+/* formulários */
+label{display:block;font-weight:700;font-size:15px;margin:14px 0 6px;color:var(--text-2)}
+input[type=text],input[type=email],input[type=tel],input[type=number],textarea,select{width:100%;font:16px var(--f-txt);color:var(--text);background:#fff;border:1.5px solid var(--border-strong);border-radius:10px;padding:12px 13px}
+textarea{min-height:110px;resize:vertical;line-height:1.5}
+input:focus,textarea:focus,select:focus{outline:3px solid var(--accent-bg);border-color:var(--accent)}
+.dica{font-size:13px;color:var(--text-muted);margin-top:4px}
+.erro{background:var(--red-bg);color:var(--red);border-radius:10px;padding:10px 12px;font-size:15px;margin:10px 0}
+.ok{background:var(--green-bg);color:#0f6b33;border-radius:10px;padding:10px 12px;font-size:15px;margin:10px 0}
+.aviso{background:var(--amber-bg);color:#7a3f05;border-radius:10px;padding:10px 12px;font-size:15px;margin:10px 0}
+
+/* painel "quanto voltou" */
+.painel{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.painel div{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:12px 14px}
+.painel small{display:block;font:800 11px var(--f-txt);letter-spacing:.08em;text-transform:uppercase;color:var(--text-muted)}
+.painel b{display:block;font-family:var(--f-tit);font-variation-settings:'opsz' 96,'wdth' 80;font-weight:800;font-size:28px;margin-top:2px;font-variant-numeric:tabular-nums}
+.painel .grande{grid-column:1/-1;background:var(--green-bg);border-color:#bfe9cc}
+.painel .grande b{font-size:38px;color:#0f6b33}
+
+/* progresso e missões */
+.barra{height:10px;background:var(--surface-2);border-radius:999px;overflow:hidden;margin:8px 0 4px}
+.barra i{display:block;height:100%;background:var(--grad);border-radius:999px;transition:width .3s}
+.missao{display:flex;gap:14px;align-items:center;background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:14px;margin:0 0 10px;cursor:pointer;width:100%;text-align:left;font:inherit;color:inherit}
+.missao .n{flex:0 0 42px;height:42px;border-radius:50%;display:flex;align-items:center;justify-content:center;font:800 18px var(--f-tit);background:var(--accent-bg);color:var(--accent)}
+.missao.feita .n{background:var(--green);color:#fff}
+.missao.trancada{background:var(--surface-2)}
+.missao.trancada .n{background:var(--border);color:var(--text-muted)}
+.missao b{display:block;font-size:17px}
+.missao span{display:block;font-size:14px;color:var(--text-muted)}
+.missao .st{margin-left:auto;font:800 11px var(--f-txt);letter-spacing:.06em;text-transform:uppercase;white-space:nowrap}
+.st.verde{color:var(--green)}.st.roxo{color:var(--accent)}.st.cinza{color:var(--text-muted)}
+
+/* checklist */
+.check{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--border);font-size:16px;cursor:pointer;margin:0;font-weight:500;color:var(--text)}
+.check:last-child{border-bottom:0}
+.check input{width:24px;height:24px;flex:0 0 24px;accent-color:var(--green);margin:0}
+
+/* chat com a Maia */
+.chat{display:flex;flex-direction:column;gap:12px;margin:8px 0 12px}
+.msg{max-width:92%;padding:12px 14px;border-radius:16px;white-space:pre-wrap;word-wrap:break-word;font-size:16px;line-height:1.5}
+.msg.maia{align-self:flex-start;background:var(--surface);border:1px solid var(--border);border-top-left-radius:4px}
+.msg.eu{align-self:flex-end;background:var(--accent);color:#fff;border-top-right-radius:4px}
+.msg .quem{display:flex;align-items:center;gap:8px;font:800 13px var(--f-txt);color:var(--accent);margin-bottom:6px}
+.msg .quem img{width:26px;height:26px;border-radius:50%;object-fit:cover}
+.msg .acoes{margin-top:8px;display:flex;gap:8px;flex-wrap:wrap}
+.msg .acoes button{background:var(--accent-bg);color:var(--accent);border:0;border-radius:999px;padding:7px 12px;font:700 13px var(--f-txt);cursor:pointer}
+.digitando{color:var(--text-muted);font-style:italic}
+.caixa-chat{display:flex;gap:8px;align-items:flex-end}
+.caixa-chat textarea{min-height:52px;max-height:160px;flex:1}
+.caixa-chat .bt{width:auto;flex:0 0 auto;padding:12px 18px}
+
+/* ferramenta Lista e envio */
+.abas{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;padding:4px 0 12px}
+.abas button{border:1.5px solid var(--border-strong);background:#fff;color:var(--text-2);border-radius:999px;padding:9px 4px;font:700 12.5px var(--f-txt);line-height:1.2;cursor:pointer}
+.abas button.ativa{background:var(--accent);border-color:var(--accent);color:#fff}
+.contato{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--border)}
+.contato:last-child{border-bottom:0}
+.contato .quem{flex:1;min-width:0}
+.contato .quem b{display:block;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.contato .quem span{font-size:13px;color:var(--text-muted)}
+.contato select{width:auto;max-width:44%;padding:8px;font-size:14px}
+.fila-item{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:12px;margin:0 0 10px}
+.fila-item .marcas{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.fila-item .marcas button{border:1.5px solid var(--border-strong);background:#fff;border-radius:999px;padding:7px 12px;font:700 13px var(--f-txt);cursor:pointer;color:var(--text-2)}
+.fila-item .marcas button.on{background:var(--green-bg);border-color:var(--green);color:#0f6b33}
+.etiqueta{display:inline-block;font:700 12px var(--f-txt);padding:3px 9px;border-radius:999px;background:var(--surface-2);color:var(--text-2)}
+.etiqueta.verde{background:var(--green-bg);color:#0f6b33}.etiqueta.azul{background:var(--blue-bg);color:#1d4ed8}.etiqueta.ambar{background:var(--amber-bg);color:#7a3f05}
+/* ajuda recolhível "Não sei como tirar meus contatos" e anotação à mão */
+.ajuda{background:var(--surface);border:1px solid var(--border);border-radius:14px;margin:0 0 12px}
+.ajuda summary{cursor:pointer;list-style:none;padding:13px 16px;font:800 15px var(--f-txt);color:var(--accent);display:flex;justify-content:space-between;align-items:center;gap:10px}
+.ajuda summary::-webkit-details-marker{display:none}
+.ajuda summary::after{content:'+';font:800 20px var(--f-txt);line-height:1}
+.ajuda[open] summary::after{content:'\2212'}
+.ajuda-corpo{padding:0 16px 16px;border-top:1px solid var(--border)}
+.ajuda-corpo .rot{margin-top:12px}
+.ajuda .passos li{margin:6px 0}
+.painel-mao{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px}
+.copiar{margin-top:10px}
+.previa{background:#e7f8ec;border-radius:12px;padding:12px;font-size:15px;white-space:pre-wrap;border:1px solid #c9ecd4}
+
+/* pagamento */
+.qr{display:block;width:230px;height:230px;margin:6px auto 10px;border-radius:12px;border:1px solid var(--border);background:#fff}
+.copia{font:13px/1.4 ui-monospace,Consolas,monospace;word-break:break-all;background:var(--surface-2);border-radius:10px;padding:10px;max-height:90px;overflow:auto;margin:0 0 10px}
+.passos{margin:6px 0 0;padding-left:20px;color:var(--text-2);font-size:15px}
+.passos li{margin:3px 0}
+.centro{text-align:center}
+
+@media (min-width:720px){
+  h1{font-size:36px}
+  .painel{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .painel .grande{grid-column:auto}
+}
+
+/* ===== Datas que vendem (13/12): o que é próprio daqui ===== */
+/* upsell na página de obrigado */
+.upsell{background:#fff;border:2px solid var(--accent);border-radius:20px;padding:20px 18px;margin:6px 0 18px;box-shadow:0 18px 44px rgba(109,40,217,.16)}
+.upsell h2{font-size:25px;margin:10px 0 8px}
+.upsell .lista-up{list-style:none;padding:0;margin:12px 0 14px;display:grid;gap:8px}
+.upsell .lista-up li{position:relative;padding-left:28px;font-weight:600;font-size:15.5px}
+.upsell .lista-up li::before{content:"";position:absolute;left:0;top:3px;width:20px;height:20px;border-radius:50%;background:var(--green-bg)}
+.upsell .lista-up li::after{content:"";position:absolute;left:6px;top:8px;width:8px;height:5px;border-left:2.5px solid var(--green);border-bottom:2.5px solid var(--green);transform:rotate(-45deg)}
+.up-preco{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:6px 0 4px}
+.up-preco b{font:800 44px/1 var(--f-tit);font-variation-settings:'opsz' 96,'wdth' 80;color:var(--text)}
+.up-preco s{color:var(--text-muted);font-weight:700;font-size:18px}
+.up-nao{display:block;margin:12px auto 0;background:none;border:0;color:var(--text-muted);font:600 14.5px var(--f-txt);text-decoration:underline;cursor:pointer}
+
+/* calendário na área do aluno */
+.cal-a{list-style:none;padding:0;margin:4px 0 0}
+.cal-a li{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid var(--border)}
+.cal-a li:last-child{border-bottom:0}
+.cal-a .q{flex:0 0 74px;font:800 14px var(--f-txt);color:var(--accent)}
+.cal-a b{display:block;font-size:15.5px}
+.cal-a span{font-size:14px;color:var(--text-muted)}
+.cal-a li.passou .q,.cal-a li.passou b{color:var(--text-faint)}
+.cal-a li.hoje{background:var(--accent-bg);border-radius:12px;padding:10px;border-bottom:0}
+
+/* gerador de arte */
+.arte-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+@media (min-width:720px){.arte-grid{grid-template-columns:minmax(0,1fr) minmax(0,280px)}}
+.arte-prev canvas{width:100%;height:auto;border-radius:12px;box-shadow:0 10px 26px rgba(23,18,42,.16);background:#eee;display:block}
+.modelos{display:flex;gap:6px;flex-wrap:wrap}
+.modelos button,.cores button{border:1.5px solid var(--border-strong);background:#fff;border-radius:999px;padding:8px 14px;font:700 14px var(--f-txt);color:var(--text-2);cursor:pointer}
+.modelos button.on{border-color:var(--accent);color:var(--accent);background:var(--accent-bg)}
+.cores{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.cores button{width:38px;height:38px;padding:0;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1.5px var(--border-strong)}
+.cores button.on{box-shadow:0 0 0 3px var(--accent)}
+.cores input[type=color]{width:44px;height:40px;border:0;background:none;padding:0;cursor:pointer}
+.posts-sel{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.rodadas{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 10px}
+.rodadas button{border:1.5px solid var(--border-strong);background:#fff;border-radius:999px;padding:9px 14px;font:700 14px var(--f-txt);color:var(--text-2);cursor:pointer}
+.rodadas button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.outras-datas a{font-weight:700}

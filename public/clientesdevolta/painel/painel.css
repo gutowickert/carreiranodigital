@@ -204,3 +204,20 @@ main{max-width:1180px;margin:0 auto;padding:20px 24px 60px;display:grid;gap:16px
   .fila b{font-size:20px}
   .tab{font-size:12.5px}.tab td,.tab th{padding-left:5px;padding-right:5px}.tab td:first-child{min-width:0}.cel-fora{display:none}
 }
+
+/* 14/12: testes de oferta. Seletor da oferta no topo e a comparação lado a lado */
+.per.of{padding-bottom:6px}
+.per.of .seg button[aria-pressed="true"]{background:var(--tx)}
+.tab.cmp{min-width:760px}
+.tab.cmp th{color:var(--tx2);font-size:12px;text-transform:none;letter-spacing:0;vertical-align:bottom;white-space:normal;min-width:104px}
+.tab.cmp th button{font-weight:800;color:var(--roxo);text-align:right;text-decoration:underline;text-decoration-color:var(--bd2);text-underline-offset:3px}
+.tab.cmp th small{display:block;font-weight:600;color:var(--mut)}
+.tab.cmp th:first-child,.tab.cmp td:first-child{position:sticky;left:0;background:var(--card);z-index:1;min-width:150px}
+.tab.cmp tr.gr td:first-child{position:static}
+.tab.cmp tr.destaque td{font-weight:800}
+.tab.cmp td.apag{color:var(--faint)}
+.tab.cmp td small{font-size:11px}
+.ad .n{row-gap:10px}
+@media(max-width:760px){.tab.cmp th:first-child,.tab.cmp td:first-child{min-width:118px;max-width:130px}.per.of .seg{flex-wrap:wrap;border-radius:16px}.per.of .seg button{padding:6px 11px}}
+.so-cel{display:none;font-size:12px;color:var(--mut);margin:-6px 0 8px}
+@media(max-width:760px){.so-cel{display:block}}

@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#f6f4fb">
+<title>Meu passo a passo · Mais estrelas no Google</title>
+<link rel="stylesheet" href="/estrelas/app.css">
+<script src="/estrelas/rastro.js"></script>
+</head>
+<body>
+<header class="topo"><div class="miolo">
+  <button class="voltar oculto" id="bt-voltar" type="button">Voltar</button>
+  <img src="/estrelas/maia.jpg" alt="Maia" id="topo-foto">
+  <div class="marca">Mais estrelas no Google<small id="topo-sub">com a Maia</small></div>
+</div></header>
+
+<main class="miolo">
+  <div id="carregando" class="tela mudo">Abrindo o teu passo a passo...</div>
+
+  <!-- sem acesso: pede o e-mail e reenvia o link -->
+  <section id="t-entrar" class="tela oculto">
+    <div class="cartao">
+      <span class="selo">Área do aluno</span>
+      <h1 style="margin:12px 0 8px">Entrar no Mais estrelas no Google</h1>
+      <p class="mudo" id="entrar-texto">Pra entrar, usa o link que chegou no teu e-mail depois da compra. Não acha o e-mail? Escreve abaixo o e-mail da compra que a gente manda o link de novo.</p>
+      <label for="entrar-email">Teu e-mail</label>
+      <input type="email" id="entrar-email" autocomplete="email" inputmode="email" placeholder="voce@email.com">
+      <div id="entrar-msg"></div>
+      <button class="bt" id="bt-reenviar" type="button" style="margin-top:14px">Mandar o link pro meu e-mail</button>
+    </div>
+  </section>
+
+  <!-- perfil do negócio -->
+  <section id="t-perfil" class="tela oculto">
+    <span class="selo">Antes de começar</span>
+    <h1 style="margin:12px 0 8px">Me conta do teu negócio</h1>
+    <p class="mudo">Com isso eu acho a tua ficha no Google e dou exemplos do teu ramo em cada missão. Leva 2 minutos e dá pra mudar depois.</p>
+    <div class="cartao">
+      <label for="p-negocio">Nome do negócio, do jeito que aparece no Google</label>
+      <input type="text" id="p-negocio" placeholder="Ex.: Ótica Visão">
+      <label for="p-ramo">Qual é o ramo?</label>
+      <input type="text" id="p-ramo" placeholder="Ex.: ótica, oficina, salão, pet shop, loja">
+      <label for="p-cidade">Cidade</label>
+      <input type="text" id="p-cidade" placeholder="Ex.: Joinville SC">
+      <label for="p-atende">Quantos clientes tu atende por semana, mais ou menos?</label>
+      <select id="p-atende">
+        <option value="">Escolhe</option>
+        <option>Menos de 20</option>
+        <option>De 20 a 50</option>
+        <option>De 50 a 150</option>
+        <option>Mais de 150</option>
+      </select>
+      <label for="p-contatos">Onde estão hoje os contatos dos teus clientes?</label>
+      <select id="p-contatos">
+        <option value="">Escolhe</option>
+        <option>Nas conversas do WhatsApp</option>
+        <option>Na agenda do celular</option>
+        <option>Num sistema ou planilha</option>
+        <option>Num caderno ou fichas de papel</option>
+        <option>Em vários lugares</option>
+        <option>Não guardo: atendo no balcão</option>
+      </select>
+      <div id="perfil-msg"></div>
+    </div>
+    <div class="rodape-fixo"><div class="miolo"><button class="bt" id="bt-perfil" type="button">Salvar e ver as missões</button></div></div>
+  </section>
+
+  <!-- início: painel e missões -->
+  <section id="t-inicio" class="tela oculto">
+    <h1 id="ola" style="margin:4px 0 6px">Olá</h1>
+    <p class="mudo" id="ola-sub">Cada missão é um passo. Faz na ordem, no teu ritmo.</p>
+
+    <div class="rot" style="margin-top:16px">Estrelas</div>
+    <div class="painel" id="painel-inicio"></div>
+    <div class="meta-caixa" id="meta-inicio"></div>
+
+    <div class="cartao liso" style="margin-top:14px">
+      <div class="linha entre"><b>Teu progresso</b><span class="mudo pequeno" id="prog-txt"></span></div>
+      <div class="barra"><i id="prog-barra" style="width:0"></i></div>
+    </div>
+
+    <div id="aviso-limite"></div>
+    <div class="rot" style="margin-top:18px">Missões</div>
+    <div id="lista-missoes"></div>
+
+    <button class="bt sec" type="button" id="bt-abre-ferramenta" style="margin-top:8px">Abrir a ferramenta Pedir em levas</button>
+    <p class="centro" style="margin-top:12px"><button class="bt link" type="button" id="bt-editar-perfil">Mudar o perfil do negócio</button></p>
+  </section>
+
+  <!-- missão -->
+  <section id="t-missao" class="tela oculto">
+    <span class="selo" id="m-num">Missão</span>
+    <h1 id="m-titulo" style="margin:10px 0 8px"></h1>
+
+    <div class="cartao">
+      <div class="rot">Objetivo</div>
+      <p id="m-objetivo"></p>
+      <div class="rot" style="margin-top:6px">O que tu entrega no fim</div>
+      <p id="m-entrega-desc" style="margin:0"></p>
+    </div>
+
+    <!-- só na missão 1: o link de avaliação -->
+    <div class="cartao oculto" id="m-link">
+      <div class="rot">Teu link de avaliação</div>
+      <p class="mudo pequeno" style="margin-bottom:6px">Cola aqui o link curto que o Google mostra em "Pedir avaliações" (começa com g.page/r/). Ele vai nas mensagens e no cartão com código QR.</p>
+      <input type="text" id="m-link-in" inputmode="url" autocomplete="off" placeholder="https://g.page/r/.../review">
+      <div id="m-link-msg"></div>
+      <div class="linha" style="margin-top:10px">
+        <button class="bt peq" type="button" id="bt-link-salvar">Salvar o link</button>
+        <a class="bt peq sec" id="bt-link-testar" href="#" target="_blank" rel="noopener">Testar o link</a>
+      </div>
+    </div>
+
+    <div class="cartao">
+      <div class="rot">Passo a passo</div>
+      <div id="m-checklist"></div>
+      <div id="m-ajuda" style="margin-top:12px"></div>
+      <button class="bt sec oculto" type="button" id="bt-m-ferramenta" style="margin-top:12px">Abrir a ferramenta</button>
+    </div>
+
+    <div class="rot" style="margin-top:18px">Conversa com a Maia</div>
+    <div class="chat" id="chat"></div>
+    <div id="chat-aviso"></div>
+
+    <div class="cartao" style="margin-top:16px">
+      <div class="rot">Minha entrega</div>
+      <p class="mudo pequeno" style="margin-bottom:8px">Toca em "Salvar como minha entrega" numa resposta da Maia, ou escreve aqui.</p>
+      <textarea id="m-entrega" placeholder="A tua entrega desta missão"></textarea>
+      <div id="m-entrega-msg"></div>
+      <button class="bt sec" type="button" id="bt-salvar-entrega" style="margin-top:10px">Salvar entrega</button>
+    </div>
+
+    <button class="bt verde" type="button" id="bt-concluir" style="margin-top:6px">Concluir missão</button>
+
+    <div class="rodape-fixo" id="m-rodape"><div class="miolo">
+      <div class="caixa-chat">
+        <textarea id="chat-texto" rows="1" placeholder="Escreve pra Maia"></textarea>
+        <button class="bt" type="button" id="bt-enviar">Enviar</button>
+      </div>
+    </div></div>
+  </section>
+
+  <!-- as ajudas que aparecem nas missões (uma fonte só) -->
+  <div class="oculto" id="ajudas">
+    <div data-ajuda="ficha" data-titulo="Onde pego o link de avaliação">
+      <ol class="passos">
+        <li>Entra no Google com a conta (Gmail) que cuida do negócio.</li>
+        <li>Procura o nome do teu negócio no Google (no navegador ou no app do Google). Aparece o painel "Teu perfil da empresa".</li>
+        <li>Toca em "Pedir avaliações" (pode aparecer como "Receber mais avaliações").</li>
+        <li>Aparece um link curto, que começa com g.page/r/. Toca em "Copiar".</li>
+        <li>Cola aqui em cima, em "Teu link de avaliação", e toca em "Testar o link": tem que abrir a tela de estrelas do teu negócio.</li>
+      </ol>
+      <p class="mudo pequeno" style="margin:8px 0 0">Não aparece o painel? Ou a ficha não é tua ainda, ou tu entraste com outra conta. Conta pra Maia aqui embaixo o que aparece na tua tela.</p>
+    </div>
+    <div data-ajuda="quem" data-titulo="Como achar os clientes recentes no WhatsApp">
+      <ol class="passos">
+        <li>Abre o WhatsApp do negócio. As conversas ficam por data: as mais novas em cima.</li>
+        <li>Os clientes atendidos nas últimas semanas estão ali. A data aparece do lado de cada conversa.</li>
+        <li>No WhatsApp Business, filtra pela etiqueta de quem comprou ou foi atendido.</li>
+        <li>Pula família, fornecedores e grupos: só cliente de verdade avalia.</li>
+        <li>Pede pra todo cliente atendido, sem escolher quem gostou. A ordem é só por data: os mais recentes lembram melhor.</li>
+      </ol>
+      <p class="mudo pequeno" style="margin:8px 0 0">Quer a fila pronta com o nome de cada um? Na ferramenta Pedir em levas, aba 1, dá pra colar os contatos ou subir a agenda (.vcf) ou uma planilha (.csv). A lista fica só neste celular.</p>
+    </div>
+    <div data-ajuda="levas" data-titulo="Como mandar pelo WhatsApp, um por um">
+      <ol class="passos">
+        <li>Copia a mensagem (na ferramenta, aba 2, tem o botão "Copiar mensagem").</li>
+        <li>Abre a conversa do cliente, cola, troca {nome} pelo nome da pessoa e confere se o link está inteiro.</li>
+        <li>Envia. No WhatsApp Business, põe a etiqueta "Pedi avaliação".</li>
+        <li>No máximo 40 por dia, em 2 ou 3 blocos. Um pedido e, se precisar, um lembrete 3 a 5 dias depois. Não mais que isso.</li>
+        <li>No fim do dia, anota quantos pedidos mandou no painel Estrelas.</li>
+      </ol>
+    </div>
+  </div>
+
+  <!-- ferramenta Pedir em levas (a lista fica só neste celular) -->
+  <section id="t-ferramenta" class="tela oculto">
+    <span class="selo">Ferramenta</span>
+    <h1 style="margin:10px 0 6px">Pedir em levas</h1>
+    <p class="mudo pequeno">A tua lista de clientes fica só neste celular. Nada dela vai pra internet: só os totais vão pro teu painel.</p>
+    <p class="pequeno" style="margin:0 0 10px"><b>A ferramenta é opcional.</b> Dá pra pedir direto no teu WhatsApp, sem lista nenhuma. Ela só ajuda a montar a fila com o nome e o link de cada um.</p>
+    <div class="abas" id="abas">
+      <button type="button" data-aba="lista">1. Lista</button>
+      <button type="button" data-aba="mensagem">2. Mensagem e cartão</button>
+      <button type="button" data-aba="fila">3. Pedir</button>
+      <button type="button" data-aba="estrelas">4. Estrelas</button>
+    </div>
+
+    <div id="aba-lista" class="aba">
+      <div class="cartao">
+        <h3>Juntar os contatos</h3>
+        <p class="mudo pequeno" style="margin-top:6px">Cola os contatos (um por linha, nome e celular) ou sobe o arquivo dos contatos do celular (.vcf) ou uma planilha (.csv). Começa pelos atendidos mais recentes. Só clientes de verdade: família e funcionários não podem avaliar.</p>
+        <label for="f-colar">Colar contatos</label>
+        <textarea id="f-colar" placeholder="Maria Souza 47 99999-1234&#10;João (47) 98888-5678"></textarea>
+        <button class="bt" type="button" id="bt-colar" style="margin-top:10px">Adicionar à lista</button>
+        <label for="f-arquivo" style="margin-top:18px">Ou subir um arquivo (.vcf ou .csv)</label>
+        <input type="file" id="f-arquivo" accept=".vcf,.csv,.txt,text/vcard,text/x-vcard,text/csv,text/plain">
+        <label for="f-ddd">DDD de quem está sem DDD</label>
+        <input type="tel" id="f-ddd" maxlength="2" inputmode="numeric" style="max-width:120px">
+        <div id="f-msg"></div>
+      </div>
+      <div class="cartao">
+        <div class="linha entre"><h3 id="f-total">0 contatos</h3><button class="bt link" type="button" id="bt-apagar-lista">Apagar a lista</button></div>
+        <input type="text" id="f-busca" placeholder="Procurar na lista" style="margin-top:10px">
+        <div id="f-contatos" style="margin-top:6px"></div>
+      </div>
+    </div>
+
+    <div id="aba-mensagem" class="aba oculto">
+      <div class="cartao">
+        <h3>A mensagem do pedido</h3>
+        <p class="mudo pequeno" style="margin:6px 0 0">Onde estiver {nome}, entra o primeiro nome da pessoa; {link}, o teu link de avaliação. Começa com o que tu salvaste na missão 3 e dá pra mudar aqui.</p>
+        <label for="ms-msg">Mensagem</label>
+        <textarea id="ms-msg"></textarea>
+        <label for="ms-lembrete">Lembrete (uma vez só, 3 a 5 dias depois, pra quem não avaliou)</label>
+        <textarea id="ms-lembrete" style="min-height:80px"></textarea>
+        <div class="rot" style="margin-top:10px">Como chega</div>
+        <div class="previa" id="ms-previa"></div>
+        <div id="ms-aviso"></div>
+        <div class="linha" style="margin-top:10px;flex-wrap:wrap">
+          <button class="bt peq sec" type="button" id="bt-ms-copiar">Copiar mensagem</button>
+          <button class="bt peq sec" type="button" id="bt-ms-puxar">Puxar da missão 3</button>
+        </div>
+      </div>
+      <div class="cartao">
+        <h3>Cartão com código QR pro balcão</h3>
+        <p class="mudo pequeno" style="margin:6px 0 10px">Imprime e deixa no balcão ou entrega junto com a nota. É um apoio: o que mais traz avaliação é a mensagem no WhatsApp.</p>
+        <div id="ms-cartao"></div>
+        <button class="bt peq" type="button" id="bt-imprimir" style="margin-top:10px">Imprimir o cartão</button>
+      </div>
+    </div>
+
+    <div id="aba-fila" class="aba oculto">
+      <div class="cartao liso">
+        <div class="linha entre"><b id="q-hoje">Hoje</b><span class="etiqueta" id="q-falta"></span></div>
+        <p class="mudo pequeno" style="margin:6px 0 0">No máximo 40 por dia, pra o WhatsApp não bloquear o teu número e ninguém se sentir incomodado. Toca em "Abrir no WhatsApp", confere a mensagem e envia. Depois volta aqui.</p>
+      </div>
+      <div id="q-fila"></div>
+      <div class="rot" style="margin-top:18px">Já pedidos: marca quem avaliou</div>
+      <input type="text" id="q-busca" placeholder="Procurar quem já recebeu">
+      <div id="q-enviados" style="margin-top:8px"></div>
+    </div>
+
+    <div id="aba-estrelas" class="aba oculto">
+      <div class="painel" id="painel-ferramenta"></div>
+      <div class="meta-caixa" id="meta-ferramenta"></div>
+      <div class="cartao" style="margin-top:14px">
+        <h3>Ler do Google</h3>
+        <p class="mudo pequeno" style="margin:6px 0 10px" id="g-texto">A Maia lê a nota e o total de avaliações da tua ficha no Google, pelo nome do negócio e a cidade do teu perfil.</p>
+        <div id="g-msg"></div>
+        <button class="bt" type="button" id="bt-google">Ler do Google agora</button>
+      </div>
+      <div class="cartao">
+        <h3>Anotar à mão</h3>
+        <p class="mudo pequeno" style="margin:6px 0 0">Prefere digitar? Olha na tua ficha e anota. "No começo" é quanto tinha quando começou o programa.</p>
+        <div class="painel-mao">
+          <div><label for="e-ini">Avaliações no começo</label><input type="number" min="0" inputmode="numeric" id="e-ini" placeholder="0"></div>
+          <div><label for="e-ini-nota">Nota no começo</label><input type="text" inputmode="decimal" id="e-ini-nota" placeholder="4,5"></div>
+          <div><label for="e-agora">Avaliações agora</label><input type="number" min="0" inputmode="numeric" id="e-agora" placeholder="0"></div>
+          <div><label for="e-agora-nota">Nota agora</label><input type="text" inputmode="decimal" id="e-agora-nota" placeholder="4,7"></div>
+          <div><label for="e-pedidos">Pedidos enviados (fora da fila)</label><input type="number" min="0" inputmode="numeric" id="e-pedidos" placeholder="0"></div>
+        </div>
+        <div id="e-msg"></div>
+        <button class="bt sec" type="button" id="bt-e-salvar" style="margin-top:12px">Salvar os números</button>
+      </div>
+      <p class="mudo pequeno" id="pn-sinc"></p>
+    </div>
+  </section>
+</main>
+
+<script src="/estrelas/app.js"></script>
+</body>
+</html>
