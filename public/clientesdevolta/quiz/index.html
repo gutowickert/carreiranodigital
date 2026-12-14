@@ -27,13 +27,26 @@
 
 <main id="quiz">
 
-<!-- abertura + pergunta 1 -->
+<!-- abertura + pergunta 1 (só 3 botões: fácil de dar o primeiro toque) -->
 <section class="tela ativa" id="t-abre">
   <div class="qz-miolo">
     <span class="selo">Teste de 1 minuto · sem cadastro</span>
     <h1>Quanto dinheiro está parado <em>no teu WhatsApp?</em></h1>
-    <p class="qz-sub">Responde 6 perguntas em 1 minuto e vê quanto podem valer os clientes que já compraram de ti e sumiram. Com a conta à mostra.</p>
-    <h2 class="qz-perg">Pra começar: qual é o teu ramo?</h2>
+    <p class="qz-sub">6 perguntas de toque e a conta aparece na hora.</p>
+    <h2 class="qz-perg">Quantos clientes diferentes compraram de ti no último ano?</h2>
+    <p class="qz-ajuda">Um chute serve.</p>
+    <div class="ops grandes" data-q="clientes">
+      <button type="button" class="op" data-v="ate200">Até 200</button>
+      <button type="button" class="op" data-v="200a1000">De 200 a 1.000</button>
+      <button type="button" class="op" data-v="mais1000">Mais de 1.000</button>
+    </div>
+  </div>
+</section>
+
+<!-- pergunta 2 -->
+<section class="tela" id="t-q2" hidden>
+  <div class="qz-miolo">
+    <h2 class="qz-perg">Qual é o teu ramo?</h2>
     <div class="ops grade" data-q="ramo">
       <button type="button" class="op" data-v="loja">Loja</button>
       <button type="button" class="op" data-v="clinica">Clínica ou consultório</button>
@@ -44,21 +57,6 @@
       <button type="button" class="op" data-v="alimentacao">Restaurante ou doceria</button>
       <button type="button" class="op" data-v="servico">Prestador de serviço</button>
       <button type="button" class="op largo" data-v="outro">Outro ramo</button>
-    </div>
-  </div>
-</section>
-
-<!-- pergunta 2 -->
-<section class="tela" id="t-q2" hidden>
-  <div class="qz-miolo">
-    <h2 class="qz-perg">Quantos clientes diferentes compraram de ti nos últimos 12 meses?</h2>
-    <p class="qz-ajuda">Um chute serve. Conta cada pessoa uma vez só.</p>
-    <div class="ops" data-q="clientes">
-      <button type="button" class="op" data-v="ate100">Até 100</button>
-      <button type="button" class="op" data-v="100a300">De 100 a 300</button>
-      <button type="button" class="op" data-v="300a700">De 300 a 700</button>
-      <button type="button" class="op" data-v="700a1500">De 700 a 1.500</button>
-      <button type="button" class="op" data-v="mais1500">Mais de 1.500</button>
     </div>
   </div>
 </section>
@@ -241,9 +239,9 @@
       <label>WhatsApp com DDD
         <input name="whatsapp" type="tel" inputmode="tel" autocomplete="tel" placeholder="(11) 99999-9999" required>
       </label>
-      <label>CPF
-        <input name="cpf" inputmode="numeric" placeholder="000.000.000-00" required>
-        <small>Pro Pix sair na hora.</small>
+      <label>CPF <span class="opc">(só se for pagar no Pix)</span>
+        <input name="cpf" inputmode="numeric" placeholder="000.000.000-00">
+        <small>No cartão, pode deixar em branco.</small>
       </label>
       <label class="bump">
         <input type="checkbox" name="bump" id="bump">

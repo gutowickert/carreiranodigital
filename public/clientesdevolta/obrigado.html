@@ -21,7 +21,7 @@
   <!-- esperando o pagamento -->
   <section id="pagar" class="oculto">
     <span class="selo">Falta só o pagamento</span>
-    <h1 style="margin:12px 0 8px">Pague com Pix e entre agora</h1>
+    <h1 style="margin:12px 0 8px" id="pagar-titulo">Pague com Pix e entre agora</h1>
     <p class="mudo">Assim que o pagamento cair, esta página libera o seu passo a passo sozinha. Não precisa fazer mais nada.</p>
 
     <div id="caixa-pix" class="cartao oculto">
@@ -43,6 +43,8 @@
       <p class="pequeno mudo" id="cartao-texto">Prefere o cartão? Você pode parcelar em até 12x no cartão.</p>
       <a class="bt sec" id="bt-cartao" href="#" target="_blank" rel="noopener">Prefiro pagar no cartão (até 12x)</a>
     </div>
+    <!-- pedido sem CPF: não tem Pix, só o cartão -->
+    <p class="pequeno mudo centro oculto" id="sem-pix">Quer pagar no Pix? <a href="#" id="volta-pix">Volte e preencha o CPF</a> no formulário.</p>
 
     <p class="pequeno mudo centro" id="conferindo">Conferindo o pagamento...</p>
   </section>
@@ -92,6 +94,12 @@
     } else if (d.tem_pix && tentativas < 3) {
       // o QR Code às vezes demora um instante pra sair do banco: tenta de novo
       tentativas++; setTimeout(function () { consulta(true) }, 3000)
+    } else if (!d.tem_pix && d.cartao_url) {
+      // pedido sem CPF: só o cartão. O cartão vira o caminho principal e fica o aviso de como ter o Pix.
+      $('pagar-titulo').textContent = 'Pague no cartão e entre agora'
+      $('cartao-texto').textContent = 'Em até 12x no cartão de crédito.'
+      $('bt-cartao').textContent = 'Pagar no cartão (até 12x)'; $('bt-cartao').classList.remove('sec')
+      mostra('sem-pix', true)
     }
     if (!d.cartao_url && !comPix && !d.tem_pix) $('cartao-texto').textContent = 'Não conseguimos gerar o pagamento agora. Recarregue a página em instantes ou responda o e-mail do pedido.'
   }
@@ -118,6 +126,7 @@
     else { selecionaECopia(txt); feito() }
   })
   function selecionaECopia(txt) { var t = document.createElement('textarea'); t.value = txt; document.body.appendChild(t); t.select(); try { document.execCommand('copy') } catch (e) {} document.body.removeChild(t) }
+  $('volta-pix').addEventListener('click', function (e) { e.preventDefault(); if (history.length > 1) history.back(); else location.href = '/clientesdevolta/' })
   $('bt-cartao').addEventListener('click', function () { try { window.cdvRastro && cdvRastro.pagar(c) } catch (e) {} })
   // voltou do app do banco: confere na hora
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && !$('pagar').classList.contains('oculto')) { clearTimeout(timer); consulta(false) } })

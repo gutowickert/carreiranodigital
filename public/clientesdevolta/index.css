@@ -178,6 +178,7 @@ section{padding-block:56px 0}
 #ck input:not([type=checkbox]):focus{border-color:#7c3aed;box-shadow:0 0 0 3px var(--accent-bg)}
 #ck input[aria-invalid=true]{border-color:var(--red);box-shadow:0 0 0 3px var(--red-bg)}
 #ck small{display:block;font-weight:600;font-size:12.5px;color:var(--muted);margin-top:4px}
+#ck .opc{font-weight:600;color:var(--muted)}
 #ck .bump{display:grid;grid-template-columns:24px minmax(0,1fr);gap:12px;background:#fffbea;border:1.5px dashed #e0b84a;border-radius:14px;padding:14px;cursor:pointer;margin-top:4px}
 #ck .bump input{width:22px;height:22px;margin-top:1px;accent-color:#7c3aed}
 .bump-tx b{display:block;font-size:15px;margin-bottom:4px}

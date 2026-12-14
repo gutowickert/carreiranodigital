@@ -6,7 +6,8 @@
 
   // ---------- a conta (números pé no chão, mostrados na tela) ----------
   // clientes no ano e compra média: um valor baixo dentro de cada faixa. Sumiram: 30% dos clientes. Voltam: 10% dos que sumiram (pra baixo, no mínimo 1).
-  var CLIENTES = { ate100: 70, '100a300': 200, '300a700': 500, '700a1500': 1000, mais1500: 1500 }
+  // 13/12 (2º ajuste): a abertura virou 3 botões (até 200, de 200 a 1.000, mais de 1.000); cada um vale um número baixo da sua faixa.
+  var CLIENTES = { ate200: 100, '200a1000': 400, mais1000: 1000 }
   var TICKET = { ate50: 40, '50a150': 100, '150a400': 250, '400a1000': 600, mais1000: 1000 }
   var SUMIRAM = 0.30, VOLTAM = 0.10
   function conta(r) {
@@ -106,7 +107,8 @@
       resp[q] = b.getAttribute('data-v')
       ops.querySelectorAll('.op').forEach(function (x) { x.classList.toggle('sel', x === b) })
       var n = PERGUNTA[ORDEM[atual]]
-      if (n === 1) { etapa('comecou'); $('dica-ramo').textContent = RAMO_DICA[resp.ramo] || RAMO_DICA.outro }
+      if (n === 1) etapa('comecou')
+      if (q === 'ramo') $('dica-ramo').textContent = RAMO_DICA[resp.ramo] || RAMO_DICA.outro
       if (n) etapa('p' + n)
       setTimeout(avanca, 220)   // um instante pra ver a opção marcada
     })
@@ -210,7 +212,8 @@
     if (nome.length < 3) return mostrarErro('Escreve o teu nome.', form.nome)
     if (!emailOk(email)) return mostrarErro('Confere o e-mail: parece que falta alguma coisa.', form.email)
     if (!zapOk(whatsapp)) return mostrarErro('Confere o WhatsApp: precisa do DDD e dos 9 números do celular.', form.whatsapp)
-    if (!cpfOk(cpf)) return mostrarErro('Esse CPF não confere. Dá uma olhada nos números.', form.cpf)
+    // CPF é opcional (só pro Pix); se veio, tem que conferir
+    if (cpf && !cpfOk(cpf)) return mostrarErro('Esse CPF não confere. Dá uma olhada nos números.', form.cpf)
 
     try { if (window.cdvRastro && typeof cdvRastro.checkout === 'function') cdvRastro.checkout(preco() + (bump.checked ? BUMP : 0)) } catch (_) {}
     var origem; try { origem = window.cdvRastro ? cdvRastro() : origemDoEndereco() } catch (_) { origem = origemDoEndereco() }
