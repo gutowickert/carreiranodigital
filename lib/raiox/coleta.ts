@@ -128,6 +128,14 @@ export const fontesReais: Fontes = {
     const j: any = await r.json().catch(() => null)
     if (!r.ok || !j || j.error) { ultimoErroGoogle.v = 'http ' + r.status + ' ' + String(j?.error?.message || '').slice(0, 300); return null }
     ultimoErroGoogle.v = 'ok, avaliacoes: ' + ((j.reviews || []).length)
+    // 14/12: a Places API (New) desta chave volta sem avaliações; tenta a API antiga de detalhes só pras avaliações
+    if (completo && !(j.reviews || []).length) try {
+      const rl = await fetch('https://maps.googleapis.com/maps/api/place/details/json?place_id=' + placeId + '&fields=reviews&language=pt-BR&reviews_sort=newest&key=' + chave, { signal: AbortSignal.timeout(6_000), cache: 'no-store' })
+      const jl: any = await rl.json().catch(() => null)
+      const revs = jl?.result?.reviews || []
+      ultimoErroGoogle.v += ' | antiga: ' + (jl?.status || rl.status) + ' ' + revs.length + ' ' + String(jl?.error_message || '').slice(0, 200)
+      if (revs.length) j.reviews = revs.map((a: any) => ({ rating: a.rating, text: { text: a.text }, originalText: { text: a.text }, relativePublishTimeDescription: a.relative_time_description, publishTime: a.time ? new Date(a.time * 1000).toISOString() : undefined, authorAttribution: { displayName: a.author_name } }))
+    } catch (e) { ultimoErroGoogle.v += ' | antiga erro ' + String(e).slice(0, 100) }
     return fichaDoLugar(j)
   },
   async fotoUrl(ref) { return primeiraFoto(ref, chaveGoogle()) },
