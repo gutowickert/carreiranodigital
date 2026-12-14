@@ -62,6 +62,7 @@ const cidadeSemUF = (c: string) => String(c || '').replace(/[,/-]?\s*\b[A-Z]{2}\
 export { cidadeSemUF }
 
 // ---------------------------------------------------------------- fontes reais
+export const ultimoErroGoogle = { v: '' }
 const CAMPOS_BASE = ['id', 'displayName', 'formattedAddress', 'rating', 'userRatingCount', 'websiteUri', 'nationalPhoneNumber', 'googleMapsUri', 'businessStatus', 'primaryTypeDisplayName', 'regularOpeningHours.weekdayDescriptions']
 const CAMPOS_COMPLETO = [...CAMPOS_BASE, 'reviews', 'photos']
 
@@ -125,7 +126,8 @@ export const fontesReais: Fontes = {
       headers: { 'X-Goog-Api-Key': chave, 'X-Goog-FieldMask': campos }, signal: AbortSignal.timeout(completo ? 12_000 : 5_000), cache: 'no-store',
     })
     const j: any = await r.json().catch(() => null)
-    if (!r.ok || !j || j.error) return null
+    if (!r.ok || !j || j.error) { ultimoErroGoogle.v = 'http ' + r.status + ' ' + String(j?.error?.message || '').slice(0, 300); return null }
+    ultimoErroGoogle.v = 'ok, avaliacoes: ' + ((j.reviews || []).length)
     return fichaDoLugar(j)
   },
   async fotoUrl(ref) { return primeiraFoto(ref, chaveGoogle()) },

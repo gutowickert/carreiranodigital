@@ -37,7 +37,7 @@ export async function POST(req: NextRequest) {
       ? { nome: '', avaliacoes_texto: [{ autor: 'Juliana Prates', nota: 4, quando: 'há 2 semanas', data: '2026-12-01', texto: 'Os pães são ótimos e o atendimento é muito simpático. Só achei o café meio fraco e demorou um pouco pra sair.' }] } as any
       : await teto(fontesReais.googleDetalhe(pid, true), 8000, null)
     const avs = (ficha?.avaliacoes_texto || []).filter((a: any) => String(a.texto || '').trim().length >= 15)
-    if (!avs.length || !process.env.ANTHROPIC_API_KEY) { guardado.set(pid, { em: agora, amostra: null }); return resposta({ amostra: null }) }
+    if (!avs.length || !process.env.ANTHROPIC_API_KEY) { try { const { ultimoErroGoogle } = await import('@/lib/raiox/coleta'); db.evento('amostra_vazia', null, { place_id: pid, google: ultimoErroGoogle.v, ia: !!process.env.ANTHROPIC_API_KEY }) } catch {} guardado.set(pid, { em: agora, amostra: null }); return resposta({ amostra: null }) }
     // a mais recente (o Google manda a data quando tem; sem data, fica a primeira da lista)
     const av = [...avs].sort((x, y) => String(y.data || '').localeCompare(String(x.data || '')))[0]
     const negocio = limpa(b?.negocio, 120) || ficha?.nome || 'o negócio', ramo = limpa(b?.ramo, 60)
