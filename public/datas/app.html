@@ -71,19 +71,51 @@
     <div class="rodape-fixo"><div class="miolo"><button class="bt" id="bt-perfil" type="button">Salvar e ver a campanha</button></div></div>
   </section>
 
-  <!-- início: calendário, resultado e missões -->
+  <!-- 14/12: as 5 perguntas (a campanha sai pronta delas) -->
+  <section id="t-perguntas" class="tela oculto">
+    <span class="selo" id="pq-selo">5 perguntas</span>
+    <h1 style="margin:12px 0 8px">Me conta da tua loja</h1>
+    <p class="mudo">Uns 3 minutos. Com isso eu escrevo a campanha inteira na hora. Eu só uso os preços e os prazos que tu me deres.</p>
+    <div class="cartao">
+      <label for="pq-loja">1. O nome da tua loja</label>
+      <input type="text" id="pq-loja" maxlength="80" placeholder="Como o cliente conhece (vai na arte)">
+      <label for="pq-ramo">2. O ramo e a cidade</label>
+      <div class="dupla"><input type="text" id="pq-ramo" maxlength="80" placeholder="Ex.: loja de roupa"><input type="text" id="pq-cidade" maxlength="80" placeholder="Ex.: Campinas/SP" aria-label="Cidade"></div>
+      <label id="pq-prod-rot">3. Os produtos com o preço (de 3 a 5)</label>
+      <div id="pq-produtos"></div>
+      <button class="bt link" type="button" id="bt-mais-prod">Pôr mais um produto</button>
+      <label for="pq-entrega" id="pq-entrega-rot">4. Tu entrega ou o cliente retira? Até quando?</label>
+      <textarea id="pq-entrega" maxlength="300" placeholder="Ex.: entrego no bairro até dia 23; retirada na loja até dia 24, às 14h"></textarea>
+      <label>5. O tom das mensagens</label>
+      <div class="tons" id="pq-tons"><button type="button" data-tom="proximo" class="on">Mais próximo</button><button type="button" data-tom="formal">Mais formal</button></div>
+    </div>
+    <div id="pq-msg"></div>
+    <p class="mudo pequeno centro" id="pq-restam"></p>
+    <div class="rodape-fixo"><div class="miolo"><button class="bt" id="bt-gerar" type="button">Montar minha campanha</button></div></div>
+  </section>
+
+  <section id="t-gerando" class="tela oculto centro">
+    <img src="/datas/maia.jpg" alt="Maia" style="width:110px;height:110px;border-radius:50%;object-fit:cover;border:4px solid #fff;box-shadow:var(--sombra);margin:30px auto 10px;display:block">
+    <h1 style="margin:10px 0 8px">Montando a tua campanha</h1>
+    <p class="mudo">A oferta, as 3 mensagens com o dia de mandar, os posts e a arte. Leva uns 20 segundos.</p>
+    <div class="carregando-pontos"><i></i><i></i><i></i></div>
+  </section>
+
+  <!-- início: a campanha pronta, o calendário, o resultado e os ajustes -->
   <section id="t-inicio" class="tela oculto">
     <span class="selo" id="data-selo">Tua campanha</span>
     <h1 id="ola" style="margin:10px 0 6px">Olá</h1>
-    <p class="mudo" id="ola-sub">Seis passos, na ordem. Cerca de 1 hora do começo ao fim.</p>
+    <p class="mudo" id="ola-sub">Pronta. Confere, copia e manda no dia marcado.</p>
+    <div id="campanha"></div>
 
+    <div class="rot" style="margin-top:18px" id="rot-ajustes">Ajustar com a Maia (opcional)</div>
+    <p class="mudo pequeno" id="txt-ajustes" style="margin:0 0 8px">A campanha já está pronta. Os passos abaixo são pra quem quer mudar alguma coisa ou ir além: a lista de clientes, o envio e o resultado.</p>
     <div class="cartao liso" style="margin-top:14px">
       <div class="linha entre"><b>Teu progresso</b><span class="mudo pequeno" id="prog-txt"></span></div>
       <div class="barra"><i id="prog-barra" style="width:0"></i></div>
     </div>
 
     <div id="aviso-limite"></div>
-    <div class="rot" style="margin-top:18px">Os passos</div>
     <div id="lista-missoes"></div>
 
     <div class="cartao" style="margin-top:6px">

@@ -26,8 +26,8 @@
     return fetch('/api/datas/' + caminho, o).then(function (r) { return r.json().catch(function () { return {} }).then(function (j) { if (!r.ok) { var e = new Error(j.erro || 'erro ' + r.status); e.status = r.status; throw e } return j }) })
   }
 
-  var TELAS = ['t-entrar', 't-perfil', 't-inicio', 't-missao', 't-ferramenta']
-  function tela(id) { mostra('carregando', false); TELAS.forEach(function (t) { mostra(t, t === id) }); mostra('bt-voltar', id === 't-missao' || id === 't-ferramenta' || (id === 't-perfil' && A && A.perfil && A.perfil.ramo)); window.scrollTo(0, 0) }
+  var TELAS = ['t-entrar', 't-perfil', 't-perguntas', 't-gerando', 't-inicio', 't-missao', 't-ferramenta']
+  function tela(id) { mostra('carregando', false); TELAS.forEach(function (t) { mostra(t, t === id) }); mostra('bt-voltar', id === 't-missao' || id === 't-ferramenta' || ((id === 't-perfil' || id === 't-perguntas') && A && !!A.campanha)); window.scrollTo(0, 0) }
 
   function entrar(texto) { tela('t-entrar'); if (texto) $('entrar-texto').textContent = texto }
   $('bt-reenviar').addEventListener('click', function () {
@@ -56,7 +56,8 @@
     if (!A) return
     var h = location.hash.replace(/^#/, '').split('/')
     if (h[0] === 'perfil') return telaPerfil()
-    if (!A.perfil || !A.perfil.ramo) return telaPerfil()
+    // 14/12: sem a campanha pronta, a área abre nas 5 perguntas (os passos e a ferramenta continuam abertos pelo endereço)
+    if (h[0] === 'perguntas' || (!A.campanha && h[0] !== 'missao' && h[0] !== 'ferramenta')) return telaPerguntas()
     if (h[0] === 'missao' && h[1]) return telaMissao(h[1])
     if (h[0] === 'ferramenta') return telaFerramenta(h[1] || 'lista')
     telaInicio()
@@ -83,16 +84,19 @@
   function calendario(id) {
     var hoje = A.hoje || hojeLocal(), cal = (A.data && A.data.calendario) || []
     $(id).innerHTML = cal.map(function (e) {
-      var fim = e.ate || e.de, montar = /montar/i.test(e.titulo)
+      var fim = e.ate || e.de, montar = /montar|perguntas/i.test(e.titulo)
       var cls = montar ? '' : fim < hoje ? 'passou' : (e.de <= hoje && hoje <= fim ? 'hoje' : '')
-      var q = montar ? 'Agora' : (e.ate ? curta(e.de) + ' a ' + curta(e.ate) : semana(e.de) + ' ' + curta(e.de))
+      var q = montar ? (A.campanha ? 'Feito' : 'Agora') : (e.ate ? curta(e.de) + ' a ' + curta(e.ate) : semana(e.de) + ' ' + curta(e.de))
       return '<li class="' + cls + '"><span class="q">' + esc(q) + '</span><div><b>' + esc(e.titulo) + (cls === 'hoje' ? ' · hoje' : '') + '</b><span>' + esc(e.oque) + '</span></div></li>'
     }).join('')
   }
   function telaInicio() {
     tela('t-inicio')
     $('data-selo').textContent = A.data ? A.data.nome : 'Tua campanha'
-    $('ola').textContent = (A.nome ? primeiroNome(A.nome) + ', tua' : 'Tua') + ' campanha de ' + (A.data ? A.data.nome.replace(/\s*\d{4}$/, '') : 'data')
+    $('ola').textContent = (A.nome ? primeiroNome(A.nome) + ', tua' : 'Tua') + ' campanha de ' + (A.data ? A.data.nome.replace(/\s*\d{4}$/, '') : 'data') + (A.campanha ? ' está pronta' : '')
+    $('ola-sub').textContent = A.campanha ? 'Confere, copia e manda no dia marcado.' : 'Responde as 5 perguntas e a campanha sai pronta.'
+    $('campanha').innerHTML = A.campanha ? campanhaHtml() : '<button class="bt" type="button" data-refazer>Responder as 5 perguntas</button>'
+    desenhaPosts()
     painel('painel-inicio')
     var feitas = A.missoes.filter(function (m) { return A.progresso[m.id] }).length
     $('prog-txt').textContent = feitas + ' de ' + A.missoes.length + ' passos'
@@ -112,6 +116,95 @@
   $('bt-abre-ferramenta').addEventListener('click', function () { location.hash = 'ferramenta/lista' })
   $('bt-editar-perfil').addEventListener('click', function () { location.hash = 'perfil' })
   $('outras-datas').addEventListener('click', function (e) { var a = e.target.closest('a'); if (!a) return; e.preventDefault(); location.href = a.href; setTimeout(function () { location.reload() }, 50) })
+
+  // ---------- 14/12: a campanha pronta ----------
+  var AJUSTE = 'Esta parte da tua campanha já está pronta, aqui embaixo em Minha entrega. O que tu quer mudar? Pode ser o tom, um produto, o prazo, ou deixar mais curta.'
+  var MODELOS_POST = ['faixa', 'cartao', 'faixa']
+  var ss = function (k, v) { try { if (v === undefined) return sessionStorage.getItem(k); if (v === null) sessionStorage.removeItem(k); else sessionStorage.setItem(k, v) } catch (e) { return null } }
+  function quandoTxt(m) { return m.ate ? semana(m.dia) + ' ' + curta(m.dia) + ' a ' + semana(m.ate) + ' ' + curta(m.ate) : semana(m.dia) + ', ' + curta(m.dia) }
+  function ofertaTxt() { var o = A.campanha.oferta; return o.titulo + '\n' + o.texto }
+  function campanhaHtml() {
+    var c = A.campanha, hoje = A.hoje || hojeLocal()
+    var h = '<div class="cp-tit">A oferta</div><div class="cartao cp"><h3>' + esc(c.oferta.titulo) + '</h3><p style="margin:0">' + esc(c.oferta.texto) + '</p><div class="conta"><b>A conta:</b> ' + esc(c.oferta.conta) + '</div>' +
+      '<div class="cp-acoes"><button class="bt peq sec" type="button" data-copia-of>Copiar</button><button class="bt peq sec" type="button" data-ajusta="oferta">Ajustar com a Maia</button></div></div>'
+    h += '<div class="cp-tit">As mensagens de WhatsApp</div><p class="mudo pequeno" style="margin:-2px 0 8px">Onde está {nome}, entra o primeiro nome de cada cliente. Na fila isso é automático.</p>'
+    h += c.mensagens.map(function (m, i) {
+      var fim = m.ate || m.dia, st = fim < hoje ? ' · já passou' : (m.dia <= hoje ? ' · hoje' : '')
+      return '<div class="cartao cp"><h3>' + esc(m.nome) + '</h3><span class="quando">Mandar ' + esc(quandoTxt(m)) + st + ' · ' + (m.pra === 'todos' ? 'pra toda a lista' : 'só pra quem ainda não comprou') + '</span><div class="txt-msg">' + esc(m.texto) + '</div>' +
+        '<div class="cp-acoes"><button class="bt peq sec" type="button" data-copia-msg="' + i + '">Copiar</button><button class="bt peq" type="button" data-fila="' + esc(m.id) + '">Mandar pela fila</button><button class="bt peq sec" type="button" data-ajusta="mensagens" data-sobre="' + esc(m.nome) + '">Ajustar com a Maia</button></div></div>'
+    }).join('')
+    h += '<div class="cp-tit">Os posts e stories</div>'
+    h += c.posts.map(function (p, i) {
+      return '<div class="cartao cp"><span class="quando">Post ' + (i + 1) + ' · postar ' + esc(semana(p.dia) + ', ' + curta(p.dia)) + '</span><canvas width="1080" height="1350" data-post="' + i + '" aria-label="Arte do post ' + (i + 1) + '"></canvas><p class="legenda">' + esc(p.legenda) + '</p>' +
+        '<div class="cp-acoes"><button class="bt peq" type="button" data-baixa="' + i + '">Baixar a arte</button><button class="bt peq sec" type="button" data-copia-leg="' + i + '">Copiar a legenda</button><button class="bt peq sec" type="button" data-muda-arte="' + i + '">Mudar cor, modelo ou foto</button></div></div>'
+    }).join('')
+    h += '<p class="cp-refazer">' + (A.geracoes_restam > 0 ? '<button class="bt link" type="button" data-refazer>Refazer com outras respostas</button>' : '') + '</p>'
+    return h
+  }
+  function desenhaPosts() {
+    if (!window.DatArte || !A.campanha) return
+    var a = arte()
+    ;[].forEach.call(document.querySelectorAll('#campanha canvas[data-post]'), function (cv) {
+      var i = +cv.getAttribute('data-post'), p = A.campanha.posts[i]
+      DatArte.desenha(cv, { modelo: MODELOS_POST[i] || 'faixa', cor: a.cor, negocio: (A.perfil && A.perfil.negocio) || '', titulo: p.arte.titulo, apoio: p.arte.apoio, chamada: p.arte.chamada })
+    })
+  }
+  function baixaCanvas(c, nome) {
+    var baixa = function (href) { var l = document.createElement('a'); l.href = href; l.download = nome; document.body.appendChild(l); l.click(); document.body.removeChild(l) }
+    if (c.toBlob) c.toBlob(function (b) { var u = URL.createObjectURL(b); baixa(u); setTimeout(function () { URL.revokeObjectURL(u) }, 4000) }, 'image/png')
+    else baixa(c.toDataURL('image/png'))
+  }
+  $('campanha').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b || !A.campanha && !b.hasAttribute('data-refazer')) return
+    var c = A.campanha
+    if (b.hasAttribute('data-refazer')) { location.hash = 'perguntas'; return }
+    if (b.hasAttribute('data-copia-of')) return copia(ofertaTxt(), b)
+    if (b.hasAttribute('data-copia-msg')) return copia(c.mensagens[+b.getAttribute('data-copia-msg')].texto, b)
+    if (b.hasAttribute('data-copia-leg')) return copia(c.posts[+b.getAttribute('data-copia-leg')].legenda, b)
+    if (b.hasAttribute('data-fila')) { RODADA = b.getAttribute('data-fila'); location.hash = 'ferramenta/' + (lista().contatos.length ? 'fila' : 'lista'); return }
+    if (b.hasAttribute('data-ajusta')) { var sobre = b.getAttribute('data-sobre'); ss('dat_ajuste', sobre ? 'Quero ajustar a mensagem "' + sobre + '": ' : 'Quero ajustar a oferta: '); location.hash = 'missao/' + b.getAttribute('data-ajusta'); return }
+    if (b.hasAttribute('data-baixa')) { var i = +b.getAttribute('data-baixa'); return baixaCanvas(document.querySelector('#campanha canvas[data-post="' + i + '"]'), 'post-' + (i + 1) + '-' + String(A.data ? A.data.id : 'data') + '.png') }
+    if (b.hasAttribute('data-muda-arte')) { ss('dat_post', b.getAttribute('data-muda-arte')); location.hash = 'missao/arte' }
+  })
+
+  // ---------- 14/12: as 5 perguntas ----------
+  var TOM = 'proximo'
+  function linhaProd(p) { return '<div class="prod"><input type="text" maxlength="80" placeholder="Produto ou serviço" aria-label="Produto" data-pn value="' + esc(p.nome || '') + '"><input type="text" inputmode="decimal" placeholder="Preço R$" aria-label="Preço" data-pp value="' + esc(p.preco ? String(p.preco).replace('.', ',') : '') + '"><button type="button" class="tira" data-tira-prod aria-label="Tirar">&times;</button></div>' }
+  function marcaTom() { [].forEach.call(document.querySelectorAll('#pq-tons button'), function (b) { b.classList.toggle('on', b.getAttribute('data-tom') === TOM) }) }
+  function telaPerguntas() {
+    tela('t-perguntas')
+    var P = (A.data && A.data.pronta) || {}, r = (A.perfil && A.perfil.respostas) || {}, pf = A.perfil || {}
+    $('pq-selo').textContent = '5 perguntas · ' + (A.data ? A.data.nome : 'tua campanha')
+    if (P.produtos) $('pq-prod-rot').textContent = '3. ' + P.produtos
+    if (P.entrega) $('pq-entrega-rot').textContent = '4. ' + P.entrega
+    $('pq-loja').value = r.loja || pf.negocio || ''; $('pq-ramo').value = r.ramo || pf.ramo || ''; $('pq-cidade').value = r.cidade || pf.cidade || ''
+    $('pq-entrega').value = A.campanha ? (r.entrega || '') : ''   // prazo é de cada data: numa data nova começa em branco
+    var prods = (r.produtos || []).slice(0, 5); while (prods.length < 3) prods.push({})
+    $('pq-produtos').innerHTML = prods.map(linhaProd).join('')
+    mostra('bt-mais-prod', prods.length < 5)
+    TOM = r.tom === 'formal' ? 'formal' : 'proximo'; marcaTom()
+    $('pq-restam').textContent = A.campanha ? 'Gerar de novo troca a campanha de agora. Ainda dá pra gerar ' + A.geracoes_restam + (A.geracoes_restam === 1 ? ' vez.' : ' vezes.') : 'Os preços e os prazos que tu escreveres são os únicos que vão aparecer na campanha.'
+    msg('pq-msg', '', '')
+  }
+  $('pq-tons').addEventListener('click', function (e) { var b = e.target.closest('[data-tom]'); if (b) { TOM = b.getAttribute('data-tom'); marcaTom() } })
+  $('bt-mais-prod').addEventListener('click', function () { var n = document.querySelectorAll('#pq-produtos .prod').length; if (n >= 5) return; $('pq-produtos').insertAdjacentHTML('beforeend', linhaProd({})); mostra('bt-mais-prod', n + 1 < 5) })
+  $('pq-produtos').addEventListener('click', function (e) { var b = e.target.closest('[data-tira-prod]'); if (!b) return; b.closest('.prod').remove(); mostra('bt-mais-prod', true) })
+  var numPreco = function (s) { s = String(s || '').replace(/[^\d.,]/g, ''); return parseFloat(s.indexOf(',') >= 0 ? s.replace(/\./g, '').replace(',', '.') : s) || 0 }
+  $('bt-gerar').addEventListener('click', function () {
+    var prods = [].map.call(document.querySelectorAll('#pq-produtos .prod'), function (l) { return { nome: l.querySelector('[data-pn]').value.trim(), preco: l.querySelector('[data-pp]').value.trim() } }).filter(function (p) { return p.nome || p.preco })
+    var r = { loja: $('pq-loja').value.trim(), ramo: $('pq-ramo').value.trim(), cidade: $('pq-cidade').value.trim(), produtos: prods, entrega: $('pq-entrega').value.trim(), tom: TOM }
+    if (!r.loja) return msg('pq-msg', 'erro', 'Escreve o nome da tua loja.')
+    if (!r.ramo || !r.cidade) return msg('pq-msg', 'erro', 'Conta o ramo e a cidade.')
+    if (!prods.length) return msg('pq-msg', 'erro', 'Põe pelo menos um produto com o preço.')
+    if (prods.some(function (p) { return !p.nome || !(numPreco(p.preco) > 0) })) return msg('pq-msg', 'erro', 'Cada produto precisa do nome e do preço.')
+    if (!r.entrega) return msg('pq-msg', 'erro', 'Conta se tu entrega ou o cliente retira, e até quando.')
+    tela('t-gerando')
+    api('campanha', { respostas: r }).then(function (j) {
+      A.campanha = j.campanha; A.entregas = j.entregas; A.progresso = j.progresso; A.perfil = j.perfil; A.geracoes_restam = j.geracoes_restam
+      var a = arte(); a.negocio = r.loja; a.titulo = ''; a.post = 0; salvaArte()
+      if (location.hash) location.hash = ''; else telaInicio()
+    }).catch(function (e) { tela('t-perguntas'); msg('pq-msg', 'erro', e.message) })
+  })
 
   // ---------- missão ----------
   var M = null, enviando = false
@@ -133,11 +226,13 @@
     msg('m-entrega-msg', '', '')
     botaoConcluir()
     avisoChat()
-    $('chat').innerHTML = '<div class="msg maia">' + fotoMaia + esc(M.abertura) + '</div><div class="msg maia digitando">Carregando a conversa...</div>'
+    var abertura = A.campanha && A.entregas[M.id] ? AJUSTE : M.abertura
+    var aj = ss('dat_ajuste'); if (aj) { ss('dat_ajuste', null); $('chat-texto').value = aj }
+    $('chat').innerHTML = '<div class="msg maia">' + fotoMaia + esc(abertura) + '</div><div class="msg maia digitando">Carregando a conversa...</div>'
     var mid = M.id
     api('aluno?t=' + encodeURIComponent(T) + '&missao=' + encodeURIComponent(mid)).then(function (d) {
       if (!M || M.id !== mid) return
-      $('chat').innerHTML = '<div class="msg maia">' + fotoMaia + esc(M.abertura) + '</div>'
+      $('chat').innerHTML = '<div class="msg maia">' + fotoMaia + esc(abertura) + '</div>'
       ;(d.mensagens || []).forEach(function (m) { bolha(m.papel === 'assistant' ? 'maia' : 'eu', m.texto) })
     }).catch(function () { $('chat').lastChild.textContent = 'Não deu pra carregar a conversa. Recarrega a página.' })
   }
@@ -229,7 +324,7 @@
   function arte() {
     if (ARTE) return ARTE
     try { ARTE = JSON.parse(ls(CHAVE_ARTE) || 'null') } catch (e) { ARTE = null }
-    ARTE = ARTE || { modelo: 'faixa', cor: '#6d28d9', negocio: (A.perfil && A.perfil.negocio) || '', titulo: '', apoio: '', chamada: '', post: 0 }
+    ARTE = ARTE || { modelo: 'faixa', cor: (A.data && A.data.pronta && A.data.pronta.cor) || '#6d28d9', negocio: (A.perfil && A.perfil.negocio) || '', titulo: '', apoio: '', chamada: '', post: 0 }
     return ARTE
   }
   function salvaArte() { ls(CHAVE_ARTE, JSON.stringify(ARTE)) }
@@ -260,7 +355,8 @@
   }
   function abreArte() {
     postsDaEntrega()
-    var a = arte()
+    var a = arte(), escolhido = ss('dat_post')
+    if (escolhido != null && POSTS[+escolhido]) { ss('dat_post', null); if (A.perfil && A.perfil.negocio) a.negocio = A.perfil.negocio; usaPost(+escolhido); return }
     if (!a.titulo && POSTS[0]) { a.titulo = POSTS[0].titulo; a.apoio = POSTS[0].apoio; a.chamada = POSTS[0].chamada }
     if (!a.negocio && A.perfil && A.perfil.negocio) a.negocio = A.perfil.negocio
     preencheArte(); desenhaArte()
@@ -440,6 +536,11 @@
 
   // ---- as 3 mensagens da data (começam com a entrega do passo 3) ----
   var RODADAS = { aviso: 'Aviso', lembrete: 'Lembrete', ultima: 'Última chamada' }
+  function ajustaRodadas() {   // 14/12: com a campanha pronta, as rodadas são as 3 mensagens dela (ex.: aviso, última chamada, véspera)
+    if (!A || !A.campanha) return
+    RODADAS = {}; A.campanha.mensagens.forEach(function (m) { RODADAS[m.id] = m.nome })
+    if (!RODADAS[RODADA]) RODADA = Object.keys(RODADAS)[0]
+  }
   var PADRAO = {
     aviso: 'Oi, {nome}, tudo bem? Separei uma condição pra quem já é cliente nesta data. Posso te contar? Se preferir não receber esse tipo de aviso, é só me dizer.',
     lembrete: 'Oi, {nome}, só pra não passar: a condição que te falei ainda está valendo. Quer que eu te conte?',
@@ -447,6 +548,7 @@
   }
   // lê "Aviso (dia X/X)" + "mensagem entre aspas", "Lembrete ...", "Última chamada ..." da entrega do passo 3
   function msgsDaEntrega() {
+    if (A && A.campanha) { var o = {}; A.campanha.mensagens.forEach(function (m) { o[m.id] = m.texto }); return o }
     var txt = String((A.entregas && A.entregas.mensagens) || ''), out = {}, re = /["“]([^"”]{20,})["”]/g, m, ordem = []
     while ((m = re.exec(txt))) {
       var antes = txt.slice(0, m.index).split(/\r?\n/).map(function (l) { return l.trim() }).filter(Boolean).pop() || ''
@@ -456,12 +558,16 @@
     ;['aviso', 'lembrete', 'ultima'].forEach(function (k) { if (!out[k] && ordem.length) out[k] = ordem.shift() })
     return { aviso: out.aviso || PADRAO.aviso, lembrete: out.lembrete || PADRAO.lembrete, ultima: out.ultima || PADRAO.ultima }
   }
-  function msgs() { var L = lista(); if (!L.msgs) { L.msgs = msgsDaEntrega(); salva(L) } return L.msgs }
-  function textoPara(c, r) { var p = primeiroNome(c.nome), t = msgs()[r] || PADRAO[r]; return p ? t.replace(/\{nome\}/gi, p) : t.replace(/,?\s*\{nome\}/gi, '') }
+  function msgs() {
+    var L = lista(), de = A && A.campanha ? A.campanha.gerada_em : ''
+    if (!L.msgs || (de && L.msgs_de !== de)) { L.msgs = msgsDaEntrega(); L.msgs_de = de; salva(L) }   // campanha nova: as mensagens novas
+    return L.msgs
+  }
+  function textoPara(c, r) { var p = primeiroNome(c.nome), t = msgs()[r] || PADRAO[r] || PADRAO.ultima; return p ? t.replace(/\{nome\}/gi, p) : t.replace(/,?\s*\{nome\}/gi, '') }
   function desenhaMsgs() {
     var ms = msgs()
     $('g-msgs').innerHTML = Object.keys(RODADAS).map(function (r) {
-      return '<div class="cartao" data-r="' + r + '"><div class="rot">' + RODADAS[r] + (r === 'lembrete' ? ' · só pra quem não respondeu' : r === 'ultima' ? ' · só pra quem não comprou' : '') + '</div>' +
+      return '<div class="cartao" data-r="' + r + '"><div class="rot">' + RODADAS[r] + quandoRodada(r) + (r === Object.keys(RODADAS)[0] ? '' : (r === 'lembrete' && !A.campanha) ? ' · só pra quem não respondeu' : ' · só pra quem não comprou') + '</div>' +
         '<textarea data-campo>' + esc(ms[r]) + '</textarea>' +
         '<div class="rot" style="margin-top:10px">Como chega (pra Maria)</div><div class="previa">' + esc(textoPara({ nome: 'Maria' }, r)) + '</div>' +
         '<button class="bt peq sec copiar" type="button" data-copia>Copiar mensagem</button><div class="dica">Pra mandar direto no WhatsApp: cola na conversa e troca {nome} pelo nome da pessoa.</div></div>'
@@ -486,20 +592,23 @@
 
   // ---- fila de envio em rodadas (aviso, lembrete, última chamada), até 40 por dia no total ----
   var RODADA = 'aviso'
+  function quandoRodada(r) { var m = A && A.campanha && A.campanha.mensagens.find(function (x) { return x.id === r }); return m ? ' · ' + quandoTxt(m) : '' }
   function pendentes(r) {
+    var primeira = Object.keys(RODADAS)[0]
     return lista().contatos.filter(function (c) {
       c.env = c.env || {}
       if (c.saiu || c.env[r]) return false
-      if (r === 'aviso') return true
-      if (r === 'lembrete') return !!c.env.aviso && !c.respondeu && !c.comprou
-      return !!c.env.aviso && !c.comprou
+      if (r === primeira) return true
+      if (r === 'lembrete' && !A.campanha) return !!c.env[primeira] && !c.respondeu && !c.comprou
+      return !!c.env[primeira] && !c.comprou
     })
   }
   function enviadosHoje() { var h = hojeLocal(), n = 0; lista().contatos.forEach(function (c) { Object.keys(c.env || {}).forEach(function (k) { if (c.env[k] && hojeLocal(c.env[k]) === h) n++ }) }); return n }
   function linkWa(c) { return 'https://wa.me/' + c.fone + '?text=' + encodeURIComponent(textoPara(c, RODADA)) }
   function desenhaFila() {
     var L = lista(), feitos = enviadosHoje(), falta = Math.max(0, ONDA - feitos), pend = pendentes(RODADA)
-    ;[].forEach.call(document.querySelectorAll('#q-rodadas button'), function (b) { b.classList.toggle('on', b.getAttribute('data-r') === RODADA) })
+    ajustaRodadas()
+    $('q-rodadas').innerHTML = Object.keys(RODADAS).map(function (k) { return '<button type="button" data-r="' + k + '" class="' + (k === RODADA ? 'on' : '') + '">' + esc(RODADAS[k]) + '</button>' }).join('')
     $('q-hoje').textContent = 'Hoje: ' + feitos + ' de ' + ONDA + ' enviadas'
     $('q-falta').textContent = pend.length + ' na fila do ' + RODADAS[RODADA].toLowerCase()
     var onda = pend.slice(0, falta)
@@ -598,6 +707,7 @@
   var ABAS = { lista: desenhaLista, mensagens: desenhaMsgs, fila: desenhaFila, painel: desenhaPainel }
   function telaFerramenta(aba) {
     if (!ABAS[aba]) aba = 'lista'
+    ajustaRodadas()
     tela('t-ferramenta')
     if (!$('f-ddd').value) $('f-ddd').value = ls('dat_ddd') || String(A.whatsapp || '').replace(/^55/, '').slice(0, 2)
     ;[].forEach.call(document.querySelectorAll('#abas button'), function (b) { b.classList.toggle('ativa', b.getAttribute('data-aba') === aba) })

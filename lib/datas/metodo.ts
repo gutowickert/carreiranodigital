@@ -104,11 +104,11 @@ A lista em si fica só no celular dele. Aqui tu trabalha com os critérios e os 
   },
   {
     id: 'mensagens', numero: 3, titulo: 'As mensagens e o calendário',
-    resumo: 'O aviso, o lembrete e a última chamada no teu jeito de falar, cada uma com o dia certo de mandar.',
-    objetivo: 'Ter as 3 mensagens da data (aviso, lembrete e última chamada) e a resposta pra quem pedir pra sair, cada uma com o dia de mandar.',
+    resumo: 'As 3 mensagens da data no teu jeito de falar, cada uma com o dia certo de mandar.',
+    objetivo: 'Ter as 3 mensagens da data (a primeira pra toda a lista e as outras duas só pra quem ainda não comprou) e a resposta pra quem pedir pra sair, cada uma com o dia de mandar.',
     entrega: 'As mensagens prontas, com {nome} no lugar do nome do cliente, e o calendário com o dia de cada uma.',
     abertura: 'Agora eu escrevo contigo as mensagens da data. Pra elas saírem com o teu jeito, e não com cara de propaganda, me cola aqui uma ou duas mensagens que tu mesmo mandaste pra um cliente esses dias. Pode ser qualquer conversa normal.',
-    checklist: ['Mandei pra Maia um exemplo do meu jeito de escrever', 'Tenho a mensagem de aviso', 'Tenho o lembrete e a última chamada', 'Tenho a resposta pra quem pedir pra sair', 'Sei o dia de mandar cada uma'],
+    checklist: ['Mandei pra Maia um exemplo do meu jeito de escrever', 'Tenho a mensagem de aviso', 'Tenho as outras duas mensagens', 'Tenho a resposta pra quem pedir pra sair', 'Sei o dia de mandar cada uma'],
     instrucoes_ia: `PASSO 3: AS MENSAGENS E O CALENDÁRIO
 Objetivo: mensagens que pareçam escritas pelo dono, pra um cliente, uma por uma, e o dia de mandar cada uma (usa o calendário da data e ajusta à data de hoje: se ele entrou atrasado, encaixa no que falta, sem prometer o que já passou).
 
@@ -212,7 +212,7 @@ Entrega com "Pronto pra salvar:" o resumo da data, o que repetir, o que mudar e 
 // o perfil do negócio vem da tela de boas-vindas (chaves livres): vira linhas legíveis pra IA
 function perfilEmTexto(perfil: any): string {
   if (!perfil || typeof perfil !== 'object') return '(o aluno ainda não preencheu o perfil do negócio: pergunte o ramo e a cidade antes de tudo)'
-  const linhas = Object.entries(perfil).filter(([k, v]) => k !== 'atualizado_em' && k !== 'sem_lembretes' && v !== null && v !== undefined && String(v).trim() !== '').map(([k, v]) => `- ${k.replace(/_/g, ' ')}: ${String(v).slice(0, 300)}`)
+  const linhas = Object.entries(perfil).filter(([k, v]) => k !== 'atualizado_em' && k !== 'sem_lembretes' && k !== 'respostas' && typeof v !== 'object' && v !== null && v !== undefined && String(v).trim() !== '').map(([k, v]) => `- ${k.replace(/_/g, ' ')}: ${String(v).slice(0, 300)}`)
   return linhas.length ? linhas.join('\n') : '(perfil vazio: pergunte o ramo e a cidade antes de tudo)'
 }
 
@@ -238,7 +238,10 @@ O QUE O ALUNO JÁ FEZ NOS OUTROS PASSOS
 ${anteriores || '(nenhuma entrega salva ainda)'}
 
 O PASSO DE AGORA
-${missao.instrucoes_ia}
+${missao.instrucoes_ia}${entregas?.[missao.id] ? `
+
+A VERSÃO ATUAL DESTE PASSO (a campanha pronta já trouxe esta peça; o aluno veio AJUSTAR: muda só o que ele pedir, mantém os preços e prazos que ele deu, e entrega a peça inteira de novo depois de "Pronto pra salvar:"):
+${String(entregas[missao.id]).slice(0, 3000)}` : ""}
 
 A entrega esperada deste passo: ${missao.entrega}`
 }

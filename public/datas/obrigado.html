@@ -51,14 +51,13 @@
   <!-- UPSELL: janeiro por R$ 60, só nesta tela, logo depois do pagamento do Natal -->
   <section id="upsell" class="upsell oculto" aria-labelledby="up-tit">
     <span class="selo">Só nesta tela</span>
-    <h2 id="up-tit">Teu Natal tá em produção. Quer deixar janeiro pronto também?</h2>
+    <h2 id="up-tit">Teu Natal sai pronto em minutos. Quer deixar janeiro pronto também?</h2>
     <p class="mudo" style="margin:0">O saldão pós-Natal é quando sobra estoque e o movimento cai. A campanha da liquidação de janeiro, junto com a do Natal:</p>
     <ul class="lista-up">
-      <li>A oferta pra desovar o estoque que sobrar, sem queimar a margem</li>
-      <li>As mensagens de WhatsApp pra tua lista de clientes</li>
-      <li>Os posts com a arte da tua marca</li>
-      <li>O calendário de 26/12 a 31/1, com a Maia avisando na véspera</li>
-      <li>Pronta até <span id="up-ate">26/12</span>. A Maia já conhece o teu negócio, então sai mais rápido</li>
+      <li>A oferta pra girar o que sobrar do Natal, com o preço de saldão que tu aceitar</li>
+      <li>As 3 mensagens de WhatsApp pra tua lista, cada uma com o dia de mandar</li>
+      <li>3 posts com legenda e a arte já preenchida com os teus produtos</li>
+      <li>Gerada na hora: as tuas respostas do Natal já vêm preenchidas, tu só troca os produtos. O saldão abre dia <span id="up-ate">26/12</span></li>
     </ul>
     <div class="up-preco"><b>R$ <span id="up-preco">60</span></b><s>sozinha custa R$ <span id="up-cheio">90</span></s></div>
     <p class="pequeno mudo" style="margin:0 0 12px">Os teus dados já estão aqui: é só escolher Pix ou cartão (até 12x) na próxima tela.</p>
@@ -71,9 +70,9 @@
   <section id="pago" class="oculto centro">
     <img src="/datas/maia.jpg" alt="Maia" style="width:110px;height:110px;border-radius:50%;object-fit:cover;border:4px solid #fff;box-shadow:var(--sombra);margin:10px auto 6px;display:block">
     <span class="selo" style="background:var(--green-bg);color:#0f6b33">Pagamento confirmado</span>
-    <h1 style="margin:12px 0 10px" id="pago-titulo">Tudo certo. Vamos montar tua campanha?</h1>
-    <p class="mudo" id="pago-texto">Eu sou a Maia e vou montar contigo a campanha, passo a passo: a oferta, as mensagens, os posts com a arte e o calendário. O link de acesso também foi pro teu e-mail.</p>
-    <a class="bt verde" id="bt-entrar" href="#">Montar minha campanha</a>
+    <h1 style="margin:12px 0 10px" id="pago-titulo">Tudo certo. Agora são 5 perguntas.</h1>
+    <p class="mudo" id="pago-texto">Responde 5 perguntas sobre a tua loja, uns 3 minutos, e eu monto a campanha inteira na hora: a oferta, as mensagens com o dia de mandar, os posts e a arte. O link de acesso também foi pro teu e-mail.</p>
+    <a class="bt verde" id="bt-entrar" href="#">Responder as 5 perguntas</a>
     <p class="pequeno mudo" style="margin-top:14px">Guarda esta página nos favoritos ou usa o link do e-mail pra voltar depois.</p>
   </section>
 
@@ -95,8 +94,8 @@
   function pago(d) {
     clearTimeout(timer)
     mostra('pagar', false); mostra('carregando', false); mostra('pago', true)
-    if (d.tipo === 'upsell') { $('pago-titulo').textContent = 'Janeiro também está liberado'; $('pago-texto').textContent = 'A campanha da liquidação de janeiro já está na tua área, separada da do Natal. A Maia já conhece o teu negócio. O link também foi pro teu e-mail.'; $('bt-entrar').textContent = 'Abrir a campanha de janeiro' }
-    else if (d.data_nome) $('pago-titulo').textContent = 'Tudo certo. Vamos montar tua campanha de ' + d.data_nome.replace(/\s*\d{4}$/, '') + '?'
+    if (d.tipo === 'upsell') { $('pago-titulo').textContent = 'Janeiro também está liberado'; $('pago-texto').textContent = 'A campanha da liquidação de janeiro já está na tua área, separada da do Natal. As tuas respostas vêm preenchidas: tu troca os produtos pelo que sobrou e ela sai na hora. O link também foi pro teu e-mail.'; $('bt-entrar').textContent = 'Abrir a campanha de janeiro' }
+    else if (d.data_nome) $('pago-titulo').textContent = 'Tudo certo. Tua campanha de ' + d.data_nome.replace(/\s*\d{4}$/, '') + ' sai em minutos.'
     if (d.acesso_url) { $('bt-entrar').href = d.acesso_url; try { var t = new URL(d.acesso_url, location.href).searchParams.get('t'); if (t) localStorage.setItem('dat_t', t) } catch (e) {} }
     else $('bt-entrar').href = '/datas/app.html'
     try { window.datRastro && datRastro.compra(c, d.preco, 'datas/' + (d.data_id || 'data') + (d.tipo === 'upsell' ? '/upsell' : '')) } catch (e) {}

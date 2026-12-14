@@ -18,8 +18,13 @@ create table if not exists dat_alunos (
   progresso jsonb not null default '{}'::jsonb,   -- { missao_id: { concluida_em } }
   entregas jsonb not null default '{}'::jsonb,    -- { missao_id: texto }
   resultado jsonb not null default '{}'::jsonb,   -- só números: enviados, responderam, vendas, valor (a lista de clientes nunca vem pro servidor)
-  mensagens_usadas integer not null default 0     -- mensagens mandadas pra Maia nesta data (limite em config.ts)
+  mensagens_usadas integer not null default 0,    -- mensagens mandadas pra Maia nesta data (limite em config.ts)
+  campanha jsonb,                                 -- 14/12: a campanha pronta gerada das 5 perguntas (oferta, 3 mensagens com o dia, 3 posts com a arte)
+  geracoes integer not null default 0             -- quantas vezes a campanha foi gerada (limite geracoesMax em config.ts)
 );
+-- 14/12: na tabela que já existia
+alter table dat_alunos add column if not exists campanha jsonb;
+alter table dat_alunos add column if not exists geracoes integer not null default 0;
 create index if not exists dat_alunos_email on dat_alunos (email);
 create index if not exists dat_alunos_email_data on dat_alunos (email, data_id);
 

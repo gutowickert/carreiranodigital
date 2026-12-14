@@ -34,5 +34,5 @@ export async function enviaEmail(para: string, assunto: string, html: string, ex
 
 export const emailAcesso = (nome: string, dataNome: string, link: string) => moldura(
   `${nome ? esc(nome.split(' ')[0]) + ', tua' : 'Tua'} campanha está liberada`,
-  `O pagamento foi confirmado. A Maia já está te esperando pra montar contigo a campanha de <b>${esc(dataNome)}</b>: a oferta que cabe na tua margem, as mensagens pra tua lista, os posts com a arte e o dia de mandar cada coisa. Começa pelo perfil do teu negócio (leva 2 minutos).`,
-  'Montar minha campanha', link)
+  `O pagamento foi confirmado. Responde 5 perguntas sobre a tua loja (uns 3 minutos) e, em minutos, a campanha de <b>${esc(dataNome)}</b> fica pronta: a oferta, as mensagens com o dia de mandar, os posts e a arte. Tu confere e manda pros teus clientes.`,
+  'Responder as 5 perguntas', link)

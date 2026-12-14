@@ -61,20 +61,20 @@ Tu recebes este aviso porque compraste a campanha de ${esc(dataNome)}. <a href="
 export function montaLembrete(tipo: TipoLembrete, a: any, data: DataComercial, etapa?: Etapa) {
   const nome = primeiroNome(a.nome), base = linkAcesso(a.token)
   if (tipo === 'etapa' && etapa) {
-    const link = `${base}#missao/${missaoDaEtapa(etapa)}`
+    const link = a.campanha ? base : `${base}#missao/${missaoDaEtapa(etapa)}`   // 14/12: com a campanha pronta, o link abre a campanha (o texto do dia já está lá)
     const quando = diaBonito(etapa.de) + (etapa.ate ? ` até ${diaBonito(etapa.ate)}` : '')
     return { link, assunto: `Amanhã: ${etapa.titulo.toLowerCase()} (${data.nome})`,
       html: moldura(`${nome ? nome + ', amanhã' : 'Amanhã'} é dia de: ${etapa.titulo.toLowerCase()}`, [
         `Aqui é a Maia. Pelo calendário da tua campanha, ${esc(quando)} é dia de <b>${esc(etapa.titulo.toLowerCase())}</b>.`,
         esc(oQueFazer(etapa)),
-        'Se alguma coisa mudou no teu estoque ou no prazo, me conta na missão que eu ajusto o texto contigo antes.',
-      ], 'Abrir a missão', link, a.token, data.nome) }
+        a.campanha ? 'O texto já está pronto na tua campanha. Se alguma coisa mudou no estoque ou no prazo, toca em "Ajustar com a Maia" que eu reescrevo.' : 'Se alguma coisa mudou no teu estoque ou no prazo, me conta na missão que eu ajusto o texto contigo antes.',
+      ], a.campanha ? 'Abrir minha campanha' : 'Abrir a missão', link, a.token, data.nome) }
   }
   if (tipo === 'nao_entrou') return { link: base, assunto: `Tua campanha de ${data.nome} está te esperando`,
-    html: moldura(`${nome ? nome + ', a' : 'A'} campanha começa pela oferta`, [
-      'Aqui é a Maia. Vi que tu ainda não entraste na tua campanha.',
-      `A primeira etapa leva uns 15 minutos: a gente acha a oferta da data que cabe na tua margem. O calendário começa em ${esc(diaBonito(data.calendario[1]?.de || data.calendario[0].de))}.`,
-    ], 'Começar pela oferta', base, a.token, data.nome) }
+    html: moldura(`${nome ? nome + ', a' : 'A'} tua campanha sai em minutos`, [
+      'Aqui é a Maia. Vi que tu ainda não respondeste as 5 perguntas da tua campanha.',
+      `São uns 3 minutos: o nome da loja, o ramo e a cidade, os produtos com preço, a entrega e o tom. Em seguida a campanha está pronta pra conferir e mandar. O calendário começa em ${esc(diaBonito(data.calendario[1]?.de || data.calendario[0].de))}.`,
+    ], 'Responder as 5 perguntas', base, a.token, data.nome) }
   const m = MISSOES.find(p => !a.progresso?.[p.id]) || MISSOES[0]
   const link = `${base}#missao/${m.id}`
   return { link, assunto: `Tu paraste no passo ${m.numero}: ${m.titulo}`,
@@ -105,18 +105,18 @@ export function decideLembrete(c: Contexto): { tipo: TipoLembrete; chave: string
   const jaFoi = (chave: string) => lemb.some(e => e.detalhe.chave === chave && e.detalhe.enviado) || lemb.filter(e => e.detalhe.chave === chave).length >= regrasLembrete.tentativas
 
   // véspera de etapa (a de "montar" não: quem comprou já está montando)
-  const etapa = data.calendario.find(e => e.de === amanha && !/montar/i.test(e.titulo))
+  const etapa = data.calendario.find(e => e.de === amanha && !/montar|perguntas/i.test(e.titulo))
   if (etapa && !jaFoi('etapa:' + etapa.de)) return { tipo: 'etapa', chave: 'etapa:' + etapa.de, etapa }
 
   const compra = ms(p.pago_em) || ms(a.criado_em)
-  const ativo = c.temMensagem || !!perfil.ramo
+  const ativo = c.temMensagem || !!a.campanha
   if (!jaFoi('nao_entrou') && !ativo && agora - compra >= D) return { tipo: 'nao_entrou', chave: 'nao_entrou' }
   const concluiu = MISSOES.every(m => prog[m.id])
   const datasProg = Object.values(prog).map((v: any) => ms(v?.concluida_em))
   const ultimaAtividade = Math.max(c.ultimaMensagem, ms(perfil.atualizado_em), ...datasProg, 0)
   const passo = MISSOES.find(m => !prog[m.id])
   const chaveParou = 'parou:' + (passo?.id || '')
-  if (passo && !jaFoi(chaveParou) && ativo && !concluiu && ultimaAtividade && agora - ultimaAtividade >= 2 * D && hoje <= ultimoDia) return { tipo: 'parou_no_passo', chave: chaveParou }
+  if (!a.campanha && passo && !jaFoi(chaveParou) && ativo && !concluiu && ultimaAtividade && agora - ultimaAtividade >= 2 * D && hoje <= ultimoDia) return { tipo: 'parou_no_passo', chave: chaveParou }
   return { nada: 'nenhum lembrete agora' }
 }
 

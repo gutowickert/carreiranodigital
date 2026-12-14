@@ -19,6 +19,8 @@ export async function GET(req: NextRequest) {
     perfil: a.perfil || {}, progresso: a.progresso || {}, entregas: a.entregas || {}, resultado: a.resultado || {},
     mensagens_usadas: +a.mensagens_usadas || 0, limite_mensagens: cfg.limiteMensagens, aviso_mensagens: cfg.avisoMensagens,
     onda_por_dia: cfg.ondaPorDia, missoes: missoesPublicas(),
+    // 14/12: a campanha pronta (gerada das 5 perguntas) e quantas vezes ainda dá pra gerar de novo
+    campanha: a.campanha || null, geracoes_restam: Math.max(0, cfg.geracoesMax - (+a.geracoes || 0)),
   }
   const mid = String(req.nextUrl.searchParams.get('missao') || '')
   if (mid && missaoPorId(mid)) {

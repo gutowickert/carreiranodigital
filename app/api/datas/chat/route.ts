@@ -17,6 +17,9 @@ const HISTORICO = 40   // últimas mensagens da missão que vão junto (a conver
 const RECUSA = 'Essa eu não consigo responder por aqui. Vamos voltar pra campanha? Me conta em que parte tu estás que eu te ajudo com o próximo passo.'
 const FALHA = '\n\n(Não consegui terminar a resposta agora. Tenta mandar de novo em instantes.)'
 
+// 14/12: quando a peça já veio pronta da campanha, a conversa abre pedindo o ajuste (o mesmo texto que a área mostra)
+const AJUSTE = 'Esta parte da tua campanha já está pronta, aqui embaixo em Minha entrega. O que tu quer mudar? Pode ser o tom, um produto, o prazo, ou deixar mais curta.'
+
 export async function POST(req: NextRequest) {
   const b: any = await req.json().catch(() => ({}))
   const a = await alunoDoToken(b.t)
@@ -37,7 +40,7 @@ export async function POST(req: NextRequest) {
   while (historico.length && historico[0].role !== 'user') historico.shift()   // a conversa mandada pra IA começa sempre pelo aluno
   historico.push({ role: 'user', content: [{ type: 'text', text: texto, cache_control: { type: 'ephemeral' } }] })
   // a abertura da missão aparece na tela como a primeira fala da Maia; pra IA ela vai no sistema (a conversa precisa começar pelo aluno)
-  const sistema = montaSistema(missao, a.perfil || {}, a.entregas || {}, dataPorId(a.data_id), hojeBR()) + `\n\n## Como a conversa começou\nTu abriste esta missão dizendo: "${missao.abertura}"`
+  const sistema = montaSistema(missao, a.perfil || {}, a.entregas || {}, dataPorId(a.data_id), hojeBR()) + `\n\n## Como a conversa começou\nTu abriste esta missão dizendo: "${(a.entregas || {})[missao.id] ? AJUSTE : missao.abertura}"`
 
   const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY })
   const enc = new TextEncoder()

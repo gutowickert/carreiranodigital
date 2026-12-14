@@ -22,6 +22,19 @@ export type DataComercial = {
   calendario: Etapa[]        // o calendário da campanha (página e área do aluno)
   exemplo: Exemplo            // o exemplo da página (negócio fictício, marcado como exemplo)
   contexto_ia: string        // o que a Maia precisa saber da data (vai no prompt)
+  pronta?: Pronta            // a CAMPANHA PRONTA (14/12): as 5 perguntas e o que a Maia gera na hora. Sem isto, a data não vende.
+}
+
+// 14/12 (juiz + Guto): o produto entrega PRONTO. Depois do pagamento a pessoa responde 5 perguntas (uns 3 minutos) e, na hora, UMA
+// geração da Maia monta a campanha inteira: a oferta com a conta, as 3 mensagens com o dia de mandar, 3 posts com legenda e a arte.
+// O dia de cada mensagem e de cada post sai daqui (o código calcula a partir de hoje; a IA não escolhe data).
+export type Pronta = {
+  produtos: string           // a pergunta 3 (os produtos com preço)
+  entrega: string            // a pergunta 4 (entrega/retirada e até quando)
+  cor: string                // a cor padrão da arte (a pessoa troca no gerador)
+  mensagens: { id: string; nome: string; de: string; ate?: string; pra: 'todos' | 'nao_comprou'; foco: string }[]   // 3, na ordem
+  posts: { de: string; tema: string }[]                                                                            // 3, na ordem
+  retaFinal?: { de: string; texto: string }   // a partir de "de" a página de vendas diz o que ainda dá tempo
 }
 
 export type Exemplo = {
@@ -34,13 +47,13 @@ export type Exemplo = {
 export const DATAS: DataComercial[] = [
   {
     // 1ª DATA (decisão do Guto, 13/12/2026): o NATAL. Faltam 12 dias, então tudo gira em torno de "ainda dá tempo":
-    // a campanha sai pronta em até 24 h depois do pagamento (montada com a Maia em cerca de 1 hora, no celular), com o foco na
+    // a campanha sai pronta em minutos depois do pagamento (5 perguntas e a Maia gera tudo; o chat fica pra ajustar), com o foco na
     // última semana: presente de última hora, entrega e retirada até a véspera, horário especial e a mensagem pra quem já comprou.
     // A venda fecha em vendaAte (terça 22/12, 23h59): depois disso não dá tempo de avisar a lista com folga. Pra mudar, é só trocar aqui.
     id: 'natal-2026', nome: 'Natal 2026', curto: 'O Natal', ativa: true,
     vendaDe: '2026-12-10T00:00:00-03:00', vendaAte: '2026-12-22T23:59:59-03:00',
     quando: 'de 14 a 24 de dezembro de 2026 (a última semana antes do Natal)',
-    gancho: 'Ainda dá tempo. Na última semana, muita gente ainda não comprou o presente e vai comprar de quem lembrar dela primeiro. A Maia monta contigo a campanha de Natal pronta em até 24 horas: a oferta, as mensagens pra quem já comprou de ti, os posts e stories com a arte, e o dia de mandar cada coisa.',
+    gancho: 'Ainda dá tempo. Na última semana, muita gente ainda não comprou o presente e vai comprar de quem lembrar dela primeiro. Responde 5 perguntas. Em minutos a campanha de Natal da tua loja fica pronta: oferta, mensagens com o dia de mandar, posts e arte. Tu confere e manda pros teus clientes.',
     porque: 'Na última semana antes do Natal o cliente não quer pesquisar: quer resolver o presente rápido, com alguém de confiança, com entrega ou retirada garantida até a véspera. Quem já comprou de ti confia em ti. Só falta tu avisar.',
     ideias: [
       'Loja de roupa, calçado e presentes: presente escolhido pelo WhatsApp, embrulhado e pronto pra retirar até a véspera',
@@ -51,7 +64,7 @@ export const DATAS: DataComercial[] = [
       'Papelaria, livraria e brinquedo: o presente das crianças separado e embrulhado',
     ],
     calendario: [
-      { de: '2026-12-13', ate: '2026-12-22', titulo: 'Montar com a Maia', oque: 'No dia em que tu comprar: a oferta, a lista, as mensagens e a arte. Cerca de 1 hora, no celular. Pronta em até 24 horas.' },
+      { de: '2026-12-13', ate: '2026-12-22', titulo: 'Responder 5 perguntas', oque: 'No dia em que tu comprar, uns 3 minutos. Em seguida a campanha está pronta: oferta, mensagens, posts e arte.' },
       { de: '2026-12-14', ate: '2026-12-18', titulo: 'Aviso pra tua lista', oque: 'A primeira mensagem pra quem já comprou de ti, até 40 pessoas por dia, de pessoa pra pessoa.' },
       { de: '2026-12-16', titulo: 'Post e stories de abertura', oque: 'O presente resolvido: escolhe pelo WhatsApp, a gente separa e embrulha.' },
       { de: '2026-12-19', titulo: 'Lembrete', oque: 'Uma vez só, curto, pra quem não respondeu o aviso.' },
@@ -66,18 +79,34 @@ export const DATAS: DataComercial[] = [
       conta: 'Sem desconto: o que o cliente ganha é não perder tempo. A entrega no bairro custa uns R$ 10 e o presente médio é de R$ 150.',
       titulo: 'Teu presente resolvido', apoio: 'Escolhe pelo WhatsApp, a gente embrulha e entrega', chamada: 'Retirada até 24/12, 16h',
       aviso: 'Oi, Carla, tudo bem? Aqui é a Rosa, da Loja Exemplo. Se ainda falta algum presente de Natal, eu resolvo pra ti por aqui: tu me diz pra quem é e quanto quer gastar, eu te mando 3 opções com foto, embrulho e entrego no teu bairro ou deixo pronto pra retirar até o dia 24. Quer que eu separe umas ideias? Se preferir não receber esse tipo de aviso, é só me dizer.',
-      lembrete: 'Oi, Carla, só pra não passar: ainda dá tempo de eu separar e embrulhar o teu presente. Me diz pra quem é que eu te mando as opções.',
-      ultima: 'Oi, Carla, amanhã é o último dia de entrega no bairro. Na véspera, dia 24, a loja abre até as 16h pra retirada. Ainda falta algum presente?',
+      lembrete: 'Oi, Carla, amanhã é o último dia de entrega no bairro. Na véspera, dia 24, a loja abre até as 16h pra retirada. Ainda falta algum presente?',
+      ultima: 'Bom dia, Carla! Hoje a loja fica aberta até as 16h. Se ainda falta um presente, me manda pra quem é que eu deixo embrulhado pra tu retirar.',
+    },
+    pronta: {
+      produtos: 'Os produtos que tu mais vende no Natal, com o preço (de 3 a 5)',
+      entrega: 'Tu entrega ou o cliente retira? Até que dia e que horário, na semana do Natal?',
+      cor: '#b91c1c',
+      mensagens: [
+        { id: 'aviso', nome: 'Aviso', de: '2026-12-14', ate: '2026-12-21', pra: 'todos', foco: 'o presente de Natal resolvido com quem a pessoa já confia: escolhe pelo WhatsApp, a loja separa, e entrega ou deixa pra retirar até o prazo verdadeiro. Termina com o pedido de "se preferir não receber esse tipo de aviso, é só me dizer".' },
+        { id: 'ultima', nome: 'Última chamada', de: '2026-12-22', ate: '2026-12-23', pra: 'nao_comprou', foco: 'o último dia de entrega ou de encomenda, com o prazo verdadeiro. Curta.' },
+        { id: 'vespera', nome: 'Véspera', de: '2026-12-24', pra: 'nao_comprou', foco: 'é dia 24: o horário de hoje e a retirada do presente de última hora. Curta, de manhã.' },
+      ],
+      posts: [
+        { de: '2026-12-16', tema: 'abertura: o presente resolvido pelo WhatsApp (escolhe, a loja separa, entrega ou retirada)' },
+        { de: '2026-12-21', tema: 'o horário da semana do Natal e o último dia de entrega ou retirada' },
+        { de: '2026-12-24', tema: 'véspera: o horário de hoje e a retirada de última hora' },
+      ],
+      retaFinal: { de: '2026-12-20', texto: 'Reta final: ainda dá tempo da última chamada (22 e 23/12) e da mensagem da véspera (24/12). A campanha fica pronta em minutos e tu manda hoje mesmo.' },
     },
     contexto_ia: `A DATA DESTA CAMPANHA: NATAL 2026 (sexta 25/12; véspera quinta 24/12). AINDA DÁ TEMPO, MAS É A ÚLTIMA SEMANA.
-- O aluno comprou entre 13 e 22/12 e precisa da campanha pronta em até 24 horas. Seja RÁPIDA: junta perguntas quando der (no máximo duas por mensagem), entrega cada peça logo na primeira versão boa, e leva ele do passo 1 ao 4 numa sentada de cerca de 1 hora. Se ele tiver pressa, faz o mínimo que vende: uma oferta, a mensagem de aviso e um post.
+- O aluno comprou entre 13 e 22/12. A campanha dele já foi gerada pronta (oferta, 3 mensagens, 3 posts): no chat tu AJUSTA o que ele pedir, rápido, sem refazer do zero e sem perguntar o que já está no perfil.
 - O foco é a ÚLTIMA SEMANA: presente de última hora resolvido (escolhe pelo WhatsApp, a loja separa e embrulha), entrega e retirada até a véspera, horário especial, vale-presente (serve pra quem não sabe o tamanho ou o gosto), troca garantida depois do Natal, e a mensagem pra quem já comprou de ti.
 - Nada de desconto de chamariz: na véspera do Natal o cliente paga pela solução, não pelo preço. Desconto só se for estoque parado e com a conta da margem.
 - Prazos verdadeiros: último dia de entrega, horário da véspera, prazo de encomenda. Pergunta ao aluno; nunca inventa.
 - Encomenda (ceia, doce, bolo): só o que ele consegue produzir; prazo real de encomenda e retirada marcada.
 - Depois do Natal: a mensagem de obrigado pra quem comprou e a ponte pra liquidação de janeiro (próxima data).
 - Calendário sugerido (ajusta à data de hoje; se ele entrou tarde, encaixa no que falta, sem fingir que dá tempo do que não dá):
-  no dia da compra: montar oferta, lista, mensagens e arte (cerca de 1 hora).
+  no dia da compra: a campanha sai pronta (5 perguntas).
   seg 14/12 a sex 18/12: aviso pra lista, até 40 por dia.
   qua 16/12: post e stories de abertura.
   sáb 19/12: lembrete, uma vez, pra quem não respondeu.
@@ -94,7 +123,7 @@ export const DATAS: DataComercial[] = [
     id: 'liquidacao-janeiro-2027', nome: 'Liquidação de janeiro 2027', curto: 'A liquidação de janeiro', ativa: true,
     vendaDe: '2026-12-23T00:00:00-03:00', vendaAte: '2027-01-17T23:59:59-03:00',
     quando: 'de 26 de dezembro de 2026 a 31 de janeiro de 2027',
-    gancho: 'Depois do Natal sobra estoque e o movimento cai. A Maia monta contigo o saldão de janeiro inteiro: a oferta pra desovar o que sobrou sem queimar a margem, as mensagens pra tua lista de clientes, os posts com a arte e o dia de mandar cada coisa.',
+    gancho: 'Depois do Natal sobra estoque e o movimento cai. Responde 5 perguntas e, em minutos, o saldão de janeiro da tua loja fica pronto: a oferta pra girar o que sobrou, as mensagens com o dia de mandar, os posts e a arte. Tu confere e manda pros teus clientes.',
     porque: 'Janeiro é o mês mais fraco de quase todo comércio, e o que sobrou do Natal é dinheiro parado na prateleira. O cliente que já compra de ti está atrás de preço bom nessa época: se tu não avisar, ele compra no saldão de outro.',
     ideias: [
       'Loja de roupa e calçado: o que sobrou da coleção de Natal com preço de saldão, só nas peças paradas',
@@ -105,7 +134,7 @@ export const DATAS: DataComercial[] = [
       'Pet shop e agropecuária: ração e acessório parado em kit',
     ],
     calendario: [
-      { de: '2026-12-23', ate: '2026-12-26', titulo: 'Montar com a Maia', oque: 'A oferta, a lista, as mensagens e a arte. Cerca de 1 hora no celular, no dia que tu escolher.' },
+      { de: '2026-12-23', ate: '2026-12-26', titulo: 'Responder 5 perguntas', oque: 'Uns 3 minutos. Em seguida a campanha está pronta: oferta, mensagens, posts e arte.' },
       { de: '2026-12-26', titulo: 'Abertura do saldão', oque: 'O primeiro post e o status do WhatsApp. A oferta se ajusta ao que realmente sobrou do Natal.' },
       { de: '2026-12-28', ate: '2027-01-08', titulo: 'Aviso pra tua lista', oque: 'A primeira mensagem, até 40 pessoas por dia, de pessoa pra pessoa, até a lista acabar.' },
       { de: '2027-01-04', titulo: 'Segundo post', oque: 'O que ainda tem, com foto real do produto.' },
@@ -123,6 +152,21 @@ export const DATAS: DataComercial[] = [
       lembrete: 'Oi, Carla, só pra não passar: as peças do saldão ainda estão separadas, com 30% a menos. Te mando as fotos?',
       ultima: 'Oi, Carla, o saldão termina domingo, 31/1. Ainda tem duas peças no teu tamanho. Quer que eu deixe reservadas pra tu passar ver?',
     },
+    pronta: {
+      produtos: 'O que sobrou e tu quer girar, com o preço de saldão que tu aceita (de 3 a 5)',
+      entrega: 'Até que dia vai o saldão? O cliente retira ou tu entrega?',
+      cor: '#b4235a',
+      mensagens: [
+        { id: 'aviso', nome: 'Aviso', de: '2026-12-28', ate: '2027-01-08', pra: 'todos', foco: 'quem já é cliente escolhe primeiro o que sobrou do Natal, com o preço de saldão. Termina com o pedido de "se preferir não receber esse tipo de aviso, é só me dizer".' },
+        { id: 'lembrete', nome: 'Lembrete', de: '2027-01-11', pra: 'nao_comprou', foco: 'curto: o saldão ainda está valendo, o que ainda tem.' },
+        { id: 'ultima', nome: 'Última chamada', de: '2027-01-27', ate: '2027-01-29', pra: 'nao_comprou', foco: 'o fim real do saldão, com o prazo que a pessoa deu.' },
+      ],
+      posts: [
+        { de: '2026-12-26', tema: 'abertura do saldão: o que sobrou do Natal com preço de saldão' },
+        { de: '2027-01-04', tema: 'o que ainda tem, com foto real do produto' },
+        { de: '2027-01-18', tema: 'a reta final do saldão, com o prazo verdadeiro' },
+      ],
+    },
     contexto_ia: `A DATA DESTA CAMPANHA: LIQUIDAÇÃO DE JANEIRO 2027 (o saldão depois do Natal)
 - Período: de sábado 26/12/2026 a domingo 31/1/2027. Montagem com a Maia: de 23 a 26/12 (ou assim que o aluno entrar).
 - O motivo: janeiro é o mês mais fraco de quase todo comércio, e o que sobrou do Natal é dinheiro parado. A oferta é pra girar ESSE estoque (ou encher a agenda vazia de janeiro, nos serviços), não pra baixar o preço da loja inteira.
@@ -132,7 +176,7 @@ export const DATAS: DataComercial[] = [
 - Ramo de serviço (salão, clínica, oficina, estética): a "liquidação" vira encher a agenda vazia de janeiro com algo a mais pra quem já é cliente, sem desconto de chamariz nos ramos com conselho.
 - Calendário sugerido (ajusta à data de hoje):
   qua 23/12 a sáb 26/12: montar oferta, lista, mensagens e arte.
-  sáb 26/12: abertura (post + status), oferta ajustada ao que sobrou.
+  sáb 26/12: abertura (post + status), oferta ajustada ao que sobrou. A campanha já sai pronta das 5 perguntas; no chat tu só ajusta.
   seg 28/12 a sex 8/1: aviso pra lista, até 40 por dia.
   seg 4/1: segundo post.
   seg 11/1: lembrete, uma vez, pra quem não respondeu.
@@ -145,11 +189,11 @@ export const DATAS: DataComercial[] = [
     id: 'volta-as-aulas-2027', nome: 'Volta às aulas 2027', curto: 'A volta às aulas', ativa: true,
     vendaDe: '2027-01-05T00:00:00-03:00', vendaAte: '2027-01-31T23:59:59-03:00',
     quando: 'de 11 de janeiro ao começo das aulas na tua cidade (fevereiro de 2027)',
-    gancho: 'Material, uniforme, mochila, tênis, óculos, corte de cabelo: a família compra tudo em poucas semanas. A Maia monta contigo a campanha da volta às aulas, pronta pra começar no dia 11/1.',
+    gancho: 'Material, uniforme, mochila, tênis, óculos, corte de cabelo: a família compra tudo em poucas semanas. Responde 5 perguntas e, em minutos, a campanha da volta às aulas da tua loja fica pronta pra começar no dia 11/1.',
     porque: 'A volta às aulas é compra com data marcada: a família vai comprar de qualquer jeito. Quem avisa a própria lista primeiro leva essa venda.',
     ideias: ['Papelaria e livraria: manda a lista da escola, a gente separa e tu só retira', 'Loja de roupa e calçado: o kit da volta às aulas (tênis, mochila, uniforme)', 'Ótica: exame de vista antes das aulas', 'Salão e barbearia: corte da volta às aulas com horário reservado', 'Informática: revisão do notebook antes das aulas', 'Lanchonete e doceria: lanche da escola por encomenda'],
     calendario: [
-      { de: '2027-01-05', ate: '2027-01-08', titulo: 'Montar com a Maia', oque: 'A oferta, a lista, as mensagens e a arte.' },
+      { de: '2027-01-05', ate: '2027-01-08', titulo: 'Responder 5 perguntas', oque: 'Uns 3 minutos. Em seguida a campanha está pronta.' },
       { de: '2027-01-11', titulo: 'Post de abertura', oque: 'O primeiro post e o status do WhatsApp.' },
       { de: '2027-01-12', ate: '2027-01-15', titulo: 'Aviso pra tua lista', oque: 'Até 40 pessoas por dia, começando por quem tem filho na escola.' },
       { de: '2027-01-20', titulo: 'Lembrete', oque: 'Uma vez só, pra quem não respondeu.' },
@@ -165,6 +209,21 @@ export const DATAS: DataComercial[] = [
       aviso: 'Oi, Carla, tudo bem? Aqui é a Rosa, da Papelaria Exemplo. Este ano dá pra fugir da fila: tu me manda a foto da lista de material da escola e eu separo tudo, é só passar e retirar. Pra quem já é cliente eu separo primeiro. Quer que eu separe a tua? Se preferir não receber esse tipo de aviso, é só me dizer.',
       lembrete: 'Oi, Carla, só pra não passar: ainda dá pra eu separar a tua lista de material. É só me mandar a foto dela por aqui.',
       ultima: 'Oi, Carla, as aulas voltam semana que vem. Ainda consigo separar a tua lista até sexta. Me manda a foto?',
+    },
+    pronta: {
+      produtos: 'Os produtos ou serviços da volta às aulas, com o preço (de 3 a 5)',
+      entrega: 'Até quando vale a campanha (as aulas voltam quando na tua cidade)? O cliente retira ou tu entrega?',
+      cor: '#1d4ed8',
+      mensagens: [
+        { id: 'aviso', nome: 'Aviso', de: '2027-01-12', ate: '2027-01-15', pra: 'todos', foco: 'resolver a volta às aulas com quem a família já confia, sem fila. Termina com o pedido de "se preferir não receber esse tipo de aviso, é só me dizer".' },
+        { id: 'lembrete', nome: 'Lembrete', de: '2027-01-20', pra: 'nao_comprou', foco: 'curto: ainda dá pra resolver antes das aulas.' },
+        { id: 'ultima', nome: 'Última chamada', de: '2027-02-01', ate: '2027-02-05', pra: 'nao_comprou', foco: 'as aulas voltam já: o último prazo verdadeiro.' },
+      ],
+      posts: [
+        { de: '2027-01-11', tema: 'abertura da volta às aulas' },
+        { de: '2027-01-25', tema: 'o que mais saiu, com foto real' },
+        { de: '2027-02-01', tema: 'a reta final antes das aulas' },
+      ],
     },
     contexto_ia: `A DATA DESTA CAMPANHA: VOLTA ÀS AULAS 2027
 - Campanha de segunda 11/1 até o começo das aulas na cidade do aluno (a maioria entre o fim de janeiro e a metade de fevereiro; muda por estado, rede e escola: pergunta a data na cidade dele em vez de afirmar).
@@ -266,18 +325,20 @@ export const datConfig = {
   // "Só nesta tela" é verdade: o R$ 60 só é aceito pelo /api/datas/upsell, uma vez por pedido do Natal, enquanto a pessoa não recusar e
   // até janelaMin minutos depois de ver o bloco. Quem recusar (ou viu e não comprou) recebe em emailDia um e-mail com janeiro a R$ 90.
   upsell: { de: 'natal-2026', para: 'liquidacao-janeiro-2027', preco: 60, janelaMin: 120, emailDia: '2026-12-23', prontaAte: '26/12' },
+  // a campanha pronta (14/12): quantas vezes a pessoa pode gerar de novo com outras respostas, por data comprada (custo da IA)
+  geracoesMax: 4,
 }
 
 // a data à venda agora (ou null se nenhuma: a página mostra "a próxima data abre em breve")
 // Mais de uma pode estar à venda ao mesmo tempo (ex.: de 5 a 17/1, a liquidação e a volta às aulas): a página mostra a primeira
 // e oferece as outras (/datas?data=ID). O pedido só aceita uma data que esteja à venda.
-export const datasAVenda = (agora = Date.now()) => DATAS.filter(d => d.ativa && Date.parse(d.vendaDe) <= agora && agora <= Date.parse(d.vendaAte))
+export const datasAVenda = (agora = Date.now()) => DATAS.filter(d => d.ativa && !!d.pronta && Date.parse(d.vendaDe) <= agora && agora <= Date.parse(d.vendaAte))
 export function dataAVenda(id?: unknown, agora = Date.now()): DataComercial | null {
   const lista = datasAVenda(agora)
   return (id ? lista.find(d => d.id === String(id)) : null) || lista[0] || null
 }
 // a próxima a abrir (pra página dizer quando abre, se nenhuma estiver à venda)
-export const proximaData = (agora = Date.now()) => DATAS.filter(d => d.ativa && Date.parse(d.vendaDe) > agora).sort((a, b) => Date.parse(a.vendaDe) - Date.parse(b.vendaDe))[0] || null
+export const proximaData = (agora = Date.now()) => DATAS.filter(d => d.ativa && !!d.pronta && Date.parse(d.vendaDe) > agora).sort((a, b) => Date.parse(a.vendaDe) - Date.parse(b.vendaDe))[0] || null
 export const dataPorId = (id: unknown) => DATAS.find(d => d.id === String(id || '')) || null
 // o que a página e a área do aluno recebem de uma data (sem as instruções da IA)
 export const dataPublica = (d: DataComercial) => { const { contexto_ia: _c, ...resto } = d; return resto }

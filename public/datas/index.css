@@ -192,6 +192,8 @@ section{padding-block:56px 0}
 /* ===== Datas que vendem (13/12): o que é próprio desta página ===== */
 .prazo-topo{display:inline-flex;align-items:center;gap:8px;margin-top:14px;font-weight:700;font-size:14.5px;color:var(--text-2);background:#fff;border:1px solid var(--border);border-radius:999px;padding:7px 14px}
 .prazo-topo b{color:var(--accent)}
+.reta{margin-top:12px;font-weight:700;font-size:15px;color:#7a3f05;background:#fdeecb;border-radius:12px;padding:10px 14px}
+.reta[hidden]{display:none}
 .ponto{width:9px;height:9px;border-radius:50%;background:var(--green);flex:0 0 9px}
 .sub-hero{font-size:16.5px;color:var(--text-2);margin:0 0 18px;max-width:600px}
 @media (min-width:861px){.sub-hero{font-size:19px}}
