@@ -254,6 +254,23 @@ const soOi = (t: string) => /^(oi+|ola|opa|e ai|bom dia|boa tarde|boa noite)[\s!
 // 06/12 (Zart, Elis): "vale confirmar se amanhã a gente está abrindo": o horário está na ficha e o calendário no pedido. A dúvida
 // do próprio horário sai da resposta (só o pedaço da dúvida; o resto da frase fica)
 const DUVIDA_HORARIO = /[,;]?\s*(?:ent[aã]o\s+|mas\s+|e\s+|por isso\s+|s[oó]\s+)?(?:vale(?: a pena)?|[eé] melhor|[eé] bom|conv[eé]m|recomendo|sugiro)\s+(?:a gente\s+|voc[eê]s?\s+|tu\s+|ele\s+|ela\s+)?(?:confirmar|conferir|checar|verificar|ligar)\b[^.!?]*[.!?]?/gi
+// 13/12 (Zart, Laís; Guto: "corrige"): a Maia confirmou "Fica o CPF 02033256057 na tua cota". O CPF nunca volta escrito pro
+// cliente: vira "o teu CPF". Pega o CPF depois da palavra "CPF" e qualquer CPF que o próprio cliente mandou nesta conversa
+// (11 dígitos colados não pegam o CNPJ da chave Pix, que tem 14)
+const CPF_NUM = String.raw`\d{3}\.?\d{3}\.?\d{3}-?\d{2}`
+export function semCpfNaResposta(t: string, cpfsDoCliente: string[] = [], tu = true): string {
+  const teu = tu ? 'teu CPF' : 'seu CPF'
+  let s = String(t || '').replace(new RegExp(String.raw`\b(?:(o|a|teu|seu|tua|sua)\s+)?CPF\s*(?:[:=]|é|e)?\s*${CPF_NUM}(?!\d)`, 'gi'), (_m, art) => {
+    const mai = !!art && art[0] === art[0].toUpperCase()
+    return !art ? 'o ' + teu : /^(o|a)$/i.test(art) ? (mai ? 'O ' : 'o ') + teu : (mai ? teu[0].toUpperCase() + teu.slice(1) : teu)
+  })
+  for (const c of new Set(cpfsDoCliente.map(x => String(x).replace(/\D/g, '')).filter(x => x.length === 11))) {
+    const re = new RegExp(String.raw`(?<!\d)${c.slice(0, 3)}\.?${c.slice(3, 6)}\.?${c.slice(6, 9)}-?${c.slice(9)}(?!\d)`, 'g')
+    s = s.replace(re, 'o ' + teu)
+  }
+  return s.replace(/\bo o (teu|seu) CPF/gi, 'o $1 CPF').replace(/\s{2,}/g, ' ').trim()
+}
+export const cpfsDasMsgs = (ms: any[]) => ms.filter(m => m.autor === 'cliente').flatMap(m => String(m.texto || '').match(new RegExp(String.raw`(?<!\d)${CPF_NUM}(?!\d)`, 'g')) || [])
 export function semDuvidaDoHorario(t: string): string {
   return String(t || '').replace(DUVIDA_HORARIO, (m, off: number, todo: string) => {
     if (!/\b(abr\w*|abert[oa]s?|funcion\w*|atend\w*|expediente|hor[aá]rio)\b/i.test(m)) return m
@@ -705,6 +722,8 @@ async function respondeClienteBase(conversa_id: string, dica?: string) {
   let enviadas = await Promise.all(partes.slice(0, 2).map(m => noTomDoNegocio(neg, m, { negocio_id: neg.id, conversa_id: cv.id })))
   // 06/12 (Zart, Elis): a dúvida do próprio horário ("vale confirmar se amanhã a gente está abrindo") sai
   enviadas = enviadas.map(semDuvidaDoHorario).filter(Boolean)
+  // 13/12 (Zart, Laís): o CPF do cliente não volta escrito na resposta
+  { const cpfs = cpfsDasMsgs(msgs); const tu = tomDoNegocio(neg).pessoa === 'tu'; enviadas = enviadas.map(m => semCpfNaResposta(m, cpfs, tu)).filter(Boolean) }
   // 08/11 (regra fixa da casa, conferência depois da resposta): perguntou o preço e a frase com o R$ veio antes do valor?
   // Reescreve mudando só a ordem (preco.ts). O preço nunca some nem vai pra outra mensagem
   let reordenou = false
