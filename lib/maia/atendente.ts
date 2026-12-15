@@ -805,6 +805,17 @@ async function respondeClienteBase(conversa_id: string, dica?: string, opc: { ro
       await mandaTexto(cv, pixExtra)
     }
   }
+  // 15/12 (Zart): a Maia mandou a chave Pix? Vai junto o link da página com o "Pix copia e cola" já com o valor (lib/maia/pix.ts)
+  let pixLink: string | null = null
+  const pagPix = !ctx.humano ? await import('./pix').then(x => ({ x, p: x.paginaPixDo(neg) })).catch(() => null) : null
+  if (pagPix?.p) {
+    const tudo = [...enviadas, pixExtra || ''].join(' ')
+    if (tudo.replace(/\D/g, '').includes(pagPix.p.chave) && !tudo.includes('/pix/')) {
+      const v = pagPix.x.valorDoTexto(tudo) || Number((await db.um('leads', { id: lead.id }).catch(() => null))?.valor || lead.valor) || null
+      pixLink = pagPix.x.textoLinkPix(pagPix.p, v)
+      await mandaTexto(cv, pixLink)
+    }
+  }
   // 02/12 (Zart, Amanda): mostrou os bolões? As fotos de hoje vão junto (o cliente quer ver a numeração)
   if (!ctx.humano && !gatilho) await import('./boloes').then(x => x.mandaFotosDosBoloes(neg, cv, enviadas.join(' '), textoCliente)).catch(() => 0)
   const usadas = r.usadas.map(u => u.nome)
@@ -882,7 +893,7 @@ async function respondeClienteBase(conversa_id: string, dica?: string, opc: { ro
   }
   if (!ctx.humano && lead && !['ganho', 'perdido'].includes(lead.etapa) && !lead.proximo_followup_em) await agendaRetomada(lead)
   await db.atualiza('conversas', { id: cv.id }, { ia_respostas: (cv.ia_respostas || 0) + 1, nao_lidas: 0 })
-  return { mensagens: [...enviadas, ...(pixExtra ? [pixExtra] : []), ...(passouExtra ? [passouExtra] : []), ...(diaExtra ? [diaExtra] : []), ...(prazoExtra ? [prazoExtra] : []), ...(aviso ? [aviso] : [])], ferramentas: usadas, etapa: lead?.etapa, aviso_privacidade: !!aviso, humano: ctx.humano, modelo: modeloIA, refez, audio: envioAudio?.ok ? caminhoAudio : null, reordenou_preco: reordenou }
+  return { mensagens: [...enviadas, ...(pixExtra ? [pixExtra] : []), ...(pixLink ? [pixLink] : []), ...(passouExtra ? [passouExtra] : []), ...(diaExtra ? [diaExtra] : []), ...(prazoExtra ? [prazoExtra] : []), ...(aviso ? [aviso] : [])], ferramentas: usadas, etapa: lead?.etapa, aviso_privacidade: !!aviso, humano: ctx.humano, modelo: modeloIA, refez, audio: envioAudio?.ok ? caminhoAudio : null, reordenou_preco: reordenou }
 }
 
 // a retomada de quem parou de responder: escrita pela IA, curta, sem pressão. Sem canal do negócio, vira lembrete pro dono.
