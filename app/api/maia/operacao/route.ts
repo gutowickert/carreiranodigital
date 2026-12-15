@@ -460,6 +460,15 @@ export async function POST(req: Request) {
       case 'pausar_campanha': return ok(await pausa(b.campanha_id, por))
       // 15/12 (Guto, Zart: '10 km de Estrela'): muda o raio da campanha na Meta. Abaixo de 17 km vira um ponto no centro da cidade
       case 'mudar_raio': { const { mudaRaioCampanha } = await import('@/lib/maia/meta'); if (!b.campanha_id || !b.raio_km) return erro('falta a campanha ou o raio'); return ok(await mudaRaioCampanha(String(b.campanha_id), Number(b.raio_km), por)) }
+      // 15/12 (Zart): manda UM cartão de Pix de teste (botão Copiar código Pix) numa conversa com janela aberta. {conversa_id, valor}
+      case 'teste_pix_cartao': {
+        const cv = b.conversa_id ? await db.um('conversas', { id: String(b.conversa_id) }) : null
+        if (!cv) return erro('conversa não existe', 404)
+        const P = await import('@/lib/maia/pix'); const neg = await db.um('negocios', { id: cv.negocio_id }); const pag = P.paginaPixDo(neg)
+        if (!pag) return erro('negócio sem página de Pix')
+        const { mandaPixCliente } = await import('@/lib/maia/canal')
+        return ok(await mandaPixCliente(cv, P.cartaoPix(pag, Number(b.valor) || 1, String(b.item || 'Teste do Pix'))))
+      }
       // 09/12 (Guto, Zart): pausa ou liga UM anúncio de uma campanha do negócio, na hora (meta.ts, mudaStatusAnuncio: confere o dono do
       // anúncio e lê de volta a situação na Meta). {negocio_id, ad_id, status: 'PAUSED'|'ACTIVE'}
       case 'anuncio_status': {
