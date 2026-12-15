@@ -650,3 +650,21 @@ export async function marcaEsgotados(neg: any, texto: string, contexto = '', por
   }
   return { ok: true, itens: itensDia, resposta: `Anotado: ${partes.join('; ')}, não ofereço mais pra ninguém.${fimVirada}` }
 }
+
+// 15/12 (Guto: "depois que a Maia faz a venda no final de semana, ela avisa que o cliente vai receber a sua cota nominal com os
+// seus números assim que a equipe confirmar o pagamento e der retorno: evita reclamação se o bolão já tiver finalizado quando a
+// equipe tiver acesso"). Comprovante com a lotérica FECHADA: resposta fixa (sem IA), que não diz "garantida" nem cita o bolão.
+const QUANDO_SEMANA = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado']
+export function textoComprovanteFechado(neg: any, lead: any, agora = new Date()) {
+  const nome = String(lead?.nome || '').trim().split(/\s+/)[0]
+  const abre = proximaVirada(neg, agora)
+  let quando = ''
+  if (abre) {
+    const fuso = fusoDo(neg), a = horaLocal(abre, fuso), h = horaLocal(agora, fuso)
+    const dias = Math.round((Date.parse(a.data) - Date.parse(h.data)) / 864e5)
+    const hora = a.minuto ? `${a.hora}h${String(a.minuto).padStart(2, '0')}` : `${a.hora}h`
+    const dia = dias === 0 ? 'hoje' : dias === 1 ? 'amanhã' : QUANDO_SEMANA[a.diaSemana]
+    quando = ` A lotérica abre ${dia} a partir das ${hora}, e a equipe te responde a partir desse horário.`
+  }
+  return `Recebi o teu comprovante${nome ? ', ' + nome : ''}, obrigada! Assim que a equipe confirmar o pagamento e te der retorno, tu recebes a tua cota nominal, com os teus números.${quando}`
+}

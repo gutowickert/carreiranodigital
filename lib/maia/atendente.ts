@@ -469,7 +469,7 @@ COMO ATENDER:
 - Não supõe o gênero do cliente ("chateado/chateada"): usa palavras neutras se não souber.
 - ÁUDIO E FOTO: "(áudio) ..." é a transcrição do que o cliente falou; "(mandou uma foto: ...)" é o que aparece na foto. Se vier "${NAO_OUVIU}" ou "${NAO_VIU}", tu NÃO ouviu nem viu: diz com honestidade que não conseguiu ouvir/ver e pede pra escrever. Nunca finge que ouviu ou viu.
 - O cliente pediu pra apagar os dados dele (LGPD): diz que o pedido foi anotado e que o negócio apaga, e chama passar_para_o_dono com o motivo "pediu pra apagar os dados". O aviso de privacidade da 1ª resposta o sistema manda sozinho: tu não repete.
-- "${COMPROVANTE}": tu NUNCA confirma pagamento nem diz que "caiu". Diz que recebeu o comprovante e que o dono confere e confirma. Não usa venda_fechada (o dono já foi avisado).${precoPersonalizadoDo(neg).length ? `
+- "${COMPROVANTE}": tu NUNCA confirma pagamento nem diz que "caiu". Diz que recebeu o comprovante e que o dono confere e confirma. Não usa venda_fechada (o dono já foi avisado). Nunca diz que a cota ou o bolão "fica garantido": diz que, assim que a equipe confirmar o pagamento e der retorno, o cliente recebe a cota nominal, com os números dele (15/12).${precoPersonalizadoDo(neg).length ? `
 - PREÇO PERSONALIZADO: os serviços da regra "PREÇO PERSONALIZADO" não têm número. Perguntaram o preço deles: o que a pessoa ganha, por que depende de cada caso, e o caminho (a avaliação). Os outros produtos seguem a regra do preço (valor antes do número).` : ''}
 FORMATO: uma ou duas mensagens, cada uma entre <msg> e </msg>.`
 
@@ -669,6 +669,19 @@ async function respondeClienteBase(conversa_id: string, dica?: string, opc: { ro
   // 08/11 (teste completo): pedido de pessoa, reclamação, devolução ou apagar dados: a IA já sabe que é passagem (e o sistema garante)
   const perfil = perfilDo(neg)   // 12/12 (ramo.ts)
   const gatilho = gatilhoHumano(textoCliente, neg)
+  // 15/12 (Guto): comprovante com a lotérica fechada (fim de semana, noite): resposta fixa, sem IA. Diz que a cota nominal, com os
+  // números do cliente, chega quando a equipe confirmar o pagamento e der retorno; nunca "garantida" nem o bolão (pode esgotar até lá)
+  if (!gatilho && novas.some(x => ehComprovante(x.texto))) {
+    const B = await import('./boloes')
+    if (B.vendeBolao(neg) && !B.lotericaAberta(neg)) {
+      const t = B.textoComprovanteFechado(neg, lead)
+      await mandaTexto(cv, t)
+      if (aviso) await mandaTexto(cv, aviso)
+      await db.atualiza('conversas', { id: cv.id }, { ia_respostas: (cv.ia_respostas || 0) + 1, nao_lidas: 0 })
+      if (!['proposta', 'ganho', 'perdido'].includes(lead.etapa)) lead = await mudaEtapa(lead, 'proposta', 'maia', {}).catch(() => lead)
+      return { mensagens: aviso ? [t, aviso] : [t], ferramentas: ['comprovante_loja_fechada'], etapa: lead?.etapa }
+    }
+  }
   // 13/11 (fechamento no time, o padrão): o cliente quer fechar → a conversa vai pro dono/time (o sistema garante, como o gatilho)
   // 12/12: menos no ramo em que o "sim" leva ao pedido dos dados (advocacia): lá quem passa é a IA, com o caso pronto
   const fechar = !gatilho && !ctx.comprovante && fechamentoDo(neg) === 'time' && perfil.fecharPeloTexto && querFechar(textoCliente, neg)
