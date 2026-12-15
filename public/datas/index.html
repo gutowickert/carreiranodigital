@@ -246,21 +246,25 @@
   <div class="caixa" role="dialog" aria-modal="true" aria-labelledby="ck-tit">
     <button type="button" class="fechar" data-fechar aria-label="Fechar">&times;</button>
     <h2 id="ck-tit">Tua campanha de Natal</h2>
-    <p class="ck-sub">Preenche os dados e tu vais direto pro pagamento.</p>
+    <!-- 15/12: aqui só os dados que o pagamento pede; as 5 perguntas sobre a loja vêm depois de pagar (app.html) -->
+    <p class="ck-sub">Aqui são só os dados pro pagamento. As 5 perguntas sobre a tua loja vêm logo depois.</p>
+    <ol class="ck-passos" aria-label="Como funciona">
+      <li class="agora"><b>1</b>Pagamento</li>
+      <li><b>2</b>5 perguntas da loja</li>
+      <li><b>3</b>Campanha pronta</li>
+    </ol>
     <form id="ck" novalidate>
-      <label>Nome
+      <label>Teu nome
         <input name="nome" autocomplete="name" required>
-      </label>
-      <label>E-mail
-        <input name="email" type="email" inputmode="email" autocomplete="email" required>
-        <small>O acesso chega também por aqui.</small>
       </label>
       <label>WhatsApp com DDD
         <input name="whatsapp" type="tel" inputmode="tel" autocomplete="tel" placeholder="(11) 99999-9999" required>
       </label>
-      <label>CPF <span class="opc">(só se for pagar no Pix)</span>
+      <label>E-mail <span class="opc">(o acesso chega aqui também)</span>
+        <input name="email" type="email" inputmode="email" autocomplete="email" required>
+      </label>
+      <label>CPF <span class="opc">(só pro Pix; no cartão, deixa em branco)</span>
         <input name="cpf" inputmode="numeric" placeholder="000.000.000-00">
-        <small>No cartão, pode deixar em branco.</small>
       </label>
       <div class="total"><span>Total</span><b>R$ 90</b></div>
       <p class="erro" id="erro" role="alert" hidden></p>
@@ -343,7 +347,9 @@
   }).catch(function(){});
 
   // ---------- checkout ----------
-  function abrir(){ if(!aberta) return; try{ if(window.datRastro) datRastro.checkout(90,'datas/'+(D?D.id:'data')); }catch(_){} ultimoFoco=document.activeElement; modal.hidden=false; document.body.classList.add('travado'); setTimeout(function(){ form.nome.focus(); },60); }
+  function abrir(){ if(!aberta) return; try{ if(window.datRastro) datRastro.checkout(90,'datas/'+(D?D.id:'data')); }catch(_){} ultimoFoco=document.activeElement; modal.hidden=false; document.body.classList.add('travado'); modal.querySelector('.caixa').scrollTop=0;
+    // 15/12: no celular não abre o teclado sozinho, pra pessoa ler antes que as 5 perguntas vêm depois do pagamento
+    if(!(window.matchMedia&&matchMedia('(pointer:coarse)').matches)) setTimeout(function(){ form.nome.focus(); },60); }
   function fechar(){ modal.hidden=true; document.body.classList.remove('travado'); if(ultimoFoco) ultimoFoco.focus(); }
   document.querySelectorAll('[data-abrir]').forEach(function(b){ b.addEventListener('click',abrir); });
   document.querySelectorAll('[data-fechar]').forEach(function(b){ b.addEventListener('click',fechar); });
@@ -355,15 +361,15 @@
   function cpfOk(c){ c=so(c); if(c.length!==11||/^(\d)\1{10}$/.test(c)) return false; for(var t=9;t<11;t++){ var s=0; for(var i=0;i<t;i++) s+=+c[i]*(t+1-i); var d=(s*10)%11%10; if(d!==+c[t]) return false; } return true; }
   function emailOk(e){ return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e); }
   function zapOk(z){ z=so(z); return z.length===11&&z[2]==='9'&&+z.slice(0,2)>=11; }
-  function mostrarErro(msg,campo){ erro.textContent=msg; erro.hidden=false; if(campo){ campo.setAttribute('aria-invalid','true'); campo.focus(); } }
+  function mostrarErro(msg,campo){ erro.textContent=msg; erro.hidden=false; if(campo){ campo.setAttribute('aria-invalid','true'); campo.focus(); } else try{ erro.scrollIntoView({block:'nearest'}); }catch(_){} }   // 15/12: erro do servidor (sem campo) também fica à vista
   form.addEventListener('input',function(e){ e.target.removeAttribute('aria-invalid'); erro.hidden=true; });
 
   form.addEventListener('submit',function(e){
     e.preventDefault(); erro.hidden=true;
     var nome=form.nome.value.trim(), email=form.email.value.trim(), whatsapp=so(form.whatsapp.value), cpf=so(form.cpf.value);
     if(nome.length<3) return mostrarErro('Escreve o teu nome.',form.nome);
-    if(!emailOk(email)) return mostrarErro('Confere o e-mail: parece que falta alguma coisa.',form.email);
     if(!zapOk(whatsapp)) return mostrarErro('Confere o WhatsApp: precisa do DDD e dos 9 números do celular.',form.whatsapp);
+    if(!emailOk(email)) return mostrarErro('Confere o e-mail: parece que falta alguma coisa.',form.email);
     if(cpf && !cpfOk(cpf)) return mostrarErro('Esse CPF não confere. Dá uma olhada nos números.',form.cpf);
     var origem={}; try{ origem=window.datRastro?datRastro():{}; }catch(_){}
     enviar.disabled=true; var txt=enviar.textContent; enviar.textContent='Preparando o pagamento...';

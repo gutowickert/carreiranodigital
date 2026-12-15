@@ -28,16 +28,12 @@
 <section class="hero faixa">
   <div class="miolo hero-grid">
     <div class="hero-tx">
-      <span class="selo">Prévia grátis na hora</span>
-      <h1 class="rx">Qual a nota do teu negócio contra os <em>3 concorrentes da tua cidade</em>? <span class="h1-2">E o que fazer amanhã pra passar na frente.</span></h1>
-      <div class="fala">
-        <img class="foto-p" src="/raiox/maia.jpg" alt="Rosto da Maia, a especialista de marketing da escola" width="120" height="150">
-        <p>Eu sou a Maia, especialista de marketing da Carreira no Digital. Me diz o nome do teu negócio e a cidade: eu busco agora no Google e te mostro os 3 concorrentes que aparecem quando alguém procura o que tu vende.</p>
-      </div>
+      <!-- 15/12: o formulário da prévia grátis vem logo abaixo do título, na primeira dobra do celular; a apresentação da Maia vai pra baixo dele -->
+      <h1 class="rx">Qual a nota do teu negócio contra os <em>3 concorrentes da tua cidade</em>?</h1>
 
       <form class="cartao busca" id="busca" novalidate>
-        <h2>Começa por aqui</h2>
-        <p class="ck-sub">Leva uns segundos. A prévia é grátis.</p>
+        <h2>Vê grátis agora</h2>
+        <p class="ck-sub">Na hora, tu vê a tua nota e as tuas avaliações no Google ao lado dos concorrentes (até 3) que aparecem na busca da tua cidade.</p>
         <label class="campo">Nome do negócio
           <input name="negocio" autocomplete="organization" placeholder="Como aparece no Google" required>
         </label>
@@ -59,16 +55,24 @@
         <label class="campo" id="campo-outro" hidden>Qual é o teu ramo?
           <input name="outro" placeholder="Ex.: loja de material de construção">
         </label>
-        <label class="campo">Instagram <span class="opc">(se tiver)</span>
-          <input name="instagram" autocapitalize="none" autocomplete="off" placeholder="@teunegocio">
-        </label>
-        <label class="campo">Site <span class="opc">(se tiver)</span>
-          <input name="site" type="url" inputmode="url" autocapitalize="none" autocomplete="url" placeholder="teunegocio.com.br">
-        </label>
+        <details class="mais-campos">
+          <summary>Tem Instagram ou site? <span class="opc">(opcional)</span></summary>
+          <label class="campo">Instagram <span class="opc">(se tiver)</span>
+            <input name="instagram" autocapitalize="none" autocomplete="off" placeholder="@teunegocio">
+          </label>
+          <label class="campo">Site <span class="opc">(se tiver)</span>
+            <input name="site" type="url" inputmode="url" autocapitalize="none" autocomplete="url" placeholder="teunegocio.com.br">
+          </label>
+        </details>
         <p class="erro" id="erro-busca" role="alert" hidden></p>
         <button type="submit" class="cta" id="bt-busca">Ver a nota do meu negócio</button>
-        <p class="sob">Sem cadastro e sem ninguém te ligar depois.</p>
+        <p class="sob">Grátis, sem cadastro e sem ninguém te ligar depois.</p>
       </form>
+
+      <div class="fala fala-depois">
+        <img class="foto-p" src="/raiox/maia.jpg" alt="Rosto da Maia, a especialista de marketing da escola" width="120" height="150">
+        <p>Eu sou a Maia, especialista de marketing da Carreira no Digital. Com o nome do teu negócio e a cidade, eu busco agora no Google os 3 concorrentes que aparecem quando alguém procura o que tu vende. E no raio-x completo eu te digo o que fazer amanhã pra passar na frente.</p>
+      </div>
     </div>
     <figure class="palco">
       <img class="foto-g" src="/raiox/maia.jpg" alt="Rosto da Maia, a especialista de marketing da escola" width="400" height="500">

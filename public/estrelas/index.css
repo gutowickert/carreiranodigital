@@ -268,3 +268,14 @@ section{padding-block:56px 0}
 .mock-resp{background:var(--surface-2);border-radius:12px;padding:12px 14px}
 .mock-resp small{font:800 11px var(--f-txt);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .mock-resp p{margin-top:6px;font-size:14.5px;line-height:1.5;color:var(--text)}
+
+/* 15/12: a ficha grátis no topo, na primeira dobra do celular */
+.hero h1.h1-curto{font-size:clamp(28px,7.6vw,52px);margin:0 0 14px}
+.hero .previa-caixa{padding:16px 14px 14px}
+.hero .previa-caixa h2{font-size:clamp(23px,3.4vw,32px);color:var(--accent)}
+.pv-linha-1{font-size:14.5px;line-height:1.4;color:var(--text-2);margin-top:4px}
+.hero .pv-form{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:12px}
+.hero .pv-form .inteiro{grid-column:1/-1}
+.hero .previa-caixa .sob{margin-top:8px;font-size:13px}
+em.grad{font-style:normal;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+@media (max-width:860px){.hero{padding-block:14px 28px}}

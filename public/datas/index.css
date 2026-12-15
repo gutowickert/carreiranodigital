@@ -260,3 +260,12 @@ section{padding-block:56px 0}
 .outras a{font-weight:700}
 .fechado{background:var(--amber-bg,#fdeecb);color:#7a3f05;border-radius:14px;padding:14px;font-weight:700;margin-top:12px}
 .preco-sub{margin-top:-14px;margin-bottom:18px;color:var(--muted);font-size:14.5px;font-weight:600}
+
+/* 15/12: checkout mais curto, com os 3 passos (as 5 perguntas vêm depois do pagamento) */
+.ck-sub{margin:6px 0 12px}
+.ck-passos{list-style:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:0 0 16px;padding:0}
+.ck-passos li{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;font-weight:700;font-size:12.5px;line-height:1.25;color:var(--muted);background:var(--surface-2);border-radius:12px;padding:8px 4px}
+.ck-passos b{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#fff;color:var(--muted);font-size:12px}
+.ck-passos li.agora{background:var(--accent-bg);color:var(--accent)}
+.ck-passos li.agora b{background:var(--accent);color:#fff}
+#ck .opc{font-size:13px}

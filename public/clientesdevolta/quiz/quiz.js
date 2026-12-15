@@ -78,8 +78,8 @@
     ORDEM.forEach(function (t) { var el = $(t); var on = t === id; el.hidden = !on; el.classList.toggle('ativa', on) })
     var naPergunta = id in PROG
     $('volta').hidden = i === 0 || !naPergunta
-    $('prog').hidden = $('prog-tx').hidden = i === 0 || !naPergunta
-    if (naPergunta) { $('prog-i').style.width = Math.round(PROG[id] / 6 * 100) + '%'; $('prog-tx').textContent = (PERGUNTA[id] || PROG[id]) + ' de 6' }
+    $('prog').hidden = $('prog-tx').hidden = !naPergunta   // 15/12: a 1ª pergunta também mostra "1 de 6"
+    if (naPergunta) { $('prog-i').style.width = Math.round(Math.max(PROG[id], 0.5) / 6 * 100) + '%'; $('prog-tx').textContent = (PERGUNTA[id] || PROG[id]) + ' de 6' }
     document.body.classList.toggle('em-perguntas', id !== 't-res')
     $('barra').hidden = id !== 't-res'
     // marca o que já foi respondido, se a pessoa voltou

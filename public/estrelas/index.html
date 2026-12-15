@@ -24,23 +24,48 @@
 </header>
 
 <main>
-<!-- 1. topo: a dor -->
-<section class="hero faixa">
+<!-- 1. topo (15/12): a ficha grátis na primeira dobra do celular; a explicação vem logo abaixo -->
+<section class="hero faixa" id="previa">
   <div class="miolo hero-grid">
     <div class="hero-tx">
-      <span class="selo">Pra quem tem negócio local: loja, salão, oficina, ótica, pet shop</span>
-      <h1>Quem procura <span data-ramo-tx>teu ramo</span> no Google compara as fichas antes de ligar, e <em>a tua conta menos histórias que a do concorrente.</em></h1>
-      <div class="fala">
-        <img class="foto-p" src="/estrelas/maia-rosto-oficial.jpg" alt="Rosto da Maia, a inteligência artificial" width="120" height="150">
-        <p>Tu atende bem, mas no Google quem aparece é o concorrente com mais avaliações. A Maia, uma inteligência artificial, te guia a pedir avaliação pra todo cliente atendido, com a mensagem pronta no WhatsApp, e a responder cada uma. Do jeito certo, dentro das regras do Google.</p>
+      <h1 class="h1-curto">Tu atende bem. Por que o cliente <em>liga pro concorrente?</em></h1>
+      <div class="cartao previa-caixa">
+        <h2>Vê grátis agora a tua ficha no Google</h2>
+        <p class="pv-linha-1">Na hora, tu vê a tua nota e quantas avaliações tu tem, ao lado dos 3 concorrentes do teu ramo com mais avaliações na tua cidade. Dados reais do Google.</p>
+        <form class="pv-form" id="pv" novalidate>
+          <label class="inteiro">Nome do teu negócio
+            <input name="negocio" autocomplete="organization" placeholder="Do jeito que aparece no Google" required>
+          </label>
+          <label>Cidade
+            <input name="cidade" autocomplete="address-level2" placeholder="Ex.: Joinville" required>
+          </label>
+          <label>Ramo
+            <input name="ramo" placeholder="Ex.: ótica">
+          </label>
+          <p class="erro inteiro" id="pv-erro" role="alert" hidden></p>
+          <button type="submit" class="cta largo inteiro" id="pv-bt">Ver a minha ficha grátis</button>
+        </form>
+        <p class="sob">Sem cadastro. O ramo serve pra achar os teus concorrentes.</p>
+        <div id="pv-res" class="pv-res" hidden></div>
       </div>
-      <a class="cta" href="#previa" style="text-decoration:none">Ver de graça a minha ficha contra a dos concorrentes</a>
-      <p class="sob">Sem comprar avaliação. Sem brinde em troca. Sem plaquinha parada no balcão.</p>
     </div>
     <figure class="palco">
       <img class="foto-g" src="/estrelas/maia-rosto-oficial.jpg" alt="A Maia, inteligência artificial da Carreira no Digital" width="420" height="525">
       <figcaption class="etq"><b>Maia</b>inteligência artificial da Carreira no Digital</figcaption>
     </figure>
+  </div>
+</section>
+
+<!-- 1b. a dor (era o topo até 14/12) -->
+<section class="faixa">
+  <div class="miolo estreito">
+    <span class="rot">Pra quem tem negócio local: loja, salão, oficina, ótica, pet shop</span>
+    <h2>Quem procura <span data-ramo-tx>teu ramo</span> no Google compara as fichas antes de ligar, e <em class="grad">a tua ficha conta menos histórias que a do concorrente.</em></h2>
+    <div class="fala" style="margin-top:16px">
+      <img class="foto-p" src="/estrelas/maia-rosto-oficial.jpg" alt="Rosto da Maia, a inteligência artificial" width="120" height="150">
+      <p>Tu atende bem, mas no Google quem aparece é o concorrente com mais avaliações. A Maia, uma inteligência artificial, te guia a pedir avaliação pra todo cliente atendido, com a mensagem pronta no WhatsApp, e a responder cada uma. Do jeito certo, dentro das regras do Google.</p>
+    </div>
+    <p class="sob">Sem comprar avaliação. Sem brinde em troca. Sem plaquinha parada no balcão.</p>
   </div>
 </section>
 
@@ -61,32 +86,7 @@
   </div>
 </section>
 
-<!-- 3. a prévia grátis (valor antes do preço) -->
-<section class="faixa" id="previa">
-  <div class="miolo estreito">
-    <div class="cartao previa-caixa">
-      <span class="rot">Grátis, agora, sem cadastro</span>
-      <h2>Vê a tua ficha no Google contra a dos teus concorrentes.</h2>
-      <p class="txt" style="margin-top:8px">A Maia procura o teu negócio no Google e mostra a tua nota e o número de avaliações ao lado dos 3 concorrentes do teu ramo com mais avaliações na tua cidade. Dados reais, lidos na hora.</p>
-      <form class="pv-form" id="pv" novalidate>
-        <label class="inteiro">Nome do teu negócio
-          <input name="negocio" autocomplete="organization" placeholder="Ex.: Ótica Visão" required>
-          <small>Do jeito que aparece no Google.</small>
-        </label>
-        <label>Cidade
-          <input name="cidade" autocomplete="address-level2" placeholder="Ex.: Joinville SC" required>
-        </label>
-        <label>Ramo
-          <input name="ramo" placeholder="Ex.: ótica, oficina, salão">
-          <small>Pra achar os concorrentes.</small>
-        </label>
-        <p class="erro inteiro" id="pv-erro" role="alert" hidden></p>
-        <button type="submit" class="cta largo inteiro" id="pv-bt">Ver a minha ficha</button>
-      </form>
-      <div id="pv-res" class="pv-res" hidden></div>
-    </div>
-  </div>
-</section>
+<!-- 3. a prévia grátis subiu pro topo em 15/12 (section#previa lá em cima) -->
 
 <!-- 4. por que tu não tens avaliações -->
 <section class="faixa">
