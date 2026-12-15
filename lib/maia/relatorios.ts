@@ -40,7 +40,7 @@ async function infoDosAnuncios(neg: any): Promise<Map<string, AdInfo>> {
     const ids = (c.meta_ad_ids || []).map(String)
     for (let i = 0; i < ids.length; i++) {
       const p = c.peca_ids?.[i] ? await db.um('pecas', { id: c.peca_ids[i] }) : null
-      m.set(ids[i], { nome: String(p?.gancho || p?.titulo || `anúncio ${ids[i]}`), campanha_id: c.id, campanha: c.nome || null, verba_dia: c.verba_dia != null ? Number(c.verba_dia) : null, ativa: c.status === 'ativa', inicio: c.ativada_em || c.criado_em || null, arquivo: p?.arquivo_path || null, site: !!c.publico?.site, premio: !!c.publico?.premio_da_vez })
+      m.set(ids[i], { nome: String(p?.titulo || p?.gancho || `anúncio ${ids[i]}`)   /* 15/12 (Guto: "os nomes estão diferentes no painel"): o nome é o título do tráfego, não a frase de abertura */, campanha_id: c.id, campanha: c.nome || null, verba_dia: c.verba_dia != null ? Number(c.verba_dia) : null, ativa: c.status === 'ativa', inicio: c.ativada_em || c.criado_em || null, arquivo: p?.arquivo_path || null, site: !!c.publico?.site, premio: !!c.publico?.premio_da_vez })
     }
   }
   return m

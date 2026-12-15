@@ -152,7 +152,7 @@ export function retornoDe(n: { gasto?: number | null; receita?: number | null; g
 // E fecha a conta: total = anúncios no ar + campanhas já encerradas + "do anúncio, sem saber qual" + sem anúncio.
 // O retorno do anúncio = vendas que vieram de anúncio ÷ tudo que foi investido em anúncio no período (as sem anúncio não entram).
 export type Bloco = { gasto: number | null; conversas: number; vendas: number; receita: number }
-export type LinhaAnuncio = Bloco & { id: string; nome: string; custo_venda: number | null; arquivo: string | null; ids: string[] }
+export type LinhaAnuncio = Bloco & { id: string; nome: string; custo_venda: number | null; arquivo: string | null; ids: string[]; rodando?: boolean }
 const r2 = (x: number) => Math.round(x * 100) / 100
 const blocoVazio = (): Bloco => ({ gasto: null, conversas: 0, vendas: 0, receita: 0 })
 const soma = (b: Bloco, x: { gasto?: number | null; conversas?: number; vendas?: number; receita?: number }) => {
@@ -424,9 +424,34 @@ export async function dadosDoPainel(neg: any) {
 
   // 6) anúncios e campanhas (só o que o dono vê: nada que ainda está com a equipe, sem as notas internas)
   // 08/12: "no ar" = peça de uma campanha que está no ar AGORA (a peça fica 'no_ar' mesmo depois que a campanha dela foi pausada)
-  const pecasNoAr = new Set(camps.filter(c => c.status === 'ativa').flatMap(c => (c.peca_ids || []).map(String)))
-  const visiveis = pecas.filter(p => (['com_dono', 'aprovada'].includes(p.status) || (p.status === 'no_ar' && pecasNoAr.has(String(p.id)))) && p.tipo !== 'relatorio' && p.tipo !== 'texto')
-  const anuncios = await Promise.all(visiveis.map(async p => ({ id: p.id, tipo: p.tipo, status: p.status, gancho: p.gancho, texto: p.texto, cta: p.cta, criado_em: p.criado_em, aprovado_dono_em: p.aprovado_dono_em, campanha_id: p.campanha_id, arquivo_url: await db.link(p.arquivo_path, 60 * 60 * 24) })))
+  // 15/12 (Guto: "no painel do Zart tem que ficar mais claro o que tá rodando e o que tá parado"): a situação de CADA anúncio, lida
+  // ao vivo na Meta (numerosDaCampanha, com o cache dela). Antes, todo anúncio de campanha ativa aparecia "no ar", mesmo pausado.
+  // rodando = anúncio, conjunto e campanha ACTIVE. Sem leitura (falhou ou simulada): vale a campanha (ativa = rodando)
+  const adRodando = new Map<string, boolean>()
+  const { numerosDaCampanha } = await import('./campanha-numeros')
+  await Promise.all(camps.filter(c => c.status === 'ativa').map(async c => {
+    try {
+      const r: any = await numerosDaCampanha(c.id, 'hoje')
+      if (r.simulado) return
+      const ok = (x: any) => !x?.codigo || x.codigo === 'ACTIVE'
+      for (const a of r.anuncios || []) adRodando.set(String(a.id), a.situacao?.codigo === 'ACTIVE' && ok(r.situacao?.campanha) && ok(r.situacao?.conjunto))
+    } catch { /* sem leitura: fica pela campanha */ }
+  }))
+  const rodandoAd = (adId: string, camp: any) => adRodando.has(adId) ? adRodando.get(adId)! : camp?.status === 'ativa'
+  const pecaRodando = new Map<string, boolean>()
+  for (const c of camps) (c.peca_ids || []).forEach((pid: any, i: number) => { const ad = String(c.meta_ad_ids?.[i] || ''); const r = ad ? rodandoAd(ad, c) : c.status === 'ativa'; pecaRodando.set(String(pid), (pecaRodando.get(String(pid)) || false) || r) })
+  const visiveis = pecas.filter(p => (['com_dono', 'aprovada', 'no_ar'].includes(p.status)) && p.tipo !== 'relatorio' && p.tipo !== 'texto')
+  const anuncios = await Promise.all(visiveis.map(async p => ({ id: p.id, tipo: p.tipo, status: p.status, rodando: p.status === 'no_ar' ? !!pecaRodando.get(String(p.id)) : null, nome: String(p.titulo || '').replace(/ · teste$/, '') || null, gancho: p.gancho, texto: p.texto, cta: p.cta, criado_em: p.criado_em, aprovado_dono_em: p.aprovado_dono_em, campanha_id: p.campanha_id, arquivo_url: await db.link(p.arquivo_path, 60 * 60 * 24) })))
+  // o mesmo vídeo em duas campanhas (a cópia ' · teste') vira UM card: rodando se rodar em qualquer uma
+  const vistosAd = new Map<string, any>()
+  for (let i = anuncios.length - 1; i >= 0; i--) {
+    const x: any = anuncios[i]; if (x.status !== 'no_ar' || !x.nome) continue
+    const ja = vistosAd.get(x.nome)
+    if (ja) { ja.rodando = ja.rodando || x.rodando; anuncios.splice(i, 1) } else vistosAd.set(x.nome, x)
+  }
+  // a linha de cada anúncio nos números do período também diz se está rodando agora
+  const campDoAd = new Map<string, any>(); for (const c of camps) for (const ad of c.meta_ad_ids || []) campDoAd.set(String(ad), c)
+  for (const per of Object.values(periodos) as any[]) for (const l of per?.origem?.ativos || []) l.rodando = (l.ids || []).some((ad: string) => rodandoAd(ad, campDoAd.get(ad)))
   const em_preparo = pecas.filter(p => ['gerando', 'revisao_equipe', 'ajuste_equipe', 'ajuste_dono'].includes(p.status) && p.tipo !== 'relatorio').length
   // 08/12: a lista de campanhas (nome técnico, pausadas, contava só o referral da Meta e dava 0 venda) saiu: os anúncios no ar,
   // com gasto, conversas e vendas de cada um, estão em periodos[p].origem.ativos

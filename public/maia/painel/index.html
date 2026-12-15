@@ -270,6 +270,9 @@ h2 small{font-family:'Manrope',sans-serif;font-weight:600;color:var(--text-muted
 .grade{display:grid;gap:12px}
 .camp-n{display:flex;gap:14px;margin-top:6px;flex-wrap:wrap;font-size:13px;color:var(--text-muted)}
 .camp-n b{color:var(--text);font-size:15px;font-family:'Bricolage Grotesque',sans-serif;font-variant-numeric:tabular-nums}
+/* 15/12: rodando x parado */
+.sit-ad{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 12px}.sit{display:inline-flex;align-items:center;gap:8px;border-radius:999px;padding:8px 14px;font-weight:700;font-size:14px}.sit i{width:10px;height:10px;border-radius:50%}.sit b{font-size:18px}.sit.r{background:#dcfce7;color:#15803d}.sit.r i{background:#16a34a;box-shadow:0 0 0 3px rgba(22,163,74,.25)}.sit.p{background:#f1f5f9;color:#475569}.sit.p i{background:#94a3b8}
+.ad-parado video,.ad-parado img{filter:grayscale(1);opacity:.6}.sub-par{font-size:14px;color:#64748b;margin:14px 16px 4px}.nm-ad{font-weight:800;margin-top:6px}.par-det{margin-top:14px}.par-det summary{cursor:pointer;font-weight:700;color:#475569}
 /* 08/12: anúncios no ar e as linhas que fecham a conta (encerradas, sem anúncio, totais) */
 .lista>li.disc{padding:10px 16px;background:var(--surface-2)}
 .lista>li.disc b{font-size:13.5px;font-weight:700;color:var(--text-2)}
@@ -763,10 +766,15 @@ function secAnuncios(){
   var d=S.dados,p=d.periodos[S.per]||{},o=p.origem||{},an=o.anuncio||{},tt=o.total||{},rot={hoje:'hoje',semana:'7 dias',mes:'este mês'}[S.per];
   var esp=d.anuncios.filter(function(a){return a.status==='com_dono';}),out=d.anuncios.filter(function(a){return a.status!=='com_dono';});
   var at=o.ativos||[],enc=o.encerradas||{},sq=o.sem_qual||{},sa=o.sem_anuncio||{};
-  var h='<section class="painel">'+cab('Anúncios no ar','<small>'+esc(rot)+'</small>','peca','',true);
-  h+=at.length?'<ul class="lista">'+at.map(function(a){
-    return '<li>'+miniAd(a.arquivo,a.nome)+'<div class="mid"><b>'+esc(a.nome)+'</b>'+numsAd(a)+'<span class="l2">'+(a.custo_venda!=null?real(a.custo_venda)+' por venda':a.vendas?'':a.gasto?'ainda sem venda':'')+'</span></div></li>';}).join('')+'</ul>'
-    :vazioMaia('Nenhum anúncio no ar agora.');
+  // 15/12 (Guto: 'tem que ficar mais claro o que tá rodando e o que tá parado'): a situação vem da Meta, ao vivo, anúncio por anúncio
+  var atR=at.filter(function(a){return a.rodando!==false;}),atP=at.filter(function(a){return a.rodando===false;});
+  var outR=out.filter(function(a){return a.status!=='no_ar'||a.rodando!==false;}),outP=out.filter(function(a){return a.status==='no_ar'&&a.rodando===false;});
+  var liAd=function(a,par){return '<li'+(par?' class="ad-parado"':'')+'>'+miniAd(a.arquivo,a.nome)+'<div class="mid"><b>'+esc(a.nome)+'</b> '+(par?'<span class="chip c-cinza">parado</span>':'<span class="chip c-verde">rodando agora</span>')+numsAd(a)+'<span class="l2">'+(a.custo_venda!=null?real(a.custo_venda)+' por venda':a.vendas?'':a.gasto?'ainda sem venda':'')+'</span></div></li>';};
+  var h='<div class="sit-ad"><span class="sit r"><i></i><b>'+outR.filter(function(a){return a.status==='no_ar';}).length+'</b> rodando agora</span><span class="sit p"><i></i><b>'+outP.length+'</b> parados</span></div>';
+  h+='<section class="painel">'+cab('Rodando agora','<small>números de '+esc(rot)+'</small>','peca','',true);
+  h+=atR.length?'<ul class="lista">'+atR.map(function(a){return liAd(a,false);}).join('')+'</ul>'
+    :vazioMaia('Nenhum anúncio rodando agora.');
+  if(atP.length)h+='<h3 class="sub-par">Parados, mas gastaram neste período</h3><ul class="lista">'+atP.map(function(a){return liAd(a,true);}).join('')+'</ul>';
   var tem=function(x){return (x.gasto||0)>0||x.conversas||x.vendas;};
   h+='<ul class="lista resumo-ad">';
   if(tem(enc))h+=linhaDisc('Campanhas já encerradas',enc,enc.gasto==null);
@@ -779,13 +787,14 @@ function secAnuncios(){
   h+='<h2>Esperando a tua aprovação<small>'+esp.length+'</small></h2>';
   h+=esp.length?'<div class="grade">'+esp.map(function(a){return cardAn(a,true);}).join('')+'</div>':vazioMaia('Nenhum anúncio esperando por ti.'+(d.em_preparo?' '+d.em_preparo+' em preparo com a equipe.':''));
   // 02/12 (Rodrigo, Zart: 'tem algum lugar que eu possa ver os vídeos que estão no ar?'): o card inteiro, com play e som (só os das campanhas no ar)
-  if(out.length) h+='<h2>Os vídeos e fotos no ar<small>'+out.length+'</small></h2><div class="grade">'+out.map(function(a){return cardAn(a,false);}).join('')+'</div>';
+  if(outR.length) h+='<h2>Os vídeos rodando agora<small>'+outR.length+'</small></h2><div class="grade">'+outR.map(function(a){return cardAn(a,false);}).join('')+'</div>';
+  if(outP.length) h+='<details class="par-det"><summary>Ver os '+outP.length+' parados</summary><div class="grade" style="margin-top:12px">'+outP.map(function(a){return cardAn(a,false);}).join('')+'</div></details>';
   h+='<details class="tf-det card pad" id="tf" style="margin-top:18px"><summary>Caminho do site: cliques, visitas e toques no WhatsApp</summary><div id="tf-corpo" style="margin-top:10px">'+tfHtml()+'</div></details>';
   return h;
 }
 function cardAn(a,acoes){
-  var s=ST_AN[a.status]||[a.status,'c-cinza'];
-  return '<div class="card anuncio">'+midia(a)+'<div class="corpo"><span class="chip '+s[1]+'">'+s[0]+'</span><div class="g" style="margin-top:6px">'+esc(a.gancho||'')+'</div><div class="tx">'+esc(a.texto||'')+'</div>'+(a.cta?'<div class="peq" style="margin-top:6px;font-weight:700">'+esc(a.cta)+'</div>':'')+
+  var s=a.status==='no_ar'?(a.rodando===false?['parado','c-cinza']:['rodando agora','c-verde']):(ST_AN[a.status]||[a.status,'c-cinza']);
+  return '<div class="card anuncio'+(a.status==='no_ar'&&a.rodando===false?' ad-parado':'')+'">'+midia(a)+'<div class="corpo"><span class="chip '+s[1]+'">'+s[0]+'</span>'+(a.nome?'<div class="nm-ad">'+esc(a.nome)+'</div>':'')+'<div class="g" style="margin-top:6px">'+esc(a.gancho||'')+'</div><div class="tx">'+esc(a.texto||'')+'</div>'+(a.cta?'<div class="peq" style="margin-top:6px;font-weight:700">'+esc(a.cta)+'</div>':'')+
     (acoes?'<div class="btns" style="margin-top:12px"><button type="button" class="btn ok" data-aprovar="'+esc(a.id)+'">'+ic('joinha')+'Aprovar</button><button type="button" class="btn" data-ajuste="'+esc(a.id)+'">Pedir mudança</button></div>':'')+'</div></div>';
 }
 // 08/12: a aba Vendas mostra as VENDAS do período do topo (cada compra, com o valor dela e de onde veio): o total bate com o topo
