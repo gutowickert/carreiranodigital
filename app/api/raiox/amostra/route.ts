@@ -3,7 +3,7 @@
 // AVISO 14/12: a Places API da nossa chave devolve o texto das avaliações sempre vazio. Hoje a amostra quase sempre volta null e a página mostra o EXEMPLO.
 // É o "1 das coisas prontas" do raio-x completo, mostrado antes do preço. Sem avaliação com texto (ou se algo falhar): amostra null e a página mostra o exemplo.
 // Custo: 1 consulta de detalhes do Google com avaliações + 1 resposta curta do Haiku. Limite: 6 por hora por IP, e guarda por 6 h a resposta de cada ficha.
-import { NextRequest } from 'next/server'
+import { NextRequest, after } from 'next/server'
 import { fontesReais } from '@/lib/raiox/coleta'
 import { rxDb as db, modoLocal } from '@/lib/raiox-loja/db'
 import { limpa } from '@/lib/raiox-loja/config'
@@ -44,11 +44,11 @@ export async function POST(req: NextRequest) {
     const r = await escreveResposta(av, negocio, ramo)
     const amostra = r ? { autor: av.autor || 'Cliente', nota: av.nota, quando: av.quando || null, texto: String(av.texto).slice(0, 500), resposta: r.texto } : null
     guardado.set(pid, { em: agora, amostra })
-    db.evento('amostra', null, { place_id: pid, ok: !!amostra, modelo: r?.modelo, entrada: r?.uso?.input_tokens, saida: r?.uso?.output_tokens })
+    after(() => db.evento('amostra', null, { place_id: pid, ok: !!amostra, modelo: r?.modelo, entrada: r?.uso?.input_tokens, saida: r?.uso?.output_tokens }))
     return resposta({ amostra })
   } catch (e: any) {
     console.error('rx/amostra', String(e?.message || e).slice(0, 300))
-    db.evento('amostra_erro', null, { place_id: pid, erro: String(e?.message || e).slice(0, 200) })
+    after(() => db.evento('amostra_erro', null, { place_id: pid, erro: String(e?.message || e).slice(0, 200) }))
     return resposta({ amostra: null })
   }
 }
