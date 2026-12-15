@@ -38,6 +38,26 @@ export const enviaImagemNeg = (w: WaNegocio, para: string, link: string, legenda
 export const enviaVideoNeg = (w: WaNegocio, para: string, link: string, legenda?: string) => manda(w, { to: so(para), type: 'video', video: { link, ...(legenda ? { caption: legenda.slice(0, 1000) } : {}) } })
 // 08/11 (T12): a resposta em áudio (Ogg Opus) por link
 export const enviaAudioNeg = (w: WaNegocio, para: string, link: string) => manda(w, { to: so(para), type: 'audio', audio: { link } })
+// 15/12 (Zart): o Pix dentro do WhatsApp, num cartão com o botão "Copiar código Pix" (mensagem order_details, Pix copia e cola)
+export type PixCartao = { codigo: string; nome: string; chave: string; tipo: 'CNPJ' | 'CPF' | 'EMAIL' | 'PHONE' | 'EVP'; centavos: number; item: string; ref: string; corpo: string; rodape?: string }
+export const enviaPixNeg = (w: WaNegocio, para: string, p: PixCartao) => manda(w, {
+  recipient_type: 'individual', to: so(para), type: 'interactive',
+  interactive: {
+    type: 'order_details',
+    body: { text: p.corpo.slice(0, 1000) },
+    ...(p.rodape ? { footer: { text: p.rodape.slice(0, 60) } } : {}),
+    action: {
+      name: 'review_and_pay',
+      parameters: {
+        reference_id: p.ref.replace(/[^A-Za-z0-9_.-]/g, '').slice(0, 60), type: 'digital-goods', payment_type: 'br', currency: 'BRL',
+        payment_settings: [{ type: 'pix_dynamic_code', pix_dynamic_code: { code: p.codigo, merchant_name: p.nome, key: p.chave, key_type: p.tipo } }],
+        total_amount: { value: p.centavos, offset: 100 },
+        order: { status: 'pending', tax: { value: 0, offset: 100 }, subtotal: { value: p.centavos, offset: 100 },
+          items: [{ retailer_id: 'compra', name: p.item.slice(0, 60), amount: { value: p.centavos, offset: 100 }, quantity: 1 }] },
+      },
+    },
+  },
+})
 export const marcaLidaNeg =(w: WaNegocio, wamid: string) => manda(w, { status: 'read', message_id: wamid })
 export function enviaModeloNeg(w: WaNegocio, para: string, nome: string, corpo: string[], idioma = 'pt_BR') {
   const components = corpo.length ? [{ type: 'body', parameters: corpo.map(t => ({ type: 'text', text: String(t).replace(/[\n\t]+/g, ' ').slice(0, 900) })) }] : []

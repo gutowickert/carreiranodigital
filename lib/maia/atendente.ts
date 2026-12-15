@@ -812,8 +812,10 @@ async function respondeClienteBase(conversa_id: string, dica?: string, opc: { ro
     const tudo = [...enviadas, pixExtra || ''].join(' ')
     if (tudo.replace(/\D/g, '').includes(pagPix.p.chave) && !tudo.includes('/pix/')) {
       const v = pagPix.x.valorDoTexto(tudo) || Number((await db.um('leads', { id: lead.id }).catch(() => null))?.valor || lead.valor) || null
-      pixLink = pagPix.x.textoLinkPix(pagPix.p, v)
-      await mandaTexto(cv, pixLink)
+      // com valor e o cartão ligado: o Pix vai num cartão com botão de copiar, sem sair do WhatsApp; falhou (ou sem valor): vai o link
+      const cartao = pagPix.p.cartao && v ? await import('./canal').then(x => x.mandaPixCliente(cv, pagPix.x.cartaoPix(pagPix.p!, v!, 'Bolão / cota'))).catch(() => null) : null
+      if (cartao?.ok) pixLink = '(Pix copia e cola) R$ ' + v!.toFixed(2).replace('.', ',')
+      else { pixLink = pagPix.x.textoLinkPix(pagPix.p, v); await mandaTexto(cv, pixLink) }
     }
   }
   // 02/12 (Zart, Amanda): mostrou os bolões? As fotos de hoje vão junto (o cliente quer ver a numeração)

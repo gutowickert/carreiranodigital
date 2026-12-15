@@ -2,7 +2,7 @@
 // já com o valor da compra dentro do código. O cliente toca, copia e cola no app do banco: não erra chave nem valor.
 // A página fica em carreiranodigital.com/pix/<slug>?v=81 (sem ?v= o código vai sem valor e o cliente digita no banco).
 
-export type PaginaPix = { slug: string; nome: string; razao: string; cidade: string; uf: string; chave: string; chaveTexto: string; tipoChave: string; whats?: string; txid: string; nomePix?: string }
+export type PaginaPix = { slug: string; nome: string; razao: string; cidade: string; uf: string; chave: string; chaveTexto: string; tipoChave: string; whats?: string; txid: string; nomePix?: string; cartao?: boolean }
 
 export const PAGINAS_PIX: Record<string, PaginaPix> = {
   zart: {
@@ -113,4 +113,15 @@ const copy=async(t,m)=>{try{await navigator.clipboard.writeText(t);ok.textConten
 document.getElementById('cp').onclick=()=>copy(pix,'Código copiado! Agora cole no app do banco.');
 document.getElementById('ck').onclick=()=>copy(${JSON.stringify(p.chave)},'Chave copiada!');
 </script></body></html>`
+}
+
+// o cartão do Pix dentro do WhatsApp (botão "Copiar código Pix"): só com valor, e só nas páginas com cartao: true (ligado depois do teste)
+export function cartaoPix(p: PaginaPix, valor: number, item = 'Compra') {
+  const tipo = p.tipoChave === 'CNPJ' ? 'CNPJ' : p.tipoChave === 'CPF' ? 'CPF' : /mail/i.test(p.tipoChave) ? 'EMAIL' : /tel|fone|celular/i.test(p.tipoChave) ? 'PHONE' : 'EVP'
+  return {
+    codigo: codigoPix(p, valor), nome: p.razao, chave: p.chave, tipo: tipo as any, centavos: Math.round(valor * 100), item,
+    ref: `${p.slug}-${Date.now().toString(36)}`,
+    corpo: `Pix da ${p.nome}: toca em "Copiar código Pix" e cola no app do teu banco, em Pix copia e cola. O valor já vai certinho. Depois manda o comprovante aqui.`,
+    rodape: `${p.razao} · CNPJ ${p.chaveTexto}`.slice(0, 60),
+  }
 }

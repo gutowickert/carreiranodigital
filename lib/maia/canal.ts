@@ -6,7 +6,7 @@
 // Telefones de simulação (começam com 55000) nunca saem pra Meta (mesma regra do Oito).
 import { maiaDb as db, maiaLocal } from './db'
 import { enviaTexto, enviaImagem, enviaVideo, enviaModelo, enviaBotoes, fone, ehSimulado } from '@/lib/oito/wa'
-import { waDoNegocio, atendimentoLigado, enviaTextoNeg, enviaImagemNeg, enviaVideoNeg, enviaModeloNeg, enviaAudioNeg } from './wa-negocio'
+import { waDoNegocio, atendimentoLigado, enviaPixNeg, enviaTextoNeg, enviaImagemNeg, enviaVideoNeg, enviaModeloNeg, enviaAudioNeg } from './wa-negocio'
 import { doNeg } from './artigo'
 import { modeloDoDonoAprovado, anotaStatusModeloDono } from './modelos'
 export { janelaAbertaCv }
@@ -60,6 +60,21 @@ export async function mandaImagem(cv: any, link: string, legenda: string, autor:
 }
 export async function mandaVideo(cv: any, link: string, legenda: string, autor: 'maia' | 'equipe' = 'maia', peca_id: string | null = null) {
   return registra(cv, autor, '(vídeo) ' + legenda, await sai(cv, { tipo: 'video', texto: legenda, link, peca_id }), 'video')
+}
+
+// 15/12 (Zart): o cartão do Pix com o botão "Copiar código Pix" (só canal do cliente, dentro da janela). Falhou: quem chamou manda o link
+export async function mandaPixCliente(cv: any, p: import('./wa-negocio').PixCartao) {
+  let r: Envio
+  if (simuladaCv(cv)) r = simulado()
+  else {
+    const neg = await db.um('negocios', { id: cv.negocio_id })
+    const atual = (await db.um('conversas', { id: cv.id })) || cv
+    if (cv.canal !== 'cliente' || !atendimentoLigado(neg)) r = simulado()
+    else if (!janelaAberta(atual)) r = { ok: false, erro: 'fora da janela de 24 h' }
+    else r = await enviaPixNeg(waDoNegocio(neg)!, cv.telefone, p)
+  }
+  if (!r.ok) { await db.evento('pix_cartao_falhou', cv.negocio_id, { conversa_id: cv.id, erro: r.erro, codigo: r.codigo }).catch(() => null); return r }
+  return registra(cv, 'maia', `(Pix copia e cola) R$ ${(p.centavos / 100).toFixed(2).replace('.', ',')} · ${p.item}`, r, 'pix')
 }
 
 // 08/11 (T12): a resposta em áudio pro cliente (só no canal do cliente, dentro da janela). caminho = arquivo no armazenamento
