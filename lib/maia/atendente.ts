@@ -519,9 +519,9 @@ export async function respondeCliente(conversa_id: string) {
     if (servicoDaLoterica(neg, texto) || gatilhoHumano(texto, neg) || novas.some(x => ehComprovante(x.texto) || midiaFalhou(x.texto))) return respondeClienteBase(conversa_id)
     // já pediu bolão (anúncio, código do prêmio, nome do jogo): responde direto e lembra do 2 no fim
     if (jaPedeBolao(texto) || codigoPremio(texto) || textoDoAnuncio(texto)) {
-      const r: any = await respondeClienteBase(conversa_id)
-      if (r && !r.humano && r.mensagens?.length) { await mandaTexto(cv, RODAPE); r.mensagens.push(RODAPE) }
-      return r
+      // 15/12 (Guto: "às vezes ela não envia o 1 e 2 na primeira mensagem"): o lembrete do 2 vai DENTRO do 1º texto (antes ia no
+      // fim, depois das fotos e do aviso de privacidade, e se perdia)
+      return respondeClienteBase(conversa_id, undefined, { rodape: true })
     }
     const t = textoMenu(neg)
     await mandaTexto(cv, t)
@@ -544,7 +544,7 @@ export async function respondeCliente(conversa_id: string) {
   return respondeClienteBase(conversa_id)
 }
 
-async function respondeClienteBase(conversa_id: string, dica?: string) {
+async function respondeClienteBase(conversa_id: string, dica?: string, opc: { rodape?: boolean } = {}) {
   const cv = await db.um('conversas', { id: conversa_id })
   if (!cv || cv.canal !== 'cliente' || cv.modo !== 'ia') return null
   const neg = await db.um('negocios', { id: cv.negocio_id })
@@ -764,6 +764,8 @@ async function respondeClienteBase(conversa_id: string, dica?: string) {
     await avisaEquipe('Maia sem resposta pro cliente', `A IA não conseguiu escrever uma mensagem pro cliente ${lead.nome || cv.telefone} ${noNeg(neg)}. Ninguém respondeu ainda: olha a conversa no painel.`, neg.id, true)
     return { mensagens: [], ferramentas: r.usadas.map(u => u.nome), etapa: lead?.etapa, sem_resposta: true }
   }
+  // 15/12: cliente que já chega pedindo bolão (menu com atendente ligado): o "digite 2" vai junto do 1º texto
+  if (opc.rodape && !ctx.humano && !gatilho && enviadas.length && !/digit(e|ar) \*?2/i.test(enviadas.join(" "))) enviadas[0] = enviadas[0].trimEnd() + "\n\n" + RODAPE
   // 08/11 (T12): a resposta da IA já trouxe um aviso de privacidade: o do sistema não vai junto (seria repetido)
   if (aviso && respostaJaAvisa(enviadas.join(' '))) aviso = null
   // 08/11 (T12; Guto: ligado por padrão, desliga com MAIA_VOZ_RESPOSTA=0): o cliente mandou áudio → a resposta vai em áudio

@@ -75,6 +75,10 @@
     {
       "path": "/api/raiox/varre",
       "schedule": "*/2 * * * *"
+    },
+    {
+      "path": "/api/maia/espera-atendente",
+      "schedule": "* * * * *"
     }
   ]
 }
