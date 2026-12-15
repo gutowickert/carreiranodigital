@@ -348,9 +348,9 @@ export async function svgBolao(neg: any, itens: any[], logo: string | null) {
   return { svg: s + await rodape(neg), qtd: vivos.length }
 }
 // 28/11: a foto que a equipe mandou (a ficha/arte do bolão) no meio do story, com moldura na cor do jogo e o cartão do bolão embaixo
-export async function svgBolaoFoto(neg: any, foto: { uri: string; w: number; h: number }, itens: any[], logo: string | null) {
+export async function svgBolaoFoto(neg: any, foto: { uri: string; w: number; h: number }, itens: any[], logo: string | null, opc: { titulo?: string } = {}) {
   const vivos = itens.filter(i => !i.esgotado).slice(0, 3)
-  let s = await moldura(neg, vivos.length > 1 ? 'Bolões de hoje' : 'Bolão de hoje', 'Garanta a sua cota', logo)
+  let s = await moldura(neg, opc.titulo || (vivos.length > 1 ? 'Bolões de hoje' : 'Bolão de hoje'), 'Garanta a sua cota', logo)
   const k = corDoJogo(String(vivos[0]?.jogo || ''), neg)
   // 03/12 (Guto, Zart): o padrão da arte do bolão tem a faixa do PRÊMIO ESTIMADO em cima da foto ("R$ 2 MILHÕES · SORTEIO HOJE, 03/12").
   // Com um bolão só e o prêmio conhecido (da equipe ou da Caixa), a faixa entra e o cartão de baixo não repete o prêmio
@@ -364,7 +364,8 @@ export async function svgBolaoFoto(neg: any, foto: { uri: string; w: number; h: 
     const sd = String(premio.sorteio || '').match(/(\d{1,2})\/(\d{1,2})/), hoje = hojeBR().slice(8, 10) + '/' + hojeBR().slice(5, 7)
     if (sd) {
       const dm = sd[1].padStart(2, '0') + '/' + sd[2].padStart(2, '0')
-      const ds = dia(`${dm}/${hojeBR().slice(0, 4)}`)
+      const anoS = +hojeBR().slice(0, 4) + (+dm.slice(3) < +hojeBR().slice(5, 7) ? 1 : 0)   // 15/12: 01/01 da Virada é do ano que vem
+      const ds = dia(`${dm}/${anoS}`)
       s += await texto(dm === hoje ? `SORTEIO HOJE, ${dm}` : `SORTEIO ${SEMANA[ds.getUTCDay()].toUpperCase()}, ${dm}`, 540, fy + 205, 36, k.tinta, 'semibold', 'meio', 800)
     }
     topoFoto = fy + fh + 30
@@ -380,6 +381,24 @@ export async function svgBolaoFoto(neg: any, foto: { uri: string; w: number; h: 
   let yc = topoCartoes
   for (const b of vivos) { s += await cartaoBolao(neg, premio ? { ...b, premio_estimado: null } : b, yc, hc); yc += hc + vao }
   return { svg: s + await rodape(neg), qtd: vivos.length }
+}
+// 15/12 (Guto, Zart: "em alguns ela mandou o bolão certinho e em outros sem a moldura"): a foto do bolão que vai na CONVERSA
+// sai sempre na moldura da lotérica (a mesma dos stories), também a da Virada. Guarda ao lado do original, com o bolão no nome
+// (preço corrigido = imagem nova). Sem o bilhete limpo, devolve null (quem chama decide).
+export async function fotoComMoldura(neg: any, caminho: string, itens: any[], opc: { titulo?: string } = {}): Promise<string | null> {
+  const vivos = itens.filter(i => !i.esgotado)
+  if (!vivos.length) return null
+  const chave = vivos.map(i => [i.jogo, i.numeros_por_jogo, i.preco_cota, i.premio_estimado, opc.titulo].join('|')).join('/')
+  let hash = 0; for (const ch of chave) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0
+  const destino = String(caminho).replace(/\.[a-z0-9]+$/i, '') + '-moldura-' + hash.toString(36) + '.jpg'
+  if (await db.baixa(destino).then(b => !!b?.length).catch(() => false)) return destino
+  const limpa = await fotoSemCodigo(neg, caminho).catch(() => null)
+  const ft = limpa ? await fotoDataUri(limpa).catch(() => null) : null
+  if (!ft) return null
+  const { svg } = await svgBolaoFoto(neg, ft, vivos, await logoDataUri(neg), opc)
+  const sharp = (await import('sharp')).default
+  await db.sobe(destino, await sharp(await png(svg)).jpeg({ quality: 88 }).toBuffer(), 'image/jpeg')
+  return destino
 }
 // 01/12 (Lotérica do Zart): a equipe manda ARTE PRONTA (vertical, já com logo, prêmio, preço e o aviso dos 18 anos). Ela vira o
 // story do jeito que veio: sem moldura e sem o cartão embaixo (o cartão repetia a arte e chegou a afirmar "cota R$ 25" onde a

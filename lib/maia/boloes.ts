@@ -269,7 +269,7 @@ async function blocoDoDia(neg: any) {
 // dos bolões do dia ("Pra hoje tenho essas opções"), o álbum da Mega da Virada ("Mega da Virada, essas") e "Queres alguma?".
 // Sem lista em texto. As fotos vão do menor pro maior preço: a arte pronta da equipe como veio, ou o bilhete limpo do código.
 // Cada grupo vai 1 vez por dia em cada conversa.
-type Foto = { caminho: string; titulo: string; preco: number; arte: boolean }
+type Foto = { caminho: string; titulo: string; preco: number; arte: boolean; moldura?: boolean }
 // 06/12 (Zart, Elis): a Virada tem 4 bilhetes de 20 números com o mesmo preço e o cliente recebia o mesmo card 4 vezes (até 10 em
 // outras conversas). Pro cliente é a mesma opção: mesmo jogo + mesmo preço (ou a mesma imagem) = 1 foto só, em todo envio
 const chaveFoto = (titulo: string, preco: number) => semAc(titulo).replace(/\s+/g, ' ').trim() + '|' + preco
@@ -331,9 +331,9 @@ async function fotosDoDiaLista(neg: any): Promise<Foto[]> {
     if (!dela.length) continue   // esgotado ou fora da lista de hoje
     const md: any = await db.um('midias', { path: f }).catch(() => null)
     const arte = descArte(semAc(String(md?.descricao || '')))
-    const limpa = String(f).replace(/\.[a-z0-9]+$/i, '') + '-limpa.jpg'
-    const caminho = arte ? f : (await db.baixa(limpa).then((b: any) => !!b?.length).catch(() => false)) ? limpa : img
-    fotos.push({ caminho, titulo: dela.map(nomeCurto).join(' e '), preco: Math.min(...dela.map(b => b.preco_cota ?? 1e9)), arte })
+    // 15/12 (Guto): sempre a imagem com a moldura da lotérica (a do story), nunca o bilhete cru
+    const caminho = arte ? f : img
+    fotos.push({ caminho, titulo: dela.map(nomeCurto).join(' e '), preco: Math.min(...dela.map(b => b.preco_cota ?? 1e9)), arte, moldura: !arte })
   }
   return semRepetidas(fotos.sort((a, b) => a.preco - b.preco))
 }
@@ -341,7 +341,7 @@ async function fotosDoDiaLista(neg: any): Promise<Foto[]> {
 async function fotosViradaLista(neg: any): Promise<Foto[]> {
   const v = (await boloesVirada(neg)).filter(b => !b.esgotado && b.foto)
   if (!v.length) return []
-  const { fotoSemCodigo } = await import('./stories')
+  const { fotoComMoldura } = await import('./stories')
   const vistos = new Set<string>(), fotos: Foto[] = []
   for (const b of v) {
     const f = String(b.foto)
@@ -352,10 +352,11 @@ async function fotosViradaLista(neg: any): Promise<Foto[]> {
     if (vistos.has(chaveFoto(titulo, preco))) continue
     const md: any = await db.um('midias', { path: f }).catch(() => null)
     const arte = descArte(semAc(String(md?.descricao || '')))
-    const caminho = arte ? f : await fotoSemCodigo(neg, f).catch(() => null)
+    // 15/12 (Guto): o bilhete da Virada vai na moldura da lotérica (título "Mega da Virada"), sem código, igual aos do dia
+    const caminho = arte ? f : await fotoComMoldura(neg, f, v.filter(x => x.foto === f), { titulo: 'Mega da Virada' }).catch(() => null)
     if (!caminho) continue
     vistos.add(chaveFoto(titulo, preco))
-    fotos.push({ caminho, titulo, preco, arte })
+    fotos.push({ caminho, titulo, preco, arte, moldura: !arte })
   }
   return semRepetidas(fotos.sort((a, b) => a.preco - b.preco))
 }
@@ -396,7 +397,7 @@ async function mandaGrupo(neg: any, cv: any, grupo: 'dia' | 'virada', titulo: st
     if (!link) continue
     // a arte já mostra o preço (igual a Amanda manda); o bilhete limpo leva a legenda com o bolão
     // 03/12: mesmo sem legenda, a conversa guarda qual bolão é (o cliente responde "essa" em cima da foto)
-    const r: any = await mandaImagem(cv, link, f.arte ? '' : f.titulo, 'maia', null, registroDe(grupo, f)).catch(() => null)
+    const r: any = await mandaImagem(cv, link, f.arte || f.moldura ? '' : f.titulo, 'maia', null, registroDe(grupo, f)).catch(() => null)
     if (r !== null) n++
   }
   if (n) await db.evento('boloes_fotos_cliente', neg.id, { conversa_id: cv.id, data: hojeBR(), fotos: n, grupo, modo: o.modo })
