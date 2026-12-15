@@ -80,11 +80,11 @@ export function lerKiwify(b: any, projetoId: string) {
   }
 }
 
-// aviso no celular (o mesmo canal ntfy do Recado e do Oito), com o prefixo "Rastro ·"
+// aviso pro Guto: desde 15/12 pelo número central da Maia (lib/aviso-guto), com o prefixo "Rastro ·"; o push do ntfy (o de antes) é reserva
 export async function avisa(titulo: string, texto: string) {
-  const topico = process.env.RECADO_NTFY_TOPICO
-  if (!topico) return
-  await fetch('https://ntfy.sh/', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ topic: topico, title: 'Rastro · ' + titulo, message: texto, tags: ['moneybag'], priority: 4 }) }).catch(() => null)
+  const { avisaGuto, pushReserva } = await import('@/lib/aviso-guto')
+  const t = 'Rastro · ' + titulo
+  await avisaGuto(t, texto, { sem_prefixo: true, curto: `${t}: ${texto}`, reserva: () => pushReserva(t, texto, 4) }).catch(() => null)
 }
 
 export const senhaRastro = (s: string | null) => !!s && !!process.env.RASTRO_SENHA && s.trim() === process.env.RASTRO_SENHA.trim().replace(/^"|"$/g, '')

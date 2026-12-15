@@ -168,7 +168,11 @@ export async function marcaLigacao(d: { inicio: string; nome: string; negocio?: 
 // 07/12 (Guto: "avisa eu e o rick de cada reunião marcada"): o corpo do aviso virou avisaPessoa, igual pra qualquer pessoa do time.
 // Janela de 24 h aberta (no Oito ou na conversa de dono da Maia) = texto inteiro; fechada = modelo aprovado maia_novidades com o resumo.
 type Pessoa = { whatsapp: string; nome: string; rotulo: string }
-export async function avisaPessoa(p: Pessoa, titulo: string, texto: string) {
+// 15/12 (vigia dos clientes; "todas as minhas notificações pela Maia"): opc.curto = o que vai no modelo com a janela fechada (sem
+// ele, as 300 primeiras letras do texto); opc.sem_prefixo tira o "Maia · " do começo. Texto livre recusado (janela que parecia
+// aberta) tenta o modelo, pra o aviso não sumir.
+type OpcAviso = { curto?: string; sem_prefixo?: boolean }
+export async function avisaPessoa(p: Pessoa, titulo: string, texto: string, opc: OpcAviso = {}) {
   if (process.env.MAIA_SEM_AVISO === '1' || process.env.OITO_LOCAL === '1') { console.log(`[aviso ${p.nome}] ${titulo}: ${texto}`); return { ok: true, simulado: true } }
   const { enviaTexto, enviaModelo, conversaDe, janelaAberta } = await import('@/lib/oito/wa')
   const cv: any = await conversaDe(p.whatsapp, { nome: p.rotulo }).catch(() => null)
@@ -178,7 +182,7 @@ export async function avisaPessoa(p: Pessoa, titulo: string, texto: string) {
     const { oitoDb: db } = await import('@/lib/oito/db')
     await db.atualiza('wa_conversas', { id: cv.id }, { fase: 'equipe', modo: 'humano' }).catch(() => null)
   }
-  const curto = String(texto).replace(/\s+/g, ' ').trim().slice(0, 300)
+  const curto = String(opc.curto || texto).replace(/\s+/g, ' ').trim().slice(0, 300)
   // 03/12 (vitrine.ts): o Rick também é o "dono" da demonstração (Mansinho). O que ele escreve neste número vai pra conversa da
   // Maia com o dono, não pra do Oito: a janela de 24 h aberta por lá também vale (é o mesmo número da Maia)
   let abertaMaia = false
@@ -188,10 +192,10 @@ export async function avisaPessoa(p: Pessoa, titulo: string, texto: string) {
     abertaMaia = (await maiaDb.lista('conversas', { canal: 'dono', telefone: p.whatsapp })).some(c => !!c.janela_ate && c.janela_ate > agora)
   } catch { /* segue só com a conversa do Oito */ }
   const aberta = !!(cv && janelaAberta(cv)) || abertaMaia
-  const r: any = aberta
-    ? await enviaTexto(p.whatsapp, `Maia · ${titulo}\n${texto}`).catch(() => null)
-    : await enviaModelo(p.whatsapp, process.env.MAIA_MODELO_DONO || 'maia_novidades', 'pt_BR', [p.nome, 'Carreira no Digital', curto]).catch(() => null)
-  return { ok: !!r?.ok, janela: aberta, wamid: (r?.wamid as string | undefined) || null }
+  const modelo = () => enviaModelo(p.whatsapp, process.env.MAIA_MODELO_DONO || 'maia_novidades', 'pt_BR', [p.nome, 'Carreira no Digital', curto]).catch(() => null)
+  let r: any = aberta ? await enviaTexto(p.whatsapp, `${opc.sem_prefixo ? '' : 'Maia · '}${titulo}\n${texto}`).catch(() => null) : await modelo()
+  if (aberta && !r?.ok) r = await modelo()
+  return { ok: !!r?.ok, janela: aberta, wamid: (r?.wamid as string | undefined) || null, erro: r?.ok ? undefined : String(r?.erro || 'sem resposta da Meta') }
 }
 
 export async function avisaRick(titulo: string, texto: string) {
@@ -214,11 +218,11 @@ export async function whatsGuto(): Promise<string | null> {
   gutoCache = { em: Date.now(), w }
   return w
 }
-export async function avisaGutoMaia(titulo: string, texto: string) {
-  if (process.env.MAIA_SEM_AVISO === '1' || process.env.OITO_LOCAL === '1') return avisaPessoa({ whatsapp: '0', nome: 'Guto', rotulo: 'Guto' }, titulo, texto)
+export async function avisaGutoMaia(titulo: string, texto: string, opc: OpcAviso = {}) {
+  if (process.env.MAIA_SEM_AVISO === '1' || process.env.OITO_LOCAL === '1') return avisaPessoa({ whatsapp: '0', nome: 'Guto', rotulo: 'Guto' }, titulo, texto, opc)
   const w = await whatsGuto()
   if (!w) return { ok: false, erro: 'sem WhatsApp do Guto no perfil' }
-  return avisaPessoa({ whatsapp: w, nome: 'Guto', rotulo: 'Guto (escola)' }, titulo, texto)
+  return avisaPessoa({ whatsapp: w, nome: 'Guto', rotulo: 'Guto (escola)' }, titulo, texto, opc)
 }
 
 // 07/12: ligação marcada ou remarcada (regional e lotérica) vai pro Rick E pro Guto, o mesmo texto (o push vai junto do Rick)

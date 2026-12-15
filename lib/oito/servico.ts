@@ -4,14 +4,14 @@ import { oitoConfig as cfg, Marca, precoTxt } from './config'
 import { situacao, asaasHoje } from './asaas'
 import { vistaInstagram, local } from './postar'
 
+// 15/12 (Guto: "todas minhas notificações pela Maia"): o aviso sai no WhatsApp do Guto pelo número central da Maia (lib/aviso-guto).
+// O push do ntfy (o jeito de antes) fica só de reserva, se o número da Maia falhar. Quem usa: o Oito, a Wood, a demonstração e
+// os avisos da equipe da Maia (avisaEquipe).
+const comMarca = (t: string) => (/^(Maia|Wood|Oito)\b/.test(t) ? t : 'Oito · ' + t)
 export async function avisaDono(titulo: string, texto: string, dinheiro = false) {
-  const topico = process.env.RECADO_NTFY_TOPICO
-  if (!topico) return
-  await fetch('https://ntfy.sh/', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ topic: topico, title: 'Oito · ' + titulo, message: texto, tags: [dinheiro ? 'moneybag' : 'bell'], priority: dinheiro ? 4 : 3 }),
-    signal: AbortSignal.timeout(8000),
-  }).catch(() => null)
+  const { avisaGuto, pushReserva } = await import('@/lib/aviso-guto')
+  const t = comMarca(titulo)
+  await avisaGuto(t, texto, { sem_prefixo: true, curto: `${t}: ${texto}`, reserva: () => pushReserva(t, texto, dinheiro ? 4 : 3) }).catch(() => null)
 }
 
 // 17/10: aviso de PROBLEMA (prioridade máxima no celular), sem repetir o mesmo aviso dentro de `janelaMin` minutos.
@@ -23,13 +23,10 @@ export async function avisaProblema(chave: string, titulo: string, texto: string
   const v = { em: new Date().toISOString() }
   const r = await db.atualiza('estado', { chave: k }, { valor: v }).catch(() => [] as any[])
   if (!r.length) await db.insere('estado', { chave: k, valor: v }).catch(() => null)
-  const topico = process.env.RECADO_NTFY_TOPICO
-  if (!topico) return true
-  await fetch('https://ntfy.sh/', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ topic: topico, title: 'Oito · ' + titulo, message: texto, tags: ['warning'], priority: 5 }),
-    signal: AbortSignal.timeout(8000),
-  }).catch(() => null)
+  // 15/12: pelo número da Maia (ntfy só de reserva), como o avisaDono
+  const { avisaGuto, pushReserva } = await import('@/lib/aviso-guto')
+  const t = comMarca(titulo)
+  await avisaGuto(t, texto, { sem_prefixo: true, curto: `${t}: ${texto}`, reserva: () => pushReserva(t, texto, 5) }).catch(() => null)
   return true
 }
 

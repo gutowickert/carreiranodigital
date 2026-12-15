@@ -2,7 +2,7 @@
 // Roda pela rota /api/matt/vigia, que o pg_cron do Supabase chama a cada 10 min (job 'matt-vigia'): avisa mesmo com o PC desligado.
 // Lê o painel do Matt pela office-api com a chave de VISITANTE (só leitura) e compara a semana atual com a última leitura.
 // A chave de visitante e o último estado moram em recado_suporte_estado (chaves matt:office_key e matt:ultimo).
-// Envio: número oficial da escola; texto livre com a janela de 24 h aberta, senão o modelo cnd_aviso_recado.
+// Envio: desde 15/12 pelo número central da Maia (lib/aviso-guto); antes, número oficial da escola (modelo cnd_aviso_recado), que virou reserva.
 const API = 'https://yvnrgyxwpkriawpzxpal.supabase.co/functions/v1/office-api'
 const U = () => process.env.NEXT_PUBLIC_SUPABASE_URL as string, K = () => process.env.SUPABASE_SERVICE_ROLE_KEY as string
 const H = () => ({ apikey: K(), Authorization: 'Bearer ' + K(), 'Content-Type': 'application/json' })
@@ -19,7 +19,13 @@ async function grava(chave: string, valor: any) {
     body: JSON.stringify({ chave, valor: JSON.stringify(valor), atualizado_em: new Date().toISOString() }) }).catch(() => null)
 }
 
+// 15/12 (Guto: "todas minhas notificações pela Maia"): sai pelo número central da Maia (lib/aviso-guto); o número da escola
+// (avisoEscola, o caminho de antes) fica de reserva se o da Maia falhar
 async function avisaGuto(titulo: string, texto: string) {
+  const { avisaGuto: pelaMaia } = await import('@/lib/aviso-guto')
+  return pelaMaia(titulo, texto, { sem_prefixo: true, curto: `${titulo}: ${texto}`, reserva: () => avisoEscola(titulo, texto) })
+}
+async function avisoEscola(titulo: string, texto: string) {
   const quem = process.env.RECADO_AVISO_WHATS_EMAIL || process.env.RECADO_AVISO_EMAIL
   if (!quem) return { ok: false, error: 'sem e-mail do Guto' }
   const { supabaseAdmin: sb } = await import('@/lib/supabase-admin'), { enviarAoTime } = await import('@/lib/assistente')

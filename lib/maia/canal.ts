@@ -325,6 +325,9 @@ export async function avisaEquipe(titulo: string, texto: string, negocio_id: str
   if (maiaLocal() || process.env.MAIA_SEM_AVISO === '1') { console.log(`[aviso equipe] ${titulo}: ${texto}`); return }
   // 03/12 (vitrine.ts): o negócio de demonstração nunca chama a equipe (fica só o evento)
   if (negocio_id && await import('./vitrine').then(v => v.vitrinePorId(negocio_id)).catch(() => false)) return
-  const { avisaDono } = await import('@/lib/oito/servico')
-  avisaDono('Maia · ' + titulo, texto.slice(0, 200), urgente)
+  // 15/12 (Guto: "todas minhas notificações pela Maia"): vai pro WhatsApp do Guto pelo número central da Maia (lib/aviso-guto);
+  // o push do ntfy de antes ficou só de reserva, se o número da Maia falhar
+  const { avisaGuto, pushReserva } = await import('@/lib/aviso-guto')
+  const t = 'Maia · ' + titulo, corpo = texto.slice(0, 1500)
+  await avisaGuto(t, corpo, { sem_prefixo: true, curto: `${t}: ${corpo}`, reserva: () => pushReserva(t, corpo.slice(0, 300), urgente ? 4 : 3) }).catch(() => null)
 }

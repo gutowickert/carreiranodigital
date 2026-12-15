@@ -11,17 +11,11 @@ const limpo = (s: string) => String(s || '').replace(/[\n\r\t]+/g, ' · ').repla
 export async function avisaVendaWhats(marcaNome: string, detalhe: string) {
   const extras = (process.env.OITO_AVISO_WHATS || PADRAO.join(',')).split(',').map(n => n.replace(/\D/g, '')).filter(n => n.length >= 12)
   const destinos = new Set(extras)
-  // o Guto: o mesmo perfil que recebe os avisos do Recado
-  const quem = process.env.RECADO_AVISO_WHATS_EMAIL || process.env.RECADO_AVISO_EMAIL
-  if (quem) {
-    try {
-      const { supabaseAdmin: sb } = await import('@/lib/supabase-admin')
-      const { data } = await sb.from('usuarios_perfil').select('whatsapp').eq('email', quem).not('whatsapp', 'is', null).limit(1)
-      const w = String(data?.[0]?.whatsapp || '').replace(/\D/g, '')
-      if (w) destinos.add(w.length <= 11 ? '55' + w : w)
-    } catch {}
-  }
+  // 15/12 (Guto: "todas minhas notificações pela Maia"): o Guto saiu desta lista e recebe pelo número central da Maia
+  // (lib/aviso-guto); Rick e Nando seguem no número da escola, como antes
+  const { avisaGuto } = await import('@/lib/aviso-guto')
+  const guto = avisaGuto('Venda do Oito', `${limpo(marcaNome)}: ${limpo(detalhe)}`, { sem_prefixo: true }).then(r => ({ n: 'guto', ok: r.ok, erro: r.erro })).catch(e => ({ n: 'guto', ok: false, erro: String(e) }))
   const params = [{ type: 'body', parameters: [{ type: 'text', text: limpo(marcaNome) }, { type: 'text', text: limpo(detalhe) }] }]
   const res = await Promise.all([...destinos].map(n => enviarTemplate(n, MODELO_AVISO, 'pt_BR', params).then(r => ({ n: n.slice(-4), ok: r.ok, erro: r.error })).catch(e => ({ n: n.slice(-4), ok: false, erro: String(e) }))))
-  return res
+  return [...res, await guto]
 }
