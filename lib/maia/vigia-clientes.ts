@@ -23,12 +23,12 @@ import { avisaGuto } from '@/lib/aviso-guto'
 export const FIM_VIGIA = '2026-12-23T02:59:59Z'   // 22/12/2026 23h59 de Brasília: depois disso a vigia para sozinha
 const HORA_INICIO = 8, HORA_FIM = 21, HORA_RESUMO = 18
 const ESPERA_MIN = 30                              // cliente esperando a equipe (minutos, com a loja aberta)
-type Cliente = { id: string; curto: string; verba?: number | null; cidades?: string[] | null; ponto?: { lat: number; lng: number; km: number } | null }
+type Cliente = { id: string; curto: string; verba?: number | null; cidades?: string[] | null; geo?: boolean; ponto?: { lat: number; lng: number; km: number } | null }
 export const CLIENTES: Cliente[] = [
   { id: 'd4ab1027-452e-4bee-bc39-15d0beebd032', curto: 'Resolve', verba: 30, cidades: ['257899'] },                    // Lajeado/RS, só a cidade
   { id: 'fb0da70b-b512-45bc-9429-7016384f48e6', curto: 'Zart', verba: 50, cidades: ['251678'],                         // Estrela/RS (a Meta escreve Estrella)
     ponto: { lat: -29.50194, lng: -51.96583, km: 3 } },                                                                  // ou um ponto no centro de Estrela/RS
-  { id: 'eb79ba81-e811-49be-b68d-7e4ec3518b56', curto: 'Fachini', verba: null, cidades: null },                         // tráfego na conta dela; verba e cidade não conferidas
+  { id: 'eb79ba81-e811-49be-b68d-7e4ec3518b56', curto: 'Fachini', verba: null, cidades: null, geo: false },             // tráfego na conta dela (há conjunto aberto pro Brasil): verba e cidade não conferidas
 ]
 
 // ===== estado (banco da escola, como a vigia do Matt)
@@ -82,20 +82,25 @@ async function olhaAnuncios(c: Cliente, neg: any, agora: Date, P: Problema[]) {
   if (Number(conta?.account_status) !== 1) add('conta_status', `a conta de anúncio está ${ST[Number(conta?.account_status)] || 'com problema (status ' + conta?.account_status + ')'}`, 'vem corrigir no Claude: os anúncios param enquanto isso', 12)
   if (!conta?.funding_source && !conta?.funding_source_details) add('pagamento', 'a conta de anúncio está sem forma de pagamento', 'confere o cartão na conta (Gerenciador > Cobrança) e me avisa', 12)
 
-  const [camps, conjs, ads, ins] = await Promise.all([
-    todos(`${act}/campaigns`, { fields: 'id,name,effective_status,daily_budget,lifetime_budget,created_time,start_time', filtering: ATIVO }),
-    todos(`${act}/adsets`, { fields: 'id,name,campaign_id,effective_status,daily_budget,lifetime_budget,targeting,created_time', filtering: ATIVO }),
+  const [campsTodas, conjsTodos, ads, ins] = await Promise.all([
+    todos(`${act}/campaigns`, { fields: 'id,name,effective_status,daily_budget,lifetime_budget,created_time,start_time,stop_time', filtering: ATIVO }),
+    todos(`${act}/adsets`, { fields: 'id,name,campaign_id,effective_status,daily_budget,lifetime_budget,targeting,created_time,end_time', filtering: ATIVO }),
     todos(`${act}/ads`, { fields: 'id,name,campaign_id,adset_id,effective_status,ad_review_feedback,issues_info,created_time,updated_time',
       filtering: JSON.stringify([{ field: 'effective_status', operator: 'IN', value: ['ACTIVE', 'DISAPPROVED', 'WITH_ISSUES', 'PENDING_REVIEW', 'IN_PROCESS', 'PREAPPROVED'] }]) }),
     todos(`${act}/insights`, { level: 'campaign', fields: 'campaign_id,campaign_name,spend', date_preset: 'today' }).catch(() => [] as any[]),
   ])
+  // 'ACTIVE' com a data de fim no passado é campanha que já terminou (a Fachini tem dezenas assim): fica de fora
+  const vivo = (fim: any) => !fim || Date.parse(fim) > agora.getTime()
+  const camps = campsTodas.filter((x: any) => vivo(x.stop_time))
+  const conjs = conjsTodos.filter((x: any) => vivo(x.end_time))
   const campAtiva = new Map(camps.map((x: any) => [x.id, x]))
   const gasto = new Map(ins.map((x: any) => [x.campaign_id, Number(x.spend) || 0]))
   r.gasto_hoje = [...gasto.values()].reduce((a, b) => a + b, 0)
   r.campanhas_ativas = camps.length
 
   // anúncios: reprovado, com problema, preso em análise (só nas campanhas ligadas)
-  const adsVivos = ads.filter((a: any) => campAtiva.has(a.campaign_id))
+  const conjVivo = new Set(conjs.map((x: any) => x.id))
+  const adsVivos = ads.filter((a: any) => campAtiva.has(a.campaign_id) && (a.effective_status !== 'ACTIVE' || conjVivo.has(a.adset_id)))
   for (const a of adsVivos) {
     const nome = curtoNome(a.name)
     if (a.effective_status === 'ACTIVE') { r.anuncios_rodando++; continue }
@@ -120,11 +125,13 @@ async function olhaAnuncios(c: Cliente, neg: any, agora: Date, P: Problema[]) {
   }
   if (c.verba != null && camps.length && Math.abs(r.verba_dia - c.verba) >= 1) add(`verba:${Math.round(r.verba_dia)}`, `a verba ligada na Meta soma ${brl(r.verba_dia)}/dia, e o combinado é ${brl(c.verba)}/dia`, 'me diz se mudou ou vem corrigir no Claude', 24)
 
-  // conjuntos: cidade e posicionamento
+  // conjuntos: cidade e posicionamento (um aviso por tipo, com os conjuntos juntos)
+  const foraCidade: { id: string; txt: string }[] = [], foraPos: { id: string; txt: string }[] = []
   for (const s of conjs) {
     if (!campAtiva.has(s.campaign_id)) continue
     const t = s.targeting || {}, g = t.geo_locations || {}, nome = curtoNome(s.name, 35)
     const fora: string[] = []
+    if (c.geo !== false) {
     for (const ct of g.cities || []) {
       if (c.cidades && !c.cidades.includes(String(ct.key))) fora.push(`${ct.name}/${ct.region || '?'}`)
       else if (!c.cidades && ct.region && !/rio grande do sul/i.test(ct.region)) fora.push(`${ct.name}/${ct.region}`)
@@ -137,20 +144,27 @@ async function olhaAnuncios(c: Cliente, neg: any, agora: Date, P: Problema[]) {
       if (d > c.ponto.km) fora.push(`um ponto a ${Math.round(d)} km do centro`)
     }
     if (c.cidades && !(g.cities || []).length && !(g.custom_locations || []).length) fora.push('sem cidade marcada')
-    if (fora.length) add(`cidade:${s.id}`, `o conjunto "${nome}" está anunciando fora da cidade certa (${fora.slice(0, 3).join(', ')})`, 'vem corrigir no Claude', 24)
+    }
+    if (fora.length) foraCidade.push({ id: s.id, txt: `"${nome}" (${fora.slice(0, 2).join(', ')})` })
     const pp: string[] = t.publisher_platforms || []
     const outros = pp.filter(p => !['facebook', 'instagram'].includes(p))
-    if (!pp.length || outros.length) add(`posicionamento:${s.id}`, `o conjunto "${nome}" está ${!pp.length ? 'no posicionamento automático' : 'também em ' + outros.join(', ')} (o certo é só Facebook e Instagram)`, 'vem corrigir no Claude', 24)
+    if (!pp.length || outros.length) foraPos.push({ id: s.id, txt: `"${nome}" (${!pp.length ? 'automático' : 'também em ' + outros.join(', ')})` })
   }
+  const ids = (l: { id: string }[]) => l.map(x => x.id).sort().join(',').slice(-60)
+  const lista = (l: { txt: string }[]) => l.slice(0, 3).map(x => x.txt).join('; ') + (l.length > 3 ? ` e mais ${l.length - 3}` : '')
+  if (foraCidade.length) add(`cidade:${ids(foraCidade)}`, `${foraCidade.length === 1 ? 'conjunto anunciando' : foraCidade.length + ' conjuntos anunciando'} fora da cidade certa: ${lista(foraCidade)}`, 'vem corrigir no Claude', 24)
+  if (foraPos.length) add(`posicionamento:${ids(foraPos)}`, `${foraPos.length === 1 ? 'conjunto ligado' : foraPos.length + ' conjuntos ligados'} fora de só Facebook e Instagram: ${lista(foraPos)}`, 'vem corrigir no Claude', 24)
 
   // campanha ligada sem gastar nada (horário comercial, com anúncio rodando, ligada há mais de 4 h)
   if (h.hora >= 11 && h.hora < 20) {
+    const parados: any[] = []
     for (const cp of camps) {
       const rodando = adsVivos.some((a: any) => a.campaign_id === cp.id && a.effective_status === 'ACTIVE')
       const ligada = Date.parse(cp.start_time || cp.created_time || '') || 0
       if (!rodando || agora.getTime() - ligada < 4 * HORA) continue
-      if ((gasto.get(cp.id) || 0) === 0) add(`sem_gasto:${cp.id}:${hoje}`, `a campanha "${curtoNome(cp.name)}" está ligada mas não gastou nada hoje até as ${h.hora}h`, 'vem conferir no Claude (pagamento, público ou anúncio travado)', 6)
+      if ((gasto.get(cp.id) || 0) === 0) parados.push(cp)
     }
+    if (parados.length) add(`sem_gasto:${hoje}:${parados.map(x => x.id).sort().join(',').slice(-60)}`, `${parados.length === 1 ? 'a campanha "' + curtoNome(parados[0].name) + '" está ligada' : parados.length + ' campanhas estão ligadas (' + parados.slice(0, 2).map(x => '"' + curtoNome(x.name, 30) + '"').join(', ') + (parados.length > 2 ? ' e mais' : '') + ')'}${parados.length === 1 ? ' mas não gastou' : ' mas não gastaram'} nada hoje até as ${h.hora}h`, 'vem conferir no Claude (pagamento, público ou anúncio travado)', 6)
   }
   return r
 }
