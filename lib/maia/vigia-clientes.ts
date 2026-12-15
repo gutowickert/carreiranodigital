@@ -255,7 +255,9 @@ export async function rodaVigia(opc: { seco?: boolean; forcar?: boolean; resumo?
   const novos = P.filter(p => !est[p.chave] || agora.getTime() - Date.parse(est[p.chave]) > p.janela_h * HORA)
   const enviados: any[] = []
   // no máximo 6 avisos separados por rodada; o resto vai junto numa mensagem só
-  const separados = novos.slice(0, 6), juntos = novos.slice(6)
+  // no aviso de teste ("Vigia ligada") só vai o resumo: os problemas saem na próxima rodada, cada um no seu aviso
+  const paraMandar = opc.teste ? [] : novos
+  const separados = paraMandar.slice(0, 6), juntos = paraMandar.slice(6)
   const linhas = separados.map(p => ({ p, titulo: `Vigia · ${p.cliente}`, texto: `${p.texto}. ${p.acao.charAt(0).toUpperCase() + p.acao.slice(1)}.` }))
   if (juntos.length) linhas.push({ p: null as any, titulo: 'Vigia · mais avisos', texto: juntos.map(p => `${p.cliente}: ${p.texto}`).join(' | ').slice(0, 900) + '. Vem ver no Claude.' })
   for (const l of linhas) {
@@ -263,13 +265,13 @@ export async function rodaVigia(opc: { seco?: boolean; forcar?: boolean; resumo?
     enviados.push({ titulo: l.titulo, texto: l.texto, ok: !!r?.ok, janela: r?.janela ?? null, erro: r?.erro })
   }
   if (!opc.seco) {
-    for (const p of novos) est[p.chave] = agora.toISOString()
+    for (const p of paraMandar) est[p.chave] = agora.toISOString()
     for (const [k, v] of Object.entries(est)) if (agora.getTime() - Date.parse(v) > 4 * 24 * HORA) delete est[k]
     await gravaEstado('vigia_clientes:avisos', est)
     // avisos do dia por cliente (pro resumo)
     const dia = (await leEstado('vigia_clientes:dia')) || {}
     const doDia = dia.data === h.data ? dia : { data: h.data, n: {} as Record<string, number>, txt: {} as Record<string, string[]> }
-    for (const p of novos) { doDia.n[p.cliente] = (doDia.n[p.cliente] || 0) + 1; (doDia.txt[p.cliente] ||= []).push(p.texto.slice(0, 80)) }
+    for (const p of paraMandar) { doDia.n[p.cliente] = (doDia.n[p.cliente] || 0) + 1; (doDia.txt[p.cliente] ||= []).push(p.texto.slice(0, 80)) }
     await gravaEstado('vigia_clientes:dia', doDia)
   }
 
@@ -282,7 +284,8 @@ export async function rodaVigia(opc: { seco?: boolean; forcar?: boolean; resumo?
     const titulo = opc.teste ? 'Vigia ligada: Resolve, Zart e Fachini até 22/12' : `Vigia · resumo do dia ${h.data.slice(8, 10)}/${h.data.slice(5, 7)}`
     const r: any = opc.seco ? { ok: true, seco: true } : await avisaGuto(titulo, texto, { sem_prefixo: true, curto: `${titulo}. ${texto.replace(/\n/g, ' | ')}` }).catch((e: any) => ({ ok: false, erro: String(e?.message || e) }))
     resumo = { titulo, texto, ok: !!r?.ok, janela: r?.janela ?? null, erro: r?.erro }
-    if (!opc.seco && !opc.teste && r?.ok) await gravaEstado('vigia_clientes:resumo', h.data)
+    // o teste depois das 18h vale pelo resumo do dia (não manda dois seguidos)
+    if (!opc.seco && r?.ok && (!opc.teste || h.hora >= HORA_RESUMO)) await gravaEstado('vigia_clientes:resumo', h.data)
   }
   return { ok: true, hora: `${h.hora}h${String(h.minuto).padStart(2, '0')}`, problemas: P, avisos: enviados, resumo, retratos }
 }
