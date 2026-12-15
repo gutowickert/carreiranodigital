@@ -477,6 +477,9 @@ export async function sincronizaMetricas(dias = 3) {
 // 15/12 (Guto: "distância 10 km de Estrela; confere se é a Estrela certa"): o PÚBLICO de uma campanha (onde está apontada), com
 // o nome, o estado e o centro de cada cidade conferidos na Meta (adgeolocationmeta), e a troca do raio. A Meta não aceita raio
 // de cidade abaixo de 17 km: raio menor vira um PONTO (o centro da cidade, que a própria Meta devolve) com o raio em volta.
+const CENTROS: Record<string, { latitude: number; longitude: number; nome: string; estado: string }> = {
+  '251678': { latitude: -29.50194, longitude: -51.96583, nome: 'Estrela', estado: 'Rio Grande do Sul' },   // Estrela/RS (IBGE 4307807)
+}
 async function centroDasCidades(keys: string[]) {
   if (!keys.length) return {}
   const j = await get('search', { type: 'adgeolocationmeta', cities: JSON.stringify(keys) })
@@ -509,6 +512,8 @@ export async function mudaRaioCampanha(campanha_id: string, raio_km: number, por
   let centro: { latitude: number; longitude: number; nome: string; estado?: string } | null = null
   const cid = (geo.cities || [])[0]
   if (cid) { const m = (await centroDasCidades([String(cid.key)]))[String(cid.key)]; if (m?.latitude != null) centro = { latitude: Number(m.latitude), longitude: Number(m.longitude), nome: m.name, estado: m.region } }
+  // a Meta não devolve o centro de toda cidade: as conhecidas vão daqui (coordenadas oficiais, Wikipédia/IBGE)
+  if (!centro && cid && CENTROS[String(cid.key)]) centro = CENTROS[String(cid.key)]
   if (!centro && geo.custom_locations?.[0]) { const p = geo.custom_locations[0]; centro = { latitude: Number(p.latitude), longitude: Number(p.longitude), nome: p.name || 'ponto' } }
   if (!centro) throw new Error('não achei o centro da cidade dessa campanha')
   const novoGeo = raio >= 17 && cid
