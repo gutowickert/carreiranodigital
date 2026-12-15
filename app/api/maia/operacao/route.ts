@@ -179,6 +179,13 @@ export async function GET(req: Request) {
     if (acao === 'campanhas') return ok(await db.lista('campanhas', { negocio_id: q('negocio') }, { ordem: 'criado_em', desc: true }))
     // 01/12 (campanha-numeros.ts): os números do Facebook de uma campanha, ao vivo da Meta (só leitura, cache de 5 min)
     //   ?acao=metricas_campanha&campanha_id=&periodo=hoje|ontem|7d|30d|total[&forcar=1]
+    // 15/12: onde a campanha está apontada (cidade, estado, raio ou ponto), conferido na Meta (meta.ts, publicoDaCampanha)
+    if (acao === 'publico_campanha') {
+      const { publicoDaCampanha } = await import('@/lib/maia/meta')
+      const id = q('campanha_id') || q('campanha')
+      if (!id) return erro('falta a campanha')
+      return ok(await publicoDaCampanha(id))
+    }
     if (acao === 'metricas_campanha') {
       const { numerosDaCampanha } = await import('@/lib/maia/campanha-numeros')
       const id = q('campanha_id') || q('campanha')
@@ -451,6 +458,8 @@ export async function POST(req: Request) {
         return ok(await limitesDoNegocio(n))
       }
       case 'pausar_campanha': return ok(await pausa(b.campanha_id, por))
+      // 15/12 (Guto, Zart: '10 km de Estrela'): muda o raio da campanha na Meta. Abaixo de 17 km vira um ponto no centro da cidade
+      case 'mudar_raio': { const { mudaRaioCampanha } = await import('@/lib/maia/meta'); if (!b.campanha_id || !b.raio_km) return erro('falta a campanha ou o raio'); return ok(await mudaRaioCampanha(String(b.campanha_id), Number(b.raio_km), por)) }
       // 09/12 (Guto, Zart): pausa ou liga UM anúncio de uma campanha do negócio, na hora (meta.ts, mudaStatusAnuncio: confere o dono do
       // anúncio e lê de volta a situação na Meta). {negocio_id, ad_id, status: 'PAUSED'|'ACTIVE'}
       case 'anuncio_status': {

@@ -473,3 +473,50 @@ export async function sincronizaMetricas(dias = 3) {
   }
   return feitos
 }
+
+// 15/12 (Guto: "distância 10 km de Estrela; confere se é a Estrela certa"): o PÚBLICO de uma campanha (onde está apontada), com
+// o nome, o estado e o centro de cada cidade conferidos na Meta (adgeolocationmeta), e a troca do raio. A Meta não aceita raio
+// de cidade abaixo de 17 km: raio menor vira um PONTO (o centro da cidade, que a própria Meta devolve) com o raio em volta.
+async function centroDasCidades(keys: string[]) {
+  if (!keys.length) return {}
+  const j = await get('search', { type: 'adgeolocationmeta', cities: JSON.stringify(keys) })
+  return (j.data?.cities || j.data || {}) as Record<string, any>
+}
+export async function publicoDaCampanha(campanha_id: string) {
+  const c = await db.um('campanhas', { id: campanha_id })
+  if (!c) throw new Error('campanha não existe')
+  if (!metaReal() || !c.meta_adset_id || String(c.meta_adset_id).startsWith('sim_')) return { campanha: c.nome, simulado: true, publico: c.publico }
+  const a = await get(c.meta_adset_id, { fields: 'name,targeting,effective_status' })
+  const geo = a.targeting?.geo_locations || {}
+  const cidades = geo.cities || []
+  const meta = await centroDasCidades(cidades.map((x: any) => String(x.key)))
+  return {
+    campanha: c.nome, conjunto: a.name, situacao: a.effective_status,
+    cidades: cidades.map((x: any) => ({ key: x.key, nome: meta[x.key]?.name || x.name, estado: meta[x.key]?.region, pais: meta[x.key]?.country_code, raio_km: x.radius ?? null, centro: meta[x.key] ? [meta[x.key].latitude, meta[x.key].longitude] : null })),
+    pontos: (geo.custom_locations || []).map((x: any) => ({ latitude: x.latitude, longitude: x.longitude, raio_km: x.radius, unidade: x.distance_unit, nome: x.name || null })),
+    tipos: geo.location_types || null, idade: [a.targeting?.age_min, a.targeting?.age_max],
+  }
+}
+export async function mudaRaioCampanha(campanha_id: string, raio_km: number, por: string) {
+  const c = await db.um('campanhas', { id: campanha_id })
+  if (!c) throw new Error('campanha não existe')
+  const raio = Math.round(Number(raio_km))
+  if (!(raio >= 1 && raio <= 80)) throw new Error('raio tem que ser de 1 a 80 km')
+  if (!metaReal() || !c.meta_adset_id || String(c.meta_adset_id).startsWith('sim_')) throw new Error('campanha simulada: não dá pra mudar na Meta')
+  const a = await get(c.meta_adset_id, { fields: 'targeting' })
+  const t = a.targeting || {}, geo = t.geo_locations || {}
+  // o centro: a cidade que já está na campanha (ou o ponto que já está lá)
+  let centro: { latitude: number; longitude: number; nome: string; estado?: string } | null = null
+  const cid = (geo.cities || [])[0]
+  if (cid) { const m = (await centroDasCidades([String(cid.key)]))[String(cid.key)]; if (m?.latitude != null) centro = { latitude: Number(m.latitude), longitude: Number(m.longitude), nome: m.name, estado: m.region } }
+  if (!centro && geo.custom_locations?.[0]) { const p = geo.custom_locations[0]; centro = { latitude: Number(p.latitude), longitude: Number(p.longitude), nome: p.name || 'ponto' } }
+  if (!centro) throw new Error('não achei o centro da cidade dessa campanha')
+  const novoGeo = raio >= 17 && cid
+    ? { cities: [{ key: cid.key, radius: raio, distance_unit: 'kilometer' }], location_types: geo.location_types || ['home', 'recent'] }
+    : { custom_locations: [{ latitude: centro.latitude, longitude: centro.longitude, radius: raio, distance_unit: 'kilometer' }], location_types: geo.location_types || ['home', 'recent'] }
+  const { geo_locations: _g, ...resto } = t
+  await post(c.meta_adset_id, { targeting: { ...resto, geo_locations: novoGeo } })
+  await db.atualiza('campanhas', { id: c.id }, { publico: { ...(c.publico || {}), raio_km: raio, centro: { latitude: centro.latitude, longitude: centro.longitude, cidade: centro.nome, estado: centro.estado || null } } })
+  await db.evento('campanha_raio', c.negocio_id, { campanha_id: c.id, raio_km: raio, centro, por })
+  return publicoDaCampanha(c.id)
+}
