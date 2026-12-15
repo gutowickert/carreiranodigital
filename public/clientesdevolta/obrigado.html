@@ -44,7 +44,14 @@
       <a class="bt sec" id="bt-cartao" href="#" target="_blank" rel="noopener">Prefiro pagar no cartão (até 12x)</a>
     </div>
     <!-- pedido sem CPF: não tem Pix, só o cartão -->
-    <p class="pequeno mudo centro oculto" id="sem-pix">Quer pagar no Pix? <a href="#" id="volta-pix">Volte e preencha o CPF</a> no formulário.</p>
+    <div class="oculto" id="sem-pix" style="margin-top:6px">
+      <p class="pequeno mudo centro" style="margin:0 0 8px">Prefere pagar no Pix? Digite seu CPF e o código aparece aqui.</p>
+      <form id="form-pix" style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px">
+        <input id="cpf-pix" inputmode="numeric" autocomplete="off" placeholder="000.000.000-00" aria-label="CPF" style="font:inherit;font-size:16px;padding:12px 14px;border:1px solid #cfc8e3;border-radius:10px;min-width:0">
+        <button class="bt" id="bt-pix" type="submit" style="width:auto;margin:0">Gerar o Pix</button>
+      </form>
+      <p class="pequeno centro" id="pix-msg" style="margin:6px 0 0;color:#dc2626"></p>
+    </div>
 
     <p class="pequeno mudo centro" id="conferindo">Conferindo o pagamento...</p>
   </section>
@@ -126,7 +133,21 @@
     else { selecionaECopia(txt); feito() }
   })
   function selecionaECopia(txt) { var t = document.createElement('textarea'); t.value = txt; document.body.appendChild(t); t.select(); try { document.execCommand('copy') } catch (e) {} document.body.removeChild(t) }
-  $('volta-pix').addEventListener('click', function (e) { e.preventDefault(); if (history.length > 1) history.back(); else location.href = '/clientesdevolta/' })
+  // 15/12: CPF aqui mesmo gera o Pix no mesmo pedido (antes mandava voltar e refazer o formulário)
+  $('cpf-pix').addEventListener('input', function () { var d = this.value.replace(/\D/g, '').slice(0, 11); this.value = d.replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})\.(\d{3})(\d)/, '$1.$2.$3').replace(/\.(\d{3})(\d{1,2})$/, '.$1-$2'); $('pix-msg').textContent = '' })
+  $('form-pix').addEventListener('submit', function (e) {
+    e.preventDefault()
+    var cpf = $('cpf-pix').value.replace(/\D/g, ''), bt = $('bt-pix')
+    if (cpf.length !== 11) { $('pix-msg').textContent = 'O CPF tem 11 números.'; return }
+    bt.disabled = true; var tx = bt.textContent; bt.textContent = 'Gerando...'
+    fetch('/api/clientesdevolta/status', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ c: c, cpf: cpf }) })
+      .then(function (r) { return r.json().catch(function () { return {} }).then(function (j) { return { ok: r.ok, j: j } }) })
+      .then(function (x) {
+        if (!x.ok) throw new Error(x.j.erro || 'Não deu pra gerar o Pix agora.')
+        mostra('sem-pix', false); tentativas = 0; clearTimeout(timer); consulta(true)
+      })
+      .catch(function (err) { $('pix-msg').textContent = err.message; bt.disabled = false; bt.textContent = tx })
+  })
   $('bt-cartao').addEventListener('click', function () { try { window.cdvRastro && cdvRastro.pagar(c) } catch (e) {} })
   // voltou do app do banco: confere na hora
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && !$('pagar').classList.contains('oculto')) { clearTimeout(timer); consulta(false) } })

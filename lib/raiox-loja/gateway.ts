@@ -54,6 +54,9 @@ async function criaLinkCartao(d: Dados): Promise<{ id: string; url: string }> {
 }
 
 // cria o Pix (se tiver CPF válido) e o link do cartão, ao mesmo tempo. Se um dos dois falhar, o outro segura.
+// 15/12: Pix gerado depois, na página de pagamento, pra quem pulou o CPF no formulário (mesmo pedido, mesma cobrança de sempre)
+export const pixDepois = (d: Dados) => criaPix(d)
+
 export async function criaCobrancas(d: Dados): Promise<Cobranca> {
   if (simulado()) return { pix_id: 'pay_simulado_' + d.codigo, pix: { imagem: '', payload: 'PIX-DE-TESTE-' + d.codigo, expira: null }, cartao_id: 'link_simulado_' + d.codigo, cartao_url: linkObrigado(d.codigo) + '&cartao_teste=1' }
   const [p, c] = await Promise.allSettled([cpfValido(d.cpf) ? criaPix(d) : Promise.reject(new Error('sem CPF')), criaLinkCartao(d)])

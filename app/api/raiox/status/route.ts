@@ -5,7 +5,7 @@
 import { NextRequest } from 'next/server'
 import { rxDb as db } from '@/lib/raiox-loja/db'
 import { limpaCodigo, rxConfig } from '@/lib/raiox-loja/config'
-import { conferePagamento, qrDoPix, simulado } from '@/lib/raiox-loja/gateway'
+import { conferePagamento, qrDoPix, simulado, pixDepois, cpfValido } from '@/lib/raiox-loja/gateway'
 import { marcaPago, disparaGeracao } from '@/lib/raiox-loja/pago'
 import { resposta } from '@/lib/raiox-loja/http'
 
@@ -57,4 +57,30 @@ export async function GET(req: NextRequest) {
     }
   }
   return resposta(out)
+}
+
+// 15/12: quem pulou o CPF no formulário gera o Pix aqui, na página de pagamento, sem refazer o pedido.
+// POST { c, cpf } → { ok, pix? }. O CPF só vai pro Asaas; não fica guardado no pedido.
+const tentPix = new Map<string, number>()
+export async function POST(req: NextRequest) {
+  const b: any = await req.json().catch(() => ({}))
+  const c = limpaCodigo(b.c)
+  if (!c.startsWith(rxConfig.prefixo)) return resposta({ erro: 'sem código' }, 400)
+  if (!cpfValido(b.cpf)) return resposta({ erro: 'Esse CPF não confere. Confere os números.' }, 400)
+  const n = (tentPix.get(c) || 0) + 1
+  tentPix.set(c, n); if (tentPix.size > 5000) tentPix.clear()
+  if (n > 5) return resposta({ erro: 'Muitas tentativas. Usa o cartão ou responde o e-mail do pedido.' }, 429)
+  const p = await db.um('pedidos', { codigo: c })
+  if (!p) return resposta({ erro: 'pedido não encontrado' }, 404)
+  if (p.status !== 'aguardando_pagamento') return resposta({ erro: 'Este pedido não está mais esperando pagamento.' }, 409)
+  if (p.gateway_id) return resposta({ ok: true })
+  try {
+    const ct = p.contato || {}
+    const r = await pixDepois({ codigo: c, preco: +p.preco, descricao: `${rxConfig.marca}: ${p.entrada?.negocio || ''}`.slice(0, 100), nome: ct.nome || '', email: ct.email || '', whatsapp: ct.whatsapp || '', cpf: String(b.cpf).replace(/\D/g, '') })
+    await db.atualiza('pedidos', { id: p.id }, { gateway_id: r.id })
+    return resposta({ ok: true })
+  } catch (e: any) {
+    console.error('pix depois', c, String(e?.message || e).slice(0, 200))
+    return resposta({ erro: 'Não deu pra gerar o Pix agora. Tenta de novo em instantes ou usa o cartão.' }, 502)
+  }
 }
