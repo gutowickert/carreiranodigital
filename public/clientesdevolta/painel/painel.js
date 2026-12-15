@@ -48,7 +48,8 @@ function tagPer(P0) { return '<span class="tag">' + esc(P0.etiqueta) + '</span>'
 
 // ---- oferta (14/12) ----
 // a lista vem do servidor (D.regras.ofertas: id, nome, curto, preco); antes de carregar, esta serve de base
-var OFS_BASE = [{ id: 'site', nome: 'Clientes de Volta · site', curto: 'CdV · site', preco: 135 }, { id: 'quiz', nome: 'Clientes de Volta · quiz', curto: 'CdV · quiz', preco: 135 },
+// 15/12: Clientes de Volta pelo site saiu do painel (Guto); só o quiz segue
+var OFS_BASE = [{ id: 'quiz', nome: 'Clientes de Volta · quiz', curto: 'CdV · quiz', preco: 135 },
   { id: 'raiox', nome: 'Raio-X', completo: 'Raio-X do Negócio', curto: 'Raio-X', preco: 90 }, { id: 'estrelas', nome: 'Mais estrelas', completo: 'Mais estrelas no Google', curto: 'Estrelas', preco: 130 },
   { id: 'datas', nome: 'Datas que vendem', completo: 'Datas que vendem', curto: 'Datas', preco: 90 }]
 function OFS() { return (D && D.regras.ofertas && D.regras.ofertas.length) ? D.regras.ofertas : OFS_BASE }
@@ -120,7 +121,7 @@ var STATUS = { aguardando_pagamento: ['Esperando pagamento', 'info'], pago: ['Pa
 var ETAPA_PED = { gerando: ['gerando', 'info'], pronto: ['entregue', 'bom'], erro: ['erro na entrega', 'ruim'] }
 var FORMA = { PIX: 'Pix', CREDIT_CARD: 'Cartão', BOLETO: 'Boleto', DEBIT_CARD: 'Débito' }
 var ehCdv = function (of) { return of === 'site' || of === 'quiz' }
-var daOf = function (of) { return function (p) { return !of || (p.caminho || 'site') === of } }
+var daOf = function (of) { return function (p) { var c = p.caminho || 'site'; return of ? c === of : c !== 'site' } }   // 15/12: o site fica fora até do total
 // a Meta do período (ou null se não deu pra ler)
 function metaDe(P0) { var c = CP[P0.chave]; return c && c.ok ? c : null }
 var CAMPOS = ['gasto', 'impressoes', 'cliques', 'cliquesLink', 'visitas', 'checkoutsMeta', 'comprasMeta']
@@ -149,8 +150,8 @@ function numeros(de, ate, P0, of) {
   var semTaxa = vendas.filter(function (p) { return p.taxa == null }).length
   // custo da IA (só o Clientes de Volta tem; numa oferta, conta o aluno que veio por ela)
   var iaReal = 0, iaFora = 0, alCam = {}
-  if (of) D.alunos.forEach(function (a) { alCam[a.id] = a.caminho || 'site' })
-  if (!of || ehCdv(of)) D.iaDia.forEach(function (x) { if (x.dia >= de && x.dia <= ate && (!of || (alCam[x.aluno_id] || 'site') === of)) { if (x.fora) iaFora += x.usd; else iaReal += x.usd } })
+  D.alunos.forEach(function (a) { alCam[a.id] = a.caminho || 'site' })
+  if (!of || ehCdv(of)) D.iaDia.forEach(function (x) { if (x.dia >= de && x.dia <= ate && (of ? (alCam[x.aluno_id] || 'site') === of : (alCam[x.aluno_id] || 'site') !== 'site')) { if (x.fora) iaFora += x.usd; else iaReal += x.usd } })
   var m = P0 ? metaDe(P0) : null, mt = somaMeta(m, of)
   var reemb = D.pedidos.filter(function (p) { return d0(p) && real(p) && p.status === 'reembolsado' && noPer(p.pago_em || p.criado_em, de, ate) })
   // quem abriu o pagamento no nosso contador: quiz = etapa "checkout" do quiz; produto novo = evento de checkout dele; site = não tem

@@ -167,12 +167,12 @@ export async function dadosPainel() {
 const cache = new Map<string, { em: number; v: any }>()
 // de qual oferta é a linha da Meta: primeiro pelo id da campanha; sem id configurado, pelo nome
 export function ofertaDaCampanha(id: string, nome: string): Oferta | null {
-  if (id === cdvPainel.campanha) return 'site'
+  if (id === cdvPainel.campanha) return null   // 15/12: Clientes de Volta pelo site saiu do painel (Guto); o gasto dela não entra
   if (id === cdvPainel.campanhaQuiz) return 'quiz'
   for (const x of EXTERNOS) if (x.campanha && id === x.campanha) return x.id
   const n = String(nome || '')
   for (const x of EXTERNOS) if (!x.campanha && x.nomeCampanha(n)) return x.id
-  if (/clientes de volta/i.test(n)) return /quiz/i.test(n) ? 'quiz' : 'site'
+  if (/clientes de volta/i.test(n)) return /quiz/i.test(n) ? 'quiz' : null
   return null
 }
 
@@ -218,7 +218,6 @@ export async function metaPainel(desde: string, ate: string) {
 export const missoesPainel = () => MISSOES.map(m => ({ id: m.id, numero: m.numero, titulo: m.titulo, extra: !!m.bump }))
 // o que o navegador precisa de cada oferta (nome e preço) pra montar o seletor e a comparação
 export const ofertasPainel = (precoCdv: number) => [
-  { id: 'site', nome: 'Clientes de Volta · site', curto: 'CdV · site', preco: precoCdv, cdv: true },
   { id: 'quiz', nome: 'Clientes de Volta · quiz', curto: 'CdV · quiz', preco: precoCdv, cdv: true },
   ...EXTERNOS.map(x => ({ id: x.id, nome: x.id === 'raiox' ? 'Raio-X' : x.id === 'estrelas' ? 'Mais estrelas' : x.nome, completo: x.nome, curto: x.id === 'raiox' ? 'Raio-X' : x.id === 'estrelas' ? 'Estrelas' : 'Datas', preco: x.preco, cdv: false })),
 ]
