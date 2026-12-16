@@ -22,7 +22,7 @@ const horaBR = (d = new Date()) => (d.getUTCHours() + 21) % 24
 export const hojeBR = (d = new Date()) => new Date(d.getTime() - 3 * 3600e3).toISOString().slice(0, 10)
 const dia = (s: string) => { const [d, m, a] = s.split('/'); return new Date(Date.UTC(+a, +m - 1, +d, 12)) }
 const SEMANA = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado']
-const reais = (v: number) => v >= 1e6 ? 'R$ ' + (v / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + (v < 2e6 ? ' milhão' : ' milhões') : 'R$ ' + Number(v || 0).toLocaleString('pt-BR', Number.isInteger(Number(v)) ? { maximumFractionDigits: 0 } : { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+const reais = (v: number) => v >= 1e9 ? 'R$ ' + (v / 1e9).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + (v < 2e9 ? ' bilhão' : ' bilhões') : v >= 1e6 ? 'R$ ' + (v / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + (v < 2e6 ? ' milhão' : ' milhões') : 'R$ ' + Number(v || 0).toLocaleString('pt-BR', Number.isInteger(Number(v)) ? { maximumFractionDigits: 0 } : { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
 export const storiesLigado = (neg: any) => neg?.meta?.stories?.ligado === true
 // 08/12 (Guto, as duas lotéricas): o lote da MANHÃ (resultados + próximos sorteios, dado da Caixa) sai direto, sem botão, e a Maia

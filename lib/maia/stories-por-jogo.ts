@@ -167,7 +167,7 @@ export async function svgResultadoJogo(neg: any, c: Concurso, logo: string | nul
   }
   if (c.acumulado) { s += await pilula(W / 2, y, 'ACUMULOU', k.bola === '#ffffff' ? '#ffffff' : k.bola, k.bola === '#ffffff' ? k.fundo : '#ffffff', 32); y += 32 * 1.75 + 10 }
   y = Math.max(y + 40, 930)
-  if (c.valorEstimadoProximoConcurso && c.dataProximoConcurso && !/federal/.test(api)) {
+  if (c.valorEstimadoProximoConcurso && c.dataProximoConcurso && !/federal/.test(api) && !(api === "megasena" && semEstimativaMega(neg))) {
     s += await tx(`PRÊMIO ESTIMADO · ${diaCurto(c.dataProximoConcurso).toUpperCase()}`, W / 2, y + 40, 29, t, 'extra', 'm', 900, 4, 0.9)
     s += await tx(valorCurto(c.valorEstimadoProximoConcurso).toUpperCase(), W / 2, y + 140, 108, t, 'black', 'm', 960)
     y += 175
@@ -184,10 +184,13 @@ async function bolasLinha(dez: string[], y: number, k: Cj) {
   return { s, h: d }
 }
 
+// enquanto a arte da Virada roda (até 31/12), a estimativa da Mega fica só nela (pedido do Vitor, 16/12)
+export function semEstimativaMega(neg: any) { return !!neg?.meta?.stories?.virada_arte && hojeBR() <= VIRADA_ATE }
+
 // ---------- próximos sorteios (fundo claro) ----------
 export async function svgProximosClaro(neg: any, cs: Concurso[], logo: string | null) {
   const azul = neg?.marca?.cores?.primaria || '#144490', marinho = '#13306b', cinza = '#5d6478'
-  const prox = cs.filter(c => c.dataProximoConcurso && c.valorEstimadoProximoConcurso && diaDe(c.dataProximoConcurso).toISOString().slice(0, 10) >= hojeBR())
+  const prox = cs.filter(c => !(c.api === "megasena" && semEstimativaMega(neg))).filter(c => c.dataProximoConcurso && c.valorEstimadoProximoConcurso && diaDe(c.dataProximoConcurso).toISOString().slice(0, 10) >= hojeBR())
     .sort((a, b) => +diaDe(a.dataProximoConcurso) - +diaDe(b.dataProximoConcurso) || b.valorEstimadoProximoConcurso - a.valorEstimadoProximoConcurso)
   let s = `<rect width="1080" height="1920" fill="#f7f4ef"/><rect width="1080" height="250" fill="${azul}"/>`
   s += `<rect x="80" y="130" width="250" height="86" rx="16" fill="#ffffff"/>`
