@@ -55,7 +55,10 @@ export async function retomadas(relogio = new Date()) {
     const { ultimo } = await registraFollowup(lead, { tipo, como })
     if (cv) {
       // 05/11: o canal do negócio. Dentro da janela de 24 h, a retomada escrita pela Maia; fora dela, o modelo aprovado (maia_retomada).
-      if (como === 'texto') await mandaTexto(cv, texto)
+      if (como === 'texto') {
+        await mandaTexto(cv, texto)
+        if (tipo === 'retomada') { const { mandaViradaQueFaltou } = await import('./boloes'); await mandaViradaQueFaltou(neg, cv).catch(() => 0) }
+      }
       else {
         // 08/11 (T2): o modelo no tom do negócio (maia_retomada_voce no "você", o padrão)
         const modelo = nomeDoModelo(neg, 'maia_retomada'), voce = modelo.endsWith('_voce')

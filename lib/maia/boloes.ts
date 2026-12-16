@@ -403,6 +403,16 @@ async function mandaGrupo(neg: any, cv: any, grupo: 'dia' | 'virada', titulo: st
   if (n) await db.evento('boloes_fotos_cliente', neg.id, { conversa_id: cv.id, data: hojeBR(), fotos: n, grupo, modo: o.modo })
   return { n, sobrou: Math.max(0, faltam.length - fotos.length), sobra: faltam.filter(f => !fotos.includes(f)) }
 }
+// 16/12 (Guto, Resolve): quem chegou antes do mostrar_todos viu só as 3 mais baratas da Virada. Na retomada escrita (janela
+// aberta), vão junto as fotos da Virada que faltaram nessa conversa. Só pra quem já recebeu alguma da Virada e com mostrar_todos ligado
+export async function mandaViradaQueFaltou(neg: any, cv: any) {
+  if (!vendeBolao(neg) || !mostraTodos(neg)) return 0
+  const env = (await enviadasNaConversa(cv)).virada
+  if (!env.size) return 0
+  const virada = await fotosViradaLista(neg).catch(() => [] as Foto[])
+  const x = await mandaGrupo(neg, cv, "virada", "Separei também as opções maiores da Virada, com mais números:", virada, { modo: "mais", max: 12 }).catch(() => ({ n: 0 }))
+  return x.n
+}
 export const MAIS_OPCOES = 'Tenho mais opções, quer ver? Se gostou de alguma dessas, me diz qual que eu já separo a tua cota.'
 // 06/12: o cliente pediu pra ver mais opções / de novo? (pela mensagem dele, ou pelo "sim" depois da nossa pergunta)
 const SIM = /^\s*(sim|s|ss|quero|quero sim|quero ver|pode|pode ser|pode mandar|manda|mostra|claro|bora|ok|okay|beleza|blz|por favor|isso|aham|uhum)\b/
