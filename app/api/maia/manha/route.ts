@@ -5,7 +5,7 @@
 import { timingSafeEqual } from 'node:crypto'
 import { rotinaPedidoBoloes } from '@/lib/maia/pedido-boloes'
 
-export const maxDuration = 60
+export const maxDuration = 120
 const igual = (a: string, b: string) => { const x = Buffer.from(a), y = Buffer.from(b); return x.length === y.length && timingSafeEqual(x, y) }
 
 export async function GET(req: Request) {
@@ -13,5 +13,10 @@ export async function GET(req: Request) {
   const segredo = !!cron && igual(req.headers.get('authorization') || '', 'Bearer ' + cron)
   const chave = !!rotina && igual(req.headers.get('x-chave') || '', rotina)
   if (!segredo && !chave) return Response.json({ erro: 'não autorizado' }, { status: 401 })
+  // 16/12: ?stories=1 (agendador das 8h50, db/maia-stories-hora.sql): o lote da manhã de quem tem meta.stories.manha_hora
+  if (new URL(req.url).searchParams.get('stories') === '1') {
+    const { rotinaStories } = await import('@/lib/maia/stories')
+    return Response.json({ stories: await rotinaStories(new Date(), { naHora: true }) })
+  }
   return Response.json({ pedido_boloes: await rotinaPedidoBoloes() })
 }

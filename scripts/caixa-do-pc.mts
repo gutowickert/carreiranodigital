@@ -10,3 +10,9 @@ const concursos = await concursosCaixa({ direto: true })
 if (concursos.length < 5) { console.log('Caixa respondeu só', concursos.length, 'jogo(s); não guardei.', ultimaFalhaCaixa); process.exit(1) }
 await db.sobe(CAIXA_PC, Buffer.from(JSON.stringify({ em: new Date().toISOString(), concursos })), 'application/json')
 console.log(new Date().toLocaleString('pt-BR'), 'guardei', concursos.length, 'jogos:', concursos.map(c => `${c.nome} ${c.numeroProximo} ${c.dataProximoConcurso} R$ ${c.valorEstimadoProximoConcurso}`).join(' | '))
+// 16/12 (stories-por-jogo.ts, Resolve): Super Sete, Federal e Loteca também, numa cópia separada (a nuvem leva 403 da Caixa)
+try {
+  const { concursosExtras, EXTRAS_PC } = await import('../lib/maia/stories-por-jogo')
+  const ex = await concursosExtras({ direto: true })
+  if (ex.length) { await db.sobe(EXTRAS_PC, Buffer.from(JSON.stringify({ em: new Date().toISOString(), concursos: ex })), 'application/json'); console.log('extras:', ex.map(c => c.nome + ' ' + c.numero).join(' | ')) }
+} catch (e: any) { console.log('extras falhou:', e?.message || e) }

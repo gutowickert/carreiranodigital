@@ -472,8 +472,18 @@ export async function geraLote(neg: any, lote: Lote, opc: { itens?: any[]; concu
   if (lote === 'manha') {
     const cs = opc.concursos || await concursosCaixa()
     if (!cs.length) throw new Error('o site da Caixa não respondeu')
-    await guarda('resultados', (await svgResultados(neg, cs, logo)).svg)
-    await guarda('proximos', (await svgProximos(neg, cs, logo)).svg)
+    // 16/12 (Resolve): meta.stories.modelo = 'por_jogo': um story por jogo, próximos sorteios claro e a Virada (stories-por-jogo.ts)
+    const { modeloPorJogo, artesPorJogo } = await import('./stories-por-jogo')
+    if (modeloPorJogo(neg)) {
+      for (const a of await artesPorJogo(neg, cs)) {
+        const ext = a.tipo === 'virada' ? 'jpg' : 'png'
+        const caminho = `${neg.id}/stories/${data}-${a.tipo}-${Math.random().toString(36).slice(2, 6)}.${ext}`
+        await db.sobe(caminho, a.buf, ext === 'jpg' ? 'image/jpeg' : 'image/png'); imgs.push({ tipo: a.tipo, caminho, titulo: a.titulo } as any)
+      }
+    } else {
+      await guarda('resultados', (await svgResultados(neg, cs, logo)).svg)
+      await guarda('proximos', (await svgProximos(neg, cs, logo)).svg)
+    }
   } else {
     // 08/12 (regra da loja: nunca falar de sorteio que já passou): bolão com a data do sorteio no passado não entra no story
     const { sorteioPassou } = await import('./regras-conteudo')
@@ -560,7 +570,8 @@ export async function pedeAprovacao(neg: any, ev: any) {
   const imgs: any[] = ev.detalhe.imgs || [], novas = imgs.filter(im => !im.ja_mostrada)
   for (const im of novas) await mandaImagem(cv, (await db.link(im.caminho, 3 * 86400))!, '')
   const n = imgs.length, k = novas.length
-  const qual = ev.detalhe.lote === 'manha' ? 'Os stories de hoje: resultados e próximos sorteios.'
+  const res = imgs.filter((im: any) => /^resultado-/.test(im.tipo)).length
+  const qual = ev.detalhe.lote === 'manha' ? (res ? `Os ${n} stories de hoje: ${res} ${res === 1 ? 'resultado' : 'resultados'}, próximos sorteios${imgs.some((im: any) => im.tipo === 'virada') ? ' e Mega da Virada' : ''}.` : 'Os stories de hoje: resultados e próximos sorteios.')
     : k < n ? `Chegou mais ${k === 1 ? '1 bolão' : k + ' bolões'}. Com ${n - k === 1 ? 'o de antes' : `os ${n - k} de antes`}, são ${n} stories do bolão esperando.`
     : n > 1 ? `Os ${n} stories do bolão de hoje.` : ev.detalhe.titulo ? `Story do bolão: ${ev.detalhe.titulo}.` : 'O story do bolão de hoje.'
   await mandaBotoes(cv, `${qual} ${n > 1 ? 'Posto todos no Instagram?' : 'Posto no Instagram?'}`, [{ id: `story:${ev.id}:sim`, titulo: n > 1 ? 'Postar tudo' : 'Postar' }, { id: `story:${ev.id}:nao`, titulo: 'Agora não' }])
@@ -719,7 +730,8 @@ export async function bolaoDoDiaChegou(neg: any, opc: { forcar?: boolean } = {})
   try {
     const manhas = (await db.lista('eventos', { negocio_id: neg.id, tipo: 'story_lote' }, { ordem: 'criado_em', desc: true, limite: 60 }))
       .filter((e: any) => e.detalhe?.data === hojeBR() && e.detalhe?.lote === 'manha')
-    if (!manhas.some((e: any) => ['aguardando', 'postado', 'postando'].includes(e.detalhe?.status))) {
+    const hm = manhaHora(neg), agoraHM = new Date(Date.now() - 3 * 3600e3).toISOString().slice(11, 16)
+    if (!(hm && agoraHM < hm) && !manhas.some((e: any) => ['aguardando', 'postado', 'postando'].includes(e.detalhe?.status))) {
       const falhou = manhas.find((e: any) => e.detalhe?.status === 'erro')
       r = { ...r, manha: falhou ? await pedeAprovacao(neg, falhou) : await loteManha(neg, 'bolao') }
     }
@@ -772,12 +784,17 @@ export async function limpaStoriesAntigos(neg: any, relogio = new Date(), dias =
 // 14/12 (relatório da Amanda, Zart: em 10/12 e 12/12 o story de resultados saiu só com Mega-Sena e Timemania): a Caixa bloqueia
 // o servidor e a reserva às vezes falha. Story pela metade NÃO sai: com jogo faltando, tenta de novo às 9h e às 10h; às 11h, se
 // ainda faltar, não posta e avisa a operação e a equipe (uma vez)
-export async function rotinaStories(relogio = new Date(), opc: { forcar?: boolean } = {}) {
-  const hora = horaBR(relogio)
+// 16/12 (Guto, Resolve: "precisa passar pela aprovação do Vitor, envie a aprovação às 8h50 todo dia"): meta.stories.manha_hora
+// ('08:50') tira o negócio da rotina das 8h05; o agendador do banco chama /api/maia/manha?stories=1 às 8h50 (naHora) e o lote
+// sai pra aprovação nessa hora. Com jogo faltando, as tentativas das 9h e 10h seguem como antes
+export const manhaHora = (neg: any) => /^\d{2}:\d{2}$/.test(String(neg?.meta?.stories?.manha_hora || '')) ? String(neg.meta.stories.manha_hora) : null
+export async function rotinaStories(relogio = new Date(), opc: { forcar?: boolean; naHora?: boolean } = {}) {
+  const hora = opc.naHora ? 8 : horaBR(relogio)
   if (!opc.forcar && (hora < 8 || hora > 11)) return []
   const feitos: any[] = []
   let cs: Concurso[] | null = null
   for (const neg of (await db.lista('negocios')).filter((n: any) => storiesLigado(n) && !['cancelado', 'pausado'].includes(n.status))) {
+    if (opc.naHora ? !manhaHora(neg) : (!!manhaHora(neg) && hora === 8 && !opc.forcar)) continue
     await limpaStoriesAntigos(neg, relogio).catch(() => null)   // 07/12: a limpeza diária das artes antigas
     if (await loteDoDia(neg.id, 'manha').catch(() => null)) continue
     if (!opc.forcar && hora > 8 && !(await esperandoResultados(neg.id))) continue   // 8h já deu certo de outro jeito, ou já desistiu hoje
