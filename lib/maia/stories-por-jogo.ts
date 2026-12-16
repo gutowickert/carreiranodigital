@@ -232,6 +232,18 @@ export async function viradaPronta(neg: any): Promise<Buffer | null> {
   } catch { return null }
 }
 
+// 16/12 (Resolve, IPVA): artes da equipe que saem todo dia no lote da manhã até avisarem. meta.stories.fixas = [{ arte, titulo, ate? }]
+export async function fixasProntas(neg: any): Promise<{ tipo: string; buf: Buffer; titulo: string }[]> {
+  const out: { tipo: string; buf: Buffer; titulo: string }[] = []
+  const lista: any[] = Array.isArray(neg?.meta?.stories?.fixas) ? neg.meta.stories.fixas : []
+  const sharp = (await import("sharp")).default
+  for (const [i, f] of lista.entries()) {
+    if (!f?.arte || f.desligada || (f.ate && hojeBR() > f.ate)) continue
+    try { out.push({ tipo: "fixa-" + i, buf: await sharp(await db.baixa(f.arte)).resize(1080, 1920, { fit: "cover" }).jpeg({ quality: 90 }).toBuffer(), titulo: String(f.titulo || "Story fixo") }) } catch { /* arte sumiu */ }
+  }
+  return out
+}
+
 export async function pngDe(svg: string): Promise<Buffer> {
   const sharp = (await import('sharp')).default
   return sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1920">${svg}</svg>`)).png().toBuffer()
@@ -287,5 +299,6 @@ export async function artesPorJogo(neg: any, cs: Concurso[]): Promise<{ tipo: st
   out.push({ tipo: 'proximos', buf: await pngDe(await svgProximosClaro(neg, todos, logo)), titulo: 'Próximos sorteios' })
   const v = await viradaPronta(neg)
   if (v) out.push({ tipo: 'virada', buf: v, titulo: 'Mega da Virada' })
+  for (const f of await fixasProntas(neg)) out.push(f)
   return out
 }

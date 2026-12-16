@@ -476,7 +476,7 @@ export async function geraLote(neg: any, lote: Lote, opc: { itens?: any[]; concu
     const { modeloPorJogo, artesPorJogo } = await import('./stories-por-jogo')
     if (modeloPorJogo(neg)) {
       for (const a of await artesPorJogo(neg, cs)) {
-        const ext = a.tipo === 'virada' ? 'jpg' : 'png'
+        const ext = a.tipo === 'virada' || a.tipo.startsWith('fixa') ? 'jpg' : 'png'
         const caminho = `${neg.id}/stories/${data}-${a.tipo}-${Math.random().toString(36).slice(2, 6)}.${ext}`
         await db.sobe(caminho, a.buf, ext === 'jpg' ? 'image/jpeg' : 'image/png'); imgs.push({ tipo: a.tipo, caminho, titulo: a.titulo } as any)
       }
@@ -571,7 +571,7 @@ export async function pedeAprovacao(neg: any, ev: any) {
   for (const im of novas) await mandaImagem(cv, (await db.link(im.caminho, 3 * 86400))!, '')
   const n = imgs.length, k = novas.length
   const res = imgs.filter((im: any) => /^resultado-/.test(im.tipo)).length
-  const qual = ev.detalhe.lote === 'manha' ? (res ? `Os ${n} stories de hoje: ${res} ${res === 1 ? 'resultado' : 'resultados'}, próximos sorteios${imgs.some((im: any) => im.tipo === 'virada') ? ' e Mega da Virada' : ''}.` : 'Os stories de hoje: resultados e próximos sorteios.')
+  const qual = ev.detalhe.lote === 'manha' ? (res ? `Os ${n} stories de hoje: ${res} ${res === 1 ? 'resultado' : 'resultados'}, próximos sorteios${imgs.some((im: any) => im.tipo === 'virada') ? ', Mega da Virada' : ''}${imgs.filter((im: any) => /^fixa/.test(im.tipo)).map((im: any) => ', ' + im.titulo).join('')}.` : 'Os stories de hoje: resultados e próximos sorteios.')
     : k < n ? `Chegou mais ${k === 1 ? '1 bolão' : k + ' bolões'}. Com ${n - k === 1 ? 'o de antes' : `os ${n - k} de antes`}, são ${n} stories do bolão esperando.`
     : n > 1 ? `Os ${n} stories do bolão de hoje.` : ev.detalhe.titulo ? `Story do bolão: ${ev.detalhe.titulo}.` : 'O story do bolão de hoje.'
   await mandaBotoes(cv, `${qual} ${n > 1 ? 'Posto todos no Instagram?' : 'Posto no Instagram?'}`, [{ id: `story:${ev.id}:sim`, titulo: n > 1 ? 'Postar tudo' : 'Postar' }, { id: `story:${ev.id}:nao`, titulo: 'Agora não' }])
