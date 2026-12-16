@@ -12,7 +12,15 @@ export async function GET(req: Request) {
   const cron = process.env.CRON_SECRET || '', rotina = process.env.MAIA_ROTINA_CHAVE || ''
   const segredo = !!cron && igual(req.headers.get('authorization') || '', 'Bearer ' + cron)
   const chave = !!rotina && igual(req.headers.get('x-chave') || '', rotina)
-  if (!segredo && !chave) return Response.json({ erro: 'não autorizado' }, { status: 401 })
+  // 16/12: o agendador das 8h50 (pg_cron 'maia-stories-hora') manda ?chave= guardada em recado_suporte_estado (stories_hora:chave_cron)
+  const url = new URL(req.url)
+  let chaveStories = false
+  if (url.searchParams.get('stories') === '1' && url.searchParams.get('chave')) {
+    const { leEstado } = await import('@/lib/maia/vigia-clientes')
+    const certa = String((await leEstado('stories_hora:chave_cron').catch(() => '')) || '')
+    chaveStories = !!certa && igual(url.searchParams.get('chave') || '', certa)
+  }
+  if (!segredo && !chave && !chaveStories) return Response.json({ erro: 'não autorizado' }, { status: 401 })
   // 16/12: ?stories=1 (agendador das 8h50, db/maia-stories-hora.sql): o lote da manhã de quem tem meta.stories.manha_hora
   if (new URL(req.url).searchParams.get('stories') === '1') {
     const { rotinaStories } = await import('@/lib/maia/stories')
