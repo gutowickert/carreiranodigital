@@ -139,7 +139,18 @@ export async function POST(req: Request) {
       if (ultCliente && Date.now() - Date.parse(ultCliente.criado_em) < ESPERA - 1000) continue
       const ultDono = msgs.find(x => x.autor === 'dono')
       if (ultDono && Date.now() - Date.parse(ultDono.criado_em) < QUIETA_MS) continue
+      // 15/12 (Resolve): só UMA chamada responde. A mensagem do cliente grava ultima_msg_em; quem pega a vez marca agora, e a outra
+      // chamada que terminou a espera junto já acha a marca nova e sai (antes as duas respondiam e a cliente recebia tudo em dobro)
+      const vez = await db.pegaVez('conversas', { id }, 'ultima_msg_em', new Date(Date.now() - (ESPERA - 1000)).toISOString(), { ultima_msg_em: new Date().toISOString() }).catch(() => true)
+      if (!vez) continue
+      const lidoAte = msgs[0]?.criado_em || new Date(0).toISOString()
       await respondeCliente(id).catch(async (e: any) => { await avisaEquipe('a Maia falhou com um cliente', String(e?.message || e).slice(0, 160), negocio_id) })
+      // 15/12 (Resolve, Solange): a pergunta do FGTS chegou enquanto a Maia escrevia a resposta do "Bom dia" e ficou sem resposta (a
+      // chamada dela achou a resposta da Maia depois e saiu). Chegou mensagem do cliente durante a resposta: responde ela agora
+      const depois = await db.lista('msgs', { conversa_id: id }, { ordem: 'criado_em', desc: true, limite: 30 }).catch(() => [] as any[])
+      const ultMaia = depois.find((x: any) => x.autor === 'maia')
+      const perdidas = depois.filter((x: any) => x.autor === 'cliente' && String(x.criado_em) > String(lidoAte) && ultMaia && String(x.criado_em) < String(ultMaia.criado_em))
+      if (perdidas.length) await respondeCliente(id, { desde: perdidas[perdidas.length - 1].criado_em }).catch(async (e: any) => { await avisaEquipe('a Maia falhou com um cliente', String(e?.message || e).slice(0, 160), negocio_id) })
     }
   })
   return NextResponse.json({ ok: true })

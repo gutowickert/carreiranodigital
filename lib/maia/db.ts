@@ -135,6 +135,19 @@ export const maiaDb = {
     return req(`/rest/v1/maia_${tab}?${qs(f)}`, { method: 'PATCH', body: JSON.stringify(campos), headers: { Prefer: 'return=representation' } })
   },
 
+  // 15/12 (Resolve, Solange): duas chamadas do webhook terminaram a espera juntas e a cliente recebeu tudo em dobro. "Pega a vez":
+  // muda a linha só se a coluna está vazia ou é mais velha que 'antesDe' (uma condição só no banco, então só uma chamada ganha)
+  async pegaVez(tab: string, f: Filtro, coluna: string, antesDe: string, campos: Linha): Promise<boolean> {
+    if (maiaLocal()) {
+      const l = le(tab); let ok = false
+      for (const x of l) if (casa(x, f) && (x[coluna] == null || String(x[coluna]) < antesDe)) { Object.assign(x, campos); ok = true }
+      if (ok) grava(tab, l); return ok
+    }
+    const or = `or=(${coluna}.is.null,${coluna}.lt.${encodeURIComponent(antesDe)})`
+    const r = await req(`/rest/v1/maia_${tab}?${qs(f)}&${or}`, { method: 'PATCH', body: JSON.stringify(campos), headers: { Prefer: 'return=representation' } })
+    return Array.isArray(r) && r.length > 0
+  },
+
   async apaga(tab: string, f: Filtro) {
     if (maiaLocal()) { grava(tab, le(tab).filter(x => !casa(x, f))); return }
     await req(`/rest/v1/maia_${tab}?${qs(f)}`, { method: 'DELETE' })

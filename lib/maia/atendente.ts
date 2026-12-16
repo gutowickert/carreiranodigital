@@ -19,7 +19,7 @@ import { anotaClique } from './conversoes'
 import { comPendencias } from './pendencias'
 import { respostaFixa } from './fixas'
 import { origemDoTexto } from './social'
-import { menuLigado, lojaAberta, escolhaDoMenu, jaPedeBolao, textoMenu, textoAtendente, ofereceu, passouPeloMenu, RODAPE, DICA_BOLOES } from './menu-inicial'   // 09/12: menu com atendente (Zart)
+import { menuLigado, lojaAberta, quandoVolta, escolhaDoMenu, jaPedeBolao, textoMenu, textoAtendente, ofereceu, passouPeloMenu, RODAPE, DICA_BOLOES } from './menu-inicial'   // 09/12: menu com atendente (Zart)
 import { codigoPremio } from './premio-codigo'   // 07/12: o código do anúncio do prêmio da vez (#PREMIO-<JOGO>-<CONCURSO>)
 import { textoDaMidia, midiaFalhou, ehComprovante, valorDoComprovante, pagadorDoComprovante, reais, COMPROVANTE, NAO_OUVIU, NAO_VIU, type MidiaCliente } from './midia-cliente'
 import { textoRegrasAprendidas } from './aprendizado'   // 13/11 (aprendizado): as regras que a equipe aprovou
@@ -476,6 +476,18 @@ FORMATO: uma ou duas mensagens, cada uma entre <msg> e </msg>.`
 // texto que é relatório pra equipe e não mensagem pro cliente (fala do cliente na 3ª pessoa, de etapa, de ferramenta)
 const RELATORIO = /\b([Rr]espondi|[Aa]visei|[Mm]andei|[Pp]erguntei|[Dd]isse|[Ee]xpliquei)( pr[ao]| a| o| à)? [A-ZÁÉÍÓÚ][a-zà-ú]+\b|\b[Dd]eixei a conversa\b|\betapa\s*["“']|\b(a|o) cliente\b|\b([Ee]la|[Ee]le) (perguntou|pediu|quer saber)\b|perguntar_ao_dono|mudar_etapa/
 
+// 15/12 (Guto, Resolve: "avisa que vai mandar pra equipe e que ela responde amanhã em horário comercial"): com a loja fechada,
+// a passagem pra equipe diz quando ela responde (só em negócio com o horário de atendimento configurado em menu_inicial.abre)
+function quandoEquipe(neg: any): string | null {
+  if (!neg?.meta?.atendimento?.menu_inicial?.abre || lojaAberta(neg)) return null
+  return `${quandoVolta(neg)}, no horário comercial`
+}
+function textoChamei(neg: any) {
+  const tu = tomDoNegocio(neg).pessoa === 'tu', q = quandoEquipe(neg)
+  if (q) return `Já passei ${tu ? 'a tua' : 'a sua'} mensagem pra equipe. ${tu ? 'Te respondem' : 'Respondem'} por aqui ${q}.`
+  return tu ? 'Já chamei a equipe aqui pra continuar contigo. É só aguardar um pouquinho, que te respondem por aqui mesmo.' : 'Já chamei a equipe aqui pra continuar com você. É só aguardar um pouquinho, que te respondem por aqui mesmo.'
+}
+
 // 01/12: serviço da lotérica no texto do cliente (só em negócio que vende bolão). Devolve o nome do serviço pra frase, ou null
 function servicoDaLoterica(neg: any, texto: string): string | null {
   const c = neg?.contexto || {}
@@ -488,7 +500,8 @@ function servicoDaLoterica(neg: any, texto: string): string | null {
   if (/\bpagar (a |uma |minha |as |minhas )?contas?\b|\bconta de (luz|agua|energia|telefone|internet|gas)\b|\bfaturas?\b/.test(t)) return 'Pagamento de conta'
   if (/\bdeposit\w*/.test(t)) return 'Depósito'
   if (/\bsaque\b|\bsacar\b/.test(t)) return 'Saque'
-  if (/\bfgts\b|\bbolsa familia\b|\bseguro.desemprego\b|\bpis\b/.test(t)) return 'Esse atendimento'
+  // 15/12 (Resolve, Solange): "quanto posso sacar do meu fundo de garantia" passou batido e recebeu os bolões
+  if (/\bfgts\b|\bfundo de garantia\b|\bsaque.aniversario\b|\bbolsa familia\b|\bseguro.desemprego\b|\bpis\b|\babono\b|\bbeneficio do inss\b/.test(t)) return 'Esse atendimento'
   if (/\brecarga\b/.test(t)) return 'Recarga'
   if (/\bmalote\b/.test(t)) return 'Malote'
   if (/\btroco\b/.test(t)) return 'Troco'
@@ -499,9 +512,11 @@ function servicoDaLoterica(neg: any, texto: string): string | null {
 
 // 09/12 (Zart: "quer oferecer pras pessoas atendimento humano de primeiro"): com meta.atendimento.menu_inicial ligado, a 1ª
 // mensagem sem pedido claro recebe o menu (1 bolões, 2 atendente); o "2" passa pra equipe e o "3" volta pra compra (menu-inicial.ts)
-export async function respondeCliente(conversa_id: string) {
+export async function respondeCliente(conversa_id: string, opc: { desde?: string } = {}) {
   const cv = await db.um('conversas', { id: conversa_id })
   if (!cv || cv.canal !== 'cliente' || cv.modo !== 'ia') return null
+  // 15/12 (Resolve, Solange): mensagem que chegou ENQUANTO a Maia escrevia a resposta anterior (o webhook chama de novo com 'desde')
+  if (opc.desde) return respondeClienteBase(conversa_id, 'O CLIENTE MANDOU MENSAGEM NOVA ENQUANTO TU RESPONDIA (está antes da tua última resposta na conversa): responde ESSA mensagem agora, sem repetir o que tu já mandou nem se apresentar de novo.', { desde: opc.desde })
   const neg = await db.um('negocios', { id: cv.negocio_id })
   if (!neg || !menuLigado(neg)) return respondeClienteBase(conversa_id)
   const msgs = await db.lista('msgs', { conversa_id }, { ordem: 'criado_em' })
@@ -544,7 +559,7 @@ export async function respondeCliente(conversa_id: string) {
   return respondeClienteBase(conversa_id)
 }
 
-async function respondeClienteBase(conversa_id: string, dica?: string, opc: { rodape?: boolean } = {}) {
+async function respondeClienteBase(conversa_id: string, dica?: string, opc: { rodape?: boolean; desde?: string } = {}) {
   const cv = await db.um('conversas', { id: conversa_id })
   if (!cv || cv.canal !== 'cliente' || cv.modo !== 'ia') return null
   const neg = await db.um('negocios', { id: cv.negocio_id })
@@ -558,7 +573,7 @@ async function respondeClienteBase(conversa_id: string, dica?: string, opc: { ro
   const primeira = !msgs.some(x => x.autor === 'maia' || x.autor === 'dono' || x.autor === 'equipe')
   let aviso = primeira ? avisoPrivacidade(neg) : null
   const ultNossa = msgs.map(x => x.autor).lastIndexOf('maia')
-  const novas = msgs.slice(ultNossa + 1).filter(x => x.autor === 'cliente')
+  const novas = opc.desde ? msgs.filter(x => x.autor === 'cliente' && String(x.criado_em) >= String(opc.desde)) : msgs.slice(ultNossa + 1).filter(x => x.autor === 'cliente')
   // 01/12 (Lotérica do Zart): duas chamadas seguidas respondiam a mesma pergunta (a 2ª pedia "desculpa a demora"). Se a Maia já
   // respondeu depois da última mensagem do cliente, não tem nada novo: não responde de novo
   if (!primeira && !novas.length) return null
@@ -567,7 +582,7 @@ async function respondeClienteBase(conversa_id: string, dica?: string, opc: { ro
   const pedidoDeServico = servicoDaLoterica(neg, novas.map(x => String(x.texto || '')).join(' '))
   if (pedidoDeServico) {
     const tu = tomDoNegocio(neg).pessoa === 'tu'
-    const t = `${primeira ? `Oi! Aqui é ${doNeg(neg)}. ` : ''}${pedidoDeServico} é com a equipe da lotérica: já passei ${tu ? 'a tua' : 'a sua'} mensagem pra equipe, que ${tu ? 'te' : 'lhe'} responde aqui mesmo.`
+    const t = `${primeira ? `Oi! Aqui é ${doNeg(neg)}. ` : ''}${pedidoDeServico} é com a equipe da lotérica: já passei ${tu ? 'a tua' : 'a sua'} mensagem pra equipe, que ${tu ? 'te' : 'lhe'} responde ${quandoEquipe(neg) ? 'aqui ' + quandoEquipe(neg) : 'aqui mesmo'}.`
     await passaConversa(neg, cv, lead, { humano: false } as any, `serviço da lotérica (${pedidoDeServico.toLowerCase()}): "${novas.map(x => x.texto || '').join(' ').slice(0, 140)}"`, 'sistema')
     await mandaTexto(cv, t)
     if (aviso) await mandaTexto(cv, aviso)
@@ -577,7 +592,7 @@ async function respondeClienteBase(conversa_id: string, dica?: string, opc: { ro
   const limite = limiteRespostas(neg)
   if (respostasHoje(msgs) >= limite) {
     await passaConversa(neg, cv, lead, { humano: false }, `a conversa passou de ${limite} respostas da Maia hoje`, 'sistema')
-    const t = (tomDoNegocio(neg).pessoa === 'tu' ? 'Já chamei a equipe aqui pra continuar contigo. É só aguardar um pouquinho, que te respondem por aqui mesmo.' : 'Já chamei a equipe aqui pra continuar com você. É só aguardar um pouquinho, que te respondem por aqui mesmo.')
+    const t = textoChamei(neg)
     await mandaTexto(cv, t)
     await avisaEquipe('conversa passou do limite', `${neg.nome}: a conversa com ${lead.nome || cv.telefone} passou de ${limite} respostas da Maia hoje. Passei pro dono (modo humano). Vale olhar no painel.`, neg.id)
     return { mensagens: [t], ferramentas: ['limite_respostas'], etapa: lead.etapa, humano: true, limite: true }
@@ -715,7 +730,7 @@ async function respondeClienteBase(conversa_id: string, dica?: string, opc: { ro
   // 13/12 (Zart, Juleida): a hora de agora e quando a lotérica abre (sábado 7h ela disse que já tinha fechado e que só segunda)
   const momento = await import('./boloes').then(x => x.momentoDaLoterica(neg)).catch(() => '')
   const prazoTxt = (await import('./boloes').then(x => x.prazoDaLoterica(neg)).catch(() => null)) || prazoResposta(neg).texto
-  const { r, modelo: modeloIA, refez } = await respondeMisto(regras(neg) + (doBolao ? '\n' + doBolao : ''), `CLIENTE: ${lead.nome || cv.nome || 'sem nome'} · etapa ${lead.etapa}${lead.anuncio_ref ? ' · veio do anúncio ' + lead.anuncio_ref : ''}${doRecado}${doBolao}\n${diasDoNegocio(neg).texto}${perfil.horaNoPedido ? '\n' + horaDoPedido(neg) : momento ? '\n' + momento : ''}\nPRAZO DE RESPOSTA (se precisar perguntar ao dono): ${prazoTxt}${gatilho ? `\nATENÇÃO: ${gatilho}. Chama passar_para_o_dono AGORA com esse motivo e diz ao cliente que passou a conversa pra uma pessoa da equipe, que responde por aqui mesmo. NÃO pede detalhes nem pergunta o que aconteceu: quem conversa com ele agora é a pessoa.` : ''}${fecharAgora}${precoAgora}${bolaoAgora}${dica ? '\n' + dica : ''}\n\nCONVERSA:\n${hist}\n\nResponde a(s) última(s) mensagem(ns) do cliente.`, ferrs,
+  const { r, modelo: modeloIA, refez } = await respondeMisto(regras(neg) + (doBolao ? '\n' + doBolao : ''), `CLIENTE: ${lead.nome || cv.nome || 'sem nome'} · etapa ${lead.etapa}${lead.anuncio_ref ? ' · veio do anúncio ' + lead.anuncio_ref : ''}${doRecado}${doBolao}\n${diasDoNegocio(neg).texto}${perfil.horaNoPedido ? '\n' + horaDoPedido(neg) : momento ? '\n' + momento : ''}\nPRAZO DE RESPOSTA (se precisar perguntar ao dono): ${prazoTxt}${quandoEquipe(neg) ? `\nA LOJA ESTÁ FECHADA AGORA (15/12): se passar a conversa pra equipe, diz que a equipe responde por aqui ${quandoEquipe(neg)} (nunca "aguarda um pouquinho").` : ''}${gatilho ? `\nATENÇÃO: ${gatilho}. Chama passar_para_o_dono AGORA com esse motivo e diz ao cliente que passou a conversa pra uma pessoa da equipe, que responde por aqui mesmo. NÃO pede detalhes nem pergunta o que aconteceu: quem conversa com ele agora é a pessoa.` : ''}${fecharAgora}${precoAgora}${bolaoAgora}${dica ? '\n' + dica : ''}\n\nCONVERSA:\n${hist}\n\nResponde a(s) última(s) mensagem(ns) do cliente.`, ferrs,
     // 06/11: o atendimento do cliente roda no modelo menor (custo-benefício). MAIA_MODELO_CLIENTE troca
     // 08/11 (T11): modelo misto (misto.ts): decisão de venda ou passagem pro dono é refeita no modelo forte. MAIA_MODELO_MISTO=0 desliga
     // 28/11 (boloes.ts): cliente perguntou de um jogo e o sistema já conferiu na lista do dia: vai no modelo forte (o barato
@@ -771,7 +786,7 @@ async function respondeClienteBase(conversa_id: string, dica?: string, opc: { ro
   // 08/11 (reteste, #17): na passagem pro dono, nada de pedir detalhes ao cliente (quem responde agora é a pessoa)
   if (enviadas.length && (ctx.humano || gatilho || respostaPassou(enviadas.join(' '), r.usadas.some(u => u.nome === 'perguntar_ao_dono' && u.saida?.ok), neg))) {
     enviadas = enviadas.map(semPedirDetalhes).filter(Boolean)
-    if (!enviadas.length) enviadas = [(tomDoNegocio(neg).pessoa === 'tu' ? 'Já chamei a equipe aqui pra continuar contigo. É só aguardar um pouquinho, que te respondem por aqui mesmo.' : 'Já chamei a equipe aqui pra continuar com você. É só aguardar um pouquinho, que te respondem por aqui mesmo.')]
+    if (!enviadas.length) enviadas = [textoChamei(neg)]
   }
   if (!enviadas.length) {
     await avisaEquipe('Maia sem resposta pro cliente', `A IA não conseguiu escrever uma mensagem pro cliente ${lead.nome || cv.telefone} ${noNeg(neg)}. Ninguém respondeu ainda: olha a conversa no painel.`, neg.id, true)
@@ -835,7 +850,7 @@ async function respondeClienteBase(conversa_id: string, dica?: string, opc: { ro
     usadas.push('passar_para_o_dono (sistema)')
     const tua = tomDoNegocio(neg).pessoa === 'tu' ? 'tua' : 'sua'
     if (!disse && deFechar && perfil.textoPassou) { passouExtra = perfil.textoPassou(neg); await mandaTexto(cv, passouExtra) }
-    else if (!disse && !naoEntendeu) { passouExtra = deFechar ? (tua === 'tua' ? 'Que bom! Já chamei a equipe pra combinar os detalhes contigo e finalizar. É só aguardar um pouquinho, que falam contigo por aqui mesmo.' : 'Que bom! Já chamei a equipe pra combinar os detalhes com você e finalizar. É só aguardar um pouquinho, que falam com você por aqui mesmo.') : (tua === 'tua' ? 'Já chamei a equipe aqui pra continuar contigo. É só aguardar um pouquinho, que te respondem por aqui mesmo.' : 'Já chamei a equipe aqui pra continuar com você. É só aguardar um pouquinho, que te respondem por aqui mesmo.'); await mandaTexto(cv, passouExtra) }
+    else if (!disse && !naoEntendeu) { passouExtra = deFechar ? (tua === 'tua' ? 'Que bom! Já chamei a equipe pra combinar os detalhes contigo e finalizar. É só aguardar um pouquinho, que falam contigo por aqui mesmo.' : 'Que bom! Já chamei a equipe pra combinar os detalhes com você e finalizar. É só aguardar um pouquinho, que falam com você por aqui mesmo.') : textoChamei(neg); await mandaTexto(cv, passouExtra) }
   }
   // 08/11 (reteste r3, #20): o cliente pediu "amanhã"/"hoje" num dia em que o negócio NÃO abre e a resposta não disse isso
   // (numa rodada a IA respondeu "vou confirmar se a gente abre"): o sistema avisa com o calendário certo
