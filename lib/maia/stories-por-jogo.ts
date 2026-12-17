@@ -228,8 +228,10 @@ export async function viradaPronta(neg: any): Promise<Buffer | null> {
     if (!site) return sharp(base).jpeg({ quality: 90 }).toBuffer()
     // o quadro branco da arte (em 1080x1920): x 111-969, y 1395-1545
     const over = `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1920">${await tx(site, 540, 1488, 50, '#13306b', 'extra', 'm', 760)}</svg>`
-    return sharp(base).composite([{ input: Buffer.from(over) }]).jpeg({ quality: 90 }).toBuffer()
-  } catch { return null }
+    // 17/12: no servidor a Virada não entrou no lote (null calado). Se o texto do site falhar, a arte vai sem ele e o erro fica anotado
+    try { return await sharp(base).composite([{ input: Buffer.from(over) }]).jpeg({ quality: 90 }).toBuffer() }
+    catch (e: any) { await db.evento("story_virada_erro", neg.id, { etapa: "site", erro: String(e?.message || e).slice(0, 300) }).catch(() => null); return sharp(base).jpeg({ quality: 90 }).toBuffer() }
+  } catch (e: any) { await db.evento("story_virada_erro", neg?.id, { etapa: "arte", erro: String(e?.message || e).slice(0, 300) }).catch(() => null); return null }
 }
 
 // 16/12 (Resolve, IPVA): artes da equipe que saem todo dia no lote da manhã até avisarem. meta.stories.fixas = [{ arte, titulo, ate? }]
