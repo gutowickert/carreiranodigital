@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { supabaseAdmin as sb } from '@/lib/supabase-admin'
 import { orgDaRequest } from '@/lib/org'
 import { quemEuVejo } from '@/lib/quem-eu-vejo'
-import { hojeBR } from '@/lib/periodos'
+import { hojeBR, isoBR } from '@/lib/periodos'
 import { ROTEIROS, type Produto } from '@/lib/entrega'
 
 // CLIENTES COM RECORRÊNCIA (13/10/2026, pedido do Rick) — os clientes do CRM que pagam por mês,
@@ -69,7 +69,7 @@ export async function GET(req: Request) {
     const { data: projetos } = ids.length
       ? await sb.from('projetos')
         .select('id, cliente, status, mensalidade_dia, mensalidade_valor, cobranca_desde')
-        .in('id', ids).in('status', ['ativo', 'manutencao'])
+        .in('id', ids).in('status', ['ativo', 'manutencao', 'cancelado'])
       : { data: [] as any[] }
 
     // os lançamentos de mensalidade desses clientes (poucos: 1 por mês por cliente — sem risco do limite de 1000)
@@ -81,8 +81,30 @@ export async function GET(req: Request) {
       : { data: [] as any[] }
 
     const hoje = hojeBR()
-    const clientes = (projetos || []).map((p: any) => {
-      const nome = (insts || []).find(i => i.projeto_id === p.id)?.nome || p.cliente
+    const nomeDe = (p: any) => (insts || []).find(i => i.projeto_id === p.id)?.nome || p.cliente
+
+    // CANCELADOS (17/12/2026, pedido do Rick, com a GAJA): vão num bloco à parte, só com o que foi pago.
+    // Não têm mês a vencer nem vencido: o motor já não gera pra contrato cancelado.
+    const idsCancelados = (projetos || []).filter((p: any) => p.status === 'cancelado').map((p: any) => p.id)
+    const { data: baixas } = idsCancelados.length
+      ? await sb.from('projeto_andamentos').select('projeto_id, criado_em')
+        .in('projeto_id', idsCancelados).eq('tipo', 'cancelado').order('criado_em', { ascending: false })
+      : { data: [] as any[] }
+    const cancelados = (projetos || []).filter((p: any) => p.status === 'cancelado').map((p: any) => {
+      const em = (baixas || []).find((b: any) => b.projeto_id === p.id)?.criado_em
+      return {
+        id: p.id, nome: nomeDe(p), contrato: p.cliente, canceladoEm: em ? isoBR(new Date(em)) : null,
+        pagos: (lancs || []).filter((l: any) => l.grupo_recorrencia === p.id && l.status === 'realizado')
+          .map((l: any) => ({
+            mes: String(l.mes_referencia).slice(0, 10), valor: Number(l.valor),
+            pagoEm: l.data_pagamento ? String(l.data_pagamento).slice(0, 10) : null,
+          }))
+          .sort((a: any, b: any) => a.mes.localeCompare(b.mes)),
+      }
+    })
+
+    const clientes = (projetos || []).filter((p: any) => p.status !== 'cancelado').map((p: any) => {
+      const nome = nomeDe(p)
       const falta = !p.mensalidade_valor ? 'valor da mensalidade' : !p.mensalidade_dia ? 'dia do vencimento' : !p.cobranca_desde ? 'data de início da cobrança' : null
       if (falta) return { id: p.id, nome, contrato: p.cliente, valor: p.mensalidade_valor, dia: p.mensalidade_dia, desde: p.cobranca_desde, falta, meses: [] }
 
@@ -103,7 +125,7 @@ export async function GET(req: Request) {
     })
 
     const { data: caixas } = await sb.from('contas_financeiras').select('id, nome').eq('ativo', true).order('nome')
-    return ok({ clientes, caixas: caixas || [], bloco, hoje })
+    return ok({ clientes, cancelados, caixas: caixas || [], bloco, hoje })
   } catch (e: any) {
     return erro(e?.message || 'erro')
   }

@@ -14,6 +14,7 @@ import { hojeBR } from '@/lib/periodos'
 type Mes = { mes: string; vence: string; valor: number; situacao: 'pago' | 'vencido' | 'a_vencer'; pagoEm: string | null; lancamentoId: string | null }
 type Cliente = { id: string; nome: string; contrato: string; valor: number | null; dia: number | null; desde: string | null; falta: string | null; meses: Mes[] }
 type Caixa = { id: string; nome: string }
+type Cancelado = { id: string; nome: string; contrato: string; canceladoEm: string | null; pagos: { mes: string; valor: number; pagoEm: string | null }[] }
 
 const card: React.CSSProperties = { background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 12 }
 const fmt = (v: number) => (v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
@@ -28,6 +29,7 @@ const COR = {
 
 export default function ClientesRecorrencia() {
   const [clientes, setClientes] = useState<Cliente[]>([])
+  const [cancelados, setCancelados] = useState<Cancelado[]>([])
   const [caixas, setCaixas] = useState<Caixa[]>([])
   const [bloco, setBloco] = useState(0)
   const [carregando, setCarregando] = useState(true)
@@ -42,7 +44,7 @@ export default function ClientesRecorrencia() {
     const j = await fetchAuth(`/api/financeiro/recorrentes?bloco=${b}`).then(r => r.json()).catch(() => null)
     setCarregando(false)
     if (!j?.ok) { setErro(j?.error === 'só administradores' ? 'Esta tela é só para administradores.' : (j?.error || 'não consegui carregar')); return }
-    setClientes(j.clientes || []); setCaixas(j.caixas || []); setErro('')
+    setClientes(j.clientes || []); setCancelados(j.cancelados || []); setCaixas(j.caixas || []); setErro('')
   }
   useEffect(() => { carregar(bloco) }, [bloco])
 
@@ -137,6 +139,45 @@ export default function ClientesRecorrencia() {
               <p style={{ fontSize: 13, color: 'var(--amber)', margin: '6px 0 0' }}>
                 Falta o <b>{c.falta}</b>. Preencha em <Link href="/dashboard/instalacoes" style={{ color: 'var(--accent)' }}>Clientes do CRM</Link> (botão editar) e os meses aparecem aqui.
               </p>
+            </div>
+          ))}
+
+          {/* cancelados à parte (17/12/2026, pedido do Rick): só o que foi pago, sem mês a vencer */}
+          {cancelados.length > 0 && (
+            <h2 style={{ fontSize: 15, fontWeight: 800, color: 'var(--text-muted)', margin: '22px 0 0' }}>Cancelados</h2>
+          )}
+          {cancelados.map(c => (
+            <div key={c.id} style={{ ...card, padding: '14px 18px' }}>
+              <div onClick={() => setAbertos(a => ({ ...a, [c.id]: !a[c.id] }))} title={abertos[c.id] ? 'Recolher' : 'Ver os pagamentos'} style={{ cursor: 'pointer' }}>
+                <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap', marginBottom: 4 }}>
+                  <span style={{ fontSize: 17, fontWeight: 800, color: 'var(--text-muted)' }}><span style={{ display: 'inline-block', width: 18, color: 'var(--text-faint)' }}>{abertos[c.id] ? '▾' : '▸'}</span>{c.nome}</span>
+                  {c.contrato !== c.nome && <span style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>contrato: {c.contrato}</span>}
+                </div>
+                <div style={{ fontSize: 13, color: 'var(--text-2)', paddingLeft: 18, display: 'flex', gap: 16, flexWrap: 'wrap' }}>
+                  <span>Cancelado{c.canceladoEm ? ` em ${br(c.canceladoEm)}` : ''}</span>
+                  <span>Recebido no total: <b>{fmt(c.pagos.reduce((s, p) => s + p.valor, 0))}</b></span>
+                </div>
+              </div>
+              {abertos[c.id] && (c.pagos.length === 0
+                ? <p style={{ fontSize: 13, color: 'var(--text-faint)', margin: '12px 0 0', paddingLeft: 18 }}>Nenhum pagamento lançado.</p>
+                : <table style={{ width: '100%', borderCollapse: 'collapse', marginTop: 14 }}>
+                  <thead>
+                    <tr style={{ borderBottom: '1px solid var(--border)' }}>
+                      {['Mês', 'Valor', 'Situação'].map((h, i) => (
+                        <th key={h} style={{ textAlign: i === 1 ? 'right' : 'left', padding: '8px 10px', fontSize: 11, color: 'var(--text-faint)', fontWeight: 500 }}>{h}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {c.pagos.map(p => (
+                      <tr key={p.mes} style={{ borderBottom: '1px solid var(--border)' }}>
+                        <td style={{ ...td, fontWeight: 700, color: 'var(--text)', textTransform: 'capitalize' }}>{nomeMes(p.mes)}</td>
+                        <td style={{ ...td, color: 'var(--text-2)', textAlign: 'right' }}>{fmt(p.valor)}</td>
+                        <td style={{ ...td, fontWeight: 700, color: 'var(--green)' }}>✓ Pago{p.pagoEm ? ` em ${br(p.pagoEm)}` : ''}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>)}
             </div>
           ))}
         </div>

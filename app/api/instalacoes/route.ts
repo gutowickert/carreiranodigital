@@ -81,8 +81,8 @@ export async function GET(req: Request) {
         cobranca: p ? {
           valor: p.mensalidade_valor, dia: p.mensalidade_dia, desde: p.cobranca_desde,
           // sem `cobranca_desde`, ou sem dia/valor, o motor não gera — a tela diz por quê
-          ligada: !!(p.cobranca_desde && p.mensalidade_dia && p.mensalidade_valor),
-          motivo: !p.cobranca_desde ? 'sem data de início' : !p.mensalidade_dia ? 'dia não definido' : !p.mensalidade_valor ? 'valor não definido' : null,
+          ligada: p.status !== 'cancelado' && !!(p.cobranca_desde && p.mensalidade_dia && p.mensalidade_valor),
+          motivo: p.status === 'cancelado' ? 'contrato cancelado' : !p.cobranca_desde ? 'sem data de início' : !p.mensalidade_dia ? 'dia não definido' : !p.mensalidade_valor ? 'valor não definido' : null,
           emAberto: cobrancas.length, vencidas: vencidas.length,
           proxima: cobrancas[0] ? { valor: cobrancas[0].valor, vence: cobrancas[0].data_vencimento, mes: cobrancas[0].mes_referencia } : null,
         } : null,
@@ -90,7 +90,7 @@ export async function GET(req: Request) {
       }
     })
 
-    const mrr = lista.filter(i => i.tipo === 'cliente' && i.cobranca?.valor).reduce((s, i) => s + Number(i.cobranca!.valor), 0)
+    const mrr = lista.filter(i => i.tipo === 'cliente' && i.contrato?.status !== 'cancelado' && i.cobranca?.valor).reduce((s, i) => s + Number(i.cobranca!.valor), 0)
     return ok({ instalacoes: lista, mrr, geradas: geradas.length })
   } catch (e: any) {
     return erro(e?.message || 'erro')
