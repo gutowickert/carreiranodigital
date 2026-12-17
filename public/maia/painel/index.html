@@ -259,6 +259,11 @@ h2 small{font-family:'Manrope',sans-serif;font-weight:600;color:var(--text-muted
 .bol .h{display:block;text-align:right;font-size:11px;color:var(--text-muted);margin-top:2px}
 .devolve{position:sticky;bottom:0;z-index:6;background:var(--surface);border-top:1px solid var(--border);padding:12px 16px calc(12px + env(safe-area-inset-bottom));display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 .devolve p{margin:0;font-size:13.5px;color:var(--text-muted);flex:1 1 200px}
+.escreve{position:sticky;bottom:0;z-index:6;background:var(--surface);border-top:1px solid var(--border);padding:10px 12px calc(10px + env(safe-area-inset-bottom))}
+.escreve .lin{display:flex;gap:8px;align-items:flex-end}
+.escreve textarea{flex:1;min-height:44px;max-height:160px;resize:vertical;padding:10px 12px;border:1px solid var(--border-strong);border-radius:12px;background:var(--surface)}
+.escreve small{display:block;color:var(--text-muted);font-size:12px;margin:0 0 6px}
+.escreve + .devolve,.devolve + .escreve{position:static}
 /* anúncios */
 .anuncio{overflow:hidden}
 .anuncio img,.anuncio video{display:block;width:100%;max-height:460px;object-fit:cover;background:var(--surface-2)}
@@ -921,6 +926,12 @@ function abreConversa(id){
       var cli=m.autor==='cliente';
       h+='<div class="bol '+(cli?'cli':'eu')+'">'+(cli?'':'<span class="quem'+(m.autor==='dono'?' dono':'')+'">'+(m.autor==='dono'?'Tu':'<img src="'+FOTO+'" alt="" width="16" height="16">Maia')+'</span>')+esc(m.texto||'('+(m.tipo||'mensagem')+')')+'<span class="h">'+hora(m.criado_em)+'</span></div>';});
     $('#chat').innerHTML=h||'<div class="vazio">Sem mensagens.</div>';
+    // 17/12 (Fachini): a caixa pra escrever direto pro cliente. Sai pelo WhatsApp do negócio e a conversa passa pro dono
+    var esc2=document.createElement('div');esc2.className='escreve';
+    esc2.innerHTML='<small>'+(r.conversa&&r.conversa.modo==='humano'?'Essa conversa está contigo: o que tu escrever sai pelo WhatsApp do negócio.':'Se tu responder aqui, a conversa passa pra ti e a Maia para de responder esse cliente.')+'</small><div class="lin"><textarea id="f-msg" maxlength="2000" placeholder="Escreve pro cliente" aria-label="Mensagem pro cliente"></textarea><button type="button" class="btn ok" id="f-enviar">Enviar</button></div>';
+    $('#app').appendChild(esc2);
+    $('#f-enviar').onclick=function(){var t=$('#f-msg').value.trim();if(!t){toast('Escreve a mensagem');return;}var b=this;b.disabled=true;
+      api('',{acao:'mandar',conversa_id:id,texto:t}).then(function(x){toast(x.como==='texto'?'Enviada pro cliente':'Guardada: passou 24 h, sai quando o cliente escrever');return api('acao=tudo');}).then(function(d){S.dados=d;if(S.conversa===id)abreConversa(id);}).catch(function(e){b.disabled=false;toast(e.message);});};
     // 13/11: conversa que está com o dono (modo humano): o botão "Resolvido, devolver pra Maia" (o mesmo do WhatsApp: "devolve pra Maia")
     if(r.conversa&&r.conversa.modo==='humano'){
       var bar=document.createElement('div');bar.className='devolve';

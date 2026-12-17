@@ -5,6 +5,8 @@
 //   POST {acao:'venda'|'perda'|'aprovar'|'ajuste'|'devolver'|'sair'} → as poucas ações do dono, pelas MESMAS funções do WhatsApp
 //   13/11: 'devolver' {conversa_id} = o botão "Resolvido, devolver pra Maia" (o mesmo que "devolve pra Maia" no WhatsApp, humano.ts)
 //          'responder' {lead_id, texto} = responde a pergunta de um cliente (a Maia repassa, como no WhatsApp)
+//          'mandar' {conversa_id, texto} = 17/12: o dono escreve DIRETO pro cliente na tela da conversa (sai pelo WhatsApp do negócio;
+//                   a conversa passa pro dono e a Maia para de responder esse cliente)
 //          'verba' {valor} = pede pra mudar a verba por dia (vira pedido; a equipe aprova antes de valer)
 // O negócio vem SÓ do token conferido no servidor. Nada aqui devolve chave, token, dado de outro negócio ou nota da equipe.
 import { maiaDb as db } from '@/lib/maia/db'
@@ -177,6 +179,21 @@ export async function POST(req: Request) {
         await devolve(cv, 'dono_painel', 'dono')
         await db.evento('painel_dono_acao', neg.id, { acao: 'devolver', conversa: cv.id })
         return ok({ ok: true, modo: 'ia' })
+      }
+      // 17/12 (Fachini: "a Nati não consegue digitar na tela de chat"): o dono escreve direto pro cliente. Dentro das 24 h sai na hora;
+      // depois, vai pelo modelo aprovado ou fica guardada até o cliente escrever (canal.ts, mandaRespostaCliente)
+      case 'mandar': {
+        const cv = await db.um('conversas', { id: String(b.conversa_id || ''), negocio_id: neg.id })
+        if (!cv || cv.canal !== 'cliente') return erro('conversa não encontrada', 404)
+        const texto = String(b.texto || '').trim().slice(0, 2000)
+        if (!texto) return erro('escreve a mensagem')
+        const { mandaRespostaCliente } = await import('@/lib/maia/canal')
+        const r: any = await mandaRespostaCliente(cv, texto, 'dono')
+        if (r?.ok === false) return erro('não saiu: ' + String(r.erro || 'erro no WhatsApp').slice(0, 160))
+        if (cv.modo !== 'humano') { await db.atualiza('conversas', { id: cv.id }, { modo: 'humano' }); await db.evento('modo_humano', neg.id, { conversa_id: cv.id, por: 'dono_painel' }) }
+        if (cv.lead_id) await db.insere('lead_eventos', { negocio_id: neg.id, lead_id: cv.lead_id, tipo: 'pergunta_respondida', autor: 'dono', detalhe: { como: 'painel_direto' } }).catch(() => null)
+        await db.evento('painel_dono_acao', neg.id, { acao: 'mandar', conversa: cv.id, como: r?.como || null })
+        return ok({ ok: true, como: r?.como || 'texto', modo: 'humano' })
       }
       // 13/11: o dono responde a pergunta de um cliente pelo painel (o mesmo que responder pra Maia no WhatsApp: dono.ts, responderCliente)
       case 'responder': {

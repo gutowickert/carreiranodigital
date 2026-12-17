@@ -22,7 +22,7 @@ function simuladaCv(cv: any) { return ehSimulado(cv.telefone) || !!cv.simulada }
 // 13/11 (problema técnico): erro de acesso no WhatsApp do negócio (chave vencida, sem permissão, conta bloqueada, número
 // desconectado). Avisa só a equipe; o recado pro dono espera a equipe aprovar no painel (pendencias.ts)
 const WA_CAIU = new Set([190, 10, 200, 131031, 133010, 133005])
-async function registra(cv: any, autor: 'maia' | 'equipe' | 'sistema', texto: string, r: Envio, tipo = 'texto', midia_id: string | null = null) {
+async function registra(cv: any, autor: 'maia' | 'equipe' | 'sistema' | 'dono', texto: string, r: Envio, tipo = 'texto', midia_id: string | null = null) {
   if (cv.canal === 'cliente' && !r.ok && WA_CAIU.has(Number(r.codigo))) {
     const neg = await db.um('negocios', { id: cv.negocio_id })
     const { problemaTecnico } = await import('./pendencias')
@@ -50,7 +50,7 @@ async function sai(cv: any, s: Saida): Promise<Envio> {
   return s.tipo === 'imagem' ? enviaImagem(cv.telefone, s.link!, s.texto) : s.tipo === 'video' ? enviaVideo(cv.telefone, s.link!, s.texto) : enviaTexto(cv.telefone, s.texto)
 }
 
-export async function mandaTexto(cv: any, texto: string, autor: 'maia' | 'equipe' | 'sistema' = 'maia') {
+export async function mandaTexto(cv: any, texto: string, autor: 'maia' | 'equipe' | 'sistema' | 'dono' = 'maia') {
   return registra(cv, autor, texto, await sai(cv, { tipo: 'texto', texto }))
 }
 // 03/12: `registro` = o que fica salvo na conversa quando é diferente da legenda (a arte do bolão vai sem legenda, mas fica
@@ -137,7 +137,7 @@ async function modeloAprovado(neg: any, cv: any, nome: string) {
   } catch { return false }
 }
 
-export async function mandaRespostaCliente(cv: any, texto: string, autor: 'maia' | 'equipe' = 'maia', assunto?: string | null) {
+export async function mandaRespostaCliente(cv: any, texto: string, autor: 'maia' | 'equipe' | 'dono' = 'maia', assunto?: string | null) {
   const atual = (await db.um('conversas', { id: cv.id })) || cv
   if (janelaAberta(atual)) return { ...(await mandaTexto(atual, texto, autor)), como: 'texto' as const }
   const neg = await db.um('negocios', { id: atual.negocio_id })
