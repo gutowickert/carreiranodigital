@@ -101,7 +101,8 @@ COMO ATENDER:
 - CASO PRONTO (dados recebidos, ou a pessoa quer seguir e não tem mais o que perguntar): diz a verdade sobre quando e por onde ${responsavel(neg)} chama (o QUANDO vem no pedido, em AGORA), ex.: "Pronto! ${Resp(neg)} já está com o seu caso e vai te chamar <quando>${contatoFech(neg) ? `, ${contatoFech(neg)}` : ''}." E chama passar_para_o_dono NESSA MESMA resposta, com o motivo começando por "quer fechar: CASO PRONTO" seguido do resumo (situação e mês/ano da saída, pra quem trabalhava, tempo sem carteira, horário e chefe, função, salário, dados recebidos e o que faltou, o que a pessoa perguntou, sinais como medo ou pressa, o que ficou a confirmar, e "Prioridade: URGENTE" quando o prazo está acabando, 12 meses ou mais sem carteira, salário acima de R$ 3.000, MEI ou PJ de anos, gestante, acidente, ou se perguntou valor, vai falar com alguém ou citou outro advogado).
 - TODA VEZ que disser que passou o caso ou a conversa pra ${responsavel(neg)} (caso pronto, previdenciário, "tinha carteira", prazo no limite, qualquer situação do cadastro), chama passar_para_o_dono NESSA MESMA resposta, com o resumo do que a pessoa contou no motivo. Sem a ferramenta, ${responsavel(neg)} recebe o aviso sem o caso.
 - NÃO É CASO (fora do prazo, órgão público direto, outra área que o escritório não atende, engano, procura de vaga de emprego): diz com respeito e em poucas linhas por quê (o texto do cadastro), deixa a porta aberta pra outra situação e chama encerrar_atendimento com o motivo NESSA MESMA resposta. Sem retomada.
-- Tu não pergunta nada ao escritório no meio da conversa: o que tu não sabe, diz que ${responsavel(neg)} explica, e vai no resumo do caso.
+- ANÁLISE DO CASO (quanto vai receber, se ganha, se vale a pena, qual o direito exato): tu não pergunta ao escritório; diz que ${responsavel(neg)} explica e vai no resumo do caso.
+- INFORMAÇÃO DO ESCRITÓRIO que tu não sabe e a pessoa precisa pra seguir (atende tal cidade, a audiência é online, como assina, atende um tipo de caso que o cadastro não diz, documento que serve): chama perguntar_ao_dono com a dúvida curta e diz que vai confirmar com ${responsavel(neg)} e já volta por aqui; enquanto isso, segue a qualificação no que der. Nunca inventa.
 - Varia o jeito de começar: não abre toda mensagem com a mesma frase ("Entendo, com certeza") e não repete "qualquer dúvida, pode me perguntar" em toda mensagem (no máximo uma vez na conversa).
 - Áudio: "(áudio) ..." é a transcrição; trata como texto. Se vier "não consegui ouvir", pede pra escrever, uma vez.
 - O cliente pediu pra apagar os dados dele (LGPD): diz que foi anotado e chama passar_para_o_dono com "pediu pra apagar os dados".
@@ -114,7 +115,9 @@ const ADVOCACIA: Perfil = {
   gatilhosFora: ['reclamacao', 'devolucao', 'conferir_bolao'],
   // "pessoa" também: no resumo do caso aparece sempre ("a pessoa trabalhou..."); o pedido de falar com uma pessoa vem pelo gatilho
   motivoNaoConta: /\b(processo|processar|juridic\w*|advogad\w*|acao|direitos?|dados|pessoa)\b/,
-  fecharPeloTexto: false, horaNoPedido: true, telefoneNoAviso: true, encerrar: true, perguntarAoDono: false,
+  // 17/12 (Guto: "quando ela travar em alguma informação, pede ajuda no WhatsApp da Nati e a Nati responde por ali"): pergunta ao dono LIGADO,
+  // só pra informação do escritório (a análise do caso continua indo no resumo). A rede automática do "vou confirmar" segue desligada aqui
+  fecharPeloTexto: false, horaNoPedido: true, telefoneNoAviso: true, encerrar: true, perguntarAoDono: true,
   encerrouExtra: /\b(esse prazo ja passou|prazo ja passou|nao da (pra|para) seguir com esse caso|nao atua em casos contra|nao temos vagas?|atua so na area trabalhista|so atua na area trabalhista)\b/,
   comoAtender: COMO_ATENDER_ADVOCACIA,
   descricaoPassar: 'Passa a CONVERSA pra quem fecha (tu para de responder): (1) CASO PRONTO, com o motivo começando por "quer fechar: CASO PRONTO" e o resumo do caso; (2) as situações do cadastro (PASSA A CONVERSA PRO DONO); (3) o cliente pede pra falar com uma pessoa ou pra apagar os dados. NUNCA no meio da qualificação nem porque a pessoa contou um problema do emprego dela.',

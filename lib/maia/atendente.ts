@@ -788,6 +788,28 @@ async function respondeClienteBase(conversa_id: string, dica?: string, opc: { ro
     enviadas = enviadas.map(semPedirDetalhes).filter(Boolean)
     if (!enviadas.length) enviadas = [textoChamei(neg)]
   }
+  // 17/12 (Fachini, Sérgio: 2 áudios longos, a IA não escreveu nada e ele ficou 13 h sem resposta): travou? O cliente recebe
+  // "vou confirmar e já te respondo", a dúvida vai pro WhatsApp do dono (ele responde ali e a Maia repassa, responder_cliente)
+  // e a equipe é avisada. Só manda o "vou confirmar" se o dono foi avisado de verdade
+  let travouPerguntou = false
+  if (!enviadas.length && perfil.perguntarAoDono && !ctx.humano) {
+    const ok = await (async () => {
+      const dcv = await conversaDaOperacao(neg)
+      if (!dcv) return false
+      const prazo = prazoResposta(neg)
+      const disse = textoCliente.replace(/\s+/g, ' ').trim().slice(0, 600)
+      await mandaTexto(dcv, `Travei pra responder ${lead.nome || 'um cliente'}${cv.telefone ? ' (final ' + String(cv.telefone).slice(-4) + ')' : ''}. Ele disse: "${disse}"\n\nMe diz aqui como eu respondo que eu passo pra ele (prometi resposta ${prazo.texto}). Ou responde direto no painel.`)
+      await db.insere('lead_eventos', { negocio_id: neg.id, lead_id: lead.id, tipo: 'pergunta_cliente', autor: 'maia', detalhe: { pergunta: 'travou: ' + disse.slice(0, 300), prazo: prazo.quando, travou: true } })
+      return true
+    })().catch(() => false)
+    if (ok) {
+      travouPerguntou = true
+      const resp = String(neg?.contexto?.responsavel || '').trim()
+      const tu = tomDoNegocio(neg).pessoa === 'tu'
+      enviadas = [`${tu ? 'Recebi, obrigada por me contar!' : 'Recebi, obrigada por contar!'} Vou confirmar um ponto com ${resp || 'a equipe'} e já ${tu ? 'te' : 'lhe'} respondo por aqui.`]
+      await avisaEquipe('Maia travou e perguntou ao dono', `A IA não conseguiu responder ${lead.nome || cv.telefone} ${noNeg(neg)}. Mandei "vou confirmar" pro cliente e perguntei pro dono no WhatsApp dele.`, neg.id, true)
+    }
+  }
   if (!enviadas.length) {
     await avisaEquipe('Maia sem resposta pro cliente', `A IA não conseguiu escrever uma mensagem pro cliente ${lead.nome || cv.telefone} ${noNeg(neg)}. Ninguém respondeu ainda: olha a conversa no painel.`, neg.id, true)
     return { mensagens: [], ferramentas: r.usadas.map(u => u.nome), etapa: lead?.etapa, sem_resposta: true }
@@ -870,12 +892,12 @@ async function respondeClienteBase(conversa_id: string, dica?: string, opc: { ro
   const jaPrometeu = msgs.some(x => x.autor === 'maia' && Date.now() - Date.parse(x.criado_em) < 12 * 3600e3 && /\bte volto\b|vou ver isso direitinho com a equipe/i.test(String(x.texto || '')))
   // 07/11 (piloto): rede de segurança: prometeu confirmar e não perguntou pro dono? O sistema pergunta (o cliente não fica esperando à toa)
   // 12/12 (ramo.ts): menos no ramo sem pergunta ao dono (advocacia: "preciso confirmar o ano" é qualificação, não dúvida pro dono)
-  if (perfil.perguntarAoDono && !ctx.humano && !ctx.comprovante && !perguntouIA && !jaPrometeu && !usadas.includes('passar_para_o_dono') && (prometeuConfirmar(enviadas.join(' ')) || naoSabe(enviadas.join(' '))) && !foraDoAssunto(textoCliente) && !foraDoAssunto(enviadas.join(' '))) {
+  if (perfil.perguntarAoDono && perfil.ramo !== 'advocacia' && !travouPerguntou && !ctx.humano && !ctx.comprovante && !perguntouIA && !jaPrometeu && !usadas.includes('passar_para_o_dono') && (prometeuConfirmar(enviadas.join(' ')) || naoSabe(enviadas.join(' '))) && !foraDoAssunto(textoCliente) && !foraDoAssunto(enviadas.join(' '))) {
     const pergunta = novas.map(x => x.texto).join(' / ').slice(0, 300)
     if (pergunta) { const p = await ferrs.find(f => f.name === 'perguntar_ao_dono')!.roda({ pergunta }).catch(() => null); if (p?.ok) { sistemaPerguntou = true; usadas.push('perguntar_ao_dono (sistema)') } }
   }
   // 13/11 (cadastro): o desconto acima do limite saiu da resposta: quem decide é o dono (vai a pergunta, o cliente ganha o prazo)
-  if (descontoDono && perfil.perguntarAoDono && !ctx.humano && !perguntouIA && !sistemaPerguntou) {
+  if (descontoDono && perfil.perguntarAoDono && !travouPerguntou && !ctx.humano && !perguntouIA && !sistemaPerguntou) {
     const p = await ferrs.find(f => f.name === 'perguntar_ao_dono')!.roda({ pergunta: `o cliente pediu desconto (o limite combinado é ${descontoDono}): ${textoCliente.slice(0, 200)}` }).catch(() => null)
     if (p?.ok) { sistemaPerguntou = true; usadas.push('perguntar_ao_dono (desconto)') }
   }
