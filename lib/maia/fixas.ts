@@ -40,6 +40,9 @@ const RESPOSTA: Record<Assunto, (v: string) => string> = {
 export function respostaFixa(neg: any, textoCliente: string): { assunto: Assunto; texto: string } | null {
   const s = semAc(textoCliente).trim()
   if (!s || s.length > 90) return null
+  // 17/12 (Fachini, teste do Sérgio): "tinha horário das 7h às 17h" é o relato do cliente, não pergunta do horário da loja.
+  // Frase contando a vida dele (tinha, trabalhava, meu, era...) sem "?" vai pra IA
+  if (!s.includes('?') && /\b(tinha|tenho|tive|trabalhava|trabalhei|trabalho|fazia|cumpria|cumpri|meu|minha|era|eu|la)\b/.test(s)) return null
   const assuntos = (Object.keys(PERGUNTA) as Assunto[]).filter(a => PERGUNTA[a].test(s))
   if (assuntos.length !== 1) return null
   // 13/11 (fechamento no time, o padrão): pedir o Pix é querer pagar: a Maia não manda a chave, a conversa vai pro dono/time

@@ -12,7 +12,8 @@ export type Ferramenta = {
 // E cada chamada anota o uso (tokens) em maia_eventos 'uso_ia', pra saber o custo real por conversa.
 async function chama(corpo: any) {
   const { uso, ...resto } = corpo
-  const c = { model: MODELO(), max_tokens: 2000, ...resto }
+  // 17/12 (Fachini, Sérgio): 2000 cortava a resposta com áudio longo + prompt grande da advocacia (2x sem mandar nada). Só paga o que usa
+  const c = { model: MODELO(), max_tokens: 4000, ...resto }
   if (typeof c.system === 'string' && c.system) c.system = [{ type: 'text', text: c.system, cache_control: { type: 'ephemeral' } }]
   if (Array.isArray(c.tools) && !c.tools.length) delete c.tools
   if (Array.isArray(c.tools) && c.tools.length) c.tools = c.tools.map((t: any, i: number) => i === c.tools.length - 1 ? { ...t, cache_control: { type: 'ephemeral' } } : t)

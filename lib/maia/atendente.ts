@@ -754,6 +754,9 @@ async function respondeClienteBase(conversa_id: string, dica?: string, opc: { ro
   enviadas = enviadas.map(semDuvidaDoHorario).filter(Boolean)
   // 13/12 (Zart, Laís): o CPF do cliente não volta escrito na resposta
   { const cpfs = cpfsDasMsgs(msgs); const tu = tomDoNegocio(neg).pessoa === 'tu'; enviadas = enviadas.map(m => semCpfNaResposta(m, cpfs, tu)).filter(Boolean) }
+  // 17/12 (Guto, Fachini): advocacia se apresenta como "a assistente do escritório"; "virtual" só se o cliente perguntou se é robô/IA/pessoa
+  if (perfil.ramo === 'advocacia' && !msgs.some(x => x.autor === 'cliente' && /\b(robo|ia|inteligencia|virtual|humano|bot|pessoa de verdade|maquina)\b/.test(String(x.texto || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''))))
+    enviadas = enviadas.map(m => m.replace(/assistente virtual/gi, 'assistente'))
   // 14/12 (relatório da Amanda, Zart: "se não entender o que ele quer, passar a conversa pra uma atendente"): a Maia já pediu pro
   // cliente explicar e, na resposta seguinte, pede de novo: em vez da 2ª pergunta, a conversa vai pra equipe
   let naoEntendeu = false
