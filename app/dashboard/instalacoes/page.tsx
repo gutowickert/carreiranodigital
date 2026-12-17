@@ -6,6 +6,7 @@ import { fetchAuth } from '@/lib/api'
 import { Vazio } from '@/components/ui'
 import { Server, ExternalLink, Plus, X, RefreshCw, ClipboardList, Copy } from 'lucide-react'
 import { hojeBR } from '@/lib/periodos'
+import { valorBR } from '@/lib/valor-br'
 
 // INSTALAÇÕES — todos os sistemas que a gente instalou, num lugar só.
 //
@@ -63,7 +64,8 @@ export default function Instalacoes() {
 
   const clientes = lista.filter(i => i.tipo === 'cliente')
   const internos = lista.filter(i => i.tipo === 'interno')
-  const vencidas = clientes.reduce((s, i) => s + (i.cobranca?.vencidas || 0), 0)
+  // por contrato, não por sistema: dois sistemas do mesmo contrato têm as mesmas cobranças
+  const vencidas = [...new Map(clientes.map(i => [i.contrato?.id || i.id, i.cobranca?.vencidas || 0])).values()].reduce((s, n) => s + n, 0)
 
   return (
     <Layout>
@@ -200,7 +202,7 @@ function ModalInstalacao({ inicial, onFechar, onSalvo }: { inicial: Partial<Inst
   // a cobrança mora no PROJETO (é do contrato, não do sistema). Aqui é só outra porta pro mesmo
   // dado — a ficha da entrega continua valendo e mostra o mesmo.
   const [c, setC] = useState({
-    valor: inicial.cobranca?.valor != null ? String(inicial.cobranca.valor) : '',
+    valor: inicial.cobranca?.valor != null ? Number(inicial.cobranca.valor).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '',
     dia: inicial.cobranca?.dia != null ? String(inicial.cobranca.dia) : '',
     desde: inicial.cobranca?.desde || '',
   })
@@ -214,6 +216,7 @@ function ModalInstalacao({ inicial, onFechar, onSalvo }: { inicial: Partial<Inst
 
   async function salvar() {
     if (!f.nome.trim()) { setErro('Falta o nome do sistema.'); return }
+    if (f.tipo === 'cliente' && f.projeto_id && c.valor.trim() && !Number.isFinite(valorBR(c.valor))) { setErro('Confira o valor da mensalidade: escreva como 1500 ou 1.500,00.'); return }
     setSalvando(true); setErro('')
     const j = await fetchAuth('/api/instalacoes', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -259,7 +262,10 @@ function ModalInstalacao({ inicial, onFechar, onSalvo }: { inicial: Partial<Inst
           <div style={{ borderTop: '1px solid var(--border)', paddingTop: 14 }}>
             <div style={{ ...rot, marginBottom: 10 }}>Cobrança</div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 90px', gap: 10 }}>
-              <div><label style={lbl}>Mensalidade (R$)</label><input style={inp} value={c.valor} onChange={e => setC({ ...c, valor: e.target.value })} placeholder="1500" inputMode="decimal" /></div>
+              <div><label style={lbl}>Mensalidade (R$)</label><input style={inp} value={c.valor} onChange={e => setC({ ...c, valor: e.target.value })} placeholder="1.500,00" inputMode="decimal" />
+                {/* o que o sistema entendeu, antes de salvar: "1.500" já virou R$ 1,50 sem ninguém ver */}
+                {c.valor.trim() && <span style={{ fontSize: 11.5, color: Number.isFinite(valorBR(c.valor)) ? 'var(--text-muted)' : 'var(--red)' }}>{Number.isFinite(valorBR(c.valor)) ? `= ${valorBR(c.valor).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}` : 'Escreva como 1500 ou 1.500,00'}</span>}
+              </div>
               <div><label style={lbl}>Vence dia</label><input style={inp} value={c.dia} onChange={e => setC({ ...c, dia: e.target.value })} placeholder="10" inputMode="numeric" /></div>
             </div>
             <div style={{ marginTop: 10 }}>

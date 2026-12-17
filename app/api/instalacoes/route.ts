@@ -4,6 +4,7 @@ import { orgDaRequest } from '@/lib/org'
 import { quemEuVejo } from '@/lib/quem-eu-vejo'
 import { gerarMensalidades, mensalidadesEmAberto } from '@/lib/mensalidades'
 import { hojeBR } from '@/lib/periodos'
+import { valorBR } from '@/lib/valor-br'
 
 export const maxDuration = 60
 
@@ -90,7 +91,10 @@ export async function GET(req: Request) {
       }
     })
 
-    const mrr = lista.filter(i => i.tipo === 'cliente' && i.contrato?.status !== 'cancelado' && i.cobranca?.valor).reduce((s, i) => s + Number(i.cobranca!.valor), 0)
+    // soma por CONTRATO, não por sistema: a TRES tem dois sistemas (lojas e fábrica) num contrato só, e
+    // a mensalidade dela entrava duas vezes (17/12/2026, achado com o Rick)
+    const porContrato = new Map(lista.filter(i => i.tipo === 'cliente' && i.contrato && i.contrato.status !== 'cancelado').map(i => [i.contrato!.id, Number(i.cobranca?.valor || 0)]))
+    const mrr = [...porContrato.values()].reduce((s, v) => s + v, 0)
     return ok({ instalacoes: lista, mrr, geradas: geradas.length })
   } catch (e: any) {
     return erro(e?.message || 'erro')
@@ -123,8 +127,8 @@ export async function POST(req: Request) {
     if (patch.projeto_id && b.cobranca) {
       const c = b.cobranca
       const num = (x: any) => (x === '' || x == null) ? null : Number(String(x).replace(',', '.'))
-      const valor = num(c.valor), dia = num(c.dia)
-      if (valor != null && (!Number.isFinite(valor) || valor < 0)) return erro('valor inválido')
+      const valor = c.valor === '' || c.valor == null ? null : valorBR(c.valor), dia = num(c.dia)   // "1.500" é mil e quinhentos
+      if (valor != null && (!Number.isFinite(valor) || valor < 0)) return erro('valor inválido: escreva como 1500 ou 1.500,00')
       if (dia != null && (!Number.isFinite(dia) || dia < 1 || dia > 31)) return erro('o dia tem que ser de 1 a 31')
       const desde = (c.desde || '').toString().trim() || null
       if (desde && !/^\d{4}-\d{2}-\d{2}$/.test(desde)) return erro('data de início inválida')
