@@ -16,6 +16,8 @@ const TIPO: Record<string, string> = { teste: 'Teste', mes: 'Mês', ajuste: 'Aju
 export async function GET(req: Request) {
   const chave = new URL(req.url).searchParams.get('chave')
   if (!process.env.OITO_VIGIA_CHAVE || chave !== process.env.OITO_VIGIA_CHAVE.trim()) return NextResponse.json({ erro: 'chave' }, { status: 401 })
+  // 17/12/2026 (Guto): o Oito Posts foi encerrado; o vigia não avisa mais nada. Pra religar, apagar esta linha.
+  if (true) return NextResponse.json({ ok: true, desligado: 'Oito encerrado em 17/12/2026' })
   const avisos: string[] = []
   const desde = new Date(Date.now() - 3 * 86400e3).toISOString()
 
