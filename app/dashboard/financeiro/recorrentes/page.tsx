@@ -2,14 +2,17 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { X } from 'lucide-react'
+import { AlertCircle, Check, ChevronDown, ChevronLeft, ChevronRight, Clock, Plus, X } from 'lucide-react'
 import { fetchAuth } from '@/lib/api'
 import { hojeBR } from '@/lib/periodos'
 import { valorBR } from '@/lib/valor-br'
+import { Botao, CabecalhoPagina, Card, Chip } from '@/components/ui'
+import { Projecao, type ItemProjecao } from './Projecao'
 
 // CLIENTES COM RECORRÊNCIA (13/10/2026, pedido do Rick) — os clientes do CRM que pagam por mês.
 // Desde 17/12/2026 a tela é POR MÊS: totais no topo, uma linha por cliente (quem falta pagar em cima)
-// e o "Lançar pagamento" já na linha. Clicar no nome abre todos os meses daquele cliente.
+// e o "Lançar pagamento" já na linha. Clicar no nome abre todos os meses daquele cliente. No topo, a
+// projeção de 12 meses (./Projecao), que também serve pra escolher o mês.
 // O pagamento lança a receita no financeiro (com caixa, pra aparecer no Fluxo). Valor, dia e início vêm
 // do cadastro em Sistemas → Clientes do CRM. A regra de não duplicar está na rota (app/api/financeiro/recorrentes).
 
@@ -34,12 +37,12 @@ const somaMes = (mes: string, n: number) => {
 const soma = (xs: { valor: number }[]) => xs.reduce((s, x) => s + x.valor, 0)
 
 const COR = {
-  pago: { cor: 'var(--green)', bg: 'var(--green-bg)' },
-  vencido: { cor: 'var(--red)', bg: 'var(--red-bg)' },
-  a_vencer: { cor: 'var(--text-2)', bg: 'transparent' },
+  pago: { cor: 'var(--green)' },
+  vencido: { cor: 'var(--red)' },
+  a_vencer: { cor: 'var(--text-2)' },
 }
 const textoSituacao = (m: Mes) =>
-  m.situacao === 'pago' ? `✓ Pago${m.pagoEm ? ` em ${br(m.pagoEm).slice(0, 5)}` : ''}`
+  m.situacao === 'pago' ? `Pago${m.pagoEm ? ` em ${br(m.pagoEm).slice(0, 5)}` : ''}`
     : m.situacao === 'vencido' ? `Venceu em ${br(m.vence).slice(0, 5)}` : `Vence em ${br(m.vence).slice(0, 5)}`
 
 export default function ClientesRecorrencia() {
@@ -84,19 +87,20 @@ export default function ClientesRecorrencia() {
   // atraso é de qualquer mês: dívida de novembro não pode sumir porque a tela está em dezembro
   const atrasos = clientes.flatMap(c => c.meses.filter(m => m.situacao === 'vencido'))
 
+  const doze = Array.from({ length: 12 }, (_, i) => somaMes(mesAtual, i))
+  const itens: ItemProjecao[] = [
+    ...clientes.flatMap(c => c.meses.map(m => ({ mes: m.mes, nome: c.nome, rotulo: m.rotulo, valor: m.valor, pago: m.situacao === 'pago' }))),
+    ...cancelados.flatMap(c => c.pagos.map(p => ({ mes: p.mes, nome: c.nome, rotulo: p.rotulo, valor: p.valor, pago: true }))),
+  ]
+  const totalDoMes = recebido + soma(cobrancasDoMes.filter(m => m.situacao !== 'pago'))
+
   const alternar = (id: string) => setAbertos(a => ({ ...a, [id]: !a[id] }))
 
   return (
     <div style={{ padding: '28px clamp(12px, 3vw, 32px)', maxWidth: 1100, margin: '0 auto' }}>
-      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap', marginBottom: 18 }}>
-        <div style={{ flex: '1 1 320px' }}>
-          <h1 style={{ fontSize: 24, fontWeight: 800, color: 'var(--text)', margin: 0 }}>Clientes com recorrência</h1>
-          <p style={{ fontSize: 13, color: 'var(--text-faint)', margin: '4px 0 0', lineHeight: 1.5 }}>
-            Clique no cliente para ver todos os meses. Valor, dia e início da cobrança se mudam em <Link href="/dashboard/instalacoes" style={{ color: 'var(--accent)' }}>Clientes do CRM</Link>.
-          </p>
-        </div>
-        {!erro && <button onClick={() => setAdicionar(true)} style={btnPri}>+ Adicionar cliente</button>}
-      </div>
+      <CabecalhoPagina titulo="Clientes com recorrência"
+        sub={<>Valor, dia e início da cobrança se mudam em <Link href="/dashboard/instalacoes" style={{ color: 'var(--accent-soft)' }}>Clientes do CRM</Link>.</>}
+        acoes={!erro && <Botao icone={Plus} onClick={() => setAdicionar(true)}>Adicionar cliente</Botao>} />
 
       {erro && <div style={{ background: 'var(--red-bg)', border: '1px solid var(--red)', borderRadius: 10, padding: '12px 16px', fontSize: 13.5, color: 'var(--red)', marginBottom: 16 }}>{erro}</div>}
 
@@ -104,19 +108,20 @@ export default function ClientesRecorrencia() {
         <p style={{ fontSize: 13, color: 'var(--text-faint)' }}>Carregando...</p>
       ) : !erro && (
         <>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, marginBottom: 14 }}>
-            <button onClick={() => setMes(somaMes(mes, -1))} disabled={mes <= primeiro} aria-label="Mês anterior" style={{ ...btnSec, opacity: mes <= primeiro ? .35 : 1 }}>←</button>
-            <span style={{ fontSize: 17, fontWeight: 800, color: 'var(--text)', minWidth: 170, textAlign: 'center' }}>
-              <span style={{ display: 'inline-block', textTransform: 'capitalize' }}>{mesPorExtenso(mes)}</span>
-            </span>
-            <button onClick={() => setMes(somaMes(mes, 1))} disabled={mes >= ultimo} aria-label="Próximo mês" style={{ ...btnSec, opacity: mes >= ultimo ? .35 : 1 }}>→</button>
-            {mes !== mesAtual && <button onClick={() => setMes(mesAtual)} style={{ ...btnSec, border: 'none', color: 'var(--accent)' }}>Voltar pro mês atual</button>}
+          {itens.length > 0 && <Projecao meses={doze} itens={itens} mes={mes} onMes={setMes} />}
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12, flexWrap: 'wrap' }}>
+            <h2 className="display" style={{ fontSize: 21, fontWeight: 700, color: 'var(--text)', margin: 0, minWidth: 190 }}><span style={{ display: 'inline-block', textTransform: 'capitalize' }}>{mesPorExtenso(mes)}</span></h2>
+            <Botao tamanho="sm" icone={ChevronLeft} onClick={() => setMes(somaMes(mes, -1))} disabled={mes <= primeiro} aria-label="Mês anterior" style={{ padding: 7, opacity: mes <= primeiro ? .35 : 1 }} />
+            <Botao tamanho="sm" icone={ChevronRight} onClick={() => setMes(somaMes(mes, 1))} disabled={mes >= ultimo} aria-label="Próximo mês" style={{ padding: 7, opacity: mes >= ultimo ? .35 : 1 }} />
+            {mes !== mesAtual && <Botao tamanho="sm" tom="fantasma" onClick={() => setMes(mesAtual)} style={{ color: 'var(--accent-soft)' }}>Voltar pro mês atual</Botao>}
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12, marginBottom: 18 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12, marginBottom: 12 }}>
+            <Total titulo="Recebido" valor={recebido} cor="var(--green)" parte={totalDoMes ? recebido / totalDoMes : 0}
+              nota={`${totalDoMes ? Math.round(recebido / totalDoMes * 100) : 0}% do mês${recebidoCancelados ? ` · inclui ${fmt(recebidoCancelados)} de cancelados` : ''}`} />
             <Total titulo="A receber" valor={soma(aReceber)} cor="var(--text)" nota={aReceber.length ? `${aReceber.length} ainda a vencer no mês` : 'nada a vencer no mês'} />
-            <Total titulo="Recebido" valor={recebido} cor="var(--green)" nota={recebidoCancelados ? `inclui ${fmt(recebidoCancelados)} de cancelados` : 'cobranças deste mês já pagas'} />
-            <Total titulo="Em atraso" valor={soma(atrasos)} cor={atrasos.length ? 'var(--red)' : 'var(--text-muted)'} nota={atrasos.length ? `${atrasos.length} vencida${atrasos.length > 1 ? 's' : ''}, somando todos os meses` : 'ninguém em atraso'} />
+            <Total titulo="Em atraso" valor={soma(atrasos)} cor={atrasos.length ? 'var(--red)' : 'var(--text-muted)'} alerta={atrasos.length > 0} nota={atrasos.length ? `${atrasos.length} vencida${atrasos.length > 1 ? 's' : ''}, somando todos os meses` : 'ninguém em atraso'} />
           </div>
 
           {linhas.length === 0 && incompletos.length === 0 && (
@@ -124,29 +129,34 @@ export default function ClientesRecorrencia() {
           )}
 
           {linhas.length > 0 && (
-            <div style={{ ...card, overflow: 'hidden' }}>
+            <Card pad={0} style={{ overflow: 'hidden' }}>
+              {/* no celular não guarda o lugar do botão em quem já pagou: o valor encosta na direita */}
+              <style>{`@media (max-width: 640px) { .rec-vazio { display: none } }`}</style>
               {linhas.map(({ c, doMes, atrasosFora }, i) => (
                 <div key={c.id} style={{ borderTop: i ? '1px solid var(--border)' : 'none' }}>
                   <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px 14px', padding: '13px 18px' }}>
-                    <div onClick={() => alternar(c.id)} title={abertos[c.id] ? 'Recolher' : 'Ver todos os meses'} style={{ flex: '1 1 260px', minWidth: 0, cursor: 'pointer' }}>
-                      <div style={{ fontSize: 15.5, fontWeight: 800, color: 'var(--text)' }}><span style={{ display: 'inline-block', width: 18, color: 'var(--text-faint)' }}>{abertos[c.id] ? '▾' : '▸'}</span>{c.nome}</div>
-                      <div style={{ fontSize: 12, color: 'var(--text-faint)', paddingLeft: 18, marginTop: 2 }}>
-                        {c.dia ? `Todo dia ${c.dia}` : ''}{c.contrato !== c.nome ? `${c.dia ? ' · ' : ''}contrato: ${c.contrato}` : ''}
-                      </div>
-                      {atrasosFora.length > 0 && (
-                        <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--red)', paddingLeft: 18, marginTop: 3 }}>
-                          Em atraso de outro mês: {atrasosFora.map(m => m.rotulo || nomeMes(m.mes)).join(', ')}
-                        </div>
-                      )}
-                    </div>
+                    <button type="button" onClick={() => alternar(c.id)} aria-expanded={!!abertos[c.id]} title={abertos[c.id] ? 'Recolher' : 'Ver todos os meses'} style={botaoNome}>
+                      <Inicial nome={c.nome} />
+                      <span style={{ minWidth: 0 }}>
+                        <span style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 15, fontWeight: 700, color: 'var(--text)' }}>{c.nome}<Seta aberta={!!abertos[c.id]} /></span>
+                        <span style={{ display: 'block', fontSize: 12, color: 'var(--text-faint)', marginTop: 1 }}>
+                          {c.dia ? `Todo dia ${c.dia}` : ''}{c.contrato !== c.nome ? `${c.dia ? ' · ' : ''}${c.contrato}` : ''}
+                        </span>
+                        {atrasosFora.length > 0 && (
+                          <span style={{ display: 'block', fontSize: 12, fontWeight: 700, color: 'var(--red)', marginTop: 3 }}>
+                            Em atraso de outro mês: {atrasosFora.map(m => m.rotulo || nomeMes(m.mes)).join(', ')}
+                          </span>
+                        )}
+                      </span>
+                    </button>
                     <div style={{ flex: '2 1 420px', display: 'flex', flexDirection: 'column', gap: 8 }}>
                       {doMes.length === 0 && <span style={{ fontSize: 13, color: 'var(--text-faint)' }}>Sem cobrança neste mês{c.desde && c.desde.slice(0, 7) > mes.slice(0, 7) ? ` · começa em ${nomeMes(c.desde)}` : ''}</span>}
                       {doMes.map(m => (
                         <div key={m.lancamentoId || m.mes} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px 14px', minHeight: 30 }}>
-                          <span style={{ flex: '1 1 150px', fontSize: 13, fontWeight: 700, color: COR[m.situacao].cor }}>{m.rotulo ? `${m.rotulo}: ${textoSituacao(m).replace(/^V/, 'v')}` : textoSituacao(m)}</span>
-                          <span className="tnum" style={{ flex: '0 0 100px', textAlign: 'right', fontSize: 14, fontWeight: 700, color: 'var(--text)' }}>{fmt(m.valor)}</span>
-                          <span style={{ flex: '0 0 138px', textAlign: 'right' }}>
-                            {m.situacao !== 'pago' && <button onClick={() => setPagar({ c, m })} style={btnLinha}>Lançar pagamento</button>}
+                          <span style={{ flex: '1 1 150px' }}><Situacao m={m} /></span>
+                          <span className="tnum" style={{ flex: '0 0 100px', textAlign: 'right', fontSize: 14.5, fontWeight: 700, color: 'var(--text)' }}>{fmt(m.valor)}</span>
+                          <span className={m.situacao === 'pago' ? 'rec-vazio' : undefined} style={{ flex: '0 0 138px', textAlign: 'right' }}>
+                            {m.situacao !== 'pago' && <Botao tom="principal" tamanho="sm" onClick={() => setPagar({ c, m })}>Lançar pagamento</Botao>}
                           </span>
                         </div>
                       ))}
@@ -165,12 +175,12 @@ export default function ClientesRecorrencia() {
                         </thead>
                         <tbody>
                           {c.meses.map(m => (
-                            <tr key={m.lancamentoId || m.mes} style={{ borderBottom: '1px solid var(--border)', background: COR[m.situacao].bg }}>
+                            <tr key={m.lancamentoId || m.mes} style={{ borderBottom: '1px solid var(--border)', background: m.situacao === 'vencido' ? 'var(--red-bg)' : 'transparent' }}>
                               <td style={{ ...td, fontWeight: 700, color: 'var(--text)', whiteSpace: 'nowrap' }}><span style={{ display: 'inline-block', textTransform: 'capitalize' }}>{nomeMes(m.mes)}</span>{m.rotulo ? ` · ${m.rotulo}` : ''}</td>
                               <td style={{ ...td, color: 'var(--text-muted)' }}>{br(m.vence)}</td>
                               <td className="tnum" style={{ ...td, color: 'var(--text-2)', textAlign: 'right', whiteSpace: 'nowrap' }}>{fmt(m.valor)}</td>
-                              <td style={{ ...td, fontWeight: 700, color: COR[m.situacao].cor, whiteSpace: 'nowrap' }}>{m.situacao === 'pago' ? textoSituacao(m) : m.situacao === 'vencido' ? 'Vencido' : 'A vencer'}</td>
-                              <td style={{ ...td, textAlign: 'right' }}>{m.situacao !== 'pago' && <button onClick={() => setPagar({ c, m })} style={btnLinha}>Lançar pagamento</button>}</td>
+                              <td style={{ ...td, fontWeight: 700, color: COR[m.situacao].cor, whiteSpace: 'nowrap' }}>{m.situacao === 'pago' ? `✓ ${textoSituacao(m)}` : m.situacao === 'vencido' ? 'Vencido' : 'A vencer'}</td>
+                              <td style={{ ...td, textAlign: 'right' }}>{m.situacao !== 'pago' && <Botao tamanho="sm" onClick={() => setPagar({ c, m })}>Lançar pagamento</Botao>}</td>
                             </tr>
                           ))}
                         </tbody>
@@ -179,7 +189,7 @@ export default function ClientesRecorrencia() {
                   )}
                 </div>
               ))}
-            </div>
+            </Card>
           )}
 
           {incompletos.map(c => (
@@ -194,17 +204,20 @@ export default function ClientesRecorrencia() {
           {/* cancelados à parte (17/12/2026, pedido do Rick): só o que foi pago, sem mês a vencer */}
           {cancelados.length > 0 && (
             <>
-              <h2 style={{ fontSize: 14, fontWeight: 800, color: 'var(--text-muted)', margin: '26px 0 10px' }}>Cancelados</h2>
-              <div style={{ ...card, overflow: 'hidden' }}>
+              <h2 style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-muted)', margin: '26px 0 10px' }}>Cancelados</h2>
+              <Card pad={0} style={{ overflow: 'hidden' }}>
                 {cancelados.map((c, i) => (
                   <div key={c.id} style={{ borderTop: i ? '1px solid var(--border)' : 'none' }}>
-                    <div onClick={() => alternar(c.id)} title={abertos[c.id] ? 'Recolher' : 'Ver os pagamentos'} style={{ cursor: 'pointer', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px 14px', padding: '13px 18px' }}>
-                      <div style={{ flex: '1 1 260px', minWidth: 0 }}>
-                        <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text-muted)' }}><span style={{ display: 'inline-block', width: 18, color: 'var(--text-faint)' }}>{abertos[c.id] ? '▾' : '▸'}</span>{c.nome}</div>
-                        {c.contrato !== c.nome && <div style={{ fontSize: 12, color: 'var(--text-faint)', paddingLeft: 18, marginTop: 2 }}>contrato: {c.contrato}</div>}
-                      </div>
-                      <div style={{ flex: '2 1 420px', display: 'flex', flexWrap: 'wrap', gap: '4px 14px', fontSize: 13, color: 'var(--text-2)' }}>
-                        <span style={{ flex: '1 1 150px' }}>Cancelado{c.canceladoEm ? ` em ${br(c.canceladoEm)}` : ''}</span>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px 14px', padding: '13px 18px' }}>
+                      <button type="button" onClick={() => alternar(c.id)} aria-expanded={!!abertos[c.id]} title={abertos[c.id] ? 'Recolher' : 'Ver os pagamentos'} style={botaoNome}>
+                        <Inicial nome={c.nome} apagada />
+                        <span style={{ minWidth: 0 }}>
+                          <span style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 15, fontWeight: 700, color: 'var(--text-muted)' }}>{c.nome}<Seta aberta={!!abertos[c.id]} /></span>
+                          {c.contrato !== c.nome && <span style={{ display: 'block', fontSize: 12, color: 'var(--text-faint)', marginTop: 1 }}>{c.contrato}</span>}
+                        </span>
+                      </button>
+                      <div style={{ flex: '2 1 420px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '4px 14px', fontSize: 13, color: 'var(--text-2)' }}>
+                        <span style={{ flex: '1 1 150px' }}><Chip>Cancelado{c.canceladoEm ? ` em ${br(c.canceladoEm)}` : ''}</Chip></span>
                         <span>Recebido no total: <b>{fmt(soma(c.pagos))}</b></span>
                       </div>
                     </div>
@@ -223,7 +236,7 @@ export default function ClientesRecorrencia() {
                       </table></div>)}
                   </div>
                 ))}
-              </div>
+              </Card>
             </>
           )}
         </>
@@ -235,14 +248,38 @@ export default function ClientesRecorrencia() {
   )
 }
 
-function Total({ titulo, valor, cor, nota }: { titulo: string; valor: number; cor: string; nota: string }) {
+function Total({ titulo, valor, cor, nota, parte, alerta }: { titulo: string; valor: number; cor: string; nota: string; parte?: number; alerta?: boolean }) {
   return (
-    <div style={{ ...card, padding: '14px 18px' }}>
-      <div style={{ fontSize: 12, color: 'var(--text-muted)', fontWeight: 600 }}>{titulo}</div>
-      <div className="tnum" style={{ fontSize: 24, fontWeight: 800, color: cor, margin: '2px 0' }}>{fmt(valor)}</div>
+    <Card pad="15px 18px" style={alerta ? { borderColor: 'var(--red)' } : undefined}>
+      <div style={{ fontSize: 12.5, color: 'var(--text-muted)', fontWeight: 600 }}>{titulo}</div>
+      <div className="display" style={{ fontSize: 27, fontWeight: 700, lineHeight: 1.15, color: cor, margin: '3px 0 5px' }}>{fmt(valor)}</div>
+      {parte !== undefined && (
+        <div style={{ height: 5, borderRadius: 99, background: 'var(--green-bg)', margin: '0 0 7px', overflow: 'hidden' }}>
+          <div style={{ width: `${Math.min(100, parte * 100)}%`, height: '100%', borderRadius: 99, background: 'var(--green)' }} />
+        </div>
+      )}
       <div style={{ fontSize: 12, color: 'var(--text-faint)' }}>{nota}</div>
-    </div>
+    </Card>
   )
+}
+
+function Situacao({ m }: { m: Mes }) {
+  const texto = m.rotulo ? `${m.rotulo}: ${textoSituacao(m).replace(/^[PV]/, x => x.toLowerCase())}` : textoSituacao(m)
+  if (m.situacao === 'pago') return <Chip tom="bom" icone={Check}>{texto}</Chip>
+  if (m.situacao === 'vencido') return <Chip tom="ruim" icone={AlertCircle}>{texto}</Chip>
+  return <Chip tom="marca" icone={Clock}>{texto}</Chip>
+}
+
+function Inicial({ nome, apagada }: { nome: string; apagada?: boolean }) {
+  return (
+    <span aria-hidden="true" style={{ width: 36, height: 36, borderRadius: 'var(--r)', flexShrink: 0, display: 'grid', placeItems: 'center', fontSize: 15, fontWeight: 800, background: apagada ? 'var(--surface-2)' : 'var(--accent-bg)', color: apagada ? 'var(--text-faint)' : 'var(--accent-soft)' }}>
+      {nome.replace(/^espaço /i, '').trim().charAt(0).toUpperCase()}
+    </span>
+  )
+}
+
+function Seta({ aberta }: { aberta: boolean }) {
+  return <ChevronDown size={15} style={{ color: 'var(--text-faint)', flexShrink: 0, transform: aberta ? 'rotate(180deg)' : 'none', transition: 'transform .15s' }} />
 }
 
 /** Embaixo do campo de valor: o que o sistema entendeu. Antes "1.500" virava R$ 1,50 sem ninguém ver. */
@@ -374,7 +411,7 @@ function ModalPagar({ c, m, caixas, onFechar, onSalvo }: { c: Cliente; m: Mes; c
 
 const btnPri = { padding: '9px 16px', background: 'var(--accent)', color: 'var(--on-accent)', border: 'none', borderRadius: 8, fontSize: 13.5, fontWeight: 700, cursor: 'pointer' } as React.CSSProperties
 const btnSec = { padding: '7px 13px', background: 'transparent', color: 'var(--text-2)', border: '1px solid var(--border-strong)', borderRadius: 8, fontSize: 13, fontWeight: 600, cursor: 'pointer' } as React.CSSProperties
-const btnLinha = { ...btnPri, padding: '6px 11px', fontSize: 12.5, whiteSpace: 'nowrap' } as React.CSSProperties
+const botaoNome = { flex: '1 1 270px', minWidth: 0, display: 'flex', alignItems: 'center', gap: 12, background: 'transparent', border: 'none', padding: 0, textAlign: 'left', cursor: 'pointer' } as React.CSSProperties
 const inp = { background: 'var(--surface-2)', border: '1px solid var(--border-strong)', borderRadius: 8, padding: '9px 12px', color: 'var(--text)', fontSize: 14, outline: 'none', width: '100%' } as React.CSSProperties
 const td = { padding: '8px 10px', fontSize: 13 } as React.CSSProperties
 const lbl = { fontSize: 11.5, color: 'var(--text-muted)', display: 'block', marginBottom: 4 } as React.CSSProperties
