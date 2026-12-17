@@ -3,10 +3,15 @@ import { supabaseAdmin as sb } from '@/lib/supabase-admin'
 import { orgDaRequest } from '@/lib/org'
 import { quemEuVejo } from '@/lib/quem-eu-vejo'
 import { hojeBR, isoBR } from '@/lib/periodos'
+import { valorBR } from '@/lib/valor-br'
 import { ROTEIROS, type Produto } from '@/lib/entrega'
 
-// CLIENTES COM RECORRÊNCIA (13/10/2026, pedido do Rick) — os clientes do CRM que pagam por mês,
-// 12 meses em fileira, e o botão de "pagou" que lança no financeiro.
+// CLIENTES COM RECORRÊNCIA (13/10/2026, pedido do Rick) — os clientes do CRM que pagam por mês e o
+// botão de "pagou" que lança no financeiro. Desde 17/12/2026 a tela é por mês: a rota manda todos os
+// meses de cada cliente (do início até `MESES` à frente) e a tela escolhe qual mostrar.
+//
+// A ADESÃO/IMPLANTAÇÃO vem junto: é o lançamento do mesmo grupo com `recorrente = false`, a mesma marca
+// do motor e da Maia. Aqui ela só é BAIXADA (previsto → realizado); nunca criada.
 //
 // ⚠️ OS DADOS SÃO OS DO CADASTRO, não uma cópia. Valor, dia e início saem de `projetos`
 // (mensalidade_valor, mensalidade_dia, cobranca_desde) — os mesmos que se editam em
@@ -41,13 +46,14 @@ function vencimento(ano: number, mes0: number, dia: number): string {
   return `${ano}-${String(mes0 + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`
 }
 
-/** Os meses de cobrança a partir do início, `n` deles. Pula o mês do início se o vencimento cai antes dele (como o motor). */
-function mesesDesde(desde: string, dia: number, n: number) {
+/** Os meses de cobrança do início até `ate` (no mínimo 12). Pula o mês do início se o vencimento cai antes dele (como o motor). */
+function mesesDesde(desde: string, dia: number, ate: string) {
   const out: { mes: string; vence: string }[] = []
   const ini = new Date(desde + 'T12:00:00Z')
-  for (let d = new Date(Date.UTC(ini.getUTCFullYear(), ini.getUTCMonth(), 1)); out.length < n; d.setUTCMonth(d.getUTCMonth() + 1)) {
+  for (let d = new Date(Date.UTC(ini.getUTCFullYear(), ini.getUTCMonth(), 1)); out.length < 240; d.setUTCMonth(d.getUTCMonth() + 1)) {
     const vence = vencimento(d.getUTCFullYear(), d.getUTCMonth(), dia)
     if (vence < desde) continue
+    if (out.length >= MESES && vence.slice(0, 7) > ate.slice(0, 7)) break
     out.push({ mes: vence.slice(0, 8) + '01', vence })
   }
   return out
@@ -59,9 +65,6 @@ export async function GET(req: Request) {
     const org = await orgDaRequest(auth)
     if (!(await souAdmin(auth, org))) return erro('só administradores', 403)
 
-    // bloco de 12 meses: 0 = os 12 primeiros desde o início da cobrança, 1 = os 12 seguintes…
-    const bloco = Math.max(0, Math.min(10, Number(new URL(req.url).searchParams.get('bloco') || 0) || 0))
-
     // os clientes são os sistemas de cliente ativos com contrato ligado (os internos nunca cobram)
     const { data: insts } = await sb.from('instalacoes')
       .select('nome, projeto_id').eq('org_id', org).eq('ativo', true).eq('tipo', 'cliente').not('projeto_id', 'is', null)
@@ -72,15 +75,17 @@ export async function GET(req: Request) {
         .in('id', ids).in('status', ['ativo', 'manutencao', 'cancelado'])
       : { data: [] as any[] }
 
-    // os lançamentos de mensalidade desses clientes (poucos: 1 por mês por cliente — sem risco do limite de 1000)
+    // os lançamentos desses clientes, mensalidade e adesão (poucos: 1 por mês por cliente — sem risco do limite de 1000)
     const pids = (projetos || []).map((p: any) => p.id)
     const { data: lancs } = pids.length
       ? await sb.from('lancamentos_empresa')
-        .select('id, valor, status, mes_referencia, data_vencimento, data_pagamento, conta_id, grupo_recorrencia, recorrente')
-        .eq('org_id', org).in('grupo_recorrencia', pids).eq('recorrente', true)
+        .select('id, descricao, valor, status, mes_referencia, data_vencimento, data_pagamento, conta_id, grupo_recorrencia, recorrente')
+        .eq('org_id', org).in('grupo_recorrencia', pids).eq('tipo', 'receita')
       : { data: [] as any[] }
 
     const hoje = hojeBR()
+    const ate = `${Number(hoje.slice(0, 4)) + 1}${hoje.slice(4)}`   // o mesmo mês do ano que vem (só ano e mês contam)
+    const rotulo = (l: any) => /^ades/i.test(l.descricao || '') ? 'Adesão' : 'Implantação'
     const nomeDe = (p: any) => (insts || []).find(i => i.projeto_id === p.id)?.nome || p.cliente
 
     // CANCELADOS (17/12/2026, pedido do Rick, com a GAJA): vão num bloco à parte, só com o que foi pago.
@@ -96,7 +101,7 @@ export async function GET(req: Request) {
         id: p.id, nome: nomeDe(p), contrato: p.cliente, canceladoEm: em ? isoBR(new Date(em)) : null,
         pagos: (lancs || []).filter((l: any) => l.grupo_recorrencia === p.id && l.status === 'realizado')
           .map((l: any) => ({
-            mes: String(l.mes_referencia).slice(0, 10), valor: Number(l.valor),
+            mes: String(l.mes_referencia).slice(0, 10), valor: Number(l.valor), rotulo: l.recorrente ? null : rotulo(l),
             pagoEm: l.data_pagamento ? String(l.data_pagamento).slice(0, 10) : null,
           }))
           .sort((a: any, b: any) => a.mes.localeCompare(b.mes)),
@@ -105,12 +110,19 @@ export async function GET(req: Request) {
 
     const clientes = (projetos || []).filter((p: any) => p.status !== 'cancelado').map((p: any) => {
       const nome = nomeDe(p)
+      const avulsos = (lancs || []).filter((l: any) => l.grupo_recorrencia === p.id && !l.recorrente).map((l: any) => {
+        const pago = l.status === 'realizado', vence = String(l.data_vencimento).slice(0, 10)
+        return {
+          mes: vence.slice(0, 8) + '01', vence, valor: Number(l.valor), rotulo: rotulo(l),
+          situacao: pago ? 'pago' : vence < hoje ? 'vencido' : 'a_vencer',
+          pagoEm: pago && l.data_pagamento ? String(l.data_pagamento).slice(0, 10) : null, lancamentoId: l.id,
+        }
+      })
       const falta = !p.mensalidade_valor ? 'valor da mensalidade' : !p.mensalidade_dia ? 'dia do vencimento' : !p.cobranca_desde ? 'data de início da cobrança' : null
-      if (falta) return { id: p.id, nome, contrato: p.cliente, valor: p.mensalidade_valor, dia: p.mensalidade_dia, desde: p.cobranca_desde, falta, meses: [] }
+      if (falta) return { id: p.id, nome, contrato: p.cliente, valor: p.mensalidade_valor, dia: p.mensalidade_dia, desde: p.cobranca_desde, falta, meses: avulsos }
 
-      const todos = mesesDesde(p.cobranca_desde, p.mensalidade_dia, MESES * (bloco + 1))
-      const meses = todos.slice(MESES * bloco).map(m => {
-        const l = (lancs || []).find((x: any) => x.grupo_recorrencia === p.id && String(x.mes_referencia).slice(0, 10) === m.mes)
+      const mensalidades = mesesDesde(p.cobranca_desde, p.mensalidade_dia, ate).map(m => {
+        const l = (lancs || []).find((x: any) => x.grupo_recorrencia === p.id && x.recorrente && String(x.mes_referencia).slice(0, 10) === m.mes)
         const pago = l?.status === 'realizado'
         const vence = l?.data_vencimento ? String(l.data_vencimento).slice(0, 10) : m.vence
         return {
@@ -118,14 +130,15 @@ export async function GET(req: Request) {
           valor: Number(l?.valor ?? p.mensalidade_valor),
           situacao: pago ? 'pago' : vence < hoje ? 'vencido' : 'a_vencer',
           pagoEm: pago ? (l.data_pagamento ? String(l.data_pagamento).slice(0, 10) : null) : null,
-          lancamentoId: l?.id || null,
+          lancamentoId: l?.id || null, rotulo: null,
         }
       })
+      const meses = [...avulsos, ...mensalidades].sort((a, b) => a.vence.localeCompare(b.vence))
       return { id: p.id, nome, contrato: p.cliente, valor: Number(p.mensalidade_valor), dia: p.mensalidade_dia, desde: p.cobranca_desde, falta: null, meses }
     })
 
     const { data: caixas } = await sb.from('contas_financeiras').select('id, nome').eq('ativo', true).order('nome')
-    return ok({ clientes, cancelados, caixas: caixas || [], bloco, hoje })
+    return ok({ clientes, cancelados, caixas: caixas || [], hoje })
   } catch (e: any) {
     return erro(e?.message || 'erro')
   }
@@ -144,13 +157,27 @@ export async function POST(req: Request) {
     const mes = (b.mes || '').toString()
     const contaId = (b.conta_id || '').toString()
     const dataPag = (b.data_pagamento || '').toString()
-    const valor = Number(String(b.valor ?? '').replace(',', '.'))
+    const valor = valorBR(b.valor)
+    const adesaoId = (b.adesao_id || '').toString()
     if (!projetoId) return erro('falta o cliente')
-    if (!/^\d{4}-\d{2}-01$/.test(mes)) return erro('mês inválido')
+    if (!adesaoId && !/^\d{4}-\d{2}-01$/.test(mes)) return erro('mês inválido')
     if (!contaId) return erro('escolha o caixa onde o dinheiro entrou')
     if (!/^\d{4}-\d{2}-\d{2}$/.test(dataPag)) return erro('data do pagamento inválida')
     if (dataPag > hojeBR()) return erro('a data do pagamento não pode ser depois de hoje')
-    if (!Number.isFinite(valor) || valor <= 0) return erro('valor inválido')
+    if (!Number.isFinite(valor) || valor <= 0) return erro('valor inválido: escreva como 1500 ou 1.500,00')
+
+    if (adesaoId) {
+      const { data: caixaA } = await sb.from('contas_financeiras').select('id').eq('id', contaId).eq('ativo', true).maybeSingle()
+      if (!caixaA) return erro('caixa não encontrado')
+      // só baixa a adesão DESTE cliente e só se ainda estiver prevista (clique repetido não grava de novo)
+      const { data: baixada, error } = await sb.from('lancamentos_empresa').update({
+        status: 'realizado', data_pagamento: dataPag, conta_id: contaId, valor,
+      }).eq('id', adesaoId).eq('org_id', org).eq('grupo_recorrencia', projetoId).eq('tipo', 'receita')
+        .eq('recorrente', false).eq('status', 'previsto').select('id')
+      if (error) return erro(error.message)
+      if (!baixada?.length) return erro('esta adesão não está mais em aberto. Atualize a tela e confira')
+      return ok({ atualizado: true })
+    }
 
     const { data: p } = await sb.from('projetos')
       .select('id, cliente, mensalidade_dia, mensalidade_valor, cobranca_desde').eq('id', projetoId).maybeSingle()
@@ -201,7 +228,7 @@ const PRODUTOS_OK = ['crm', 'crm_trafego', 'deu_venda', 'combo', 'maia']
 async function novoCliente(org: string, b: any) {
   const nome = (b.nome || '').toString().trim().slice(0, 120)
   const produto = (b.produto || '').toString()
-  const valor = Number(String(b.valor ?? '').replace(',', '.'))
+  const valor = valorBR(b.valor)
   const dia = Number(b.dia)
   const desde = (b.desde || '').toString()
   if (!nome) return erro('falta o nome do cliente')
