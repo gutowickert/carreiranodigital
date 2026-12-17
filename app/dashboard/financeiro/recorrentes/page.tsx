@@ -18,9 +18,9 @@ import { Projecao, type ItemProjecao } from './Projecao'
 
 // `rotulo` só vem na adesão/implantação; mensalidade vem com null
 type Mes = { mes: string; vence: string; valor: number; situacao: 'pago' | 'vencido' | 'a_vencer'; pagoEm: string | null; lancamentoId: string | null; rotulo: string | null }
-type Cliente = { id: string; nome: string; contrato: string; valor: number | null; dia: number | null; desde: string | null; falta: string | null; meses: Mes[] }
+type Cliente = { id: string; nome: string; contrato: string; produto: string | null; valor: number | null; dia: number | null; desde: string | null; falta: string | null; meses: Mes[] }
 type Caixa = { id: string; nome: string }
-type Cancelado = { id: string; nome: string; contrato: string; canceladoEm: string | null; pagos: { mes: string; valor: number; pagoEm: string | null; rotulo: string | null }[] }
+type Cancelado = { id: string; nome: string; contrato: string; produto: string | null; canceladoEm: string | null; pagos: { mes: string; valor: number; pagoEm: string | null; rotulo: string | null }[] }
 
 const card: React.CSSProperties = { background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 12 }
 const fmt = (v: number) => (v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
@@ -138,7 +138,7 @@ export default function ClientesRecorrencia() {
                     <button type="button" onClick={() => alternar(c.id)} aria-expanded={!!abertos[c.id]} title={abertos[c.id] ? 'Recolher' : 'Ver todos os meses'} style={botaoNome}>
                       <Inicial nome={c.nome} />
                       <span style={{ minWidth: 0 }}>
-                        <span style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 15, fontWeight: 700, color: 'var(--text)' }}>{c.nome}<Seta aberta={!!abertos[c.id]} /></span>
+                        <span style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 15, fontWeight: 700, color: 'var(--text)' }}>{c.nome}<EtiquetaMaia produto={c.produto} /><Seta aberta={!!abertos[c.id]} /></span>
                         <span style={{ display: 'block', fontSize: 12, color: 'var(--text-faint)', marginTop: 1 }}>
                           {c.dia ? `Todo dia ${c.dia}` : ''}{c.contrato !== c.nome ? `${c.dia ? ' · ' : ''}${c.contrato}` : ''}
                         </span>
@@ -194,7 +194,7 @@ export default function ClientesRecorrencia() {
 
           {incompletos.map(c => (
             <div key={c.id} style={{ ...card, padding: 16, borderColor: 'var(--amber)', marginTop: 10 }}>
-              <span style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)' }}>{c.nome}</span>
+              <span style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 15, fontWeight: 800, color: 'var(--text)' }}>{c.nome}<EtiquetaMaia produto={c.produto} /></span>
               <p style={{ fontSize: 13, color: 'var(--amber)', margin: '6px 0 0' }}>
                 Falta o <b>{c.falta}</b>. Preencha em <Link href="/dashboard/instalacoes" style={{ color: 'var(--accent)' }}>Clientes do CRM</Link> (botão editar) e os meses aparecem aqui.
               </p>
@@ -212,7 +212,7 @@ export default function ClientesRecorrencia() {
                       <button type="button" onClick={() => alternar(c.id)} aria-expanded={!!abertos[c.id]} title={abertos[c.id] ? 'Recolher' : 'Ver os pagamentos'} style={botaoNome}>
                         <Inicial nome={c.nome} apagada />
                         <span style={{ minWidth: 0 }}>
-                          <span style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 15, fontWeight: 700, color: 'var(--text-muted)' }}>{c.nome}<Seta aberta={!!abertos[c.id]} /></span>
+                          <span style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 15, fontWeight: 700, color: 'var(--text-muted)' }}>{c.nome}<EtiquetaMaia produto={c.produto} /><Seta aberta={!!abertos[c.id]} /></span>
                           {c.contrato !== c.nome && <span style={{ display: 'block', fontSize: 12, color: 'var(--text-faint)', marginTop: 1 }}>{c.contrato}</span>}
                         </span>
                       </button>
@@ -276,6 +276,11 @@ function Inicial({ nome, apagada }: { nome: string; apagada?: boolean }) {
       {nome.replace(/^espaço /i, '').trim().charAt(0).toUpperCase()}
     </span>
   )
+}
+
+/** Cliente da Maia (17/12/2026, pedido do Rick): sai do produto do contrato, então vale também pros próximos. */
+function EtiquetaMaia({ produto }: { produto: string | null }) {
+  return produto === 'maia' ? <Chip tom="info" pequeno title="Cliente da Maia" style={{ padding: '1px 8px', marginLeft: 3 }}>Maia</Chip> : null
 }
 
 function Seta({ aberta }: { aberta: boolean }) {

@@ -71,7 +71,7 @@ export async function GET(req: Request) {
     const ids = [...new Set((insts || []).map(i => i.projeto_id as string))]
     const { data: projetos } = ids.length
       ? await sb.from('projetos')
-        .select('id, cliente, status, mensalidade_dia, mensalidade_valor, cobranca_desde')
+        .select('id, cliente, produto, status, mensalidade_dia, mensalidade_valor, cobranca_desde')
         .in('id', ids).in('status', ['ativo', 'manutencao', 'cancelado'])
       : { data: [] as any[] }
 
@@ -98,7 +98,7 @@ export async function GET(req: Request) {
     const cancelados = (projetos || []).filter((p: any) => p.status === 'cancelado').map((p: any) => {
       const em = (baixas || []).find((b: any) => b.projeto_id === p.id)?.criado_em
       return {
-        id: p.id, nome: nomeDe(p), contrato: p.cliente, canceladoEm: em ? isoBR(new Date(em)) : null,
+        id: p.id, nome: nomeDe(p), contrato: p.cliente, produto: p.produto, canceladoEm: em ? isoBR(new Date(em)) : null,
         pagos: (lancs || []).filter((l: any) => l.grupo_recorrencia === p.id && l.status === 'realizado')
           .map((l: any) => ({
             mes: String(l.mes_referencia).slice(0, 10), valor: Number(l.valor), rotulo: l.recorrente ? null : rotulo(l),
@@ -119,7 +119,7 @@ export async function GET(req: Request) {
         }
       })
       const falta = !p.mensalidade_valor ? 'valor da mensalidade' : !p.mensalidade_dia ? 'dia do vencimento' : !p.cobranca_desde ? 'data de início da cobrança' : null
-      if (falta) return { id: p.id, nome, contrato: p.cliente, valor: p.mensalidade_valor, dia: p.mensalidade_dia, desde: p.cobranca_desde, falta, meses: avulsos }
+      if (falta) return { id: p.id, nome, contrato: p.cliente, produto: p.produto, valor: p.mensalidade_valor, dia: p.mensalidade_dia, desde: p.cobranca_desde, falta, meses: avulsos }
 
       const mensalidades = mesesDesde(p.cobranca_desde, p.mensalidade_dia, ate).map(m => {
         const l = (lancs || []).find((x: any) => x.grupo_recorrencia === p.id && x.recorrente && String(x.mes_referencia).slice(0, 10) === m.mes)
@@ -134,7 +134,7 @@ export async function GET(req: Request) {
         }
       })
       const meses = [...avulsos, ...mensalidades].sort((a, b) => a.vence.localeCompare(b.vence))
-      return { id: p.id, nome, contrato: p.cliente, valor: Number(p.mensalidade_valor), dia: p.mensalidade_dia, desde: p.cobranca_desde, falta: null, meses }
+      return { id: p.id, nome, contrato: p.cliente, produto: p.produto, valor: Number(p.mensalidade_valor), dia: p.mensalidade_dia, desde: p.cobranca_desde, falta: null, meses }
     })
 
     const { data: caixas } = await sb.from('contas_financeiras').select('id, nome').eq('ativo', true).order('nome')
