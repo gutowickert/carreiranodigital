@@ -358,7 +358,15 @@ async function fotosViradaLista(neg: any): Promise<Foto[]> {
     vistos.add(chaveFoto(titulo, preco))
     fotos.push({ caminho, titulo, preco, arte, moldura: !arte })
   }
-  return semRepetidas(fotos.sort((a, b) => a.preco - b.preco))
+  return semRepetidas(ordemVirada(neg, fotos))
+}
+// 17/12 (Zart: "os 3 primeiros: R$ 40 de 8 jogos de 8 números, R$ 1.600 de 12 números, R$ 405 de 15 números; depois o restante"):
+// meta.boloes.ordem_virada = [{ numeros, preco }] vai na frente, na ordem dada (preço com folga de 3%, mín. R$ 2); o resto do menor pro maior.
+// Sem a chave (Resolve), tudo do menor pro maior, como antes. Bolão da regra que não estiver à venda é só pulado.
+function ordemVirada(neg: any, fotos: Foto[]): Foto[] {
+  const regra: any[] = Array.isArray(neg?.meta?.boloes?.ordem_virada) ? neg.meta.boloes.ordem_virada : []
+  const pos = (f: Foto) => { const n = numerosDe([f])[0]; const i = regra.findIndex(r => (!r.numeros || Number(r.numeros) === n) && (!r.preco || Math.abs(f.preco - Number(r.preco)) <= Math.max(2, Number(r.preco) * 0.03))); return i < 0 ? 1e3 : i }
+  return fotos.sort((a, b) => pos(a) - pos(b) || a.preco - b.preco)
 }
 // tem foto pra mostrar? (o atendente usa pra saber se escreve a lista ou só a linha de abertura)
 export async function temFotos(neg: any) {
