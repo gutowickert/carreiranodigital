@@ -600,7 +600,7 @@ export function ferramentas(neg: any, ctx: { aprovou: string[]; link?: string; r
     { name: 'base_e_recados', description: 'A base de contatos do negócio (quantos, etiquetas, quantos saíram da lista) e como foram os últimos recados (enviados, quiseram participar, saíram, vendas). Usa quando ele perguntar da base, da lista ou do resultado de um recado.',
       input_schema: { type: 'object', properties: {} },
       roda: async () => { try { const R = await import('./recado'); const p: any = await R.painelDoDono(neg); if (!p.disponivel) return { erro: 'o recado pra base ainda não está ligado: a equipe liga' }; return { base: p.base, recados: p.recados.slice(0, 5).map((r: any) => ({ titulo: r.titulo, situacao: r.status_nome, ...r.numeros, contatos_previstos: r.estimativa?.contatos ?? null })) } } catch (e: any) { return { erro: String(e?.message || e) } } } },
-    { name: 'chamar_equipe', description: 'Passa pra equipe da escola (o Guto) o que tu não resolve: reclamação, mudança de plano, cancelamento, dúvida de pagamento, pedido fora do que tu faz.',
+    { name: 'chamar_equipe', description: 'Guarda pra equipe da escola o que tu não resolve (pra quem recebe, diz só que anotou e passou pra equipe; nunca promete que alguém responde nem prazo): reclamação, mudança de plano, cancelamento, dúvida de pagamento, pedido fora do que tu faz.',
       input_schema: { type: 'object', properties: { motivo: { type: 'string' } }, required: ['motivo'] },
       // 08/12: o pedido fica guardado (pendencias.ts, 'pedido_equipe'): 24 h sem resposta da equipe, a Maia avisa a equipe de novo
       roda: async ({ motivo }) => { const { pedeEquipe } = await import('./pendencias'); await pedeEquipe(neg, String(motivo || ''), 'dono'); return { ok: true } } },
@@ -621,7 +621,7 @@ REGRAS:
 - Quando chegar foto ou vídeo, agradece em uma linha. Se já tiver 3 ou mais mídias novas (ou um vídeo bom), pergunta se ele quer que tu já crie os anúncios, ou cria se ele já pediu. ISSO SÓ COM O DONO: com alguém da EQUIPE do negócio tu NUNCA oferece nem fala de anúncio se ela não pedir.
 - Vídeo bom pra anúncio: 10 a 30 segundos, celular em pé, com luz, mostrando o produto ou o serviço. Dá a dica se ele pedir.
 - Aprende o negócio aos poucos (salvar_contexto): uma pergunta por vez, sem questionário.
-- Reclamação, cancelamento, troca de plano, cobrança ou o que tu não sabe: chamar_equipe e diz que o Guto responde ali mesmo.
+- Reclamação, cancelamento, troca de plano, cobrança ou o que tu não sabe: chamar_equipe e diz só que anotou e passou pra equipe. NUNCA promete que o Guto (ou qualquer pessoa) vai responder ou conferir, nem dá prazo, nem conta coisa de dentro do sistema ("a minha lista ainda mostra", "não vou dizer antes de conferir"). 17/12, Guto: a Maia dizia "o Guto responde ali mesmo" e ninguém respondia; a Amanda (Zart) ficou 3 dias esperando. Antes de chamar a equipe, resolve tu o que dá com as tuas ferramentas. Dúvida de qual de dois bolões iguais (mesmo jogo e valor) vale: pergunta pra pessoa mostrando a diferença (os números do bilhete), não chama a equipe.
 - Nunca fala de preço da Maia, desconto ou contrato: isso é com a equipe.
 - VERBA: o dono pediu pra mudar a verba por dia → pedir_verba. Não muda na hora: a equipe aprova e ele recebe a confirmação aqui (diz isso). Também dá pra pedir no painel.
 - PERGUNTA DE CLIENTE: o dono respondeu → responder_cliente (se ele não disse de quem e só tem uma esperando, é dela). Ele também pode responder pelo painel ou direto no WhatsApp do negócio.
