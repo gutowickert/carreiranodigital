@@ -132,9 +132,9 @@ export async function recebeDoCliente(neg: any, d: { telefone: string; nome?: st
   const cv = await conversa(neg.id, 'cliente', d.telefone, { nome: d.nome, lead_id: lead.id })
   if (!cv.lead_id) await db.atualiza('conversas', { id: cv.id }, { lead_id: lead.id })
   let texto = d.texto, tipo = 'texto', comprovante = false
-  if (d.tipo === 'audio' || d.tipo === 'image') {
-    const m = await textoDaMidia(neg, cv, d.tipo, d.midia || null, d.legenda)
-    texto = m.texto; tipo = d.tipo === 'audio' ? 'audio' : 'imagem'; comprovante = m.comprovante
+  if (d.tipo === 'audio' || d.tipo === 'image' || (d.tipo === 'document' && d.midia)) {
+    const m = await textoDaMidia(neg, cv, d.tipo === 'audio' ? 'audio' : 'image', d.midia || null, d.legenda)
+    texto = d.tipo === 'document' ? m.texto.replace(/^\(mandou uma foto/, '(mandou um arquivo') : m.texto; tipo = d.tipo === 'audio' ? 'audio' : d.tipo === 'document' ? 'documento' : 'imagem'; comprovante = m.comprovante
   }
   await db.insere('msgs', { conversa_id: cv.id, negocio_id: neg.id, autor: 'cliente', tipo, texto, wamid: d.wamid || null, status: 'recebido' }).catch(() => null)
   await import('./acompanhamento').then(m => m.acompanhaPrimeiras(neg, cv)).catch(() => null)   // 13/11: aviso das primeiras conversas pra equipe

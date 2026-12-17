@@ -42,7 +42,7 @@ async function descreveFotoCliente(buf: Buffer, mime: string, neg: any): Promise
     const r = await emJson<{ descricao: string; comprovante: boolean }>(
       'Tu descreves fotos que CLIENTES mandam pro WhatsApp de um pequeno negócio, pra assistente virtual entender o que chegou. Objetivo, em português, até 30 palavras. Se a foto for um comprovante de pagamento (pix, transferência, boleto pago), marca comprovante true e diz o valor ("no valor de R$ 29,00") e o nome de quem pagou ("pago por Fulano"), se estiverem legíveis. Bilhete, recibo de aposta ou cota de bolão de loteria NÃO é comprovante de pagamento (comprovante false) e diz o valor e a data se estiverem legíveis. Não leia em voz alta números de documento ou de conta.',
       `Foto que um cliente mandou ${proNeg(neg)} (${neg.nicho || ''}). Devolve {"descricao":"...","comprovante":false}`,
-      [{ b64: buf.toString('base64'), mime: /png/.test(mime) ? 'image/png' : /webp/.test(mime) ? 'image/webp' : 'image/jpeg' }],
+      [{ b64: buf.toString('base64'), mime: /pdf/.test(mime) ? 'application/pdf' : /png/.test(mime) ? 'image/png' : /webp/.test(mime) ? 'image/webp' : 'image/jpeg' }],
       { uso: { tipo: 'cliente', negocio_id: neg?.id || null } })   // 13/11: é atendimento, não peça (ia.ts põe foto sem tipo em 'peca_foto')
     return r && r.descricao ? { descricao: String(r.descricao).slice(0, 300), comprovante: r.comprovante === true } : null
   } catch { return null }
@@ -62,7 +62,7 @@ export async function textoDaMidia(neg: any, cv: any, tipo: 'audio' | 'image', m
   // guarda o arquivo na pasta do negócio (nunca na biblioteca de fotos dos anúncios)
   let caminho: string | null = null
   try {
-    const ext = tipo === 'audio' ? (/mpeg|mp3/.test(midia.mime) ? 'mp3' : /mp4|m4a|aac/.test(midia.mime) ? 'm4a' : 'ogg') : /png/.test(midia.mime) ? 'png' : /webp/.test(midia.mime) ? 'webp' : 'jpg'
+    const ext = tipo === 'audio' ? (/mpeg|mp3/.test(midia.mime) ? 'mp3' : /mp4|m4a|aac/.test(midia.mime) ? 'm4a' : 'ogg') : /pdf/.test(midia.mime) ? 'pdf' : /png/.test(midia.mime) ? 'png' : /webp/.test(midia.mime) ? 'webp' : 'jpg'
     caminho = await db.sobe(`${neg.id}/clientes/${cv.id}/${crypto.randomUUID().slice(0, 8)}.${ext}`, midia.buf, midia.mime)
     await db.evento('midia_cliente', neg.id, { conversa_id: cv.id, caminho, tipo, mime: midia.mime })
   } catch { caminho = null }

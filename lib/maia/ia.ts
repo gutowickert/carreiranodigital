@@ -103,7 +103,8 @@ export async function comFerramentas(sistema: string, pedido: string | any[], fe
 // pedido simples que volta em JSON (com fotos opcionais pra ela ver)
 export async function emJson<T = any>(sistema: string, pedido: string, imagens: { b64: string; mime: string }[] = [], op: { modelo?: string; max_tokens?: number; uso?: { tipo?: string; negocio_id?: string | null; conversa_id?: string | null } } = {}): Promise<T> {
   const conteudo: any[] = [
-    ...imagens.map(i => ({ type: 'image', source: { type: 'base64', media_type: i.mime, data: i.b64 } })),
+    // 17/12: PDF (comprovante do Pix em arquivo) vai como documento
+    ...imagens.map(i => /pdf/.test(i.mime) ? { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: i.b64 } } : { type: 'image', source: { type: 'base64', media_type: i.mime, data: i.b64 } }),
     { type: 'text', text: pedido + '\n\nResponde SÓ com o JSON, sem nada antes ou depois.' },
   ]
   // 13/11 (custo por peça): pedido com foto que não disse o tipo (ou disse 'outro') é a Maia olhando a foto/vídeo do dono pra
