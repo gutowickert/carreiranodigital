@@ -12,6 +12,7 @@ import { baixaMidia } from '@/lib/oito/wa'
 import { descreveTom, tomDoNegocio } from './tom'
 import { diasDoNegocio } from './horario'
 import { iaDoDia, avisaUmaVez } from './limites'
+import { lotericaDo } from './ramo'
 // 07/11: os períodos moram junto com o painel do dono (o painel e a ferramenta "numeros" contam igual)
 // 23/11 (teste do Instagram da escola): post da agenda social não tem gancho nem título de anúncio, só a legenda. A Maia via
 // "undefined" e dizia ao dono que o "anúncio veio sem título nem gancho", e mandava refazer. Agora cada peça diz o que é.
@@ -23,6 +24,11 @@ export function descrevePeca(p: any) {
 import { hojeBR, periodo, linkPainel, garanteLinkFixo, VALIDADE_DIAS } from './painel-dono'
 
 const MAX_IA_DIA = 120
+// 16/12 (Fachini: a Natália, advogada, ouviu "bolões, stories, Pix"): as regras e ferramentas da lotérica só pra lotérica.
+// Mesma regra de boloes.ts vendeBolao: o ramo decide; sem ramo, pelo nicho/cadastro, como antes
+const semAcD = (t: any) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+export const ehLoterica = (neg: any) => { const l = lotericaDo(neg); return l !== null ? l : /loter/.test(semAcD(neg?.nicho)) || /bolao|boloes/.test(semAcD(JSON.stringify(neg?.contexto || {}))) }
+const FERR_LOTERICA = new Set(['refazer_stories', 'bolao_esgotado', 'corrigir_bolao', 'conferir_envios'])
 const ehJoinha = (t: string) => /^\s*(👍|👍🏻|👍🏼|👍🏽|👍🏾|👍🏿|ok|aprovado|aprovo|aprova|pode subir|pode|show|top|perfeito|manda ver|bora)\s*[!.]*\s*$/i.test(t)
 // 07/11: o dono pediu o painel (o link vai mesmo que a IA esqueça de chamar a ferramenta)
 const pedePainel = (t: string) => /\b(meu painel|o painel|painel|dashboard|link (do|dos) (painel|resultados?|n[uú]meros))\b/i.test(t || '')
@@ -405,7 +411,8 @@ function ferramentasEstrategia(neg: any, ctx: { estrategias?: number }): Ferrame
 
 export function ferramentas(neg: any, ctx: { aprovou: string[]; link?: string; recados?: number; estrategias?: number; conversa_id?: string }): Ferramenta[] {   // 08/12: exportada pro teste do caso Douglas
   const lead = async (q: any) => (await achaLead(neg.id, { telefone: q.telefone, nome: q.nome, id: q.lead_id })) as any
-  return [
+  const lot = ehLoterica(neg)
+  return ([
     ...(process.env.MAIA_ESTRATEGIA_LIGADA === '1' ? ferramentasEstrategia(neg, ctx) : []),
     { name: 'salvar_contexto', description: 'Guarda o que tu aprendeu do negócio (serviços, preços, público, diferencial, horário, endereço, formas de pagamento, tom, o que evitar, verba por dia, perguntas frequentes). Só o que o dono disse.',
       input_schema: { type: 'object', properties: { campos: { type: 'object', description: 'chave → valor, ex.: {"servicos":"...","preco_medio":"R$ 180"}' }, verba_dia: { type: 'number' } }, required: ['campos'] },
@@ -597,7 +604,7 @@ export function ferramentas(neg: any, ctx: { aprovou: string[]; link?: string; r
       input_schema: { type: 'object', properties: { motivo: { type: 'string' } }, required: ['motivo'] },
       // 08/12: o pedido fica guardado (pendencias.ts, 'pedido_equipe'): 24 h sem resposta da equipe, a Maia avisa a equipe de novo
       roda: async ({ motivo }) => { const { pedeEquipe } = await import('./pendencias'); await pedeEquipe(neg, String(motivo || ''), 'dono'); return { ok: true } } },
-  ]
+  ] as Ferramenta[]).filter(f => lot || !FERR_LOTERICA.has(f.name))
 }
 
 const REGRAS = `${JEITO}
@@ -611,10 +618,7 @@ REGRAS:
 - Quando ele contar uma venda ou uma perda, registra (registrar_venda / registrar_perda) e confirma com o valor.
 - COMPROVANTE: ele disse que caiu ("sim", "caiu", "pode marcar") → registrar_venda do cliente do comprovante SEM valor (o sistema usa o valor do comprovante; não pergunta quanto foi). Disse outro valor → registrar_venda com o valor dele e diz a diferença que a ferramenta devolver. Se a ferramenta devolver uma pergunta (compra nova? é a mesma pessoa?), pergunta isso e não diz que marcou.
 - De onde veio o contato: se ele já estava no funil (veio do anúncio, do Instagram etc.), tu JÁ SABE, não pergunta. Só pergunta a origem de contato novo que o dono trouxe agora, e no máximo uma vez.
-- Quando chegar foto ou vídeo, agradece em uma linha. Se já tiver 3 ou mais mídias novas (ou um vídeo bom), pergunta se ele quer que tu já crie os anúncios, ou cria se ele já pediu. ISSO SÓ COM O DONO: com alguém da EQUIPE do negócio tu NUNCA oferece nem fala de anúncio se ela não pedir. Arte ou foto de bolão do dia vira STORY, não anúncio.
-- STORIES: falou de story ("faltou story", "faltou o da Timemania", "posta o story", "cadê os stories") → é sobre os stories do dia. Faltou algum → refazer_stories (monta de novo com TODOS os bolões de hoje e manda pra aprovar). Nunca responde story com anúncio.
-- BOLÕES À VENDA (10/12): a equipe disse que um bolão esgotou ou pediu pra parar de oferecer → bolao_esgotado (é ele que tira da venda; sem ele, nada muda). A equipe corrigiu um dado de um bolão (números, jogos, valor, cotas) → corrigir_bolao (14/12; é ele que corrige; tu consegues corrigir, não diz que "passou pra equipe"). Perguntaram se tu mandou ou ofereceu algo pra um cliente → conferir_envios ANTES de responder; NUNCA diz "não mandei", "parei desde tal dia" ou "não tenho registro" sem conferir (14/12: a Maia negou ter mandado o de R$ 29 pra Rose e tinha mandado). Perguntou se tu ainda está oferecendo um bolão → responde pelo que está em "BOLÕES QUE ESTOU OFERECENDO AGORA", nunca de memória; se ele está lá e ela já tinha dito que esgotou, chama bolao_esgotado. Arte nova de bolão chega sozinha pelo sistema (não é contigo).
-- FOTO DO BILHETE/RECIBO DO BOLÃO (16/12, Resolve: a Maia disse ao Vitor que "não corta o QR nem apaga o código" e que os 4 bolões altos iam só em texto; estava errado): toda foto de bolão que a equipe manda (do dia OU da Mega da Virada) o SISTEMA já transforma sozinho na arte da lotérica: apaga o código da cota, corta o QR code e põe na moldura com o jogo e o valor. É essa arte que vai pro cliente, nunca o recibo cru. Então NUNCA diz que não consegue tirar o código/QR, que é "do sistema", que vai mandar em texto ou que precisa chamar o Guto pra isso: diz que a foto foi recebida e que vai pro cliente já na moldura, sem código e sem QR.
+- Quando chegar foto ou vídeo, agradece em uma linha. Se já tiver 3 ou mais mídias novas (ou um vídeo bom), pergunta se ele quer que tu já crie os anúncios, ou cria se ele já pediu. ISSO SÓ COM O DONO: com alguém da EQUIPE do negócio tu NUNCA oferece nem fala de anúncio se ela não pedir.
 - Vídeo bom pra anúncio: 10 a 30 segundos, celular em pé, com luz, mostrando o produto ou o serviço. Dá a dica se ele pedir.
 - Aprende o negócio aos poucos (salvar_contexto): uma pergunta por vez, sem questionário.
 - Reclamação, cancelamento, troca de plano, cobrança ou o que tu não sabe: chamar_equipe e diz que o Guto responde ali mesmo.
@@ -624,6 +628,14 @@ REGRAS:
 - RECADO PRA BASE: ele quer avisar os clientes de sempre de uma novidade ("manda pra base que...") → recado_pra_base. Recado esperando o 👍 dele: aprovar, ajustar ou cancelar → recado_decisao. A lista de contatos ele manda aqui (planilha .csv com nome;telefone;etiquetas, ou os contatos do celular) ou sobe no painel. O recado avisa e chama pra responder; quem fecha a venda é ele/o time dele (nada de vender ou cobrar pelo WhatsApp).
 - Ele tem um PAINEL só dele (resultados, funil, retomadas, conversas, anúncios). Pediu o painel, dashboard ou "onde vejo tudo": link_do_painel e manda o link inteiro. O link é pessoal: diz pra não repassar.
 FORMATO DA RESPOSTA FINAL: uma a três mensagens, cada uma entre <msg> e </msg>. Nada fora das marcas.`
+// 16/12: só entram quando o negócio é lotérica (ehLoterica)
+const REGRAS_LOTERICA = `
+REGRAS DA LOTÉRICA (este negócio é lotérica):
+- Arte ou foto de bolão do dia vira STORY, não anúncio.
+- STORIES: falou de story ("faltou story", "faltou o da Timemania", "posta o story", "cadê os stories") → é sobre os stories do dia. Faltou algum → refazer_stories (monta de novo com TODOS os bolões de hoje e manda pra aprovar). Nunca responde story com anúncio.
+- BOLÕES À VENDA (10/12): a equipe disse que um bolão esgotou ou pediu pra parar de oferecer → bolao_esgotado (é ele que tira da venda; sem ele, nada muda). A equipe corrigiu um dado de um bolão (números, jogos, valor, cotas) → corrigir_bolao (14/12; é ele que corrige; tu consegues corrigir, não diz que "passou pra equipe"). Perguntaram se tu mandou ou ofereceu algo pra um cliente → conferir_envios ANTES de responder; NUNCA diz "não mandei", "parei desde tal dia" ou "não tenho registro" sem conferir (14/12: a Maia negou ter mandado o de R$ 29 pra Rose e tinha mandado). Perguntou se tu ainda está oferecendo um bolão → responde pelo que está em "BOLÕES QUE ESTOU OFERECENDO AGORA", nunca de memória; se ele está lá e ela já tinha dito que esgotou, chama bolao_esgotado. Arte nova de bolão chega sozinha pelo sistema (não é contigo).
+- FOTO DO BILHETE/RECIBO DO BOLÃO (16/12, Resolve: a Maia disse ao Vitor que "não corta o QR nem apaga o código" e que os 4 bolões altos iam só em texto; estava errado): toda foto de bolão que a equipe manda (do dia OU da Mega da Virada) o SISTEMA já transforma sozinho na arte da lotérica: apaga o código da cota, corta o QR code e põe na moldura com o jogo e o valor. É essa arte que vai pro cliente, nunca o recibo cru. Então NUNCA diz que não consegue tirar o código/QR, que é "do sistema", que vai mandar em texto ou que precisa chamar o Guto pra isso: diz que a foto foi recebida e que vai pro cliente já na moldura, sem código e sem QR.`
+const regrasDono = (neg: any) => ehLoterica(neg) ? REGRAS.replace('\nFORMATO DA RESPOSTA FINAL', REGRAS_LOTERICA + '\nFORMATO DA RESPOSTA FINAL') : REGRAS
 
 // a Maia responde o dono (o webhook chama uns segundos depois da última mensagem dele)
 export async function respondeDono(conversa_id: string) {
@@ -690,7 +702,7 @@ CONVERSA:
 ${hist}
 
 Responde a(s) última(s) mensagem(ns) do dono.`
-  const r = await comFerramentas(REGRAS, pedido, ferramentas(neg, { ...ctx, conversa_id: cv?.id }), 6, { uso: { tipo: 'dono', negocio_id: neg?.id || null, conversa_id: cv?.id || null } })
+  const r = await comFerramentas(regrasDono(neg), pedido, ferramentas(neg, { ...ctx, conversa_id: cv?.id }), 6, { uso: { tipo: 'dono', negocio_id: neg?.id || null, conversa_id: cv?.id || null } })
   const partes = [...r.texto.matchAll(/<msg>([\s\S]*?)<\/msg>/g)].map(x => x[1].trim()).filter(Boolean)
   const saida = (partes.length ? partes : [r.texto.replace(/<\/?msg>/g, '').trim()]).filter(Boolean).slice(0, 3)
   // 07/11: pediu o painel e o link não saiu na resposta (a IA esqueceu a ferramenta ou mexeu no link): manda o link certo
@@ -711,7 +723,7 @@ Responde a(s) última(s) mensagem(ns) do dono.`
 async function quemFala(neg: any, cv: any): Promise<string> {
   const { foneDono } = await import('./canal')
   const ehDono = !neg?.dono_whatsapp || foneDono(String(cv?.telefone || '')) === foneDono(neg.dono_whatsapp)
-  let t = ehDono ? '' : `\nQUEM ESTÁ FALANDO AGORA: ${neg?.meta?.operacao?.nome || cv?.nome || 'alguém'}, da EQUIPE do negócio (não é o dono). Cuida da operação: bolões do dia, stories, Pix, clientes. Não oferece anúncio pra ela; faz o que ela pedir.`
+  let t = ehDono ? '' : `\nQUEM ESTÁ FALANDO AGORA: ${neg?.meta?.operacao?.nome || cv?.nome || 'alguém'}, da EQUIPE do negócio (não é o dono). ${ehLoterica(neg) ? 'Cuida da operação: bolões do dia, stories, Pix, clientes.' : 'Cuida da operação e dos clientes do dia a dia.'} Não oferece anúncio pra ela; faz o que ela pedir.`
   try {
     const B = await import('./boloes'); const h = await B.boloesDeHoje(neg)
     if (h?.itens?.length) {
