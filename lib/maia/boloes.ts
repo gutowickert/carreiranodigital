@@ -516,7 +516,7 @@ export async function mandaFotosDosBoloes(neg: any, cv: any, resposta: string, t
     const env2 = await enviadasNaConversa(cv).catch(() => ({ dia: new Set<string>(), virada: new Set<string>() }))
     if (env2.virada.size) {
       const baratas = /mais em conta|mais barat|menor(es)? (preco|valor)|economic/.test(c + " " + r)
-      const x = await mandaGrupo(neg, cv, "virada", "Da Mega da Virada tenho estes:", virada, { modo: "denovo", max: baratas ? 3 : (mostraTodos(neg) ? 12 : 3) }).catch(() => ({ n: 0 }))
+      const x = await mandaGrupo(neg, cv, "virada", "Da Mega da Virada tenho estes:", baratas ? [...virada].sort((x, y) => x.preco - y.preco) : virada, { modo: "denovo", max: baratas ? 3 : (mostraTodos(neg) ? 12 : 3) }).catch(() => ({ n: 0 }))
       if (x.n) { const { mandaTexto } = await import("./canal"); if (!/gostou de algum|separo a tua cota/.test(r)) await mandaTexto(cv, "Gostou de algum? Me diz qual que eu já separo a tua cota."); return x.n }
     }
   }
