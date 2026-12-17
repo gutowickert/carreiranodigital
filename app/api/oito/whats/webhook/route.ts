@@ -45,6 +45,13 @@ export async function POST(req: Request) {
     for (const s of v.statuses || []) {
       const st = s.status === 'delivered' ? 'entregue' : s.status === 'read' ? 'lido' : s.status === 'failed' ? 'falhou' : s.status === 'sent' ? 'enviado' : s.status
       await db.atualiza('wa_msgs', { wamid: s.id }, { status: st, ...(s.errors?.[0] ? { erro: String(s.errors[0].title || s.errors[0].message || '').slice(0, 200) } : {}) }).catch(() => null)
+      // 17/12 (Resolve: "não recebemos os stories"): o número da Maia também manda pros donos (maia_msgs); sem isto o status
+      // dessas mensagens ficava "enviado" pra sempre e não dava pra saber se chegou
+      if (process.env.MAIA_LIGADA === '1') {
+        const { maiaDb } = await import('@/lib/maia/db')
+        await maiaDb.atualiza('msgs', { wamid: s.id }, { status: st }).catch(() => null)
+        if (st === 'falhou') await maiaDb.evento('wa_dono_falhou', null as any, { wamid: s.id, para: s.recipient_id, erro: s.errors?.[0] || null }).catch(() => null)
+      }
     }
     // mensagens recebidas (15/10: a entrada grava, guarda as imagens e descobre a marca; o agente responde)
     for (const m of v.messages || []) {

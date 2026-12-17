@@ -486,6 +486,17 @@ export async function POST(req: Request) {
       case 'lead_etapa': { const l = await db.um('leads', { id: b.lead_id }); return ok(await mudaEtapa(l, b.etapa as Etapa, 'equipe', { valor: b.valor, produto: b.produto })) }
       case 'lead_ganho': { const l = await db.um('leads', { id: b.lead_id }); return ok(await ganhou(l, b.valor, b.produto, 'equipe')) }
       case 'lead_perdido': { const l = await db.um('leads', { id: b.lead_id }); return ok(await perdeu(l, b.motivo || 'sem motivo', 'equipe')) }
+      // 17/12 (Resolve): manda de novo pra equipe o pedido de aprovação dos stories de hoje (o lote mais novo ainda não postado)
+      case 'reenviar_stories': {
+        const neg = await db.um('negocios', { id: b.negocio_id }); if (!neg) return erro('negócio não existe', 404)
+        const hoje = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10)
+        const lotes = (await db.lista('eventos', { negocio_id: neg.id, tipo: 'story_lote' }, { ordem: 'criado_em', desc: true, limite: 10 })).filter((e: any) => e.detalhe?.data === hoje && !['postado', 'postando', 'repetido', 'vencido', 'recusado'].includes(e.detalhe?.status))
+        const ev = lotes.find((e: any) => !b.lote || e.detalhe?.lote === b.lote)
+        if (!ev) return erro('sem lote de stories de hoje pra reenviar', 404)
+        const imgs = (ev.detalhe.imgs || []).map((im: any) => ({ ...im, ja_mostrada: false }))
+        const { pedeAprovacao } = await import('@/lib/maia/stories')
+        return ok(await pedeAprovacao(neg, { ...ev, detalhe: { ...ev.detalhe, imgs } }))
+      }
       case 'mandar_ao_dono': {
         const neg = await db.um('negocios', { id: b.negocio_id }); const cv = await conversaDoDono(neg)
         return ok(await mandaTexto(cv, String(b.texto || ''), 'equipe'))
