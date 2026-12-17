@@ -9,7 +9,7 @@ import { Card } from '@/components/ui'
 
 export type ItemProjecao = { mes: string; nome: string; rotulo: string | null; valor: number; pago: boolean }
 
-const ALTURA = 132
+const ALTURA = 84
 const fmt = (v: number) => (v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 const fmt0 = (v: number) => (v || 0).toLocaleString('pt-BR', { maximumFractionDigits: 0 })
 const emMil = (v: number) => (v / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })
@@ -34,35 +34,37 @@ export function Projecao({ meses, itens, mes, onMes }: { meses: string[]; itens:
   const d = dica == null ? null : dados[dica]
 
   return (
-    <Card pad="18px 20px 12px" style={{ marginBottom: 22 }}>
+    <Card pad="14px 20px" style={{ marginBottom: 20 }}>
       <style>{`.proj-cel { display: none } @media (max-width: 640px) { .proj-mil { display: none } .proj-cel { display: inline } }`}</style>
-      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', gap: '10px 20px', marginBottom: 16 }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '12px 28px' }}>
+      <div style={{ flex: '1 1 230px' }}>
         <div>
           <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--text-muted)' }}>Previsto para entrar em 12 meses</div>
-          <div className="display" style={{ fontSize: 38, fontWeight: 800, lineHeight: 1.1, color: 'var(--text)' }}>
+          <div className="display" style={{ fontSize: 34, fontWeight: 800, lineHeight: 1.1, color: 'var(--text)' }}>
             <span style={{ fontSize: 17, fontWeight: 600, color: 'var(--text-muted)', marginRight: 5, letterSpacing: 0 }}>R$</span>{fmt0(totalPrevisto)}
           </div>
         </div>
-        <div style={{ display: 'flex', gap: 16, fontSize: 12.5, color: 'var(--text-2)' }}>
+        <div style={{ display: 'flex', gap: 14, fontSize: 12, color: 'var(--text-2)', margin: '8px 0 6px' }}>
           {totalPago > 0 && <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><i style={{ ...quadrado, background: COR_RECEBIDO }} />Já recebido</span>}
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><i style={{ ...quadrado, background: COR_PREVISTO }} />Previsto</span>
         </div>
+      <p style={{ fontSize: 12, color: 'var(--text-faint)', margin: 0, lineHeight: 1.45, maxWidth: 300 }}><span className="proj-cel">Valores em mil reais. </span>Conta os clientes e valores cadastrados hoje. Clique num mês para ver a lista dele.</p>
       </div>
 
-      <div onMouseLeave={() => setDica(null)} style={{ position: 'relative', display: 'grid', gridTemplateColumns: `repeat(${dados.length}, minmax(0, 1fr))` }}>
+      <div onMouseLeave={() => setDica(null)} style={{ flex: '0 1 636px', minWidth: 'min(100%, 420px)', position: 'relative', display: 'grid', gridTemplateColumns: `repeat(${dados.length}, minmax(0, 1fr))` }}>
         {dados.map((x, i) => {
           const total = x.pago + x.previsto, aqui = x.mes === mes
           return (
             <button key={x.mes} type="button" onClick={() => onMes(x.mes)} onMouseEnter={() => setDica(i)} onFocus={() => setDica(i)} onBlur={() => setDica(null)}
               aria-pressed={aqui} aria-label={`${extenso(x.mes)}: ${fmt(total)}${x.pago ? `, sendo ${fmt(x.pago)} já recebidos` : ''}`}
-              style={{ background: aqui ? 'var(--surface-2)' : 'transparent', border: 'none', borderRadius: 'var(--r)', padding: '8px 0 6px', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', minWidth: 0 }}>
-              <span style={{ fontSize: 12, fontWeight: aqui ? 800 : 600, color: aqui ? 'var(--text)' : 'var(--text-2)', marginBottom: 5, whiteSpace: 'nowrap' }}>{emMil(total)}<span className="proj-mil"> mil</span></span>
+              style={{ background: aqui ? 'var(--surface-2)' : 'transparent', border: 'none', borderRadius: 'var(--r)', padding: '6px 0 3px', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', minWidth: 0 }}>
+              <span style={{ fontSize: 12, fontWeight: aqui ? 800 : 600, color: aqui ? 'var(--text)' : 'var(--text-2)', marginBottom: 4, whiteSpace: 'nowrap' }}>{emMil(total)}<span className="proj-mil"> mil</span></span>
               <span style={{ width: 'min(24px, 64%)', height: ALTURA, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', gap: 2, opacity: dica == null || dica === i ? 1 : .55, transition: 'opacity .12s' }}>
                 {x.previsto > 0 && <span style={{ height: px(x.previsto), background: COR_PREVISTO, borderRadius: '4px 4px 0 0' }} />}
                 {x.pago > 0 && <span style={{ height: px(x.pago), background: COR_RECEBIDO, borderRadius: x.previsto > 0 ? 0 : '4px 4px 0 0' }} />}
               </span>
-              <span style={{ alignSelf: 'stretch', borderTop: '1px solid var(--border-strong)', paddingTop: 7, fontSize: 12, fontWeight: aqui ? 800 : 500, color: aqui ? 'var(--text)' : 'var(--text-muted)' }}>{curto(x.mes)}</span>
-              <span style={{ fontSize: 10.5, color: 'var(--text-faint)', height: 14 }}>{i === 0 || x.mes.slice(5, 7) === '01' ? x.mes.slice(0, 4) : ''}</span>
+              <span style={{ alignSelf: 'stretch', borderTop: '1px solid var(--border-strong)', paddingTop: 5, fontSize: 12, fontWeight: aqui ? 800 : 500, color: aqui ? 'var(--text)' : 'var(--text-muted)' }}>{curto(x.mes)}</span>
+              <span style={{ fontSize: 10.5, color: 'var(--text-faint)', height: 13, lineHeight: '13px' }}>{i === 0 || x.mes.slice(5, 7) === '01' ? x.mes.slice(0, 4) : ''}</span>
             </button>
           )
         })}
@@ -86,7 +88,7 @@ export function Projecao({ meses, itens, mes, onMes }: { meses: string[]; itens:
         )}
       </div>
 
-      <p style={{ fontSize: 12, color: 'var(--text-faint)', margin: '6px 0 0' }}><span className="proj-cel">Valores em mil reais. </span>Conta os clientes e valores cadastrados hoje. Clique num mês para ver a lista dele.</p>
+      </div>
     </Card>
   )
 }
