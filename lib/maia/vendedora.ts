@@ -214,11 +214,13 @@ export const ehLoterica = (lead: any, textosDoCliente: string[]) =>
 // 12/12 23h59 (Brasília). Depois do prazo a frase some sozinha e a implantação volta ao valor cheio.
 // 06/12 (Guto, preços pra treinar a Maia): implantação R$ 997 por R$ 497 até 12/12; mensalidade R$ 997; sem fidelidade (está na
 // página oficial da Maia: "Preço fixo · Sem fidelidade"). O site continua sem valor; na conversa, perguntou, ela responde direto.
-export const OFERTA_LOTERICA = { metade_ate: '2026-12-12T23:59:59-03:00', virada_ate: '31/12', implantacao: 997, implantacao_metade: 497, mensal: 997 }
+export const OFERTA_LOTERICA = { metade_ate: '2026-12-12T23:59:59-03:00', virada_ate: '31/12', implantacao: 997, implantacao_metade: 497, mensal: 997, janeiro_ate: '2026-12-31T23:59:59-03:00' }
 export const metadeValendo = (agora = new Date()) => agora.getTime() <= Date.parse(OFERTA_LOTERICA.metade_ate)
 const condicaoLoterica = (agora = new Date()) => metadeValendo(agora)
   ? `A CONDIÇÃO DE DEZEMBRO (real, cite logo depois de reconhecer que ele é dono de lotérica, em uma frase, e de novo ao oferecer a ligação): "Ainda dá tempo de vender a Mega da Virada: até sábado, 12/12, a implantação sai pela metade do preço." O porquê da data: a implantação leva uns dias e a Virada vende até ${OFERTA_LOTERICA.virada_ate}; quem implanta até uns 15 a 18/12 ainda pega a reta final, que é quando mais chega mensagem. Na abertura não precisa dizer o número; se ele perguntar o preço, veja a parte PREÇO.`
-  : 'CONDIÇÃO: a condição de dezembro (implantação pela metade) já acabou. Não fale dela; não invente outra.'
+  : agora.getTime() <= Date.parse(OFERTA_LOTERICA.janeiro_ate)
+    ? `FECHA EM DEZEMBRO, COMEÇA EM JANEIRO (17/12, Guto; o argumento de agora, cite em uma frase depois de reconhecer que ele é dono e de novo ao oferecer a ligação): "Quem fecha agora em dezembro já sai com a data da implantação marcada: o time implanta a partir de 05/01, por ordem de fechamento, e a sua lotérica começa 2027 com a Maia atendendo os bolões do ano todo." A mensalidade só começa quando a Maia liga na lotérica. Valores: os da parte PREÇO (a metade da implantação acabou em 12/12, não fale dela; não invente desconto nem outra condição). Se ele quiser a Maia antes da Virada: ação equipe (motivo: quer começar antes de janeiro), sem prometer data.`
+    : 'CONDIÇÃO: a condição de dezembro já acabou. Não fale dela; não invente outra.'
 // 06/12 (Guto): a comparação com o custo de fazer o mesmo com pessoas, sempre "em média" e sem exagero. Fontes (06/12/2026):
 // atendente ~R$ 1.900 de salário (Portal Salário, microdados do Novo Caged 2026, CBO 5211-40) + encargos e benefícios ≈ R$ 3 mil;
 // gestor de tráfego pra conta pequena R$ 700 a R$ 2.000 (tabelas FreelaSemCrise e Trafius 2026); social media, pacote de 12 posts,
