@@ -633,6 +633,11 @@ export async function publicaLote(neg: any, evento_id: string | number, por: str
     for (const im of imgs) {
       if (im.ig_id || im.pulada) continue
       im.ig_id = await publicaStoryIG(neg, (await db.link(im.caminho, 86400))!)
+      // 17/12: o mesmo story na página do Facebook (meta.stories.facebook). Erro no Facebook não segura o Instagram: fica anotado
+      if (neg?.meta?.stories?.facebook === true && !im.fb_id) {
+        try { const { publicaStoryFB } = await import('./social'); im.fb_id = await publicaStoryFB(neg, (await db.link(im.caminho, 86400))!); im.fb_erro = null }
+        catch (e: any) { im.fb_erro = String(e?.message || e).slice(0, 300) }
+      }
       im.postada_em = new Date().toISOString()
       await salva({ status: 'postando', postando_em: new Date().toISOString() })
     }
@@ -642,7 +647,9 @@ export async function publicaLote(neg: any, evento_id: string | number, por: str
   }
   const ids = imgs.map(im => im.ig_id).filter(Boolean) as string[]
   await salva({ status: 'postado', ig_ids: ids, por, postado_em: new Date().toISOString(), postando_em: null, erro: null })
-  return { postado: ids.length, pulados: imgs.filter(im => im.pulada).length }
+  const fbOk = imgs.filter(im => im.fb_id).length, fbErro = imgs.find(im => im.fb_erro)?.fb_erro || null
+  if (fbErro) await db.evento('story_fb_erro', ev.negocio_id, { lote: ev.id, erro: fbErro }).catch(() => null)
+  return { postado: ids.length, pulados: imgs.filter(im => im.pulada).length, facebook: fbOk, facebook_erro: fbErro }
 }
 
 // o clique em "Postar" / "Agora não" (dono.ts chama com o id do botão "story:<evento>:sim|nao")
@@ -659,7 +666,7 @@ export async function respostaStory(neg: any, cv: any, evento_id: string, sim: b
     await mandaTexto(cv, r.substituido ? 'Esses foram trocados pelos mais novos (chegou bolão novo). Usa os botões da última mensagem.'
       : r.vencido ? 'Esses stories eram de outro dia, então não postei (o sorteio deles já passou).'
       : r.postando ? 'Já estou postando esses.'
-      : r.ja ? 'Esses já estão no Instagram.' : r.postado > 1 ? `Postado nos stories do Instagram: ${r.postado} stories.` : 'Postado nos stories do Instagram.')
+      : r.ja ? 'Esses já estão no Instagram.' : (r.postado > 1 ? `Postado nos stories do Instagram${r.facebook ? ' e do Facebook' : ''}: ${r.postado} stories.` : `Postado nos stories do Instagram${r.facebook ? ' e do Facebook' : ''}.`) + (r.facebook_erro ? ' No Facebook não foi: a equipe já está vendo.' : ''))
     return r
   } catch (e: any) {
     await mandaTexto(cv, 'Não consegui postar agora. A equipe já foi avisada e resolve.')

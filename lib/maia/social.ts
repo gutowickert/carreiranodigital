@@ -293,6 +293,17 @@ export async function publicaStoryIG(neg: any, url: string) {
   return String((await graph('POST', `${igId}/media_publish`, token, { creation_id: c.id })).id)
 }
 
+// 17/12 (Resolve, Vitor: "quando eu postava no Insta já ia pro Face"): story postado pela API não vai sozinho pro Facebook.
+// O story da página: a foto sobe sem publicar e vira story (photo_stories). Liga com meta.stories.facebook = true
+export async function publicaStoryFB(neg: any, url: string) {
+  if (!metaReal()) return sim('fb_story')
+  const token = await tokenPagina(neg)
+  const pagina = String(neg?.meta?.page_id || '')
+  const f = await graph('POST', `${pagina}/photos`, token, { url, published: 'false' })
+  const s = await graph('POST', `${pagina}/photo_stories`, token, { photo_id: f.id })
+  return String(s.post_id || s.id || f.id)
+}
+
 // Facebook (página)
 async function publicaFacebook(neg: any, post: any, legenda: string) {
   const fb = { ...(post.detalhe.fb || {}) }
