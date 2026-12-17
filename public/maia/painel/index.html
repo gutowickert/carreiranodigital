@@ -248,6 +248,7 @@ h2 small{font-family:'Manrope',sans-serif;font-weight:600;color:var(--text-muted
 .chat-top button{border:0;background:transparent;font-size:22px;line-height:1;padding:6px 8px;cursor:pointer;border-radius:8px;color:var(--text)}
 .chat-top button:hover{background:var(--surface-2)}
 .chat-top b{display:block;font-size:15.5px}.chat-top small{color:var(--text-muted);font-size:12.5px}
+.chat-top .fone{margin-left:auto;display:flex;gap:6px}.chat-top .fone a{font-size:13px;padding:7px 10px;border:1px solid var(--border);border-radius:8px;text-decoration:none;color:var(--text);white-space:nowrap}
 .chat{background:var(--chat);min-height:calc(100vh - 60px);padding:12px 10px 28px;display:flex;flex-direction:column;gap:4px}
 .dia{align-self:center;background:var(--surface);color:var(--text-muted);font-size:12px;font-weight:700;padding:3px 10px;border-radius:8px;margin:8px 0 4px;box-shadow:var(--sombra)}
 .bol{max-width:82%;padding:7px 10px 5px;border-radius:12px;font-size:14.5px;line-height:1.4;white-space:pre-wrap;word-wrap:break-word;box-shadow:0 1px 1px rgba(27,21,48,.05)}
@@ -898,10 +899,10 @@ var ET={novo:'novo',conversando:'em conversa',interessado:'interessado',proposta
 function abreLead(id){
   var l=S.dados.funil.filter(function(x){return x.id===id;})[0];if(!l)return;
   var aberto=l.etapa!=='ganho'&&l.etapa!=='perdido';
-  var h='<div style="display:flex;gap:12px;align-items:center">'+av(l.nome||'Cliente',l.id)+'<div><h3>'+esc(l.nome||'Cliente')+'</h3><p class="mu peq" style="margin:0">'+esc(ET[l.etapa]||l.etapa)+(l.origem?' · veio de '+esc(ORIG[l.origem]||l.origem):'')+'</p></div></div>'+
+  var h='<div style="display:flex;gap:12px;align-items:center">'+av(l.nome||'Cliente',l.id)+'<div><h3>'+esc(l.nome||'Cliente')+'</h3><p class="mu peq" style="margin:0">'+(foneSim(l.telefone)?esc(foneBR(l.telefone))+' · ':'')+esc(ET[l.etapa]||l.etapa)+(l.origem?' · veio de '+esc(ORIG[l.origem]||l.origem):'')+'</p></div></div>'+
     (l.resumo?'<p class="peq" style="margin:12px 0 0">'+esc(l.resumo)+'</p>':'')+
     '<p class="peq" style="margin:10px 0 0"><b>Próximo passo:</b> '+esc(l.proxima_acao)+'</p>'+
-    '<div class="btns" style="margin-top:14px">'+(l.conversa_id?'<button class="btn" id="f-cv">Ver conversa</button>':'')+(l.telefone?'<a class="btn" href="https://wa.me/'+esc(l.telefone)+'" target="_blank" rel="noopener">Chamar no WhatsApp</a>':'')+'</div>'+
+    '<div class="btns" style="margin-top:14px">'+(l.conversa_id?'<button class="btn" id="f-cv">Ver conversa</button>':'')+(foneSim(l.telefone)?'<a class="btn" href="tel:+'+esc(foneSim(l.telefone))+'">Ligar</a><a class="btn" href="https://wa.me/'+esc(foneSim(l.telefone))+'" target="_blank" rel="noopener">Chamar no WhatsApp</a>':'')+'</div>'+
     (aberto?'<hr style="border:0;border-top:1px solid var(--border);margin:16px 0 4px"><b>Fechou ou desistiu?</b>'+
       '<label class="campo"><span>Valor da venda (R$)</span><input id="f-valor" inputmode="decimal" placeholder="ex.: 180" value="'+(l.valor!=null?esc(l.valor):'')+'"></label>'+
       '<label class="campo"><span>O que comprou (opcional)</span><input id="f-prod" maxlength="120" value="'+esc(l.produto||'')+'"></label>'+
@@ -916,9 +917,13 @@ function abreLead(id){
       api('',{acao:'perda',lead_id:l.id,motivo:m}).then(function(){fecha();toast('Marcado como perdido');return carrega();}).catch(function(e){bp.disabled=false;toast(e.message);});};
   });
 }
+// 17/12 (Fachini: "a Nati não consegue ver o número do cliente pra chamar pelo celular dela"): número, Ligar e WhatsApp no topo da conversa
+function foneBR(t){var d=String(t||'').replace(/\D/g,'');if(/^55\d{10,11}$/.test(d)){var n=d.slice(4);return '('+d.slice(2,4)+') '+n.slice(0,n.length-4)+'-'+n.slice(-4);}return d?'+'+d:'';}
+function foneSim(t){var d=String(t||'').replace(/\D/g,'');return d&&!/^5500/.test(d)?d:'';}
 function abreConversa(id){
   var c=(S.dados&&S.dados.conversas||[]).filter(function(x){return x.id===id;})[0];
-  $('#app').innerHTML='<div class="chat-top"><button type="button" id="volta" aria-label="Voltar">←</button>'+av(c&&c.nome||'Cliente',id)+'<span><b>'+esc(c?(c.nome||'Cliente'):'Conversa')+'</b><small>'+(c?(ST_CV[c.status]||ST_CV.maia)[0]:'')+'</small></span></div><div class="chat" id="chat"><div class="esq" style="height:40px;width:60%"></div><div class="esq" style="height:40px;width:50%;align-self:flex-end"></div></div>';
+  var tel=foneSim(c&&c.telefone);
+  $('#app').innerHTML='<div class="chat-top"><button type="button" id="volta" aria-label="Voltar">←</button>'+av(c&&c.nome||'Cliente',id)+'<span><b>'+esc(c?(c.nome||'Cliente'):'Conversa')+'</b><small>'+(tel?esc(foneBR(tel))+' · ':'')+(c?(ST_CV[c.status]||ST_CV.maia)[0]:'')+'</small></span>'+(tel?'<span class="fone"><a href="tel:+'+esc(tel)+'">Ligar</a><a href="https://wa.me/'+esc(tel)+'" target="_blank" rel="noopener">WhatsApp</a></span>':'')+'</div><div class="chat" id="chat"><div class="esq" style="height:40px;width:60%"></div><div class="esq" style="height:40px;width:50%;align-self:flex-end"></div></div>';
   $('#volta').onclick=function(){location.hash='conversas';};
   api('acao=conversa&id='+encodeURIComponent(id)).then(function(r){
     var h='',dia='';

@@ -419,7 +419,7 @@ export async function dadosDoPainel(neg: any) {
   const conversas = convs.map(c => {
     const l = leadDe.get(c.lead_id) || leads.find(x => x.telefone === c.telefone)
     const status = c.modo === 'humano' ? 'dono' : l && !ABERTAS.includes(l.etapa) ? 'encerrada' : 'maia'
-    return { id: c.id, nome: c.nome || l?.nome || null, status, ultima_msg: c.ultima_msg, ultima_msg_em: c.ultima_msg_em, etapa: l?.etapa || null, valor: l?.valor ?? null, lead_id: l?.id || null, simulada: !!c.simulada }
+    return { id: c.id, nome: c.nome || l?.nome || null, telefone: c.telefone || l?.telefone || null, status, ultima_msg: c.ultima_msg, ultima_msg_em: c.ultima_msg_em, etapa: l?.etapa || null, valor: l?.valor ?? null, lead_id: l?.id || null, simulada: !!c.simulada }
   })
 
   // 6) anúncios e campanhas (só o que o dono vê: nada que ainda está com a equipe, sem as notas internas)
