@@ -138,7 +138,7 @@ export default function ClientesRecorrencia() {
                     <button type="button" onClick={() => alternar(c.id)} aria-expanded={!!abertos[c.id]} title={abertos[c.id] ? 'Recolher' : 'Ver todos os meses'} style={botaoNome}>
                       <Inicial nome={c.nome} />
                       <span style={{ minWidth: 0 }}>
-                        <span style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 15, fontWeight: 700, color: 'var(--text)' }}>{c.nome}<EtiquetaMaia produto={c.produto} /><Seta aberta={!!abertos[c.id]} /></span>
+                        <span style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '2px 5px', fontSize: 15, fontWeight: 700, color: 'var(--text)' }}>{c.nome}<span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><EtiquetaProduto produto={c.produto} /><Seta aberta={!!abertos[c.id]} /></span></span>
                         <span style={{ display: 'block', fontSize: 12, color: 'var(--text-faint)', marginTop: 1 }}>
                           {c.dia ? `Todo dia ${c.dia}` : ''}{c.contrato !== c.nome ? `${c.dia ? ' · ' : ''}${c.contrato}` : ''}
                         </span>
@@ -194,7 +194,7 @@ export default function ClientesRecorrencia() {
 
           {incompletos.map(c => (
             <div key={c.id} style={{ ...card, padding: 16, borderColor: 'var(--amber)', marginTop: 10 }}>
-              <span style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 15, fontWeight: 800, color: 'var(--text)' }}>{c.nome}<EtiquetaMaia produto={c.produto} /></span>
+              <span style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '2px 5px', fontSize: 15, fontWeight: 800, color: 'var(--text)' }}>{c.nome}<EtiquetaProduto produto={c.produto} /></span>
               <p style={{ fontSize: 13, color: 'var(--amber)', margin: '6px 0 0' }}>
                 Falta o <b>{c.falta}</b>. Preencha em <Link href="/dashboard/instalacoes" style={{ color: 'var(--accent)' }}>Clientes do CRM</Link> (botão editar) e os meses aparecem aqui.
               </p>
@@ -212,7 +212,7 @@ export default function ClientesRecorrencia() {
                       <button type="button" onClick={() => alternar(c.id)} aria-expanded={!!abertos[c.id]} title={abertos[c.id] ? 'Recolher' : 'Ver os pagamentos'} style={botaoNome}>
                         <Inicial nome={c.nome} apagada />
                         <span style={{ minWidth: 0 }}>
-                          <span style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 15, fontWeight: 700, color: 'var(--text-muted)' }}>{c.nome}<EtiquetaMaia produto={c.produto} /><Seta aberta={!!abertos[c.id]} /></span>
+                          <span style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '2px 5px', fontSize: 15, fontWeight: 700, color: 'var(--text-muted)' }}>{c.nome}<span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><EtiquetaProduto produto={c.produto} /><Seta aberta={!!abertos[c.id]} /></span></span>
                           {c.contrato !== c.nome && <span style={{ display: 'block', fontSize: 12, color: 'var(--text-faint)', marginTop: 1 }}>{c.contrato}</span>}
                         </span>
                       </button>
@@ -278,9 +278,17 @@ function Inicial({ nome, apagada }: { nome: string; apagada?: boolean }) {
   )
 }
 
-/** Cliente da Maia (17/12/2026, pedido do Rick): sai do produto do contrato, então vale também pros próximos. */
-function EtiquetaMaia({ produto }: { produto: string | null }) {
-  return produto === 'maia' ? <Chip tom="info" pequeno title="Cliente da Maia" style={{ padding: '1px 8px', marginLeft: 3 }}>Maia</Chip> : null
+/** O que o cliente contratou (17/12/2026, pedido do Rick). Sai do produto do contrato, então vale também pros próximos.
+ *  Sem verde, amarelo nem vermelho: essas cores já dizem pago, pendência e atraso. */
+const COR_PRODUTO: Record<string, React.CSSProperties> = {
+  maia: { color: 'var(--blue)', background: 'var(--blue-bg)' },
+  crm_trafego: { color: 'light-dark(#0e7490, #67e8f9)', background: 'light-dark(#d5f1f7, #0c3440)' },
+  deu_venda: { color: 'light-dark(#be185d, #f9a8d4)', background: 'light-dark(#fce1ee, #42152d)' },
+  combo: { color: 'light-dark(#86198f, #e9a8f8)', background: 'light-dark(#f6dffa, #3a1545)' },
+}
+function EtiquetaProduto({ produto }: { produto: string | null }) {
+  const nome = PRODUTOS.find(([v]) => v === produto)?.[1]
+  return nome ? <Chip pequeno title={`Produto: ${nome}`} style={{ padding: '1px 8px', ...COR_PRODUTO[produto!] }}>{nome}</Chip> : null
 }
 
 function Seta({ aberta }: { aberta: boolean }) {
@@ -416,7 +424,7 @@ function ModalPagar({ c, m, caixas, onFechar, onSalvo }: { c: Cliente; m: Mes; c
 
 const btnPri = { padding: '9px 16px', background: 'var(--accent)', color: 'var(--on-accent)', border: 'none', borderRadius: 8, fontSize: 13.5, fontWeight: 700, cursor: 'pointer' } as React.CSSProperties
 const btnSec = { padding: '7px 13px', background: 'transparent', color: 'var(--text-2)', border: '1px solid var(--border-strong)', borderRadius: 8, fontSize: 13, fontWeight: 600, cursor: 'pointer' } as React.CSSProperties
-const botaoNome = { flex: '1 1 270px', minWidth: 0, display: 'flex', alignItems: 'center', gap: 12, background: 'transparent', border: 'none', padding: 0, textAlign: 'left', cursor: 'pointer' } as React.CSSProperties
+const botaoNome = { flex: '3 1 330px', minWidth: 0, display: 'flex', alignItems: 'center', gap: 12, background: 'transparent', border: 'none', padding: 0, textAlign: 'left', cursor: 'pointer' } as React.CSSProperties
 const inp = { background: 'var(--surface-2)', border: '1px solid var(--border-strong)', borderRadius: 8, padding: '9px 12px', color: 'var(--text)', fontSize: 14, outline: 'none', width: '100%' } as React.CSSProperties
 const td = { padding: '8px 10px', fontSize: 13 } as React.CSSProperties
 const lbl = { fontSize: 11.5, color: 'var(--text-muted)', display: 'block', marginBottom: 4 } as React.CSSProperties
