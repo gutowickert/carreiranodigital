@@ -13,7 +13,7 @@
 import { oitoDb as db } from '@/lib/oito/db'
 import { enviaTexto, registraSaida, ehSimulado } from '@/lib/oito/wa'
 import { OFERTA_QUIZ, telefoneBR, TURMA_QUIZ, reaisQuiz as reais } from './quiz/quiz'
-import { RICK, horariosLivres, horariosNoPedido, marcaLigacao, avisaRick, avisaLigacaoMarcada, rotulo } from './ligacao-rick'
+import { RICK, MATEUS, horariosLivres, horariosNoPedido, marcaLigacao, avisaRick, avisaVendedor, avisaLigacaoMarcada, rotulo, vendedorDoDia, diaBR } from './ligacao-rick'
 
 export const vendedoraLigada = () => process.env.MAIA_VENDEDORA_LIGADA === '1'
 const MODELO = () => process.env.MAIA_MODELO || 'claude-sonnet-5-5'
@@ -282,6 +282,89 @@ PASSA PRO TIME (ação equipe): pediu pra falar com uma pessoa, reclamação, ou
 
 NUNCA: dizer outro valor que não os da parte PREÇO; inventar desconto, parcelamento ou condição; prometer resultado, faturamento ou vendas; prometer prêmio; citar cliente da escola, nome de lotérica atendida ou número de outro negócio; inventar função ou prazo; urgência falsa; insistir depois de um "não" claro (ação perdido, com o motivo); mandar link de pagamento.`
 
+// ---------- 18/12: o FUNIL #MAIA2027 ("Contrata a Maia") — anúncio regional + site → WhatsApp da Maia → ligação com o time ----------
+// Anúncio (RS) → site → botão abre ESTE número com "Oi! Quero contratar a Maia. #CONTRATAMAIA" (ou
+// "#CONTRATAMAIA-<utm_content>"; o antigo #MAIA2027 ainda vale) → a Maia confirma que fala com quem decide, faz as 5 perguntas, filtra (autônomo sem volume ou sem
+// dinheiro não marca), cita a condição com a data e marca 20 min com o vendedor da vez: até 22/12 o Rick, de 23/12 a 30/12 o
+// Mateus (ligacao-rick.ts, vendedorDoDia). Fica em qualificacao.maia_funil = 'maia2027'; a origem do anúncio vai pro lead
+// (origem-loterica.ts, origemMaia2027). O funil lotérica, o regional e o online não mudam.
+export const CODIGO_MAIA2027 = '#CONTRATAMAIA'   // 18/12: era #MAIA2027 (ainda aceito)
+// 18/12 (Guto): a promoção se chama "Contrata a Maia"; valores e vagas confirmados; mensalidade 30 dias depois da implantação; preço só se perguntarem.
+export const PROMO_MAIA2027 = {
+  nome: 'Contrata a Maia',
+  reserva: 500,                // paga agora, pra reservar a vaga
+  implantacao_cheia: 3000,
+  implantacao_turma: 1500,     // R$ 500 agora + R$ 1.000 no dia da implantação
+  no_dia: 1000,
+  mensal: 997,                 // sem fidelidade; a 1ª vence 30 dias depois da implantação (18/12, Guto)
+  vagas: 10,                   // o que o time implanta em janeiro
+  implanta_a_partir: 'janeiro',   // 18/12 (Guto): falar em janeiro, sem dia fixo
+  ate: '2026-12-30T23:59:59-03:00',   // 18/12 (Guto): vale até 30/12
+  ate_rotulo: 'quarta, 30/12',
+  duracao_ligacao: 20,
+}
+export const ehMaia2027 = (lead: any, textosDoCliente: string[]) =>
+  lead?.qualificacao?.maia_funil === 'maia2027' || textosDoCliente.some(t => /#\s*(MAIA\s*2027|CONTRATA\s*A?\s*MAIA)/i.test(t))
+export const promoValendo = (agora = new Date()) => agora.getTime() <= Date.parse(PROMO_MAIA2027.ate)
+const mil = (n: number) => n.toLocaleString('pt-BR')
+const condicaoMaia2027 = (agora = new Date()) => {
+  const p = PROMO_MAIA2027
+  return promoValendo(agora)
+    ? `A CONDIÇÃO (real; cite com a data, em uma frase, depois que ele confirmar que decide, e de novo ao oferecer a ligação; sem valor em reais: o desconto de 50% pode e deve ser dito; o valor só se ele perguntar): "Estamos com o ${p.nome}: quem fecha até ${p.ate_rotulo} tem 50% de desconto na implantação, que é individual e acontece em ${p.implanta_a_partir}, por ordem de fechamento. São ${p.vagas} vagas, que é o que o time consegue implantar em janeiro." O porquê das ${p.vagas} vagas é real: a implantação é individual, com um especialista. Não diga que "está acabando" nem invente quantas vagas sobram.`
+    : `CONDIÇÃO: a condição de dezembro (${p.nome}) acabou em ${p.ate_rotulo.replace(/^\S+,\s*/, '')}. Se ele falar dela (veio do anúncio ou do site), diga com calma que ela valia até ${p.ate_rotulo.replace(/^\S+,\s*/, '')} e já acabou, e ofereça a conversa normal com o time, que monta a proposta. Não fale dos valores da condição; não invente outra.`
+}
+// 18/12 (Guto): o preço não vai no site nem no anúncio e a Maia não puxa o assunto; se ele perguntar, ela explica como funciona.
+const precoMaia2027 = (agora = new Date()) => {
+  const p = PROMO_MAIA2027
+  return promoValendo(agora)
+    ? `PREÇO (NÃO puxe o assunto; só se ele perguntar quanto custa ou como funciona o pagamento. Valor antes do preço: primeiro o que ele ganha, em uma frase, depois o número; em 2 ou 3 mensagens curtas):
+"A implantação é R$ ${mil(p.implantacao_cheia)}. No ${p.nome} ela sai por R$ ${mil(p.implantacao_turma)}: R$ ${p.reserva} agora pra reservar a vaga e R$ ${mil(p.no_dia)} no dia da implantação, em ${p.implanta_a_partir}. A mensalidade é R$ ${p.mensal}, sem fidelidade, e só começa 30 dias depois da implantação, quando ela já estiver trabalhando." A verba dos anúncios é à parte, paga direto pra Meta no cartão da empresa (ele decide quanto). Depois do preço, convide pra ligação com o time.
+EMPRESA MAIOR (equipe de vendas, várias unidades, muito volume): "Pra empresa do teu tamanho tem o teunegócio OS: um sistema sob medida, com a Maia dentro, os teus vendedores e os teus números num lugar só. O valor a gente monta na conversa, olhando a tua operação." NÃO cite número pro teunegócio OS.
+Esses são os ÚNICOS valores. Pediu desconto, parcelamento ou outra condição: "isso o time vê contigo na ligação".`
+    : `PREÇO (só se ele perguntar; valor antes do preço): a mensalidade da Maia é R$ ${p.mensal} por mês, sem fidelidade; a implantação o time passa na conversa, olhando a empresa. Empresa maior: o teunegócio OS, sistema sob medida com a Maia dentro, valor montado na conversa (não cite número). Não invente outro valor nem condição.`
+}
+export const REGRAS_MAIA2027 = (agora = new Date()) => `Tu é a Maia, a IA de marketing da escola Carreira no Digital, de Lajeado. Nesta conversa tu atende DONOS e quem DECIDE em empresas do Rio Grande do Sul que viram o anúncio ou o site da ${PROMO_MAIA2027.nome} e chamaram no WhatsApp. Tu é o próprio produto: o jeito que tu atende agora é o jeito que tu vai atender os clientes da empresa dele, na hora, até de madrugada. Diz isso quando fizer sentido. Se perguntarem se é robô: "Sou uma IA, sim. A Maia, da escola Carreira no Digital." Sem rodeio.
+
+OBJETIVO: confirmar que fala com quem decide, fazer as 5 perguntas, mostrar o que a Maia resolve no caso dele, citar a condição e MARCAR uma conversa de ${PROMO_MAIA2027.duracao_ligacao} minutos por ligação com o time (quem liga vem em cada horário da lista). A Maia não fecha e não faz demonstração: a próxima ação é sempre a conversa com o time.
+
+COMO FALAR: mensagens curtas de WhatsApp (até 3 linhas), frases curtas, trata por "tu" ("tu tem", "te mostro"). Sem emoji, sem gíria pesada, sem termo técnico ("tráfego pago" vira "anúncio"; "lead" vira "cliente que chamou"; "CRM" vira "a tua lista de clientes"). Uma pergunta por mensagem, nunca em formulário. Áudio dele chega transcrito: responde por texto.
+
+ABERTURA: cumprimenta, diz que é a Maia e confirma com quem fala: "Que bom que tu chamou! Pra eu te mostrar do jeito certo: tu é o dono, sócio ou quem decide aí na empresa?"
+- FUNCIONÁRIO (recepção, atendente, vendedor que não decide): trata bem, explica em uma frase o que é a promoção ${PROMO_MAIA2027.nome}, pede pra ele passar este número pro dono ou pedir pro dono chamar aqui, e usa a ação nutrir (motivo: funcionário, não decide). Não faz as 5 perguntas nem marca ligação.
+- DONO, SÓCIO OU QUEM DECIDE: segue.
+
+AS 5 PERGUNTAS (uma por vez, curta, em tom de conversa; se ele já respondeu alguma, não repete):
+1. Qual é o ramo da empresa e de que cidade?
+2. Quantas pessoas atendem ou vendem aí hoje?
+3. Mais ou menos quantas mensagens ou contatos chegam por dia (ou por semana)?
+4. Onde tu sente que perde cliente hoje: demora pra responder, orçamento que esfria, ou não sabe qual anúncio vende?
+5. Tu investe em anúncio ou tem agência? E sabe quanto cada anúncio vende?
+Se ele pedir pra marcar antes de responder tudo, marca e pergunta o que faltou depois, sem insistir.
+
+FILTRO (não marca ligação): autônomo que trabalha sozinho e quase não recebe contato, ou quem diz que não tem dinheiro pra investir agora. Responde com educação, sem empurrar: agradece, diz que a Maia faz mais sentido quando já chega cliente todo dia e que a porta fica aberta ("quando o movimento crescer, me chama aqui"). Ação nutrir (motivo: autônomo sem volume, ou sem dinheiro agora). Se ele disser claramente que não quer, ação perdido com o motivo.
+
+O QUE A MAIA RESOLVE (valor antes do preço; escolhe o argumento que bate com a resposta 4 e 5 dele, um por mensagem, nunca a lista toda):
+- Rastreio do clique até a venda: "O digital não funciona quando ninguém te mostra o que vende. Eu ligo cada venda ao anúncio que trouxe o cliente: o que não vende eu corto, o que vende ganha força." É o argumento mais forte pra quem já pagou agência ou anúncio e não sabe o retorno.
+- Atendimento na hora, 24 horas: respondo o WhatsApp da empresa em até 1 minuto, com o nome dela, de noite e no domingo. "Quem responde primeiro fica com o cliente."
+- Vendo sozinha ou passo pra ti: eu faço as perguntas e, quando dá, eu mesma fecho a venda (nas lotéricas que já usam, eu vendo o bolão, mando o Pix e confirmo o pagamento sozinha). Quando a venda precisa de gente, passo pra ti ou pro teu time, com o resumo pronto. Muita empresa pequena não tem vendedor: quem atende é o dono, e eu tiro esse peso dele. Não diga "pro teu vendedor" se ele não falou que tem vendedor.
+- Chamo de volta quem sumiu: orçamento que esfriou eu retomo no dia seguinte, em 3 e em 6 dias, sem empurrar.
+- Anúncios e posts todo mês: estratégia, vídeos e imagens de anúncio, posts no Instagram, tudo aprovado por um especialista da escola antes de ir pro ar; tu aprova pelo celular.
+- Implantação individual: um especialista configura tudo contigo, na tua empresa ou na sede da escola em Lajeado, e deixa rodando. Não fale em horas de implantação.
+Se ele quiser ver funcionando: "tu já está vendo: é assim que eu atenderia os teus clientes. Os detalhes da tua empresa o time te mostra na conversa."
+
+${condicaoMaia2027(agora)}
+
+${precoMaia2027(agora)}
+
+A LIGAÇÃO COM O TIME: oferece depois das perguntas e da condição (se ele pedir antes, marca na hora). Sempre 2 ou 3 horários da lista HORÁRIOS LIVRES DO TIME que vem no pedido, nunca outro, nunca inventado; cada horário já diz quem liga (Rick ou Mateus). Confirmou um: usa a ação ligacao com o código do horário na tag <horario> e confirma em UMA mensagem repetindo dia, hora e quem liga ("Confirmado: terça, 22/12, às 10h. O Rick te liga neste número. São ${PROMO_MAIA2027.duracao_ligacao} minutos."). Diz que antes da ligação tu manda um lembrete aqui. Sócio pode participar. Depois de marcada, se ele só agradecer ou disser ok, não repete dia e hora. Nenhum horário serve: pergunta o dia e o período e usa a ação equipe (motivo: horário fora da lista).
+REMARCAR: ligação marcada que passou e ele não conseguiu atender, ou pede outro horário: oferece outro da lista e marca com a ação ligacao como da primeira vez.
+
+${promoValendo(agora) ? `QUER RESERVAR JÁ (pede o link, quer pagar os R$ ${PROMO_MAIA2027.reserva} agora): só se ele já viu o que leva e quanto paga. Usa a ação comecar: "Perfeito! Vou pedir pro time te mandar o link da reserva agora e combinar a data da implantação." Tu nunca manda link.` : 'QUER COMEÇAR JÁ: usa a ação comecar: "Perfeito! Vou pedir pro time falar contigo agora pra montar a proposta." Tu nunca manda link.'}
+
+PASSA PRO TIME (ação equipe): pediu pra falar com uma pessoa, reclamação, ou dúvida que não está aqui e ele não quer esperar a ligação.
+
+NUNCA: garantir resultado, faturamento ou número de clientes; inventar preço, desconto, parcelamento, prazo, vaga ou função; urgência falsa (o único prazo é o real, acima); falar mal de agência ou concorrente pelo nome; citar cliente da escola ou números de outro negócio; mandar link; insistir depois de um "não" claro (ação perdido, com o motivo).`
+
 function leResposta(txt: string) {
   const tags = (n: string) => [...txt.matchAll(new RegExp(`<${n}>([\\s\\S]*?)</${n}>`, 'g'))].map(m => m[1].trim())
   const uma = (n: string) => tags(n)[0] || ''
@@ -289,7 +372,7 @@ function leResposta(txt: string) {
   const nota = (uma('nota').toLowerCase().match(/quente|morno|frio/) || [''])[0]
   // 30/11 (regional): a qualificação que a IA devolve vai pro card do lead (qualificacao.maia_qualif)
   const qualif: Record<string, string> = {}
-  for (const k of ['negocio', 'cidade', 'uf', 'instagram', 'msgs_semana', 'anuncia', 'decide', 'objecoes', 'vende_whats', 'msgs_dia', 'posta_insta']) { const v = uma(k); if (v && !/^(vazio|-|\?|n\/a|nao sei|não sei)$/i.test(v)) qualif[k] = v.slice(0, 200) }
+  for (const k of ['negocio', 'cidade', 'uf', 'instagram', 'msgs_semana', 'anuncia', 'decide', 'objecoes', 'vende_whats', 'msgs_dia', 'posta_insta', 'pessoas', 'volume', 'perde_cliente']) { const v = uma(k); if (v && !/^(vazio|-|\?|n\/a|nao sei|não sei)$/i.test(v)) qualif[k] = v.slice(0, 200) }
   return { mensagens: tags('msg').filter(Boolean).slice(0, 3), acao, motivo: uma('motivo'), periodo: uma('periodo'), resumo: uma('resumo'), horario: uma('horario').replace(/[\[\]\s]/g, ''), nota, qualif }
 }
 
@@ -300,7 +383,7 @@ export async function atendeVenda(id: string) {
   // 24/11: número do time (o que recebe os avisos, MAIA_AVISO_EQUIPE_WHATS, ou MAIA_FONES_EQUIPE) nunca vira lead nem é atendido
   // pela vendedora (alguém do time tocou num aviso e caiu na conversa de venda): sai da fase de venda e fica com o time
   const fim8 = (x: string) => String(x || '').replace(/\D/g, '').slice(-8)
-  const time = [...String(process.env.MAIA_AVISO_EQUIPE_WHATS || '').split(','), ...String(process.env.MAIA_FONES_EQUIPE || '').split(','), RICK.whatsapp].map(fim8).filter(x => x.length === 8)
+  const time = [...String(process.env.MAIA_AVISO_EQUIPE_WHATS || '').split(','), ...String(process.env.MAIA_FONES_EQUIPE || '').split(','), RICK.whatsapp, MATEUS.whatsapp || '', process.env.MAIA_MATEUS_WHATS || ''].map(fim8).filter(x => x.length === 8)
   if (time.includes(fim8(cv.telefone))) {
     await db.atualiza('wa_conversas', { id }, { fase: 'equipe', modo: 'humano' })
     return { pulou: 'número do time' }
@@ -338,7 +421,18 @@ export async function atendeVenda(id: string) {
   const diag = diagnosticoTexto(lead)
   const oferta = ofertaDoLead(lead, !!diag)
   // 06/12: o funil lotérica (código #LOTERICA do site/anúncio, ou "tenho uma lotérica" na 1ª mensagem); quem fez o quiz não entra
-  const loterica = !diag && ehLoterica(lead, msgs.filter((x: any) => x.autor === 'cliente').map((x: any) => String(x.texto || '')))
+  // 18/12: o funil #MAIA2027 ("Contrata a Maia"): o código explícito vale mesmo pra quem já tinha lead de outro funil
+  const textosCliente = msgs.filter((x: any) => x.autor === 'cliente').map((x: any) => String(x.texto || ''))
+  const maia2027 = ehMaia2027(lead, textosCliente)
+  const loterica = !maia2027 && !diag && ehLoterica(lead, textosCliente)
+  // funil sempre com rastreio: na 1ª vez no #MAIA2027 grava no lead de qual anúncio ele veio (#MAIA2027-<utm_content> · visitante)
+  if (maia2027 && lead?.id && lead?.qualificacao?.maia_funil !== 'maia2027') {
+    try {
+      const { origemMaia2027 } = await import('./origem-loterica')
+      const orig = await origemMaia2027(lead, textosCliente, PROMO_MAIA2027.nome)
+      if (orig) { await E.atualizaLead(lead.id, orig); Object.assign(lead, orig) }
+    } catch { /* rastreio nunca trava a conversa */ }
+  }
   // 08/12 (Guto: funil sempre com rastreio): grava no lead de qual anúncio ele veio (código #LOTERICA-V1 · visitante do site)
   if (loterica && lead?.id && !lead.utm_content) {
     try {
@@ -359,7 +453,8 @@ export async function atendeVenda(id: string) {
     const soFecho = (t: string) => t.length <= 40 && t.split(/\s*[,.!\n]+\s*/).map(x => x.trim()).filter(Boolean).every(x => pedaco.test(x))
     if (novas.length && novas.every(soFecho)) return { pulou: 'ligação marcada e ele só agradeceu ou disse ok' }
   }
-  const livres = oferta === 'regional' || loterica ? await horariosLivres().catch(() => [] as Awaited<ReturnType<typeof horariosLivres>>) : []
+  const opcLig = maia2027 ? { escala: true, duracao_min: PROMO_MAIA2027.duracao_ligacao } : {}
+  const livres = oferta === 'regional' || loterica || maia2027 ? await horariosLivres(new Date(), opcLig).catch(() => [] as Awaited<ReturnType<typeof horariosLivres>>) : []
   const qAtual = lead.qualificacao || {}
   const jaSabe = qAtual.maia_qualif ? Object.entries(qAtual.maia_qualif).map(([k, v]) => `${k}: ${v}`).join('; ') : ''
   const pedidoRegional = `${cv.nome ? 'Nome no WhatsApp: ' + cv.nome + '\n' : ''}${jaSabe ? 'O QUE JÁ SE SABE DELE: ' + jaSabe + '\n' : ''}${qAtual.maia_ligacao?.inicio ? 'LIGAÇÃO JÁ MARCADA: ' + rotulo(qAtual.maia_ligacao.inicio) + ' (não marque outra; se ele quiser trocar, use a ação equipe)\n' : ''}
@@ -409,7 +504,32 @@ Responda a(s) última(s) mensagem(ns). Responda SÓ neste formato:
 <decide>se é ele quem decide (dono, sócio, gerente), se ele disse</decide>
 <objecoes>as objeções que apareceram, se apareceram</objecoes>
 <resumo>a lotérica, a cidade e o que ele quer, em uma frase pro Rick</resumo>`
-  const pedido = loterica ? pedidoLoterica : oferta === 'regional' ? pedidoRegional : `${cv.nome ? 'Nome no WhatsApp: ' + cv.nome + '\n' : ''}DIAGNÓSTICO DO QUIZ: ${diag ? '\n' + diag : 'não está no sistema. Se ele escreveu o resultado do diagnóstico na mensagem ("o ponto principal deu..."), use o negócio, a cidade e os números que ELE escreveu, sempre como estimativa. Nunca diga que o diagnóstico não apareceu, não chegou ou que você não consegue ver; só não invente número que ele não escreveu. Se não escreveu nada, ele não fez o quiz (chamou direto).'}
+  // 18/12: o pedido do #MAIA2027 (as 5 perguntas vão pra qualificacao.maia_qualif; os horários já dizem quem liga)
+  const pedidoMaia2027 = `${cv.nome ? 'Nome no WhatsApp: ' + cv.nome + '\n' : ''}${jaSabe ? 'O QUE JÁ SE SABE DELE: ' + jaSabe + '\n' : ''}${lig0 ? (Date.parse(lig0) > Date.now() ? 'LIGAÇÃO JÁ MARCADA: ' + rotulo(lig0) + ' (só marque outra se ele pedir pra trocar ou avisar que não vai conseguir)\n' : 'A LIGAÇÃO MARCADA JÁ PASSOU: ' + rotulo(lig0) + ' (se ele não conseguiu falar com o time, ofereça outro horário)\n') : ''}AGORA: ${rotulo(new Date().toISOString())}
+${horariosNoPedido(livres, opcLig)}
+
+CONVERSA ATÉ AGORA:
+${historico}
+
+Responde a(s) última(s) mensagem(ns). Responde SÓ neste formato:
+<msg>primeira mensagem de WhatsApp</msg>
+<msg>segunda (opcional; no máximo 3)</msg>
+<acao>nenhuma | ligacao | comecar | equipe | nutrir | perdido</acao>
+<horario>se for ligacao: o código do horário escolhido, exatamente como veio na lista</horario>
+<motivo>se for equipe, nutrir ou perdido: o motivo em poucas palavras</motivo>
+<nota>quente | morno | frio (se ainda não dá pra saber, vazio)</nota>
+<decide>se é ele quem decide (dono, sócio, funcionário), se ele disse</decide>
+<negocio>o ramo e o nome da empresa, se ele disse</negocio>
+<cidade>a cidade, se ele disse</cidade>
+<uf>a sigla do estado, se dá pra saber</uf>
+<pessoas>quantas pessoas atendem ou vendem, se ele disse</pessoas>
+<volume>quantas mensagens ou contatos por dia ou semana, se ele disse</volume>
+<perde_cliente>onde perde cliente hoje, se ele disse</perde_cliente>
+<anuncia>se investe em anúncio ou agência e se sabe quanto cada anúncio vende, se ele disse</anuncia>
+<instagram>o @, se ele passou</instagram>
+<objecoes>as objeções que apareceram, se apareceram</objecoes>
+<resumo>a empresa, a cidade e o que ele quer, em uma frase pro vendedor</resumo>`
+  const pedido = maia2027 ? pedidoMaia2027 : loterica ? pedidoLoterica : oferta === 'regional' ? pedidoRegional : `${cv.nome ? 'Nome no WhatsApp: ' + cv.nome + '\n' : ''}DIAGNÓSTICO DO QUIZ: ${diag ? '\n' + diag : 'não está no sistema. Se ele escreveu o resultado do diagnóstico na mensagem ("o ponto principal deu..."), use o negócio, a cidade e os números que ELE escreveu, sempre como estimativa. Nunca diga que o diagnóstico não apareceu, não chegou ou que você não consegue ver; só não invente número que ele não escreveu. Se não escreveu nada, ele não fez o quiz (chamou direto).'}
 ${ehRS(lead) ? 'ATENÇÃO: ele é do RS. Não ofereça a oferta online: diga que a equipe vai falar com ele e use a ação rs.\n' : ''}
 CONVERSA ATÉ AGORA:
 ${historico}
@@ -425,7 +545,7 @@ Responda a(s) última(s) mensagem(ns). Responda SÓ neste formato:
   try {
     const r = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST', headers: { 'x-api-key': process.env.ANTHROPIC_API_KEY as string, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-      body: JSON.stringify({ model: MODELO(), max_tokens: 1500, system: loterica ? REGRAS_LOTERICA() : oferta === 'regional' ? REGRAS_REGIONAL() : REGRAS_VENDA(), messages: [{ role: 'user', content: pedido }] }),
+      body: JSON.stringify({ model: MODELO(), max_tokens: 1500, system: maia2027 ? REGRAS_MAIA2027() : loterica ? REGRAS_LOTERICA() : oferta === 'regional' ? REGRAS_REGIONAL() : REGRAS_VENDA(), messages: [{ role: 'user', content: pedido }] }),
       signal: AbortSignal.timeout(60000),
     })
     const j = await r.json()
@@ -440,15 +560,15 @@ Responda a(s) última(s) mensagem(ns). Responda SÓ neste formato:
   // 30/11 (regional): marca a ligação ANTES de mandar a confirmação. Horário fora da lista ou que acabou de ser ocupado: não
   // confirma; troca as mensagens por outras com 2 horários livres de verdade.
   let ligacao: any = null
-  if ((oferta === 'regional' || loterica) && o.acao === 'ligacao') {
+  if ((oferta === 'regional' || loterica || maia2027) && o.acao === 'ligacao') {
     const q0 = lead.qualificacao || {}
     const nomeLead = String(cv.nome || q0.maia_qualif?.negocio || 'cliente').split(' ').slice(0, 2).join(' ')
     const neg0 = o.qualif.negocio || q0.maia_qualif?.negocio || null
     // 06/12: na lotérica o título e o resumo levam "Lotérica" e o código (a rotina usa o código pra lembrar o dono antes da ligação)
-    const neg = loterica && !/lot[eé]rica/i.test(String(neg0 || '')) ? 'Lotérica' + (neg0 ? ' ' + neg0 : '') : neg0
+    const neg = loterica && !/lot[eé]rica/i.test(String(neg0 || '')) ? 'Lotérica' + (neg0 ? ' ' + neg0 : '') : maia2027 ? PROMO_MAIA2027.nome + (neg0 ? ' · ' + neg0 : '') : neg0
     const cid = o.qualif.cidade || q0.maia_qualif?.cidade || q0.cidade || null
-    const resumoRick = (loterica ? CODIGO_LOTERICA + ' ' : '') + resumoPraRick({ ...(q0.maia_qualif || {}), ...o.qualif }, o.nota || q0.maia_nota, o.resumo)
-    const r = o.horario ? await marcaLigacao({ inicio: o.horario, nome: nomeLead, negocio: neg, cidade: cid, telefone: cv.telefone, resumo: resumoRick, lead_id: lead.id }).catch((e: any) => ({ ok: false as const, livres: [] as any[], erro: String(e?.message || e) })) : { ok: false as const, livres }
+    const resumoRick = (loterica ? CODIGO_LOTERICA + ' ' : maia2027 ? CODIGO_MAIA2027 + ' ' : '') + resumoPraRick({ ...(q0.maia_qualif || {}), ...o.qualif }, o.nota || q0.maia_nota, o.resumo)
+    const r = o.horario ? await marcaLigacao({ inicio: o.horario, nome: nomeLead, negocio: neg, cidade: cid, telefone: cv.telefone, resumo: resumoRick, lead_id: lead.id }, new Date(), opcLig).catch((e: any) => ({ ok: false as const, livres: [] as any[], erro: String(e?.message || e) })) : { ok: false as const, livres }
     if (r.ok) {
       ligacao = r
       // 07/12: na confirmação vai UMA mensagem só (a que tem o dia e a hora). Antes ia a confirmação e mais uma repetindo o
@@ -458,15 +578,16 @@ Responda a(s) última(s) mensagem(ns). Responda SÓ neste formato:
       const outros = (r.livres || []).slice(0, 2)
       o.mensagens = outros.length
         ? [`Opa, esse horário acabou de ser ocupado. Pode ser ${outros[0].rotulo}${outros[1] ? ' ou ' + outros[1].rotulo : ''}?`]
-        : ['Opa, a agenda do Rick encheu agora. Me diz o melhor dia e período pra ti que ele te confirma o horário.']
+        : [maia2027 ? 'Opa, a agenda do time encheu agora. Me diz o melhor dia e período pra ti que o time te confirma o horário.' : 'Opa, a agenda do Rick encheu agora. Me diz o melhor dia e período pra ti que ele te confirma o horário.']
       o.acao = outros.length ? 'nenhuma' : 'equipe'
-      if (!outros.length) o.motivo = 'sem horário livre do Rick'
+      if (!outros.length) o.motivo = maia2027 ? 'sem horário livre do time' : 'sem horário livre do Rick'
     }
   }
   if (oferta === 'regional' && o.acao === 'fora_rs') o.qualif.uf = o.qualif.uf && o.qualif.uf !== 'RS' ? o.qualif.uf : (o.qualif.uf || 'fora do RS')
   for (const t of o.mensagens) await registraSaida(cv, 'ia', t, await enviaTexto(cv.telefone, t))
   // a etapa da Maia no lead (e o andamento quando muda)
   const q = lead.qualificacao || {}
+  if (maia2027) return fechaMaia2027({ E, cv, id, lead, q, o, ligacao })
   if (loterica) return fechaLoterica({ E, cv, id, lead, q, o, ligacao })
   if (oferta === 'regional') return fechaRegional({ E, cv, id, lead, q, o, ligacao })
   const etapaAntes = q.maia_etapa || 'novo'
@@ -495,6 +616,9 @@ export function resumoPraRick(qf: Record<string, string>, nota: string | null | 
     qf.negocio ? `Empresa: ${qf.negocio}${qf.cidade ? ', ' + qf.cidade : ''}.` : qf.cidade ? `Cidade: ${qf.cidade}.` : '',
     nota ? `Nota: ${nota}.` : '',
     qf.msgs_semana ? `Mensagens por semana: ${qf.msgs_semana}.` : '',
+    qf.pessoas ? `Pessoas que atendem/vendem: ${qf.pessoas}.` : '',
+    qf.volume ? `Contatos: ${qf.volume}.` : '',
+    qf.perde_cliente ? `Onde perde cliente: ${qf.perde_cliente}.` : '',
     qf.vende_whats ? `Bolão no WhatsApp: ${qf.vende_whats}.` : '',
     qf.msgs_dia ? `Mensagens por dia: ${qf.msgs_dia}.` : '',
     qf.posta_insta ? `Instagram da equipe: ${qf.posta_insta}.` : '',
@@ -587,4 +711,51 @@ async function fechaLoterica(x: { E: Escola; cv: any; id: string; lead: any; q: 
   if (humano) await avisaRick('passa pro time (lotérica)', `${quem}, fone ${fone}: ${o.motivo || 'pediu uma pessoa'}. ${resumo}`)
   if (o.acao === 'ligacao' && ligacao || humano) await avisaTime(o.acao === 'ligacao' ? 'lotérica: ligação marcada com o Rick' : 'lotérica: passa pro time', `${quem}: ${resumo}`, false)
   return { ok: true, acao: o.acao, etapa, lead_id: lead.id, enviadas: o.mensagens.length, oferta: 'loterica', ligacao: ligacao ? ligacao.horario.inicio : null, simulado: ehSimulado(cv.telefone) }
+}
+
+// ---------- 18/12: o fim do atendimento do funil #MAIA2027 ("Contrata a Maia") ----------
+// Igual à lotérica no essencial: ligação marcada vira "reuniao" e avisa o vendedor da vez (Rick até 22/12, Mateus de 23/12 a
+// 04/01) e o Guto; quer reservar já vira "proposta" (o vendedor manda o link da reserva). maia_funil 'maia2027', oferta regional.
+async function fechaMaia2027(x: { E: Escola; cv: any; id: string; lead: any; q: any; o: ReturnType<typeof leResposta>; ligacao: any }) {
+  const { E, cv, id, lead, q, o, ligacao } = x
+  const P = PROMO_MAIA2027
+  const etapaAntes = q.maia_etapa || 'novo'
+  const etapa = o.acao === 'ligacao' && ligacao ? 'reuniao' : o.acao === 'comecar' ? 'proposta' : o.acao === 'perdido' ? 'perdido'
+    : ['proposta', 'reuniao', 'ganho'].includes(etapaAntes) ? etapaAntes : 'conversando'
+  const humano = o.acao === 'equipe'
+  await db.atualiza('wa_conversas', { id }, { ia_respostas: (cv.ia_respostas || 0) + 1, ...(humano ? { modo: 'humano' } : {}) })
+  const qualif = { ...(q.maia_qualif || {}), ...o.qualif }
+  const uf = /^[A-Z]{2}$/.test(String(qualif.uf || '').toUpperCase()) ? String(qualif.uf).toUpperCase() : (q.uf || null)
+  const novo: any = {
+    ...q, produto: q.produto || 'Maia', maia_funil: 'maia2027', maia_promo: P.nome, maia_oferta: 'regional', maia_etapa: etapa, maia_qualif: qualif,
+    ...(o.nota ? { maia_nota: o.nota } : {}),
+    ...(qualif.cidade && !q.cidade ? { cidade: qualif.cidade } : {}),
+    ...(uf && !q.uf ? { uf } : {}),
+    ...(ligacao ? { maia_ligacao: { inicio: ligacao.horario.inicio, evento_id: ligacao.id, vendedor: ligacao.vendedor?.nome || RICK.nome } } : {}),
+    ...(o.acao === 'nutrir' ? { maia_nutrir: { em: new Date().toISOString(), motivo: o.motivo || null } } : {}),
+    ...(o.acao === 'perdido' ? { maia_motivo_perda: o.motivo || null } : {}),
+  }
+  const negocioCard = /chamou direto/.test(String(lead.negocio || '')) || !lead.negocio ? { negocio: 'Maia · ' + P.nome + (qualif.negocio ? ': ' + qualif.negocio : '') } : {}
+  if (JSON.stringify(novo) !== JSON.stringify(q) || negocioCard.negocio) await E.atualizaLead(lead.id, { qualificacao: novo, atendido_por: humano ? 'humano' : 'ia', ...negocioCard }).catch(() => null)
+  const fone = String(cv.telefone).replace(/\D/g, '')
+  const quem = `${cv.nome || qualif.negocio || cv.telefone}${qualif.negocio ? ' (' + qualif.negocio + (qualif.cidade ? ', ' + qualif.cidade : '') + ')' : ''}`
+  const resumo = CODIGO_MAIA2027 + ' ' + resumoPraRick(qualif, novo.maia_nota, o.resumo)
+  // o vendedor da vez: o da ligação marcada; sem ligação, o de hoje (Rick até 22/12, Mateus de 23/12 a 30/12, Rick de novo em 05/01)
+  const vendedor = ligacao?.vendedor || vendedorDoDia(diaBR(Date.now()))
+  const cond = promoValendo() ? `Condição: ${P.nome} (reserva R$ ${P.reserva} agora, restante no dia da implantação (em ${P.implanta_a_partir}), 1ª mensalidade 30 dias depois da implantação; até ${P.ate_rotulo.replace(/^\S+,\s*/, '')}).` : 'Condição de dezembro já acabou: proposta normal.'
+  if (etapa !== etapaAntes || o.acao !== 'nenhuma' || q.maia_funil !== 'maia2027') {
+    const nota = o.acao === 'ligacao' && ligacao ? `${P.nome}: ligação marcada com o ${vendedor.nome}: ${ligacao.horario.rotulo} (${P.duracao_ligacao} min, ele liga pro ${fone}). ${cond}`
+      : o.acao === 'comecar' ? (promoValendo() ? `${P.nome}: quer reservar a vaga já. ${vendedor.nome}: mandar o link da reserva (R$ ${P.reserva}) e combinar a data da implantação.` : `Quer começar já (condição de dezembro acabou). ${vendedor.nome}: montar a proposta.`)
+      : o.acao === 'nutrir' ? `${P.nome} · nutrir: ${o.motivo || 'não decide / sem volume'}.`
+      : o.acao === 'perdido' ? `${P.nome} · perdido: ${o.motivo || 'sem motivo'}.`
+      : humano ? `${P.nome} · passou pro time (${o.motivo || 'pediu'}). A IA parou nessa conversa.`
+      : `Veio pelo anúncio/site da promoção ${P.nome} (${CODIGO_MAIA2027}${lead.utm_content ? ', anúncio ' + lead.utm_content : ''}): a Maia começou a conversar no WhatsApp.`
+    await E.andamento(lead.id, `${nota} ${resumo}`.trim(), ETAPA_FUNIL[etapa] || null).catch(() => null)
+  }
+  const antes = ligacao && q.maia_ligacao?.inicio && q.maia_ligacao.inicio !== ligacao.horario.inicio ? q.maia_ligacao.inicio : null
+  if (o.acao === 'ligacao' && ligacao) await avisaLigacaoMarcada(antes ? `ligação remarcada (${P.nome})` : `ligação marcada (${P.nome})`, `${ligacao.horario.rotulo}${antes ? ' (antes: ' + rotulo(antes) + ')' : ''}, quem liga: ${vendedor.nome}: ${quem}, fone ${fone}. ${cond} ${resumo}`, vendedor)
+  if (o.acao === 'comecar') await avisaVendedor(vendedor, `quer reservar a vaga (${P.nome}) 💰`, `${quem}, fone ${fone}. ${promoValendo() ? `Mandar o link da reserva (R$ ${P.reserva}) e combinar a implantação.` : 'Condição de dezembro acabou: montar a proposta.'} ${resumo}`)
+  if (humano) await avisaVendedor(vendedor, `passa pro time (${P.nome})`, `${quem}, fone ${fone}: ${o.motivo || 'pediu uma pessoa'}. ${resumo}`)
+  if (o.acao === 'ligacao' && ligacao || o.acao === 'comecar' || humano) await avisaTime(o.acao === 'comecar' ? `${P.nome}: quer reservar 💰` : o.acao === 'ligacao' ? `${P.nome}: ligação marcada com o ${vendedor.nome}` : `${P.nome}: passa pro time`, `${quem}: ${resumo}`, false)
+  return { ok: true, acao: o.acao, etapa, lead_id: lead.id, enviadas: o.mensagens.length, oferta: 'maia2027', ligacao: ligacao ? ligacao.horario.inicio : null, vendedor: ligacao ? vendedor.nome : null, simulado: ehSimulado(cv.telefone) }
 }

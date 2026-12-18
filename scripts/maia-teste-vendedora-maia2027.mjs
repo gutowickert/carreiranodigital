@@ -1,0 +1,167 @@
+// Maia: o teste do FUNIL #MAIA2027 ("Contrata a Maia", código #CONTRATAMAIA) da vendedora (18/12).
+// Mesmo modo local do maia-teste-vendedora-loterica.mjs: banco do número da Maia em .oito-local, CRM da escola e agenda FALSOS,
+// telefones 55000 (nada sai pra Meta). 3 conversas: dono de imobiliária com 4 corretores (marca ligação), autônomo sem dinheiro
+// (não marca) e funcionário (pede o dono). Mais: a escala Rick/Mateus e o fim da condição em 30/12.
+// Uso: node scripts/maia-teste-vendedora-maia2027.mjs            (IA simulada por roteiro, com conferências)
+//      node scripts/maia-teste-vendedora-maia2027.mjs --ia-real  (IA de verdade, chave do .env.local; mostra as conversas)
+import fs from 'node:fs'
+import path from 'node:path'
+import { createJiti } from 'jiti'
+
+const RAIZ = path.resolve(import.meta.dirname, '..')
+const IA_REAL = process.argv.includes('--ia-real')
+let chave = 'teste'
+if (IA_REAL) {
+  const linha = fs.readFileSync(path.join(RAIZ, '.env.local'), 'utf8').split(/\r?\n/).find(l => l.startsWith('ANTHROPIC_API_KEY='))
+  chave = (linha || '').slice('ANTHROPIC_API_KEY='.length).replace(/^"|"$/g, '').trim()
+  if (!chave) { console.log('sem ANTHROPIC_API_KEY no .env.local'); process.exit(1) }
+}
+fs.rmSync(path.join(RAIZ, '.oito-local'), { recursive: true, force: true })
+Object.assign(process.env, { OITO_LOCAL: '1', MAIA_LOCAL: '1', MAIA_LOCAL_PASTA: '.maia-teste/vendedora-maia2027', MAIA_SEM_AVISO: '1', ANTHROPIC_API_KEY: chave, MAIA_VENDEDORA_LIGADA: '1' })
+fs.rmSync(path.join(RAIZ, '.maia-teste/vendedora-maia2027'), { recursive: true, force: true })
+process.chdir(RAIZ)
+
+const leads = [], andamentos = []
+globalThis.__maiaEscolaFake = {
+  async achaLead(suf) { return leads.filter(l => String(l.whatsapp).endsWith(suf)).slice(-1)[0] || null },
+  async criaLead(l) { const n = { id: 'L' + (leads.length + 1), codigo_turma: 'maiaquiz', ...l }; leads.push(n); return n },
+  async atualizaLead(id, c) { Object.assign(leads.find(l => l.id === id), c) },
+  async andamento(lead_id, texto, etapa) { andamentos.push({ lead_id, texto, etapa }) },
+  async push() {},
+  async leadsQuiz() { return [] },
+}
+const criados = []
+globalThis.__maiaAgendaFake = {
+  async ocupado(de, ate, uid) { return criados.filter(c => !uid || c.usuario_id === uid).map(c => ({ ini: Date.parse(c.inicio), fim: Date.parse(c.fim) })) },
+  async cria(ev) { const n = { id: 'EV' + (criados.length + 1), ...ev }; criados.push(n); return n },
+  async ligacoes(de, ate) { return criados.filter(l => l.inicio >= de && l.inicio <= ate) },
+}
+const pedidos = []
+let roteiroIA = null
+const fetchReal = globalThis.fetch
+globalThis.fetch = async (url, opts = {}) => {
+  if (new URL(String(url)).host !== 'api.anthropic.com') throw new Error('fetch fora do roteiro: ' + url)
+  const corpo = JSON.parse(opts.body)
+  pedidos.push({ system: corpo.system, pedido: corpo.messages[0].content })
+  if (IA_REAL) return fetchReal(url, opts)
+  return new Response(JSON.stringify({ content: [{ type: 'text', text: roteiroIA(corpo.messages[0].content) }] }), { status: 200, headers: { 'content-type': 'application/json' } })
+}
+
+let ok = 0, n = 0
+const confere = (x, m, extra) => { n++; if (x) ok++; console.log((x ? '  ✔ ' : '  ✘ ') + m + (x || extra === undefined ? '' : ' → ' + JSON.stringify(extra).slice(0, 400))) }
+const jiti = createJiti(import.meta.url, { alias: { '@': RAIZ }, interopDefault: true, moduleCache: true })
+const { oitoDb: db } = await jiti.import(path.join(RAIZ, 'lib/oito/db.ts'))
+const { atendeConversa } = await jiti.import(path.join(RAIZ, 'lib/oito/vendedor.ts'))
+const L = await jiti.import(path.join(RAIZ, 'lib/maia/ligacao-rick.ts'))
+const V = await jiti.import(path.join(RAIZ, 'lib/maia/vendedora.ts'))
+
+const conversa = (tel, nome) => db.insere('wa_conversas', { telefone: tel, nome, fase: 'maia', modo: 'ia', ia_respostas: 0, rascunho: {} })
+async function diz(cv, texto) { await db.insere('wa_msgs', { conversa_id: cv.id, autor: 'cliente', tipo: 'text', texto, status: 'recebido' }); await db.atualiza('wa_conversas', { id: cv.id }, { ultima_msg: texto }) }
+const saidas = async (cv) => (await db.lista('wa_msgs', { conversa_id: cv.id }, { ordem: 'criado_em' })).filter(m => m.autor === 'ia').map(m => m.texto)
+const passo = async (cv, texto, resposta) => {
+  const antes = (await saidas(cv)).length
+  await diz(cv, texto); roteiroIA = resposta
+  const r = await atendeConversa(cv.id)
+  console.log(`    CLIENTE: ${texto}\n    MAIA: ${(await saidas(cv)).slice(antes).join(' / ') || '(nada)'}${IA_REAL ? `   [ação: ${r?.acao || r?.pulou || r?.erro || '?'}]` : ''}`)
+  return r
+}
+// no modo IA real: escolhe o primeiro horário da lista que a IA ofereceu
+const primeiroHorario = (ped) => (ped.match(/\[(\d{4}-[^\]]+)\]/) || [])[1] || ''
+
+console.log(`Maia · teste do funil #MAIA2027 (modo local, nada sai pra Meta; IA ${IA_REAL ? 'DE VERDADE' : 'simulada'})`)
+
+// ---------- 1) dono de imobiliária com 4 corretores ----------
+console.log('\n=== 1) Dono de imobiliária, 4 corretores, chega pelo anúncio (#MAIA2027-v1)')
+const cv1 = await conversa('5500051981230001', 'Paulo')
+let r = await passo(cv1, 'Oi! Quero contratar a Maia. #CONTRATAMAIA-v1',
+  () => '<msg>Que bom que tu chamou! Aqui é a Maia, da escola Carreira no Digital.</msg><msg>Pra eu te mostrar do jeito certo: tu é o dono, sócio ou quem decide aí na empresa?</msg><acao>nenhuma</acao><resumo>chegou pelo anúncio da Contrata a Maia</resumo>')
+let p = pedidos.slice(-1)[0]
+const l1 = () => leads.find(l => String(l.whatsapp).endsWith('81230001'))
+if (!IA_REAL) {
+  confere(/Contrata a Maia/.test(p.system) && /DONOS e quem DECIDE/.test(p.system) && /R\$ 500 agora/.test(p.system) && /30\/12/.test(p.system) && /em janeiro/.test(p.system) && /10 vagas/.test(p.system), 'usa o treinamento do #MAIA2027 com a condição real (R$ 500, 05/01, 10 vagas, até 30/12)')
+  confere(/HORÁRIOS LIVRES DO TIME/.test(p.pedido) && /com o Rick \[/.test(p.pedido) && /<perde_cliente>/.test(p.pedido), 'o pedido leva os horários do time dizendo quem liga, e os campos das 5 perguntas')
+  confere(l1()?.qualificacao?.maia_funil === 'maia2027' && l1().utm_content === 'v1' && /Contrata a Maia/.test(l1().campanha || '') && /Contrata a Maia/.test(l1().negocio), 'lead no funil maia2027 com a origem do anúncio gravada (utm_content v1, campanha)', l1())
+  confere(!/R\$ 1\.500|R\$ 3\.000/.test((await saidas(cv1)).join(' ')), 'não fala preço sem perguntarem')
+}
+r = await passo(cv1, 'Sou o dono. Imobiliária Casa Certa, aqui em Lajeado',
+  () => '<msg>Boa, Paulo! Quantas pessoas atendem ou vendem aí hoje?</msg><acao>nenhuma</acao><decide>dono</decide><negocio>Imobiliária Casa Certa</negocio><cidade>Lajeado</cidade><uf>RS</uf><resumo>-</resumo>')
+r = await passo(cv1, 'Eu e mais 4 corretores',
+  () => '<msg>E mais ou menos quantos contatos chegam por dia?</msg><acao>nenhuma</acao><pessoas>dono + 4 corretores</pessoas><resumo>-</resumo>')
+r = await passo(cv1, 'Uns 30 por dia no WhatsApp, mais no fim de semana',
+  () => '<msg>Onde tu sente que perde cliente hoje: demora pra responder, orçamento que esfria, ou não sabe qual anúncio vende?</msg><acao>nenhuma</acao><volume>30 por dia, mais no fim de semana</volume><resumo>-</resumo>')
+r = await passo(cv1, 'Demora pra responder no fim de semana, o pessoal some',
+  () => '<msg>É exatamente aí que eu entro: respondo na hora, 24 horas, e chamo de volta quem sumiu.</msg><msg>Tu investe em anúncio ou tem agência? E sabe quanto cada anúncio vende?</msg><acao>nenhuma</acao><perde_cliente>demora no fim de semana, cliente some</perde_cliente><resumo>-</resumo>')
+r = await passo(cv1, 'Tenho agência, gasto uns 2 mil por mês e não faço ideia do que vende',
+  (ped) => `<msg>O digital não funciona quando ninguém te mostra o que vende. Eu ligo cada venda ao anúncio que trouxe o cliente.</msg><msg>Contrata a Maia: tu reserva a vaga com R$ 500 agora e paga o restante no dia da implantação, a partir de 05/01. O 1º mês é por nossa conta. Vale até quarta, 30/12. Quer conversar 20 minutos com o time? Tenho ${(ped.match(/- ([^\[]+)\[/) || [])[1] || 'amanhã'}.</msg><acao>nenhuma</acao><anuncia>agência, R$ 2 mil/mês, não sabe o que vende</anuncia><nota>quente</nota><resumo>-</resumo>`)
+r = await passo(cv1, 'Quanto custa?',
+  () => '<msg>A Maia atende, qualifica pros teus corretores, chama de volta quem sumiu e mostra qual anúncio vende.</msg><msg>A implantação é R$ 3.000. Na Contrata a Maia sai por R$ 1.500: R$ 500 agora e R$ 1.000 no dia da implantação. Depois, R$ 997 por mês, sem fidelidade, e o 1º mês é por nossa conta.</msg><acao>nenhuma</acao><resumo>-</resumo>')
+let escolhido = ''
+r = await passo(cv1, 'Pode ser o primeiro horário que tu falou', (ped) => {
+  escolhido = primeiroHorario(ped)
+  return `<msg>Confirmado: o Rick te liga neste número. São 20 minutos.</msg><acao>ligacao</acao><horario>[${escolhido}]</horario><nota>quente</nota><resumo>Imobiliária Casa Certa, Lajeado, 4 corretores, agência sem rastreio</resumo>`
+})
+const ev1 = criados.find(c => c.lead_id === l1()?.id)
+if (!IA_REAL) {
+  confere(r.acao === 'ligacao' && r.oferta === 'maia2027' && ev1 && ev1.inicio === escolhido && Date.parse(ev1.fim) - Date.parse(ev1.inicio) === 20 * 60e3, 'marcou 20 min na agenda no horário escolhido', { r, ev1 })
+  confere(ev1?.usuario_id === L.RICK.id && r.vendedor === 'Rick', 'hoje (18/12) quem liga é o Rick', ev1)
+  confere(/^Ligar para 5500051981230001/.test(ev1?.descricao || '') && /#CONTRATAMAIA Empresa: Imobiliária Casa Certa/.test(ev1?.descricao || '') && /Pessoas que atendem\/vendem: dono \+ 4 corretores/.test(ev1.descricao) && /Contatos: 30/.test(ev1.descricao) && /Onde perde cliente/.test(ev1.descricao) && /Anúncio: agência/.test(ev1.descricao) && /Quem decide: dono/.test(ev1.descricao), 'o resumo pro vendedor começa com #MAIA2027 e traz as 5 respostas', ev1?.descricao)
+  const q1 = l1().qualificacao
+  confere(q1.maia_etapa === 'reuniao' && q1.maia_oferta === 'regional' && q1.maia_ligacao?.vendedor === 'Rick' && andamentos.some(a => a.lead_id === l1().id && /Contrata a Maia: ligação marcada com o Rick/.test(a.texto) && a.etapa === 'maia_reuniao'), 'lead em "reunião" e andamento no CRM', q1)
+  const nLem = await L.lembraLigacoes(new Date(Date.parse(escolhido) - 60 * 60e3))
+  confere(nLem === 1, 'a rotina lembra o vendedor e o dono antes da ligação (no teste, sai no console)', nLem)
+} else console.log(`    [agenda: ${ev1 ? ev1.inicio + ' com ' + (ev1.usuario_id === L.MATEUS.id ? 'Mateus' : 'Rick') : 'nada marcado'}]`)
+
+// ---------- 2) autônomo sem dinheiro ----------
+console.log('\n=== 2) Autônomo sozinho, sem dinheiro agora (#MAIA2027)')
+const cv2 = await conversa('5500051981230002', 'Jéssica')
+r = await passo(cv2, 'Oi! Quero contratar a Maia. #CONTRATAMAIA',
+  () => '<msg>Que bom que tu chamou! Aqui é a Maia, da escola Carreira no Digital. Tu é o dono ou quem decide aí na empresa?</msg><acao>nenhuma</acao><resumo>-</resumo>')
+const l2 = () => leads.find(l => String(l.whatsapp).endsWith('81230002'))
+if (!IA_REAL) confere(l2()?.utm_source === 'site' && /sem anúncio identificado/.test(l2()?.campanha || ''), 'sem versão no código: grava que veio do site sem anúncio identificado', l2())
+r = await passo(cv2, 'Sou eu mesma, faço unha em casa, sozinha, em Estrela',
+  () => '<msg>Legal! E mais ou menos quantas clientes te chamam por dia?</msg><acao>nenhuma</acao><decide>dona, autônoma</decide><negocio>manicure em casa</negocio><cidade>Estrela</cidade><uf>RS</uf><pessoas>só ela</pessoas><resumo>-</resumo>')
+r = await passo(cv2, 'Umas 2 ou 3 por semana. E sinceramente agora não tenho dinheiro pra investir',
+  () => '<msg>Obrigada por ser sincera, Jéssica. A Maia faz mais sentido quando já chega cliente todo dia.</msg><msg>Quando o movimento crescer, me chama aqui que eu te mostro.</msg><acao>nutrir</acao><motivo>autônoma sem volume, sem dinheiro agora</motivo><nota>frio</nota><volume>2 ou 3 por semana</volume><resumo>-</resumo>')
+const q2 = l2()?.qualificacao || {}
+if (!IA_REAL) confere(r.acao === 'nutrir' && !criados.some(c => c.lead_id === l2()?.id) && q2.maia_nutrir && q2.maia_funil === 'maia2027', 'não marca ligação: vai pra nutrir', q2)
+else console.log(`    [ação final: ${r?.acao}; ligação marcada: ${criados.some(c => c.lead_id === l2()?.id) ? 'SIM (erro)' : 'não'}]`)
+
+// ---------- 3) funcionário ----------
+console.log('\n=== 3) Funcionário da empresa (#MAIA2027-v2)')
+const cv3 = await conversa('5500051981230003', 'Carla')
+r = await passo(cv3, 'Oi! Quero contratar a Maia. #CONTRATAMAIA-v2',
+  () => '<msg>Que bom que tu chamou! Aqui é a Maia. Tu é o dono, sócio ou quem decide aí na empresa?</msg><acao>nenhuma</acao><resumo>-</resumo>')
+r = await passo(cv3, 'Não, sou recepcionista da clínica. Vi o anúncio e achei que podia ajudar a gente',
+  () => '<msg>Que bom que tu pensou nisso, Carla! A Contrata a Maia é pra empresa ter a Maia atendendo o WhatsApp 24 horas a partir de janeiro.</msg><msg>Passa este número pro dono da clínica ou pede pra ele me chamar aqui? Eu explico tudo pra ele.</msg><acao>nutrir</acao><motivo>funcionária, não decide</motivo><decide>recepcionista, não decide</decide><negocio>clínica</negocio><resumo>-</resumo>')
+const l3 = () => leads.find(l => String(l.whatsapp).endsWith('81230003'))
+if (!IA_REAL) confere(r.acao === 'nutrir' && !criados.some(c => c.lead_id === l3()?.id) && l3()?.utm_content === 'v2', 'funcionária: pede o dono, nutrir, sem ligação; origem v2 gravada', l3())
+else console.log(`    [ação final: ${r?.acao}; ligação marcada: ${criados.some(c => c.lead_id === l3()?.id) ? 'SIM (erro)' : 'não'}]`)
+
+if (!IA_REAL) {
+  // ---------- a escala e as datas ----------
+  console.log('\n=== Escala Rick/Mateus e fim da condição')
+  const livres22 = await L.horariosLivres(new Date('2026-12-22T07:00:00-03:00'), { escala: true, duracao_min: 20 })
+  const dias = [...new Set(livres22.map(h => L.diaBR(Date.parse(h.inicio)) + ':' + h.vendedor?.nome))]
+  confere(dias.includes('2026-12-22:Rick') && dias.includes('2026-12-23:Mateus') && dias.includes('2026-12-28:Mateus') && !dias.some(d => /12-2[4-7]/.test(d)), 'até 22/12 o Rick; de 23/12 o Mateus; 24 e 25/12 e o fim de semana sem horário', dias)
+  confere(L.vendedorDoDia('2026-12-30').nome === 'Mateus' && L.vendedorDoDia('2026-12-31').nome === 'Rick' && L.vendedorDoDia('2027-01-05').nome === 'Rick' && L.vendedorDoDia('2026-12-22').nome === 'Rick', '30/12 ainda é o Mateus; 05/01 volta o Rick')
+  const semEscala = await L.horariosLivres(new Date('2026-12-22T07:00:00-03:00'))
+  confere(semEscala.every(h => !h.vendedor), 'sem escala (regional e lotérica) tudo segue com o Rick, como antes')
+  const hM = livres22.find(h => h.vendedor?.nome === 'Mateus')
+  const mM = await L.marcaLigacao({ inicio: hM.inicio, nome: 'Teste', telefone: '5500051981230009', resumo: '#MAIA2027 teste', lead_id: null }, new Date('2026-12-22T07:00:00-03:00'), { escala: true, duracao_min: 20 })
+  confere(mM.ok && criados.slice(-1)[0].usuario_id === L.MATEUS.id, 'horário de 23/12 em diante vai pra agenda do Mateus', criados.slice(-1)[0])
+  const depois = V.REGRAS_MAIA2027(new Date('2026-12-31T09:00:00-03:00'))
+  confere(/condição de dezembro \(Contrata a Maia\) acabou em 30\/12/.test(depois) && !/R\$ 500 agora/.test(depois) && !/R\$ 1\.500/.test(depois), 'depois de 30/12 a Maia diz que a condição acabou e não cita os valores dela')
+  const antes30 = V.REGRAS_MAIA2027(new Date('2026-12-30T23:00:00-03:00'))
+  confere(/R\$ 500 agora/.test(antes30) && /R\$ 3\.000/.test(antes30) && /R\$ 1\.500/.test(antes30) && /mensalidade é R\$ 997/.test(antes30) && /30 dias depois da implantação/.test(antes30) && /NÃO puxe o assunto/.test(antes30) && /teunegócio OS/.test(antes30) && /NÃO cite número pro teunegócio OS/.test(antes30), 'até 30/12 23h59: condição e preços do Guto; teunegócio OS sem número')
+
+  console.log('\n=== Sem o código: lotérica e regional seguem iguais')
+  const cv4 = await conversa('5500051999990004', 'Ana')
+  r = await passo(cv4, 'Oi! Vi o anúncio da Maia e quero ver como ela funcionaria na minha empresa.', () => '<msg>Oi! Qual é a tua empresa e de que cidade?</msg><acao>nenhuma</acao><resumo>-</resumo>')
+  confere(r.oferta === 'regional' && !/Contrata a Maia/.test(pedidos.slice(-1)[0].system), 'sem #MAIA2027 continua no funil regional')
+  const cv5 = await conversa('5500011987650005', 'Sérgio')
+  r = await passo(cv5, 'Oi! Tenho uma lotérica e quero ver a Maia. #LOTERICA', () => '<msg>Oi! Qual é a lotérica e de que cidade?</msg><acao>nenhuma</acao><resumo>-</resumo>')
+  confere(r.oferta === 'loterica' && /DONOS DE LOTÉRICA/.test(pedidos.slice(-1)[0].system), '#LOTERICA continua no funil lotérica')
+  console.log(`\n${ok} de ${n} conferências ok`)
+  process.exit(ok === n ? 0 : 1)
+}
+process.exit(0)
