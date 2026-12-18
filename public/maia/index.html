@@ -722,17 +722,18 @@ document.getElementById('copiar').addEventListener('click',function(){
     return { el:el, ref:ref, t:+el.getAttribute('data-t'), ate: el.hasAttribute('data-ate') ? +el.getAttribute('data-ate') : null }
   })
   var soltos = [].slice.call(q.querySelectorAll('[data-abs]')).map(function(el){ return { el:el, t:+el.getAttribute('data-abs') } })
+  var VEL = 1.7 // 18/12: animação 70% mais rápida (pedido do Guto)
   var FIM = 18500, tempo = 0, tocando = true, naTela = false, ultimo = null
   var btP = document.getElementById('cm-pausa'), btR = document.getElementById('cm-repete')
   function liga(el, sim){ if (el.classList.contains('on') !== sim) el.classList.toggle('on', sim) }
-  function relogio(card, agora){ return mqDesk.matches ? tempo - card.ini : (card.t0 == null ? -1 : agora - card.t0) }
+  function relogio(card, agora){ return mqDesk.matches ? tempo - card.ini : (card.t0 == null ? -1 : (agora - card.t0) * VEL) }
   function aplica(agora){
     cards.forEach(function(c){ var l = relogio(c, agora); c.classList.toggle('vivo', l >= 0); c.classList.toggle('ativo', mqDesk.matches ? (l >= 0 && tempo < c.fim) : (l >= 0 && l < 3600)) })
     itens.forEach(function(it){ var l = relogio(it.ref, agora); liga(it.el, l >= it.t); it.el.classList.toggle('fora', it.ate != null && l >= it.ate) })
     soltos.forEach(function(s){ liga(s.el, mqDesk.matches && tempo >= s.t) })
   }
   function passo(agora){
-    if (ultimo != null && mqDesk.matches && tocando && naTela) { tempo += Math.min(agora - ultimo, 100); if (tempo >= FIM) tempo = 0 }
+    if (ultimo != null && mqDesk.matches && tocando && naTela) { tempo += Math.min(agora - ultimo, 100) * VEL; if (tempo >= FIM) tempo = 0 }
     ultimo = agora; aplica(agora); requestAnimationFrame(passo)
   }
   function modo(){ sec.classList.toggle('cm-desk', mqDesk.matches); tempo = 0; desenha() }
