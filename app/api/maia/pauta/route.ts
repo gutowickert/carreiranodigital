@@ -14,6 +14,9 @@ export async function GET(req: Request) {
   const segredo = !!cron && igual(req.headers.get('authorization') || '', 'Bearer ' + cron)
   const chave = !!rotina && igual(req.headers.get('x-chave') || '', rotina)
   if (!segredo && !chave) return Response.json({ erro: 'não autorizado' }, { status: 401 })
-  try { return Response.json({ feitos: await rotinaPauta(new Date()) }) }
+  // 18/12: antes da pauta, continua os lotes de stories de hoje que pararam no meio (corte de tempo do servidor)
+  const { continuaLotesParados } = await import('@/lib/maia/stories')
+  const stories = await continuaLotesParados().catch((e: any) => [{ erro: String(e?.message || e).slice(0, 200) }])
+  try { return Response.json({ stories, feitos: await rotinaPauta(new Date()) }) }
   catch (e: any) { return Response.json({ erro: String(e?.message || e).slice(0, 300) }, { status: 500 }) }
 }

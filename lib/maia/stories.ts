@@ -629,9 +629,17 @@ export async function publicaLote(neg: any, evento_id: string | number, por: str
   // imagem por imagem, guardando o id de cada uma: se uma falhar no meio, as que já saíram não saem de novo na próxima tentativa
   const salva = (extra: any) => db.atualiza('eventos', { id: ev.id }, { detalhe: { ...ev.detalhe, imgs, ...extra } })
   await salva({ status: 'postando', postando_em: new Date().toISOString() })
+  // 18/12 (Resolve: 7 stories com o Facebook = ~22 s cada; o servidor cortou em 2 min e a Virada e o IPVA ficaram parados o dia todo):
+  // passou de 70 s, para entre uma imagem e outra e deixa o lote 'postando' com continuar=true (postando_em recuado, pra poder
+  // retomar já). Quem continua: continuaLotesParados (rota da pauta, de hora em hora) ou a ação continuar_stories do painel
+  const inicio = Date.now(), antes = imgs.filter(im => im.ig_id).length
   try {
     for (const im of imgs) {
       if (im.ig_id || im.pulada) continue
+      if (Date.now() - inicio > 70e3) {
+        await salva({ status: 'postando', continuar: true, por_original: ev.detalhe?.por_original || por, postando_em: new Date(Date.now() - 10 * 60e3).toISOString() })
+        return { parcial: true, postado: imgs.filter(x => x.ig_id).length - antes, faltam: imgs.filter(x => !x.ig_id && !x.pulada).length, facebook: imgs.filter(x => x.fb_id).length }
+      }
       im.ig_id = await publicaStoryIG(neg, (await db.link(im.caminho, 86400))!)
       // 17/12: o mesmo story na página do Facebook (meta.stories.facebook). Erro no Facebook não segura o Instagram: fica anotado
       if (neg?.meta?.stories?.facebook === true && !im.fb_id) {
@@ -646,7 +654,7 @@ export async function publicaLote(neg: any, evento_id: string | number, por: str
     throw e
   }
   const ids = imgs.map(im => im.ig_id).filter(Boolean) as string[]
-  await salva({ status: 'postado', ig_ids: ids, por, postado_em: new Date().toISOString(), postando_em: null, erro: null })
+  await salva({ status: 'postado', ig_ids: ids, por: ev.detalhe?.por_original || por, postado_em: new Date().toISOString(), postando_em: null, erro: null, continuar: null })
   const fbOk = imgs.filter(im => im.fb_id).length, fbErro = imgs.find(im => im.fb_erro)?.fb_erro || null
   if (fbErro) await db.evento('story_fb_erro', ev.negocio_id, { lote: ev.id, erro: fbErro }).catch(() => null)
   return { postado: ids.length, pulados: imgs.filter(im => im.pulada).length, facebook: fbOk, facebook_erro: fbErro }
@@ -665,6 +673,7 @@ export async function respostaStory(neg: any, cv: any, evento_id: string, sim: b
     const r: any = await publicaLote(neg, ev.id, 'dono_whatsapp')
     await mandaTexto(cv, r.substituido ? 'Esses foram trocados pelos mais novos (chegou bolão novo). Usa os botões da última mensagem.'
       : r.vencido ? 'Esses stories eram de outro dia, então não postei (o sorteio deles já passou).'
+      : r.parcial ? `Postei ${r.postado} ${r.postado === 1 ? 'story' : 'stories'} no Instagram${r.facebook ? ' e no Facebook' : ''}. ${r.faltam === 1 ? 'O outro sai' : `Os outros ${r.faltam} saem`} na próxima hora, e eu aviso quando forem.`
       : r.postando ? 'Já estou postando esses.'
       : r.ja ? 'Esses já estão no Instagram.' : (r.postado > 1 ? `Postado nos stories do Instagram${r.facebook ? ' e do Facebook' : ''}: ${r.postado} stories.` : `Postado nos stories do Instagram${r.facebook ? ' e do Facebook' : ''}.`) + (r.facebook_erro ? ' No Facebook não foi: a equipe já está vendo.' : ''))
     return r
@@ -674,6 +683,28 @@ export async function respostaStory(neg: any, cv: any, evento_id: string, sim: b
     await avisaEquipe('story não postou', `${neg.nome}: ${String(e?.message || e).slice(0, 200)}`, neg.id).catch(() => null)
     return { erro: String(e?.message || e) }
   }
+}
+
+// 18/12: os lotes de hoje que pararam no meio (corte de tempo do servidor): continua de onde parou e avisa a operação no fim
+export async function continuaLotesParados(negocio_id?: string) {
+  const feitos: any[] = []
+  const evs = (await db.lista('eventos', negocio_id ? { negocio_id, tipo: 'story_lote' } : { tipo: 'story_lote' }, { ordem: 'criado_em', desc: true, limite: 200 }))
+    .filter((e: any) => e.detalhe?.data === hojeBR() && e.detalhe?.status === 'postando' && Date.now() - Date.parse(e.detalhe?.postando_em || 0) >= 5 * 60e3)
+  for (const ev of evs) {
+    const neg = await db.um('negocios', { id: ev.negocio_id }).catch(() => null)
+    if (!neg) continue
+    try {
+      const r: any = await publicaLote(neg, ev.id, 'continuacao')
+      feitos.push({ negocio: neg.id, lote: ev.id, ...r })
+      if (r?.postado && !r.parcial) {
+        const { conversaDaOperacao, mandaTexto } = await import('./canal')
+        const cv = await conversaDaOperacao(neg).catch(() => null)
+        const titulos = (ev.detalhe.imgs || []).filter((im: any) => !im.ig_id && !im.pulada).map((im: any) => im.titulo).filter(Boolean)
+        if (cv) await mandaTexto(cv, `Postei também ${titulos.length ? 'os que faltavam: ' + titulos.join(', ') : 'os stories que faltavam'}.`).catch(() => null)
+      }
+    } catch (e: any) { feitos.push({ negocio: neg.id, lote: ev.id, erro: String(e?.message || e).slice(0, 200) }) }
+  }
+  return feitos
 }
 
 // o lote de stories de hoje que ainda espera o "pode postar" (o mais novo)

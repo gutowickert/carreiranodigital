@@ -497,6 +497,11 @@ export async function POST(req: Request) {
         const { pedeAprovacao } = await import('@/lib/maia/stories')
         return ok(await pedeAprovacao(neg, { ...ev, detalhe: { ...ev.detalhe, imgs } }))
       }
+      // 18/12: continua agora os lotes de stories de hoje que pararam no meio (o mesmo que a rotina de hora em hora faz)
+      case 'continuar_stories': {
+        const { continuaLotesParados } = await import('@/lib/maia/stories')
+        return ok(await continuaLotesParados(b.negocio_id ? String(b.negocio_id) : undefined))
+      }
       case 'mandar_ao_dono': {
         const neg = await db.um('negocios', { id: b.negocio_id }); const cv = await conversaDoDono(neg)
         return ok(await mandaTexto(cv, String(b.texto || ''), 'equipe'))
