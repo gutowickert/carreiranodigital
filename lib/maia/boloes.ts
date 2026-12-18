@@ -141,7 +141,7 @@ export async function blocoDoPedido(neg: any, textoCliente: string) {
       // 02/12: a lista da Virada que a equipe mandou (todos, do mais barato pro mais caro); sem ela, a Virada mora no cadastro
       const v = (await boloesVirada(neg).catch(() => [] as Bolao[])).filter(b => !b.esgotado)
       // 06/12: sem despejo: no máximo 3 (o mais barato, um do meio e o maior) e "Tenho mais opções, quer ver?"
-      if (v.length) linhas.push(`O CLIENTE PERGUNTOU DA MEGA DA VIRADA: estes são os bolões da Virada, do mais barato pro mais caro. ${mostraTodos(neg) ? 'Se for mostrar em texto, mostra TODOS, do mais barato pro maior, uma linha cada (números e valor da cota)' : 'Se for mostrar em texto, mostra no MÁXIMO 3 (o mais barato, um do meio e o maior), uma linha cada (números e valor da cota), e pergunta "Tenho mais opções, quer ver?". A lista inteira só se ele pedir'}: ${semLinhasRepetidas(v).join(' | ')}`)
+      if (v.length) linhas.push(`O CLIENTE PERGUNTOU DA MEGA DA VIRADA: estes são os bolões da Virada, do mais barato pro mais caro. ${mostraTodos(neg) ? 'Se for mostrar em texto, mostra TODOS, do mais barato pro maior, uma linha cada (números e valor da cota)' : 'Se for mostrar em texto, mostra no MÁXIMO 3 (o mais barato, um do meio e o maior), uma linha cada (números e valor da cota), e pergunta "Tenho mais opções, quer ver?". A lista inteira só se ele pedir'}.${regraBarato(neg, v)} Lista: ${semLinhasRepetidas(v).join(' | ')}`)
       continue
     }
     const abertos = daLista.filter(b => !b.esgotado), esg = daLista.filter(b => b.esgotado)
@@ -247,12 +247,25 @@ export function prazoDaLoterica(neg: any, agora = new Date()): string | null {
   const dias = Math.round((Date.parse(a.data) - Date.parse(hj.data)) / 86400e3)
   return `${dias <= 0 ? 'hoje' : dias === 1 ? 'amanhã' : SEMANA_BR[a.diaSemana]} até as ${horaCheia}h`
 }
+// 18/12 (Resolve, Joicy: a retomada escreveu "a mais em conta é a de R$ 17"): com barato_so_se_pedir, a IA também não puxa os baratos
+function regraBarato(neg: any, ab: Bolao[]) {
+  const piso = pisoBarato(neg)
+  if (!piso) return ''
+  const baratos = ab.filter(b => b.preco_cota != null && Number(b.preco_cota) < piso), caros = ab.filter(b => Number(b.preco_cota) >= piso).sort((a, b) => Number(a.preco_cota) - Number(b.preco_cota))
+  if (!baratos.length || !caros.length) return ''
+  return ` ATENÇÃO (pedido do dono): os bolões de ${baratos.map(nomeCurto).join('; ')} NÃO são oferecidos nem citados por conta própria (nem em retomada, nem como "o mais em conta"); só fala deles se o cliente pedir um mais barato ou perguntar o menor valor. Quando for citar um valor de entrada, cita o de ${nomeCurto(caros[0])}.`
+}
+// pra retomada (atendente.ts textoRetomada), que não leva a lista: não puxa valor abaixo do piso
+export function avisoBaratoRetomada(neg: any) {
+  const piso = Number(neg?.meta?.boloes?.barato_so_se_pedir) || 0
+  return piso ? `\nATENÇÃO (pedido do dono): não cita bolão de menos de R$ ${piso} nem fala em "o mais em conta"; se citar valor, cita o primeiro bolão que a conversa mostrou acima de R$ ${piso}, ou não cita valor.` : ''
+}
 // 02/12 (Zart): a lista da Virada vai junto, separada da do dia
 async function blocoVirada(neg: any) {
   const v = await boloesVirada(neg).catch(() => [] as Bolao[])
   if (!v.length) return ''
   const ab = v.filter(b => !b.esgotado), esg = v.filter(b => b.esgotado)
-  return `\nBOLÕES DA MEGA DA VIRADA (lista da equipe; vale até o sorteio e SUBSTITUI os bolões da Virada do cadastro): quando o cliente falar da Virada e for mostrar em texto, ${mostraTodos(neg) ? 'mostra TODOS, do mais barato pro maior, uma linha cada (números e valor da cota).' : 'mostra no MÁXIMO 3 (o mais barato, um do meio e o maior), uma linha cada (números e valor da cota), e pergunta "Tenho mais opções, quer ver?". A lista inteira só se ele pedir.'} As fotos vão junto, separadas das do dia. Não junta com os bolões do dia na mesma lista.\n${semLinhasRepetidas(ab).map(l => '- ' + l).join('\n') || '- (todos esgotados)'}${esg.length ? `\nESGOTADOS DA VIRADA: ${esg.map(nomeCurto).join('; ')}` : ''}`
+  return `\nBOLÕES DA MEGA DA VIRADA (lista da equipe; vale até o sorteio e SUBSTITUI os bolões da Virada do cadastro): quando o cliente falar da Virada e for mostrar em texto, ${mostraTodos(neg) ? 'mostra TODOS, do mais barato pro maior, uma linha cada (números e valor da cota).' : 'mostra no MÁXIMO 3 (o mais barato, um do meio e o maior), uma linha cada (números e valor da cota), e pergunta "Tenho mais opções, quer ver?". A lista inteira só se ele pedir.'} As fotos vão junto, separadas das do dia. Não junta com os bolões do dia na mesma lista.${regraBarato(neg, ab)}\n${semLinhasRepetidas(ab).map(l => '- ' + l).join('\n') || '- (todos esgotados)'}${esg.length ? `\nESGOTADOS DA VIRADA: ${esg.map(nomeCurto).join('; ')}` : ''}`
 }
 async function blocoDoDia(neg: any) {
   const h = await boloesDeHoje(neg).catch(() => null)
