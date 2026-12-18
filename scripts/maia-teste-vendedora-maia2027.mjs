@@ -78,7 +78,8 @@ let r = await passo(cv1, 'Oi! Quero contratar a Maia. #CONTRATAMAIA-v1',
 let p = pedidos.slice(-1)[0]
 const l1 = () => leads.find(l => String(l.whatsapp).endsWith('81230001'))
 if (!IA_REAL) {
-  confere(/Contrata a Maia 2027/.test(p.system) && /DONOS e quem DECIDE/.test(p.system) && /R\$ 500 agora/.test(p.system) && /30\/12/.test(p.system) && /em janeiro/.test(p.system) && /10 vagas/.test(p.system), 'usa o treinamento do #MAIA2027 com a condição real (R$ 500, 05/01, 10 vagas, até 30/12)')
+  confere(/Contrata a Maia 2027/.test(p.system) && /DONOS e quem DECIDE/.test(p.system) && /R\$ 500 pra reservar a vaga, que o time faz contigo na ligação/.test(p.system) && /30\/12/.test(p.system) && /em janeiro/.test(p.system) && /10 vagas/.test(p.system), 'usa o treinamento do #MAIA2027 com a condição real (R$ 500, 05/01, 10 vagas, até 30/12)')
+  confere(/NÃO vende e NÃO pula a ligação/.test(p.system) && !/Usa a ação comecar/.test(p.system), 'quer pagar já: a Maia não vende, leva pra ligação (18/12, Guto)')
   confere(/HORÁRIOS LIVRES DO TIME/.test(p.pedido) && /com o Rick \[/.test(p.pedido) && /<perde_cliente>/.test(p.pedido), 'o pedido leva os horários do time dizendo quem liga, e os campos das 5 perguntas')
   confere(l1()?.qualificacao?.maia_funil === 'maia2027' && l1().utm_content === 'v1' && /Contrata a Maia 2027/.test(l1().campanha || '') && /Contrata a Maia 2027/.test(l1().negocio), 'lead no funil maia2027 com a origem do anúncio gravada (utm_content v1, campanha)', l1())
   confere(!/R\$ 1\.500|R\$ 3\.000/.test((await saidas(cv1)).join(' ')), 'não fala preço sem perguntarem')
@@ -92,7 +93,7 @@ r = await passo(cv1, 'Uns 30 por dia no WhatsApp, mais no fim de semana',
 r = await passo(cv1, 'Demora pra responder no fim de semana, o pessoal some',
   () => '<msg>É exatamente aí que eu entro: respondo na hora, 24 horas, e chamo de volta quem sumiu.</msg><msg>Tu investe em anúncio ou tem agência? E sabe quanto cada anúncio vende?</msg><acao>nenhuma</acao><perde_cliente>demora no fim de semana, cliente some</perde_cliente><resumo>-</resumo>')
 r = await passo(cv1, 'Tenho agência, gasto uns 2 mil por mês e não faço ideia do que vende',
-  (ped) => `<msg>O digital não funciona quando ninguém te mostra o que vende. Eu ligo cada venda ao anúncio que trouxe o cliente.</msg><msg>Contrata a Maia: tu reserva a vaga com R$ 500 agora e paga o restante no dia da implantação, a partir de 05/01. O 1º mês é por nossa conta. Vale até quarta, 30/12. Quer conversar 20 minutos com o time? Tenho ${(ped.match(/- ([^\[]+)\[/) || [])[1] || 'amanhã'}.</msg><acao>nenhuma</acao><anuncia>agência, R$ 2 mil/mês, não sabe o que vende</anuncia><nota>quente</nota><resumo>-</resumo>`)
+  (ped) => `<msg>O digital não funciona quando ninguém te mostra o que vende. Eu ligo cada venda ao anúncio que trouxe o cliente.</msg><msg>Contrata a Maia: tu reserva a vaga com R$ 500 na ligação com o time e paga o restante no dia da implantação, a partir de 05/01. O 1º mês é por nossa conta. Vale até quarta, 30/12. Quer conversar 20 minutos com o time? Tenho ${(ped.match(/- ([^\[]+)\[/) || [])[1] || 'amanhã'}.</msg><acao>nenhuma</acao><anuncia>agência, R$ 2 mil/mês, não sabe o que vende</anuncia><nota>quente</nota><resumo>-</resumo>`)
 r = await passo(cv1, 'Quanto custa?',
   () => '<msg>A Maia atende, qualifica pros teus corretores, chama de volta quem sumiu e mostra qual anúncio vende.</msg><msg>A implantação é R$ 3.000. Na Contrata a Maia sai por R$ 1.500: R$ 500 agora e R$ 1.000 no dia da implantação. Depois, R$ 997 por mês, sem fidelidade, e o 1º mês é por nossa conta.</msg><acao>nenhuma</acao><resumo>-</resumo>')
 let escolhido = ''
@@ -150,9 +151,9 @@ if (!IA_REAL) {
   const mM = await L.marcaLigacao({ inicio: hM.inicio, nome: 'Teste', telefone: '5500051981230009', resumo: '#MAIA2027 teste', lead_id: null }, new Date('2026-12-22T07:00:00-03:00'), { escala: true, duracao_min: 20 })
   confere(mM.ok && criados.slice(-1)[0].usuario_id === L.MATEUS.id, 'horário de 23/12 em diante vai pra agenda do Mateus', criados.slice(-1)[0])
   const depois = V.REGRAS_MAIA2027(new Date('2026-12-31T09:00:00-03:00'))
-  confere(/condição de dezembro \(Contrata a Maia 2027\) acabou em 30\/12/.test(depois) && !/R\$ 500 agora/.test(depois) && !/R\$ 1\.500/.test(depois), 'depois de 30/12 a Maia diz que a condição acabou e não cita os valores dela')
+  confere(/condição de dezembro \(Contrata a Maia 2027\) acabou em 30\/12/.test(depois) && !/R\$ 500 pra reservar a vaga, que o time faz contigo na ligação/.test(depois) && !/R\$ 1\.500/.test(depois), 'depois de 30/12 a Maia diz que a condição acabou e não cita os valores dela')
   const antes30 = V.REGRAS_MAIA2027(new Date('2026-12-30T23:00:00-03:00'))
-  confere(/R\$ 500 agora/.test(antes30) && /R\$ 3\.000/.test(antes30) && /R\$ 1\.500/.test(antes30) && /mensalidade é R\$ 997/.test(antes30) && /30 dias depois da implantação/.test(antes30) && /NÃO puxe o assunto/.test(antes30) && /teunegócio OS/.test(antes30) && /NÃO cite número pro teunegócio OS/.test(antes30), 'até 30/12 23h59: condição e preços do Guto; teunegócio OS sem número')
+  confere(/R\$ 500 pra reservar a vaga, que o time faz contigo na ligação/.test(antes30) && /R\$ 3\.000/.test(antes30) && /R\$ 1\.500/.test(antes30) && /mensalidade é R\$ 997/.test(antes30) && /30 dias depois da implantação/.test(antes30) && /NÃO puxe o assunto/.test(antes30) && /teunegócio OS/.test(antes30) && /NÃO cite número pro teunegócio OS/.test(antes30), 'até 30/12 23h59: condição e preços do Guto; teunegócio OS sem número')
 
   console.log('\n=== Sem o código: lotérica e regional seguem iguais')
   const cv4 = await conversa('5500051999990004', 'Ana')
