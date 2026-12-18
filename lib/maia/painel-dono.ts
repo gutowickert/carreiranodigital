@@ -309,6 +309,18 @@ export async function dadosDoPainel(neg: any) {
   // 08/12 (Guto: "em cima mostra um número e embaixo outro"): cada período leva a ORIGEM (origemDoPeriodo), a fonte única que o
   // topo, o retorno, a aba Anúncios e a aba Vendas usam. Os campos de numeros() continuam (a equipe confere com eles)
   const { avaliaAnuncios } = await import('./relatorios')
+  // 17/12 (Guto: "a Maia da Nati precisa de uma métrica diferente: quantos a IA qualificou pra ela"): no ramo em que a venda
+  // não é marcada pela Maia (advocacia), o número que importa é quantos CASOS PRONTOS ela passou pra Dra. (o evento modo_humano
+  // com tipo 'fechar', uma vez por conversa) e quantos ela encerrou por não serem caso (perdido com motivo "não é caso: ...").
+  const { perfilDo } = await import('./ramo')
+  const mostraQualif = perfilDo(neg).ramo === 'advocacia'
+  const doCliente = new Set(convs.map(c => c.id))
+  const passados = mostraQualif ? (await talvez('eventos', { negocio_id: id, tipo: 'modo_humano' })).filter((e: any) => e.detalhe?.tipo === 'fechar' && doCliente.has(e.detalhe?.conversa_id)) : []
+  const qualif = (de: string, ate: string, gasto: number) => {
+    const conv = new Set(passados.filter((e: any) => e.criado_em >= de && e.criado_em <= ate).map((e: any) => e.detalhe.conversa_id))
+    const naoCaso = leads.filter(l => l.perdido_em && l.perdido_em >= de && l.perdido_em <= ate && /^não é caso/i.test(String(l.motivo_perda || ''))).length
+    return { qualificados: conv.size, nao_caso: naoCaso, custo_qualificado: conv.size && gasto ? Math.round((gasto / conv.size) * 100) / 100 : null }
+  }
   const periodos: any = {}
   await Promise.all(['hoje', 'semana', 'mes'].map(async p => {
     const [de, ate] = periodo(p), [dA, aA] = periodoAnterior(p, de, ate)
@@ -321,6 +333,7 @@ export async function dadosDoPainel(neg: any) {
     origem.ativos = await Promise.all(origem.ativos.map(async l => ({ ...l, arquivo: l.arquivo ? await db.link(l.arquivo, 60 * 60 * 24).catch(() => null) : null })))
     periodos[p] = {
       de, ate, ...atual,
+      ...(mostraQualif ? { qualificacao: { ...qualif(de, ate, atual.gasto), anterior: qualif(dA, aA, ant.gasto).qualificados } } : {}),
       roi: retornoDe(atual, vendasAnuncio(de, ate)),
       origem,
       anterior: { de: dA, ate: aA, leads_novos: ant.leads_novos, ganhos: ant.ganhos, receita: ant.receita, gasto: ant.gasto, conversao: ant.conversao,

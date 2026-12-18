@@ -565,7 +565,9 @@ function pintaTopo(){
     k('Vendas',real(tt.receita),plural(tt.vendas,'venda','vendas')+(tt.vendas?' · '+int(an.vendas)+' do anúncio':''),tend(tt.receita,ta.receita),spark(corte(sr.receita),'var(--green-2)'),tt.receita?'verde':'')+
     k('Conversas novas',int(tt.conversas),tt.conversas?int(an.conversas)+' vieram do anúncio':'',tend(tt.conversas,ta.conversas),spark(corte(sr.contatos),cor))+
     k('Atendimentos da Maia',int(p.conversas_atendidas),'conversas que ela respondeu',tend(p.conversas_atendidas,a.conversas_atendidas),spark(corte(sr.conversas),cor))+
-    k('Conversão',pct(o.conversao),'conversas novas que compraram',tend(o.conversao,a.conversao_origem))+
+    // 17/12: advocacia (a venda não passa pela Maia): no lugar da conversão, quantos casos prontos ela passou pra Dra.
+    (p.qualificacao?k('Casos qualificados',int(p.qualificacao.qualificados),'passados pra '+esc(n.dono||'ti')+(p.qualificacao.custo_qualificado!=null?' · '+real(p.qualificacao.custo_qualificado)+' cada':'')+(p.qualificacao.nao_caso?' · '+plural(p.qualificacao.nao_caso,'não era caso','não eram caso'):''),tend(p.qualificacao.qualificados,p.qualificacao.anterior)):
+    k('Conversão',pct(o.conversao),'conversas novas que compraram',tend(o.conversao,a.conversao_origem)))+
     k('1ª resposta',minutos(p.primeira_resposta_min),'tempo médio da Maia',tend(p.primeira_resposta_min,a.primeira_resposta_min,true))+
     k('Custo por venda',an.custo_venda!=null?real(an.custo_venda):'—',an.gasto?real(an.gasto)+' em anúncio ÷ '+plural(an.vendas,'venda','vendas')+' do anúncio':'sem anúncio no período',tend(an.custo_venda,aa.custo_venda,true));
 }
