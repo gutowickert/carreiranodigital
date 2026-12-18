@@ -49,7 +49,7 @@ export function codigoMaia2027(textos: string[]): { versao: string | null; visit
   }
   return null
 }
-export async function origemMaia2027(lead: any, textos: string[], nomePromo = 'Contrata a Maia'): Promise<Record<string, any> | null> {
+export async function origemMaia2027(lead: any, textos: string[], nomePromo = 'Contrata a Maia 2027'): Promise<Record<string, any> | null> {
   if (!lead || lead.utm_content) return null
   const c = codigoMaia2027(textos)
   if (!c) return null

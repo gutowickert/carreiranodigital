@@ -291,7 +291,7 @@ NUNCA: dizer outro valor que não os da parte PREÇO; inventar desconto, parcela
 export const CODIGO_MAIA2027 = '#CONTRATAMAIA'   // 18/12: era #MAIA2027 (ainda aceito)
 // 18/12 (Guto): a promoção se chama "Contrata a Maia"; valores e vagas confirmados; mensalidade 30 dias depois da implantação; preço só se perguntarem.
 export const PROMO_MAIA2027 = {
-  nome: 'Contrata a Maia',
+  nome: 'Contrata a Maia 2027',
   reserva: 500,                // paga agora, pra reservar a vaga
   implantacao_cheia: 3000,
   implantacao_turma: 1500,     // R$ 500 agora + R$ 1.000 no dia da implantação

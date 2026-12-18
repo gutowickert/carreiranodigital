@@ -78,9 +78,9 @@ let r = await passo(cv1, 'Oi! Quero contratar a Maia. #CONTRATAMAIA-v1',
 let p = pedidos.slice(-1)[0]
 const l1 = () => leads.find(l => String(l.whatsapp).endsWith('81230001'))
 if (!IA_REAL) {
-  confere(/Contrata a Maia/.test(p.system) && /DONOS e quem DECIDE/.test(p.system) && /R\$ 500 agora/.test(p.system) && /30\/12/.test(p.system) && /em janeiro/.test(p.system) && /10 vagas/.test(p.system), 'usa o treinamento do #MAIA2027 com a condição real (R$ 500, 05/01, 10 vagas, até 30/12)')
+  confere(/Contrata a Maia 2027/.test(p.system) && /DONOS e quem DECIDE/.test(p.system) && /R\$ 500 agora/.test(p.system) && /30\/12/.test(p.system) && /em janeiro/.test(p.system) && /10 vagas/.test(p.system), 'usa o treinamento do #MAIA2027 com a condição real (R$ 500, 05/01, 10 vagas, até 30/12)')
   confere(/HORÁRIOS LIVRES DO TIME/.test(p.pedido) && /com o Rick \[/.test(p.pedido) && /<perde_cliente>/.test(p.pedido), 'o pedido leva os horários do time dizendo quem liga, e os campos das 5 perguntas')
-  confere(l1()?.qualificacao?.maia_funil === 'maia2027' && l1().utm_content === 'v1' && /Contrata a Maia/.test(l1().campanha || '') && /Contrata a Maia/.test(l1().negocio), 'lead no funil maia2027 com a origem do anúncio gravada (utm_content v1, campanha)', l1())
+  confere(l1()?.qualificacao?.maia_funil === 'maia2027' && l1().utm_content === 'v1' && /Contrata a Maia 2027/.test(l1().campanha || '') && /Contrata a Maia 2027/.test(l1().negocio), 'lead no funil maia2027 com a origem do anúncio gravada (utm_content v1, campanha)', l1())
   confere(!/R\$ 1\.500|R\$ 3\.000/.test((await saidas(cv1)).join(' ')), 'não fala preço sem perguntarem')
 }
 r = await passo(cv1, 'Sou o dono. Imobiliária Casa Certa, aqui em Lajeado',
@@ -157,7 +157,7 @@ if (!IA_REAL) {
   console.log('\n=== Sem o código: lotérica e regional seguem iguais')
   const cv4 = await conversa('5500051999990004', 'Ana')
   r = await passo(cv4, 'Oi! Vi o anúncio da Maia e quero ver como ela funcionaria na minha empresa.', () => '<msg>Oi! Qual é a tua empresa e de que cidade?</msg><acao>nenhuma</acao><resumo>-</resumo>')
-  confere(r.oferta === 'regional' && !/Contrata a Maia/.test(pedidos.slice(-1)[0].system), 'sem #MAIA2027 continua no funil regional')
+  confere(r.oferta === 'regional' && !/Contrata a Maia 2027/.test(pedidos.slice(-1)[0].system), 'sem #MAIA2027 continua no funil regional')
   const cv5 = await conversa('5500011987650005', 'Sérgio')
   r = await passo(cv5, 'Oi! Tenho uma lotérica e quero ver a Maia. #LOTERICA', () => '<msg>Oi! Qual é a lotérica e de que cidade?</msg><acao>nenhuma</acao><resumo>-</resumo>')
   confere(r.oferta === 'loterica' && /DONOS DE LOTÉRICA/.test(pedidos.slice(-1)[0].system), '#LOTERICA continua no funil lotérica')
