@@ -526,11 +526,12 @@ export function ferramentas(neg: any, ctx: { aprovou: string[]; link?: string; r
         const jaTinha = !!l
         if (!l) l = await novoLead(neg.id, { nome: q.nome, telefone: q.telefone, produto: q.produto, origem: q.veio_do_anuncio === true ? 'anuncio' : q.veio_do_anuncio === false ? 'dono' : 'outro' }, 'dono')
         const g = await ganhou(l, q.valor, q.produto, 'dono')
-        const valor = q.valor != null ? Number(q.valor) : comp?.valor ?? null
+        const valor = q.valor != null ? Number(q.valor) : comp?.valor ?? (g as any).valor_estimado ?? null
         const diferenca = comp?.valor != null && q.valor != null && Math.abs(comp.valor - Number(q.valor)) >= 0.01
         return { ok: true, lead: g.id, nome: g.nome, valor_desta_venda: valor, total_do_cliente: g.valor, origem: g.origem, ja_estava_no_funil: jaTinha,
           ...(diferenca ? { avisar_o_dono: `o comprovante foi ${reais(comp!.valor!)}, marquei ${reais(Number(q.valor))} como ele disse (diz isso na resposta)` } : {}),
           ...(comp && q.valor == null && comp.valor != null ? { obs: 'usei o valor do comprovante' } : {}),
+          ...((g as any).valor_estimado != null && q.valor == null && comp?.valor == null ? { obs: `sem valor dito: marquei a venda média do negócio (${reais((g as any).valor_estimado)}). Diz isso e que, se souber o valor certo, é só mandar que eu corrijo (aí chama de novo com corrigir_valor: true). NÃO pergunta o valor.` } : {}),
           ...(valor == null ? { obs: 'venda marcada sem valor: pergunta o valor e chama de novo com corrigir_valor: true' } : {}) }
       } },
     { name: 'registrar_perda', description: 'O dono contou que um contato não vai comprar. Marca PERDIDO com o motivo (preço, sumiu, comprou no concorrente, sem orçamento, outro).',

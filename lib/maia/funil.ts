@@ -80,11 +80,14 @@ export async function ganhou(lead: any, valor: number | null | undefined, produt
   const antes = vendasDoLead(lead, evs)
   const pend = comprovantesAbertos(evs)
   const vComp = pend.length ? numOuNull(pend[pend.length - 1].detalhe?.valor_comprovante) : null
-  const v = numOuNull(valor) ?? vComp
+  let v = numOuNull(valor) ?? vComp
+  // 18/12 (Fachini): venda marcada sem valor usa a venda média do negócio (meta.venda_media), pra entrar nos números; o dono corrige se souber
+  let estimado = false
+  if (v == null) { const n = await db.um('negocios', { id: lead.negocio_id }).catch(() => null); const m = numOuNull(n?.meta?.venda_media); if (m) { v = m; estimado = true } }
   const total = antes.length ? r2(antes.reduce((s, x) => s + x.valor, 0) + (v || 0)) : v
   const prod = produto && antes.length && lead.produto && !semAcento(lead.produto).includes(semAcento(produto)) ? `${lead.produto} + ${produto}`.slice(0, 300) : produto
   const [l] = await db.atualiza('leads', { id: lead.id }, { etapa: 'ganho', valor: total ?? null, ...(prod ? { produto: prod } : {}), ganho_em: new Date().toISOString(), proximo_followup_em: null })
-  await marca(lead, 'ganho', autor, { de: lead.etapa, para: 'ganho', valor: v ?? null, detalhe: { produto: produto || lead.produto || null, ...(pend.length ? { comprovante: true, valor_comprovante: vComp } : {}), ...(antes.length ? { compra: antes.length + 1 } : {}), ...(extra.detalhe || {}) } })
+  await marca(lead, 'ganho', autor, { de: lead.etapa, para: 'ganho', valor: v ?? null, detalhe: { produto: produto || lead.produto || null, ...(pend.length ? { comprovante: true, valor_comprovante: vComp } : {}), ...(antes.length ? { compra: antes.length + 1 } : {}), ...(estimado ? { valor_estimado: true } : {}), ...(extra.detalhe || {}) } })
   if (pend.length) await db.insere('lead_eventos', { negocio_id: lead.negocio_id, lead_id: lead.id, tipo: 'pergunta_respondida', autor, detalhe: { como: 'venda_marcada', perguntas: pend.map(e => e.id) } }).catch(() => null)
   // 06/11: se o lead veio de um clique no anúncio de WhatsApp, a venda volta pra Meta (Purchase). Nunca derruba a venda.
   // 08/12: vai o valor DESTA venda (não o total do cliente)
@@ -93,7 +96,7 @@ export async function ganhou(lead: any, valor: number | null | undefined, produt
   try { const { vendaNoPixel } = await import('./capi-site'); await vendaNoPixel(l || lead, v) } catch { /* melhor esforço */ }
   // 14/11 (recado.ts): o contato veio de um recado pra base ("Quero participar" ou respondeu): a venda soma no recado
   try { const { vendaDoRecado } = await import('./recado'); await vendaDoRecado(l || lead, v ?? null) } catch { /* sem a tabela, segue */ }
-  return l
+  return estimado && l ? { ...l, valor_estimado: v } : l
 }
 
 // 08/12: o dono disse o valor certo da venda que já estava marcada ("não é compra nova, foi 48"): corrige a última, sem venda nova
