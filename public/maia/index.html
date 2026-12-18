@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Maia: a tua agência inteira numa IA</title>
-<meta name="description" content="A Maia é a agência inteira numa IA: estratégia, anúncios, Instagram, atendimento no WhatsApp e análise. Ela mede do anúncio ao dinheiro no caixa, repete o que vende, corta o que não vende e aprende todo mês. Começa com 3 horas presenciais com um especialista da escola.">
-<meta property="og:title" content="Maia: a tua agência inteira numa IA">
-<meta property="og:description" content="Estratégia, anúncios, Instagram, atendimento no WhatsApp e análise. Ela mede tudo, repete o que vende e aprende todo mês.">
+<meta name="description" content="A Maia é a agência inteira numa IA: estratégia, anúncios, Instagram, atendimento no WhatsApp e análise. Ela mede do anúncio ao dinheiro no caixa, repete o que vende, corta o que não vende e aprende todo mês. Contrata a Maia: 50% de desconto na implantação até 30/12, implantação individual, na tua empresa ou na sede da escola, em janeiro.">
+<meta property="og:title" content="Maia: a tua agência inteira numa IA · Contrata a Maia">
+<meta property="og:description" content="Mostra o que vende, atende 24 h no WhatsApp e muitas vezes ela mesma fecha a venda. Contrata a Maia: 50% de desconto na implantação até 30/12.">
 <meta property="og:image" content="https://www.carreiranodigital.com/maia/img/maia-og.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -22,7 +22,15 @@ document.addEventListener('click',function(ev){var a=ev.target.closest&&ev.targe
 </head>
 <body>
 <style>
-/* 13/11 (página definitiva): a Maia como agência inteira que mede de ponta a ponta. Ordem: topo com a tese, o problema,
+/* 18/12 (Contrata a Maia): página refeita pra oferta única da escola no RS. Faixa fina fixa no topo com a reserva;
+   topo com o gancho do rastreio ("ninguém te mostrou o que vende") + atendimento/funil; seção nova #contrata (o que recebe,
+   condição em 3 passos, sem preço (18/12, Guto: o valor vem só na ligação, como na lotérica);
+   10 vagas = capacidade do time; até 30/12; cartão do teunegócio OS pra empresa maior); preço sem valores (vêm na conversa
+   de 20 min); implantação individual, na empresa OU na sede da escola em Lajeado (18/12: sem duração fixa; sede de POA fechou em 30/11); 3 perguntas novas; sem chamada de demo nem de material grátis.
+   Botões vão pro WhatsApp da Maia (51 99376-7137) com o código #CONTRATAMAIA (+ -UTM_CONTENT e final do visitante, igual à
+   página das lotéricas), e o visitante é gravado no CRM (/api/track). O único número de preço na página é a reserva.
+   Pra trocar o nome da promoção: substituir "Contrata a Maia" em todo o arquivo.
+   13/11 (página definitiva): a Maia como agência inteira que mede de ponta a ponta. Ordem: topo com a tese, o problema,
    a história de rolagem dos setores (a informação passando de um setor pro outro, na ordem real), o ciclo que aprende,
    anúncios reais, o mês, quem decide, como começa, a conta, o preço, perguntas.
    Fundo claro sempre, fontes da escola (Manrope + Bricolage, servidas daqui). Animação só com IntersectionObserver + CSS;
@@ -58,7 +66,8 @@ section{padding-block:84px 10px}
 .selos span::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--ac);margin-right:7px;vertical-align:2px}
 
 /* topo */
-.nav{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:rgba(247,245,252,.86);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--ln)}
+.topo-fixo{position:sticky;top:env(safe-area-inset-top,0px);z-index:20}
+.nav{background:rgba(247,245,252,.86);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--ln)}
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:21;background:var(--bg)}
 .nav .miolo{display:flex;align-items:center;gap:18px;height:62px}
 .marca{display:flex;align-items:center;gap:9px;font:800 22px var(--f-dis);color:var(--tx);text-decoration:none}
@@ -253,28 +262,199 @@ details p{margin-top:10px;color:var(--tx2)}
 @media (max-width:760px){.fim{grid-template-columns:1fr}.fim img{max-width:180px}}
 footer{padding-block:10px 40px;color:var(--mu);font-size:13px;text-align:center}
 
+/* faixa fina do Contrata a Maia (fica presa no topo junto com o menu) */
+.aviso{display:block;background:var(--tx);color:#fff;text-decoration:none;text-align:center;font-weight:700;font-size:13.5px;line-height:1.3;padding:7px 14px}
+.aviso b{color:#d8c8ff}
+section{scroll-margin-top:104px}
+@media (max-width:430px){.aviso{font-size:11.5px;padding:6px 8px;letter-spacing:-.01em}}
+.aviso:hover{background:#2a2245}
+.selo-turma{display:inline-flex;align-items:center;gap:8px;background:var(--s1);border:1.5px solid var(--ac-line);color:var(--ac2);font-weight:800;font-size:13.5px;border-radius:999px;padding:6px 14px;margin-bottom:16px}
+.selo-turma::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--ac)}
+.hero .sub{list-style:none;display:grid;gap:8px;margin:-10px 0 26px;color:var(--tx2);font-size:16.5px}
+.hero .sub li{padding-left:24px;position:relative}
+.hero .sub li::before{content:"";position:absolute;left:0;top:7px;width:14px;height:14px;border-radius:50%;box-shadow:inset 0 0 0 4px var(--ac-bg),inset 0 0 0 8px var(--ac)}
+
+/* a turma */
+.turma{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;margin-top:30px;align-items:start}
+.recebe{background:var(--s1);border:1px solid var(--ln);border-radius:24px;padding:26px}
+.recebe h3,.passos h3{font-size:24px;font-weight:800;margin-bottom:14px}
+.recebe ul{list-style:none;display:grid;gap:12px}
+.recebe li{padding-left:30px;position:relative;color:var(--tx2);font-size:15.5px}
+.recebe li b{display:block;color:var(--tx);font-size:16.5px}
+.recebe li::before{content:"";position:absolute;left:0;top:3px;width:18px;height:18px;border-radius:50%;box-shadow:inset 0 0 0 5px var(--verde-bg),inset 0 0 0 9px var(--verde)}
+.passos{background:var(--s1);border:2px solid var(--ac);border-radius:24px;padding:26px;box-shadow:0 24px 50px rgba(124,58,237,.14)}
+.passos ol{list-style:none;display:grid;gap:14px;counter-reset:pa}
+.passos li{counter-increment:pa;display:grid;grid-template-columns:40px minmax(0,1fr);gap:12px;align-items:start}
+.passos li::before{content:counter(pa);width:40px;height:40px;border-radius:50%;background:var(--grad);color:#fff;display:flex;align-items:center;justify-content:center;font:800 18px var(--f-dis)}
+.passos li b{display:block;font:800 19px/1.2 var(--f-dis)}
+.passos li span{font-size:15px;color:var(--mu)}
+.passos .cta{margin-top:22px}
+.prazo{margin-top:16px;font-size:14px;color:var(--mu)}
+.porque{margin-top:18px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
+.porque .box{background:var(--ac-bg);border-color:var(--ac-line)}
+.maior{background:var(--tx);color:#fff;border-radius:20px;padding:20px}
+.maior b{display:block;font:800 20px var(--f-dis);margin-bottom:6px}
+.maior span{font-size:15px;color:#cfc8e3}
+.maior a{color:#d8c8ff;font-weight:800}
+@media (max-width:860px){.turma,.porque{grid-template-columns:1fr}}
+.base{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:30px}
+@media (max-width:820px){.base{grid-template-columns:1fr}}
+
+/* 18/12: o caminho completo (anúncio > atendimento > perguntas > fecha ou passa > rastreio > retomada).
+   Telas do produto se montando. No computador: sequência em loop quando a seção aparece (com pausar/repetir) e linhas
+   ligando os passos, com a venda voltando pro anúncio. Até 1040px: cada passo anima ao chegar na tela.
+   Sem JS ou com "reduzir movimento": tudo parado e legível. */
+.cm-cab{display:flex;justify-content:space-between;align-items:flex-end;gap:16px 24px;flex-wrap:wrap}
+.cm-ctl{display:none;gap:8px}
+.cm-anima.cm-desk .cm-ctl{display:flex}
+.cm-ctl button{background:var(--s1);border:1px solid var(--ln);color:var(--tx2);border-radius:999px;padding:7px 15px;font:700 13px var(--f-tx);cursor:pointer}
+.cm-ctl button:hover{border-color:var(--ac-line);color:var(--ac2)}
+.cm-quadro{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:38px;row-gap:72px;margin-top:30px}
+.cm-p{position:relative;z-index:1;background:var(--s1);border:1px solid var(--ln);border-radius:22px;padding:16px;box-shadow:0 16px 40px rgba(76,29,149,.07);display:flex;flex-direction:column;gap:12px;min-width:0;transition:opacity .5s,transform .5s,box-shadow .5s,border-color .5s}
+.cm-p[data-n="4"]{grid-column:3;grid-row:2}.cm-p[data-n="5"]{grid-column:2;grid-row:2}.cm-p[data-n="6"]{grid-column:1;grid-row:2}
+.cm-leg{display:flex;gap:10px;align-items:center;font:800 18px/1.15 var(--f-dis);font-stretch:85%;color:var(--tx)}
+.cm-leg i{font:800 14px var(--f-tx);font-style:normal;width:28px;height:28px;border-radius:50%;background:var(--ac-bg);color:var(--ac2);display:flex;align-items:center;justify-content:center;flex:none;transition:background .4s,color .4s}
+.cm-p.ativo{border-color:var(--ac-line);box-shadow:0 22px 50px rgba(124,58,237,.18)}
+.cm-p.ativo .cm-leg i{background:var(--ac);color:#fff}
+.cm-anima .cm-p:not(.vivo){opacity:.42;transform:translateY(10px)}
+.cm-anima .cm-p [data-t]{opacity:0;transform:translateY(8px);transition:opacity .35s,transform .35s}
+.cm-anima .cm-p [data-t].on{opacity:1;transform:none}
+.cm-anima .cm-p [data-t].on.fora{opacity:0}
+/* selos */
+.cm-selo{align-self:flex-start;display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:800;border-radius:999px;padding:4px 11px;line-height:1.3}
+.cm-selo::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor;flex:none}
+.cm-selo.ok{background:var(--verde-bg);color:var(--verde)}.cm-selo.ac{background:var(--ac-bg);color:var(--ac2)}.cm-selo.az{background:var(--azul-bg);color:var(--azul)}
+/* 1 anúncio */
+.cm-ad{position:relative;border:1px solid var(--ln);border-radius:14px;overflow:hidden;background:#fff;transition:box-shadow .5s}
+.cm-ad:has(.cm-ad-sel.on),.cm-estatico .cm-ad{box-shadow:0 0 0 3px var(--verde)}
+.cm-ad-top{display:flex;gap:8px;align-items:center;padding:9px 10px}
+.cm-logo{width:30px;height:30px;border-radius:50%;background:var(--tx);color:#fff;font:800 11px var(--f-tx);display:flex;align-items:center;justify-content:center;flex:none}
+.cm-ad-top b{display:block;font-size:13px;line-height:1.2}.cm-ad-top small{display:block;font-size:11px;color:var(--mu)}
+.cm-ad-top em{margin-left:auto;font-style:normal;font-size:11px;font-weight:800;color:var(--mu);background:var(--s2);border-radius:6px;padding:2px 7px}
+.cm-ad p{font-size:13px;line-height:1.4;color:var(--tx2);padding:0 10px 9px}
+.cm-ad-img{aspect-ratio:16/10;background:linear-gradient(135deg,#ede9fe 0%,#f5e8ff 55%,#fde7f3 100%);display:flex;flex-direction:column;justify-content:flex-end;gap:4px;padding:14px;position:relative}
+.cm-ad-img::before{content:"";position:absolute;right:14px;top:14px;width:42%;height:46%;border-radius:12px;background:rgba(255,255,255,.65);box-shadow:0 8px 18px rgba(76,29,149,.10)}
+.cm-ad-img::after{content:"";position:absolute;right:26px;top:28px;width:26%;height:7px;border-radius:4px;background:var(--ac-line);box-shadow:0 16px 0 var(--s3),0 32px 0 var(--s3)}
+.cm-ad-img b{font:800 22px/1.05 var(--f-dis);font-stretch:85%;color:var(--tx);max-width:70%;position:relative}
+.cm-ad-img span{font-size:12px;font-weight:700;color:var(--ac2);position:relative}
+.cm-ad-cta{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 10px;background:var(--s2)}
+.cm-ad-cta small{font-size:10.5px;color:var(--mu);font-weight:700;letter-spacing:.04em;text-transform:uppercase;line-height:1.2}
+.cm-btn{position:relative;font:800 12.5px var(--f-tx);color:var(--tx);background:#fff;border:1px solid var(--ln);border-radius:8px;padding:6px 10px;white-space:nowrap}
+.cm-toque{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;pointer-events:none}
+.cm-toque::before{content:"";position:absolute;inset:14px;border-radius:50%;background:rgba(124,58,237,.55)}
+.cm-toque::after{content:"";position:absolute;inset:0;border-radius:50%;border:2px solid var(--ac)}
+.cm-anima .cm-toque::before{opacity:0}
+.cm-anima .cm-toque.on::after{animation:cmOnda 1s ease-out 2 forwards}
+.cm-anima .cm-toque.on::before{animation:cmDedo 1.8s ease-out forwards}
+@keyframes cmDedo{0%{opacity:0;transform:scale(1.4)}15%,70%{opacity:1;transform:none}100%{opacity:0}}
+.cm-estatico .cm-toque{display:none}
+@keyframes cmOnda{from{transform:scale(.4);opacity:.9}to{transform:scale(1.5);opacity:0}}
+.cm-ad-img .cm-ad-sel{position:absolute;left:14px;top:14px;z-index:2;font-size:12.5px;color:var(--verde);box-shadow:0 6px 16px rgba(21,128,61,.22)}
+/* chat */
+.cm-zap{border:1px solid var(--ln);border-radius:16px;overflow:hidden;display:flex;flex-direction:column;flex:1}
+.cm-zap-top{display:flex;gap:8px;align-items:center;padding:8px 10px;background:#f0f2f5}
+.cm-zap-top img{width:30px;height:30px;border-radius:50%;object-fit:cover;flex:none}
+.cm-zap-top b{display:block;font-size:13.5px;line-height:1.2}.cm-zap-top small{display:block;font-size:11px;color:#54656f}
+.cm-msgs{background:#efeae2;padding:10px;display:flex;flex-direction:column;gap:6px;flex:1}
+.cm-m{max-width:86%;align-self:flex-start;background:#fff;border-radius:10px;padding:6px 9px 4px;font-size:13.5px;line-height:1.35;color:#111b21;box-shadow:0 1px 1px rgba(0,0,0,.07)}
+.cm-m.eu{align-self:flex-end;background:#d9fdd3}
+.cm-m time{display:block;text-align:right;font-size:10.5px;color:#667781;margin-top:1px}
+.cm-m.eu time::after{content:"";display:inline-block;width:12px;height:6px;margin-left:4px;border-left:2px solid #53bdeb;border-bottom:2px solid #53bdeb;transform:rotate(-45deg) translateY(-2px)}
+.cm-slot{position:relative;align-self:flex-end;max-width:86%;display:flex;flex-direction:column;align-items:flex-end}
+.cm-slot .cm-m{max-width:100%}
+.cm-dig{position:absolute;right:0;top:0;background:#d9fdd3;border-radius:10px;padding:7px 10px;font-size:12px;font-style:italic;color:#3b4a54;display:flex;gap:6px;align-items:center;white-space:nowrap}
+.cm-dig i{width:5px;height:5px;border-radius:50%;background:#667781;animation:cmPulo 1s infinite}
+.cm-dig i:nth-child(2){animation-delay:.15s}.cm-dig i:nth-child(3){animation-delay:.3s}
+@keyframes cmPulo{0%,60%,100%{transform:none;opacity:.5}30%{transform:translateY(-3px);opacity:1}}
+.cm-estatico .cm-dig{display:none}
+.cm-dia{align-self:center;background:#fff;color:#54656f;font-size:11px;font-weight:700;border-radius:8px;padding:3px 10px;box-shadow:0 1px 1px rgba(0,0,0,.05)}
+/* 4 bifurcação */
+.cm-fork{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;flex:1}
+.cm-cam{background:var(--s2);border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.cm-cam h4{font:800 12px/1.25 var(--f-tx);letter-spacing:.04em;text-transform:uppercase;color:var(--ac2)}
+.cm-cam .cm-m{max-width:100%;font-size:12.5px}
+.cm-pix{background:#fff;border:1.5px dashed var(--ac-line);border-radius:10px;padding:8px;font-size:11.5px;line-height:1.35;color:var(--tx2)}
+.cm-pix b{display:block;font-size:12px;color:var(--tx)}
+.cm-pix code{font-family:ui-monospace,Consolas,monospace;font-size:10.5px;overflow-wrap:anywhere;color:var(--mu)}
+.cm-cel{font-size:11px;font-weight:700;color:var(--mu)}
+.cm-not{background:#fff;border-radius:12px;padding:9px 10px;box-shadow:0 8px 20px rgba(27,21,48,.12);display:flex;flex-direction:column;gap:3px}
+.cm-not-top{display:flex;gap:6px;align-items:center;font-size:11px;color:var(--mu);font-weight:700}
+.cm-not-top img{width:18px;height:18px;border-radius:50%;object-fit:cover}
+.cm-not b{font-size:13px;line-height:1.25}
+.cm-not span{font-size:12px;line-height:1.35;color:var(--tx2)}
+.cm-not em{margin-top:4px;align-self:flex-start;font-style:normal;font-size:11.5px;font-weight:800;color:#fff;background:var(--ac);border-radius:999px;padding:3px 10px}
+/* 5 painel */
+.cm-chega{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.cm-chega span{font-size:12.5px;font-weight:700;color:var(--mu)}
+.cm-pn{border:1px solid var(--ln);border-radius:14px;overflow:hidden}
+.cm-pn-top{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:9px 12px;background:var(--s2);font-size:13px;font-weight:800}
+.cm-pn-top small{font-size:11px;color:var(--mu);font-weight:700}
+.cm-lin{display:grid;grid-template-columns:minmax(0,1fr) 72px 52px;gap:6px;align-items:center;padding:8px 12px;border-top:1px solid var(--ln);font-size:13.5px;transition:background .5s}
+.cm-lin.cab{font-size:10.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--mu);padding-block:6px}
+.cm-lin > span{text-align:right}
+.cm-lin .nm{text-align:left;display:flex;align-items:center;gap:8px;font-weight:700;min-width:0}
+.cm-lin .nm i{width:20px;height:20px;border-radius:5px;flex:none;background:var(--s3)}
+.cm-lin .nm i.g{background:linear-gradient(135deg,#ede9fe,#fde7f3);box-shadow:inset 0 0 0 1px var(--ac-line)}
+.cm-lin:has(.cm-luz.on),.cm-estatico .cm-lin.quente{background:var(--verde-bg)}
+.cm-lin.quente .vd{font-weight:800;color:var(--verde)}
+.cm-luz{position:absolute;width:0;height:0;overflow:hidden}
+.cm-vd{position:relative;display:inline-block;min-width:1ch}
+.cm-vd .velho{position:absolute;right:0;top:0}
+.cm-estatico .cm-vd .velho{display:none}
+.cm-dica{display:flex;gap:8px;align-items:flex-start;background:var(--ac-bg);border-radius:12px;padding:9px 10px;font-size:13px;line-height:1.4;color:var(--tx2)}
+.cm-dica img{width:24px;height:24px;border-radius:50%;object-fit:cover;flex:none}
+.cm-dica b{color:var(--tx)}
+/* linhas entre os passos (só no computador) */
+.cm-svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;z-index:2}
+.cm-svg path{fill:none;stroke-linecap:round;stroke-linejoin:round}
+.cm-svg .lig{stroke:var(--ac-line);stroke-width:2.5}
+.cm-svg .volta{stroke:var(--verde);stroke-width:3}
+.cm-anima .cm-svg .tr{stroke-dasharray:1;stroke-dashoffset:1;transition:stroke-dashoffset .8s ease-in-out}
+.cm-anima .cm-svg .volta.tr{transition-duration:1.2s}
+.cm-anima .cm-svg .tr.on{stroke-dashoffset:0}
+.cm-anima .cm-svg .pt{opacity:0;transition:opacity .25s}
+.cm-anima .cm-svg .pt.on{opacity:1}
+.cm-rot{position:absolute;z-index:3;transform:translate(-50%,-50%);background:var(--bg);color:var(--verde);font-weight:800;font-size:13.5px;padding:4px 12px;border-radius:999px;border:1.5px solid var(--verde);white-space:nowrap;transition:opacity .4s}
+.cm-anima .cm-rot{opacity:0}.cm-anima .cm-rot.on{opacity:1}
+@media (max-width:1040px){
+  .cm-quadro{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+  .cm-p[data-n]{grid-column:auto;grid-row:auto}
+  .cm-svg,.cm-rot{display:none}
+}
+@media (max-width:760px){.cm-quadro{grid-template-columns:minmax(0,1fr);max-width:520px}}
+@media (max-width:440px){.cm-fork{grid-template-columns:minmax(0,1fr)}.cm-p{padding:14px}}
+
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 
+<div class="topo-fixo">
+<a class="aviso" href="#contrata"><b>Contrata a Maia</b> · 50% de desconto na implantação até 30/12 · 10 vagas</a>
 <header class="nav faixa"><div class="miolo">
   <a class="marca" href="#topo"><img src="/maia/img/maia-avatar.webp" alt="" width="34" height="34">maia</a>
-  <nav aria-label="Seções"><a href="#setores">Como funciona</a><a href="#aprende">Como aprende</a><a href="#mes">O mês</a><a href="#comeco">Implantação</a><a href="#preco">O que vem</a><a href="#perguntas">Perguntas</a></nav>
-  <a class="cta" href="https://wa.me/5551995054548?text=Oi!%20Quero%20saber%20da%20Maia%20e%20da%20implanta%C3%A7%C3%A3o">Conversar no WhatsApp</a>
+  <nav aria-label="Seções"><a href="#setores">Como funciona</a><a href="#aprende">Como aprende</a><a href="#mes">O mês</a><a href="#comeco">Implantação</a><a href="#contrata">Contrata a Maia</a><a href="#perguntas">Perguntas</a></nav>
+  <a class="cta" href="https://wa.me/5551993767137" data-wa="menu">Contratar a Maia</a>
 </div></header>
+</div>
 
 <main id="topo">
 <div class="hero faixa"><div class="miolo">
   <div>
-    <span class="rot">Maia · IA de marketing pra negócio local</span>
-    <h1>A tua agência inteira, <em>numa IA que mede tudo.</em></h1>
-    <p class="lead">Estratégia, anúncios, Instagram, atendimento no WhatsApp e análise, trabalhando junto. Ela mede do anúncio ao dinheiro no caixa, repete o que vende, corta o que não vende e fica mais esperta todo mês.</p>
-    <a class="cta" href="https://wa.me/5551995054548?text=Oi!%20Quero%20saber%20da%20Maia%20e%20da%20implanta%C3%A7%C3%A3o"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm5.8 14.2c-.2.7-1.4 1.3-2 1.4-.5.1-1.2.1-1.9-.1-.4-.1-1-.3-1.7-.6-3-1.3-4.9-4.3-5.1-4.5-.1-.2-1.2-1.6-1.2-3s.8-2.2 1-2.5c.3-.3.6-.4.8-.4h.6c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .6l-.4.6-.4.4c-.1.1-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.2 1.4 2.5 1.5.3.1.5.1.7-.1l.9-1.1c.2-.3.4-.2.7-.1l1.9.9c.3.1.5.2.5.3.1.2.1.8-.1 1.5Z"/></svg>Conversar no WhatsApp</a>
-    <div class="selos"><span>Implantação presencial em Lajeado e Porto Alegre</span><span>Preço fixo</span><span>Sem fidelidade</span></div>
+    <a class="selo-turma" href="#contrata" style="text-decoration:none">Contrata a Maia · ela começa a trabalhar em janeiro</a>
+    <span class="rot" style="display:block">Maia · a tua agência inteira numa IA</span>
+    <h1>Teu digital nunca funcionou porque <em>ninguém te mostrou o que vende.</em></h1>
+    <p class="lead">A Maia segue cada cliente do clique no anúncio até a venda no caixa. Tu passa a saber qual anúncio vende e qual só gasta. E ela ainda faz o resto da agência:</p>
+    <ul class="sub">
+      <li>Responde na hora no teu WhatsApp, 24 horas, até domingo à noite</li>
+      <li>Faz as perguntas e muitas vezes ela mesma fecha a venda. Quando precisa de gente, passa pra ti ou pro teu time com o resumo pronto</li>
+      <li>Chama de volta quem sumiu, sem ninguém precisar lembrar</li>
+    </ul>
+    <a class="cta" href="https://wa.me/5551993767137" data-wa="topo"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm5.8 14.2c-.2.7-1.4 1.3-2 1.4-.5.1-1.2.1-1.9-.1-.4-.1-1-.3-1.7-.6-3-1.3-4.9-4.3-5.1-4.5-.1-.2-1.2-1.6-1.2-3s.8-2.2 1-2.5c.3-.3.6-.4.8-.4h.6c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .6l-.4.6-.4.4c-.1.1-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.2 1.4 2.5 1.5.3.1.5.1.7-.1l.9-1.1c.2-.3.4-.2.7-.1l1.9.9c.3.1.5.2.5.3.1.2.1.8-.1 1.5Z"/></svg>Quero contratar a Maia</a>
+    <div class="selos"><span>Implantação individual, na tua empresa ou na sede da escola</span><span>50% de desconto na implantação até 30/12</span><span>Sem fidelidade</span></div>
   </div>
   <div class="palco">
     <img class="rosto" src="/maia/img/maia-rosto.webp" alt="A Maia, a IA de marketing" width="640" height="800">
     <div class="balao b1"><b>Atendimento</b>Cliente respondido em segundos, até domingo à noite.</div>
-    <div class="balao b2"><b>Análise</b><span class="n">R$ 28</span> custou cada venda. Esse anúncio merece mais verba.</div>
+    <div class="balao b2"><b>Rastreio</b>Esse anúncio trouxe 9 vendas no mês. Merece mais verba.</div>
     <div class="balao b3"><b>Aprendizado</b>Anúncio campeão virou o estilo dos próximos.</div>
   </div>
 </div></div>
@@ -300,13 +480,123 @@ footer{padding-block:10px 40px;color:var(--mu);font-size:13px;text-align:center}
   <div class="ponte"><b>A Maia faz o trabalho da agência e da atendente, e conta cada venda.</b><span>Cada setor passa a informação pro próximo. E tudo que acontece vira aprendizado.</span></div>
 </section>
 
+<section id="caminho">
+  <div class="cm-cab">
+    <div class="cab"><span class="rot">O caminho completo</span><h2>Do clique à venda, sem ninguém digitar.</h2><p class="lead">O que a Maia faz com cada cliente, do anúncio até a venda. E no fim ela te mostra de qual anúncio a venda veio.</p></div>
+    <div class="cm-ctl"><button type="button" id="cm-pausa">Pausar</button><button type="button" id="cm-repete">Repetir</button></div>
+  </div>
+  <div class="cm-quadro cm-estatico" id="cm-quadro">
+    <svg class="cm-svg" id="cm-svg" aria-hidden="true">
+      <path class="lig tr" data-abs="1700" pathLength="1"/><path class="lig pt" data-abs="2400"/>
+      <path class="lig tr" data-abs="4500" pathLength="1"/><path class="lig pt" data-abs="5200"/>
+      <path class="lig tr" data-abs="7900" pathLength="1"/><path class="lig pt" data-abs="8600"/>
+      <path class="lig tr" data-abs="10300" pathLength="1"/><path class="lig pt" data-abs="11000"/>
+      <path class="lig tr" data-abs="13100" pathLength="1"/><path class="lig pt" data-abs="13800"/>
+      <path class="volta tr" data-abs="12100" pathLength="1"/><path class="volta pt" data-abs="13200"/>
+    </svg>
+    <span class="cm-rot" id="cm-rot" data-abs="12500">A venda volta pro anúncio que trouxe o cliente</span>
+
+    <div class="cm-p" data-n="1" data-ini="0">
+      <div class="cm-leg"><i>1</i>Anúncio que ela mesma cria</div>
+      <div class="cm-ad" data-t="0">
+        <div class="cm-ad-top"><span class="cm-logo">TE</span><div><b>Tua Empresa</b><small>Patrocinado</small></div><em>Anúncio 2</em></div>
+        <p>Agenda aberta essa semana. Chama no WhatsApp e recebe o orçamento na hora.</p>
+        <div class="cm-ad-img"><span class="cm-selo ok cm-ad-sel" data-t="1300" data-de="5">3 vendas este mês</span><b>Agenda aberta essa semana</b><span>Orçamento na hora pelo WhatsApp</span></div>
+        <div class="cm-ad-cta"><small>WhatsApp<br>Fale com a gente</small><span class="cm-btn">Enviar mensagem<span class="cm-toque" data-t="1000"></span></span></div>
+      </div>
+    </div>
+
+    <div class="cm-p" data-n="2" data-ini="2200">
+      <div class="cm-leg"><i>2</i>Responde em segundos, 24 h</div>
+      <div class="cm-zap">
+        <div class="cm-zap-top"><img src="/maia/img/maia-avatar.webp" alt="" width="30" height="30" loading="lazy"><div><b>Tua Empresa</b><small>online</small></div></div>
+        <div class="cm-msgs">
+          <span class="cm-dia">Hoje</span>
+          <div class="cm-m" data-t="0">Oi, quanto fica o orçamento?<time>21:14</time></div>
+          <div class="cm-slot">
+            <div class="cm-m eu" data-t="1500">Oi! Já te ajudo com o orçamento. Te faço 2 perguntas rápidas pra acertar o valor, pode ser?<time>21:14</time></div>
+            <span class="cm-dig" data-t="500" data-ate="1500">digitando <i></i><i></i><i></i></span>
+          </div>
+        </div>
+      </div>
+      <span class="cm-selo az" data-t="2000">Respondeu em 8 segundos, às 21h14</span>
+    </div>
+
+    <div class="cm-p" data-n="3" data-ini="5000">
+      <div class="cm-leg"><i>3</i>Faz as perguntas certas</div>
+      <div class="cm-zap">
+        <div class="cm-msgs">
+          <div class="cm-m" data-t="0">Pode!<time>21:15</time></div>
+          <div class="cm-m eu" data-t="500">É pra ti ou pra tua empresa?<time>21:15</time></div>
+          <div class="cm-m" data-t="1100">Pra minha loja<time>21:15</time></div>
+          <div class="cm-m eu" data-t="1700">E pra quando tu precisa?<time>21:15</time></div>
+          <div class="cm-m" data-t="2300">Até sexta, se der<time>21:16</time></div>
+        </div>
+      </div>
+      <span class="cm-selo ac" data-t="2800">Cliente pronto pra fechar</span>
+    </div>
+
+    <div class="cm-p" data-n="4" data-ini="8400">
+      <div class="cm-leg"><i>4</i>Fecha sozinha ou passa pra ti</div>
+      <div class="cm-fork">
+        <div class="cm-cam">
+          <h4>Ela mesma fecha</h4>
+          <div class="cm-m eu" data-t="0">Fechado! Pra confirmar, é só pagar no Pix:<time>21:17</time></div>
+          <div class="cm-pix" data-t="400"><b>Pix copia e cola</b><code>00020126 5800 1453 0398 6540</code></div>
+          <span class="cm-selo ok" data-t="1100">Pagamento confirmado</span>
+        </div>
+        <div class="cm-cam">
+          <h4>Passa pra ti ou pro teu time</h4>
+          <span class="cm-cel" data-t="600">No teu celular</span>
+          <div class="cm-not" data-t="700">
+            <div class="cm-not-top"><img src="/maia/img/maia-avatar.webp" alt="" width="18" height="18" loading="lazy">Maia · agora</div>
+            <b>Cliente pronto pra fechar</b>
+            <span>Resumo: orçamento pra loja, precisa até sexta. Prefere ligação à tarde.</span>
+            <em>Abrir conversa</em>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="cm-p" data-n="5" data-ini="10800">
+      <div class="cm-leg"><i>5</i>Mostra qual anúncio vendeu</div>
+      <div class="cm-chega" data-t="0"><span class="cm-selo ok">Venda nova</span><span>veio do Anúncio 2</span></div>
+      <div class="cm-pn">
+        <div class="cm-pn-top">Rastreio · este mês<small>do anúncio à venda</small></div>
+        <div class="cm-lin cab"><span class="nm">Anúncio</span><span>Conversas</span><span>Vendas</span></div>
+        <div class="cm-lin" data-t="200"><span class="nm"><i></i>Anúncio 1</span><span>9</span><span>0</span></div>
+        <div class="cm-lin quente" data-t="350"><span class="nm"><i class="g"></i>Anúncio 2</span><span>14</span><span class="vd"><span class="cm-vd"><span class="velho" data-t="0" data-ate="900">2</span><span data-t="900">3</span></span></span><span class="cm-luz" data-t="700"></span></div>
+        <div class="cm-lin" data-t="500"><span class="nm"><i></i>Anúncio 3</span><span>6</span><span>1</span></div>
+      </div>
+      <div class="cm-dica" data-t="2000"><img src="/maia/img/maia-avatar.webp" alt="" width="24" height="24" loading="lazy"><span><b>Anúncio 2 vende.</b> Sugiro mais verba nele. O Anúncio 1 só gasta: posso pausar?</span></div>
+    </div>
+
+    <div class="cm-p" data-n="6" data-ini="13600">
+      <div class="cm-leg"><i>6</i>Chama de volta quem sumiu</div>
+      <div class="cm-zap">
+        <div class="cm-msgs">
+          <span class="cm-dia">Ontem</span>
+          <div class="cm-m">Vou ver e te falo<time>18:40</time></div>
+          <span class="cm-dia" data-t="300">Hoje</span>
+          <div class="cm-slot">
+            <div class="cm-m eu" data-t="1400">Oi, consegui ver aquilo pra ti, ainda faz sentido?<time>10:02</time></div>
+            <span class="cm-dig" data-t="600" data-ate="1400">digitando <i></i><i></i><i></i></span>
+          </div>
+          <div class="cm-m" data-t="2100">Faz sim! Pode mandar<time>10:05</time></div>
+        </div>
+      </div>
+      <span class="cm-selo ac" data-t="2600">Sem ninguém precisar lembrar</span>
+    </div>
+  </div>
+</section>
+
 <section id="setores">
   <div class="cab"><span class="rot">Como funciona</span><h2>Um setor passa pro outro. Do anúncio ao caixa.</h2><p class="lead">Rola a página e acompanha a informação andando, na ordem real em que a Maia trabalha.</p></div>
   <div class="historia" id="historia">
     <div class="trilha" aria-hidden="true"><i></i></div>
 
     <div class="setor"><div class="pino">1</div><div class="card"><div class="topo-c"><img src="/maia/img/maia-escritorio.webp" alt="" loading="lazy"><div><small>Começa com um especialista</small><h3>Implantação</h3></div></div>
-      <ul><li>3 horas presenciais na escola, contigo</li><li>Ela lê o teu sistema antes: o que já está lá, tu não precisa responder</li><li>Liga o WhatsApp, o Instagram e a conta de anúncio</li><li>Define quanto pode custar cada venda</li></ul></div></div>
+      <ul><li>Individual, contigo, na tua empresa ou na sede da escola</li><li>Ela lê o teu sistema antes: o que já está lá, tu não precisa responder</li><li>Liga o WhatsApp, o Instagram e a conta de anúncio</li><li>Define quanto pode custar cada venda</li></ul></div></div>
     <div class="passa"><span class="pacote">o teu negócio no papel</span></div>
 
     <div class="setor"><div class="pino">2</div><div class="card"><div class="topo-c"><img src="/maia/img/maia-estrategista.webp" alt="" loading="lazy"><div><small>Entende o negócio</small><h3>Contexto</h3></div></div>
@@ -329,12 +619,12 @@ footer{padding-block:10px 40px;color:var(--mu);font-size:13px;text-align:center}
     <div class="passa"><span class="pacote">cliente chamando no WhatsApp</span></div>
 
     <div class="setor"><div class="pino">6</div><div class="card"><div class="topo-c"><img src="/maia/img/maia-vendedora.webp" alt="" loading="lazy"><div><small>A vendedora</small><h3>Atendimento</h3></div></div>
-      <ul><li>Responde em segundos, no teu número de sempre</li><li>Mostra o que o cliente ganha antes do preço</li><li>Volta em quem sumiu: no outro dia, em 3 dias e em 6</li><li>Diz que é a assistente virtual do teu negócio</li></ul>
+      <ul><li>Responde em segundos, no teu número de sempre</li><li>Mostra o que o cliente ganha antes do preço</li><li>Volta em quem sumiu: no outro dia, em 3 dias e em 6</li><li>Quando dá, ela mesma fecha: manda o Pix e confirma o pagamento</li><li>Diz que é a assistente virtual do teu negócio</li></ul>
       <div class="mede"><span>tempo de resposta</span><span>onde o cliente some</span></div></div></div>
-    <div class="passa"><span class="pacote">cliente pronto pra comprar</span></div>
+    <div class="passa"><span class="pacote">venda que precisa de gente</span></div>
 
     <div class="setor"><div class="pino">7</div><div class="card"><div class="topo-c"><img src="/maia/img/maia-joinha.webp" alt="" loading="lazy"><div><small>Tu ou o teu time</small><h3>A venda</h3></div></div>
-      <ul><li>A Maia te chama na hora, com a conversa pronta</li><li>Tu fecha, e ela marca a venda</li><li>Cada venda fica ligada ao anúncio que trouxe o cliente</li></ul>
+      <ul><li>A Maia te chama na hora, com o resumo pronto</li><li>Tu ou o teu time fecha, e ela marca a venda</li><li>Cada venda fica ligada ao anúncio que trouxe o cliente</li></ul>
       <div class="mede"><span>venda por anúncio</span><span>tempo até comprar</span></div></div></div>
     <div class="passa"><span class="pacote">de qual anúncio veio cada venda</span></div>
 
@@ -404,12 +694,42 @@ footer{padding-block:10px 40px;color:var(--mu);font-size:13px;text-align:center}
 </section>
 
 <section id="comeco">
-  <div class="cab"><span class="rot">Como começa</span><h2>Três horas com um especialista. Depois, a Maia assume.</h2><p class="lead">Não é uma IA que tu configura sozinho. Um especialista da Carreira no Digital monta tudo contigo, na escola.</p></div>
+  <div class="cab"><span class="rot">Como começa</span><h2>Implantação individual, com um especialista. Depois, a Maia assume.</h2><p class="lead">Não é uma IA que tu configura sozinho. Um especialista da Carreira no Digital monta tudo contigo, na tua empresa ou na sede da escola.</p></div>
   <div class="comeco">
     <div class="etapa"><span class="q">Antes</span><b>Tu separa o material</b><span>Fotos e vídeos, produtos, preços e custos, e os acessos do Facebook e do WhatsApp.</span></div>
-    <div class="etapa"><span class="q">3 horas, na escola</span><b>A implantação</b><span>O especialista monta a estratégia contigo e liga as tuas contas.</span><span class="sede-mini">Em Lajeado ou Porto Alegre</span></div>
+    <div class="etapa"><span class="q">Individual, contigo</span><b>A implantação</b><span>O especialista monta a estratégia contigo e liga as tuas contas.</span><span class="sede-mini">Na tua empresa ou na sede da escola</span></div>
     <div class="etapa"><span class="q">Em até 2 dias</span><b>Anúncio no ar</b><span>Campanha rodando e atendimento ligado no teu número.</span></div>
     <div class="etapa"><span class="q">Primeiras conversas</span><b>A equipe acompanha</b><span>Cada uma das primeiras conversas é conferida pelo especialista.</span></div>
+  </div>
+</section>
+
+<section id="contrata">
+  <div class="cab"><span class="rot">A condição de agora</span><h2>Contrata a Maia. Ela começa a trabalhar em janeiro.</h2><p class="lead">Quem fecha até 30/12 tem 50% de desconto na implantação, que é individual e acontece em janeiro, na tua empresa ou na sede da escola, com tudo pronto pra ligar. Primeiro o que tu recebe:</p></div>
+  <div class="turma">
+    <div class="recebe">
+      <h3>O que a tua empresa recebe</h3>
+      <ul>
+        <li><b>Rastreio até a venda</b>Cada venda ligada ao anúncio que trouxe o cliente. Tu sabe o que vende e o que só gasta.</li>
+        <li><b>Atendimento 24 horas</b>No teu WhatsApp de sempre, respondendo em segundos, até domingo à noite.</li>
+        <li><b>Funil automático, do contato à venda</b>Ela faz as perguntas, fecha a venda sozinha quando dá (quando precisa de gente, passa pra ti ou pro teu time com o resumo pronto) e chama de volta quem sumiu.</li>
+        <li><b>Anúncios e posts todo mês</b>Com as fotos reais da tua empresa, aprovados por um especialista antes de ir pro ar.</li>
+        <li><b>Implantação individual</b>Um especialista monta tudo contigo, na tua empresa ou na sede da escola.</li>
+      </ul>
+    </div>
+    <div class="passos">
+      <h3>Como funciona o Contrata a Maia</h3>
+      <ol>
+        <li><div><b>Chama a Maia no WhatsApp</b><span>Ela entende o teu negócio e marca 20 minutos com o time.</span></div></li>
+        <li><div><b>Fecha até 30/12 com 50% de desconto na implantação</b><span>Na ligação o time passa os valores. São 10 vagas em janeiro.</span></div></li>
+        <li><div><b>Implantação individual em janeiro</b><span>Com um especialista, na tua empresa ou na sede da escola. Depois, a Maia assume.</span></div></li>
+      </ol>
+      <a class="cta" href="https://wa.me/5551993767137" data-wa="contrata">Quero contratar a Maia</a>
+      <p class="prazo">50% de desconto na implantação pra quem fecha até 30/12. A conversa no WhatsApp marca 20 minutos com o time, que passa os valores e a data da tua implantação.</p>
+    </div>
+  </div>
+  <div class="porque">
+    <div class="box"><b>Por que tem data e vaga</b><span>São 10 vagas porque é o que o nosso time consegue implantar, uma a uma, em janeiro. A agenda vai por ordem de fechamento: quem reserva primeiro escolhe a data primeiro.</span></div>
+    <div class="maior"><b>Empresa com equipe de vendas ou mais de uma unidade?</b><span>Pra ti é o teunegócio OS: um sistema sob medida pra tua empresa, com a Maia dentro, ligando anúncio, atendimento, vendedores e unidades num lugar só. É o que roda hoje nas empresas que já usam. <a href="https://wa.me/5551993767137" data-wa="os">Fala com o time</a></span></div>
   </div>
 </section>
 
@@ -428,13 +748,13 @@ footer{padding-block:10px 40px;color:var(--mu);font-size:13px;text-align:center}
         <li><b>Vendas contadas</b>De qual anúncio veio cada uma</li>
         <li><b>Aprende todo mês</b>Repete o que vende, corta o que não vende</li>
       </ul>
-      <div class="box" style="margin:0 0 18px;background:var(--ac-bg);border-color:var(--ac-line)"><b>Valores</b><span>A gente passa no WhatsApp, junto com o que faz sentido pro teu negócio.</span></div>
-      <a class="cta" href="https://wa.me/5551995054548?text=Oi!%20Quero%20saber%20da%20Maia%20e%20da%20implanta%C3%A7%C3%A3o">Conversar no WhatsApp</a>
+      <div class="box" style="margin:0 0 18px;background:var(--ac-bg);border-color:var(--ac-line)"><b>Valor e condição do Contrata a Maia</b><span>Vêm na conversa de 20 minutos com o time, junto com o que faz sentido pro teu negócio.</span></div>
+      <a class="cta" href="https://wa.me/5551993767137" data-wa="preco">Quero contratar a Maia</a>
     </div>
     <div class="lado-p">
-      <div class="box"><b>Implantação presencial</b><span>Uma vez só. 3 horas na escola com um especialista, e o anúncio no ar em até 2 dias.</span></div>
-      <div class="box"><b>Passou das 1.000 conversas?</b><span>Tem pacote extra de conversas. A gente explica no WhatsApp.</span></div>
-      <div class="box"><b>A verba é tua</b><span>A verba do anúncio (a partir de R$ 20 por dia) e a taxa do WhatsApp tu paga direto pra Meta, no teu cartão. A conta é tua.</span></div>
+      <div class="box"><b>Implantação individual</b><span>Uma vez só. Contigo e um especialista, na tua empresa ou na sede da escola, e o anúncio no ar em até 2 dias.</span></div>
+      <div class="box"><b>Passou das 1.000 conversas?</b><span>Tem pacote extra de conversas. A gente explica na conversa.</span></div>
+      <div class="box"><b>A verba é tua</b><span>A verba do anúncio, que tu define, e a taxa do WhatsApp tu paga direto pra Meta, no teu cartão. A conta é tua.</span></div>
     </div>
   </div>
 </section>
@@ -442,46 +762,134 @@ footer{padding-block:10px 40px;color:var(--mu);font-size:13px;text-align:center}
 <section id="perguntas">
   <div class="cab"><span class="rot">Perguntas</span><h2>O que todo mundo pergunta.</h2></div>
   <div class="faq">
+    <details><summary>Por que fechar agora, em dezembro?</summary><p>Porque é o que garante a tua vaga na agenda de janeiro. São 10 implantações no mês e a agenda vai por ordem de fechamento. Quem fecha até 30/12 tem 50% de desconto na implantação. Os valores o time te passa na ligação.</p></details>
+    <details><summary>Quando começa?</summary><p>As implantações são em janeiro, por ordem de fechamento. A data da tua a gente marca junto, na conversa de 20 minutos com o time.</p></details>
+    <details><summary>E se minha empresa for maior?</summary><p>Se tu tem equipe de vendas ou mais de uma unidade, o caminho é o teunegócio OS: um sistema sob medida pra tua empresa, com a Maia dentro. Ele organiza os vendedores, as unidades e mostra de onde vem cada venda. Conta pro time na conversa como a tua empresa funciona.</p></details>
     <details><summary>Serve pro meu tipo de negócio?</summary><p>Serve pra negócio local que vende pelo WhatsApp: salão, clínica, loja, restaurante, oficina, pet shop, academia, prestador de serviço. Na implantação, tu e o especialista ensinam o teu negócio pra ela.</p></details>
     <details><summary>Como ela sabe o que funciona no meu negócio?</summary><p>Ela conta cada conversa e cada venda e liga cada venda ao anúncio que trouxe o cliente. Com isso, põe mais força no que vende e pausa o que gasta sem vender. As mudanças de verba passam pelo especialista e por ti.</p></details>
     <details><summary>Como ela fica mais esperta?</summary><p>Tudo que o especialista corrige vira regra. O anúncio que mais vende vira o modelo dos próximos. O que não funcionou não se repete. Por isso ela trabalha melhor no terceiro mês do que no primeiro.</p></details>
     <details><summary>Preciso entender de anúncio?</summary><p>Não. A Maia cria a campanha, o especialista aprova (está dentro da mensalidade) e tu dá um joinha pelo WhatsApp.</p></details>
     <details><summary>Vou perder o meu número de WhatsApp?</summary><p>Não. Ela trabalha no teu número de sempre e tu continua vendo todas as conversas no teu celular.</p></details>
-    <details><summary>O meu cliente sabe que é uma IA?</summary><p>Sabe. Ela se apresenta como a assistente virtual do teu negócio. Quando o cliente quer comprar ou falar com uma pessoa, ela te chama.</p></details>
+    <details><summary>O meu cliente sabe que é uma IA?</summary><p>Sabe. Ela se apresenta como a assistente virtual do teu negócio. Quando dá, ela mesma fecha a venda. Quando o cliente precisa de uma pessoa, ela chama tu ou o teu time.</p></details>
     <details><summary>Posso mandar áudio?</summary><p>Pode. Tu e os teus clientes podem mandar áudio. A Maia entende e responde por escrito.</p></details>
-    <details><summary>Quanto eu gasto além da mensalidade?</summary><p>A implantação, uma vez só (o valor a gente passa no WhatsApp). E a verba do anúncio, que tu define, e centavos de taxa do WhatsApp: esses dois vão direto no teu cartão, na Meta.</p></details>
+    <details><summary>Quanto eu gasto além da mensalidade?</summary><p>A implantação, uma vez só. Os valores a gente passa na conversa de 20 minutos. Fora isso, a verba do anúncio, que tu define, e centavos de taxa do WhatsApp: esses dois vão direto no teu cartão, na Meta.</p></details>
     <details><summary>E se eu quiser cancelar?</summary><p>Tu avisa e pronto. Não tem fidelidade nem multa. A conta de anúncio e o WhatsApp são teus e continuam contigo.</p></details>
   </div>
 </section>
 
 <section id="sedes">
-  <div class="cab"><span class="rot">Onde é</span><h2>A implantação é presencial, numa das nossas sedes.</h2><p class="lead">Tu senta com o especialista na escola, com calma, e sai com a Maia montada pro teu negócio.</p></div>
-  <div class="sedes">
-    <div class="sede"><img src="/img/ctd/sede-lajeado.jpg" alt="Sede da Carreira no Digital em Lajeado" loading="lazy" width="800" height="600"><div class="tx"><small>Sede</small><b>Lajeado</b><span>Rua Alberto Torres, 526, Centro</span></div></div>
-    <div class="sede"><img src="/img/ctd/sede-poa.jpg" alt="Sede da Carreira no Digital em Porto Alegre" loading="lazy" width="800" height="600"><div class="tx"><small>Sede</small><b>Porto Alegre</b><span>Av. Carlos Gomes, 1340, sala 904, Três Figueiras</span></div></div>
+  <div class="cab"><span class="rot">Onde é</span><h2>Implantação individual, na tua empresa ou na sede da escola.</h2><p class="lead">Tu escolhe onde. O especialista senta contigo, com calma, olha como a tua empresa vende de verdade e termina com a Maia montada pro teu negócio.</p></div>
+  <div class="base">
+    <div class="box"><b>Na tua empresa</b><span>O especialista vai até ti, no teu ambiente, com o teu time por perto.</span></div>
+    <div class="box"><b>Ou na sede da escola</b><span>Se preferir, a implantação é na nossa sede, em Lajeado. A data e o lugar a gente marca na conversa.</span></div>
+    <div class="box"><b>Base em Lajeado</b><span>A Carreira no Digital fica na Rua Alberto Torres, 526, Centro, Lajeado.</span></div>
   </div>
 </section>
 
 <div class="fim">
   <div>
-    <h2>Agenda a tua implantação.</h2>
-    <p>Chama a escola no WhatsApp e marca as 3 horas com o especialista, na sede de Lajeado ou de Porto Alegre. Em até 2 dias, o teu anúncio está no ar e a Maia está trabalhando pro teu negócio.</p>
-    <a class="cta" href="https://wa.me/5551995054548?text=Oi!%20Quero%20saber%20da%20Maia%20e%20da%20implanta%C3%A7%C3%A3o">Conversar no WhatsApp</a>
-    <div class="num">WhatsApp da escola <b id="num">(51) 99505-4548</b> <button type="button" id="copiar">Copiar</button></div>
+    <h2>Contrata a Maia. Ela começa a trabalhar em janeiro.</h2>
+    <p>Chama a Maia no WhatsApp e marca 20 minutos com o time. A gente passa os valores, tira as dúvidas e marca a data da tua implantação individual, na tua empresa ou na sede da escola, em janeiro.</p>
+    <a class="cta" href="https://wa.me/5551993767137" data-wa="fim">Quero contratar a Maia</a>
+    <div class="num">WhatsApp da Maia <b id="num">(51) 99376-7137</b> <button type="button" id="copiar">Copiar</button></div>
   </div>
   <img src="/maia/img/maia-tchau.webp" alt="A Maia acenando" loading="lazy">
 </div>
+
 </div></div>
 </main>
-<footer class="faixa">Maia · uma IA da Carreira no Digital · RS. Números de exemplo nos balões do topo. Anúncios de clientes reais da Carreira no Digital.</footer>
+<footer class="faixa">Maia · uma IA da Carreira no Digital · RS. Números de exemplo nos balões do topo. Contrata a Maia: 50% de desconto na implantação até 30/12, 10 vagas. Anúncios de clientes reais da Carreira no Digital.</footer>
 
 <script>
 document.getElementById('copiar').addEventListener('click',function(){
-  var t='51995054548',b=this;
+  var t='51993767137',b=this;
   navigator.clipboard.writeText(t).then(function(){b.textContent='Copiado'},function(){
     var r=document.createRange();r.selectNodeContents(document.getElementById('num'));var s=getSelection();s.removeAllRanges();s.addRange(r);
   });
 });
+// ---- 18/12: todos os botões vão pro WhatsApp da Maia (51 99376-7137) com o código #CONTRATAMAIA, que liga o funil do Contrata
+// a Maia na vendedora. Igual à página das lotéricas: com utm_content vira #CONTRATAMAIA-<UTM_CONTENT>, e vai junto o final
+// do visitante (a Maia grava no lead); o visitante e os cliques vão pro CRM (/api/track). O pixel de Contact fica no ouvinte do <head>.
+(function(){
+  var WA_NUM='5551993767137', WA_MSG='Oi! Quero contratar a Maia. #CONTRATAMAIA';
+  var CRM='https://carreiranodigital.vercel.app', TRACK=CRM+'/api/track', CAMP='contrata-a-maia';
+  function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,10);}
+  var vid,sid;try{vid=localStorage.getItem('cnd_vid');if(!vid){vid=uid();localStorage.setItem('cnd_vid',vid);}}catch(e){vid=uid();}
+  try{sid=sessionStorage.getItem('cnd_sid');if(!sid){sid=uid();sessionStorage.setItem('cnd_sid',sid);}}catch(e){sid=uid();}
+  var qs=new URLSearchParams(location.search),fbclid=qs.get('fbclid');
+  var utm={source:qs.get('utm_source')||'',medium:qs.get('utm_medium')||'',campaign:qs.get('utm_campaign')||CAMP,content:qs.get('utm_content')||''};
+  var ver=String(utm.content||'').replace(/[^a-z0-9-]/gi,'').toUpperCase().slice(0,20), vfim=String(vid).replace(/[^a-z0-9]/gi,'').toLowerCase().slice(-6);
+  WA_MSG=WA_MSG.replace('#CONTRATAMAIA','#CONTRATAMAIA'+(ver?'-'+ver:'')+' · '+vfim);
+  var url='https://wa.me/'+WA_NUM+'?text='+encodeURIComponent(WA_MSG);
+  function track(evento,meta){try{var p=JSON.stringify({visitor_id:vid,sessao_id:sid,evento:evento,url:location.href,referrer:document.referrer,utm_source:utm.source,utm_medium:utm.medium,utm_campaign:utm.campaign,utm_content:utm.content,fbclid:fbclid,meta:meta||null});if(navigator.sendBeacon){navigator.sendBeacon(TRACK,new Blob([p],{type:'text/plain'}));}else{fetch(TRACK,{method:'POST',headers:{'Content-Type':'text/plain'},body:p,keepalive:true});}}catch(e){}}
+  track('page_view');
+  var hit={};window.addEventListener('scroll',function(){var h=document.documentElement,max=(h.scrollHeight-h.clientHeight)||1,pct=(h.scrollTop||document.body.scrollTop)/max*100;if(pct>=50&&!hit[50]){hit[50]=1;track('scroll_50');}if(pct>=90&&!hit[90]){hit[90]=1;track('scroll_90');}},{passive:true});
+  [].forEach.call(document.querySelectorAll('a[data-wa]'),function(a){
+    a.setAttribute('href',url);a.setAttribute('target','_blank');a.setAttribute('rel','noopener');
+    a.addEventListener('click',function(){var o=a.getAttribute('data-wa');track('clique_wa',{botao:o,oferta:'Contrata a Maia'});try{if(window.fbq)fbq('track','InitiateCheckout',{content_name:'Maia',content_category:'Contrata a Maia',currency:'BRL',value:500});}catch(e){}});
+  });
+})();
+// 18/12: o caminho completo. Computador (> 1040px): uma linha do tempo só, em loop, que começa quando a seção aparece;
+// pausa fora da tela; botões pausar/repetir; linhas entre os passos e a venda voltando pro anúncio.
+// Até 1040px: cada passo roda a sua parte quando chega na tela. Sem IntersectionObserver ou com "reduzir movimento": parado.
+(function(){
+  var sec = document.getElementById('caminho'), q = document.getElementById('cm-quadro'); if (!q) return
+  var svg = document.getElementById('cm-svg'), rot = document.getElementById('cm-rot')
+  var cards = [].slice.call(q.querySelectorAll('.cm-p'))
+  var mqDesk = matchMedia('(min-width:1041px)')
+  function px(el){ var a = el.getBoundingClientRect(), b = q.getBoundingClientRect(); return { l:a.left-b.left, t:a.top-b.top, r:a.right-b.left, b:a.bottom-b.top, w:a.width, h:a.height } }
+  function seta(x,y,d){ var s = 7; return d==='r' ? 'M'+(x-s)+','+(y-s)+' L'+x+','+y+' L'+(x-s)+','+(y+s) : d==='l' ? 'M'+(x+s)+','+(y-s)+' L'+x+','+y+' L'+(x+s)+','+(y+s) : d==='d' ? 'M'+(x-s)+','+(y-s)+' L'+x+','+y+' L'+(x+s)+','+(y-s) : 'M'+(x-s)+','+(y+s)+' L'+x+','+y+' L'+(x+s)+','+(y+s) }
+  function desenha(){
+    if (!mqDesk.matches) return
+    var c = cards.map(px), P = svg.querySelectorAll('path'), g = 6, y1 = c[0].t + 34, y2 = c[3].t + 34
+    var L = [
+      ['M'+(c[0].r+g)+','+y1+' H'+(c[1].l-g), seta(c[1].l-g,y1,'r')],
+      ['M'+(c[1].r+g)+','+y1+' H'+(c[2].l-g), seta(c[2].l-g,y1,'r')],
+      ['M'+(c[2].l+c[2].w/2)+','+(c[2].b+g)+' V'+(c[3].t-g), seta(c[2].l+c[2].w/2,c[3].t-g,'d')],
+      ['M'+(c[3].l-g)+','+y2+' H'+(c[4].r+g), seta(c[4].r+g,y2,'l')],
+      ['M'+(c[4].l-g)+','+y2+' H'+(c[5].r+g), seta(c[5].r+g,y2,'l')]
+    ]
+    var meio = (Math.max(c[0].b,c[1].b) + c[4].t) / 2, sx = c[4].l + c[4].w * .5, ex = c[0].l + c[0].w * .5, r = 14
+    L.push(['M'+sx+','+(c[4].t-g)+' V'+(meio+r)+' Q'+sx+','+meio+' '+(sx-r)+','+meio+' H'+(ex+r)+' Q'+ex+','+meio+' '+ex+','+(meio-r)+' V'+(c[0].b+g), seta(ex,c[0].b+g,'u')])
+    L.forEach(function(p,i){ P[i*2].setAttribute('d',p[0]); P[i*2+1].setAttribute('d',p[1]) })
+    rot.style.left = ((sx+ex)/2) + 'px'; rot.style.top = meio + 'px'
+  }
+  desenha()
+  addEventListener('resize', desenha)
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(desenha)
+  if ('ResizeObserver' in window) new ResizeObserver(desenha).observe(q)
+
+  var calmo = matchMedia('(prefers-reduced-motion: reduce)').matches
+  if (calmo || !('IntersectionObserver' in window)) return
+  q.classList.remove('cm-estatico'); sec.classList.add('cm-anima')
+  cards.forEach(function(c,i){ c.ini = +c.getAttribute('data-ini'); c.fim = i < cards.length-1 ? +cards[i+1].getAttribute('data-ini') : 17000; c.t0 = null })
+  var itens = [].slice.call(q.querySelectorAll('.cm-p [data-t]')).map(function(el){
+    var de = el.getAttribute('data-de'), ref = de ? cards[+de-1] : el.closest('.cm-p')
+    return { el:el, ref:ref, t:+el.getAttribute('data-t'), ate: el.hasAttribute('data-ate') ? +el.getAttribute('data-ate') : null }
+  })
+  var soltos = [].slice.call(q.querySelectorAll('[data-abs]')).map(function(el){ return { el:el, t:+el.getAttribute('data-abs') } })
+  var FIM = 18500, tempo = 0, tocando = true, naTela = false, ultimo = null
+  var btP = document.getElementById('cm-pausa'), btR = document.getElementById('cm-repete')
+  function liga(el, sim){ if (el.classList.contains('on') !== sim) el.classList.toggle('on', sim) }
+  function relogio(card, agora){ return mqDesk.matches ? tempo - card.ini : (card.t0 == null ? -1 : agora - card.t0) }
+  function aplica(agora){
+    cards.forEach(function(c){ var l = relogio(c, agora); c.classList.toggle('vivo', l >= 0); c.classList.toggle('ativo', mqDesk.matches ? (l >= 0 && tempo < c.fim) : (l >= 0 && l < 3600)) })
+    itens.forEach(function(it){ var l = relogio(it.ref, agora); liga(it.el, l >= it.t); it.el.classList.toggle('fora', it.ate != null && l >= it.ate) })
+    soltos.forEach(function(s){ liga(s.el, mqDesk.matches && tempo >= s.t) })
+  }
+  function passo(agora){
+    if (ultimo != null && mqDesk.matches && tocando && naTela) { tempo += Math.min(agora - ultimo, 100); if (tempo >= FIM) tempo = 0 }
+    ultimo = agora; aplica(agora); requestAnimationFrame(passo)
+  }
+  function modo(){ sec.classList.toggle('cm-desk', mqDesk.matches); tempo = 0; desenha() }
+  modo(); (mqDesk.addEventListener ? mqDesk.addEventListener('change', modo) : mqDesk.addListener(modo))
+  new IntersectionObserver(function(es){ naTela = es[0].isIntersecting }, { threshold: .2 }).observe(q)
+  var io = new IntersectionObserver(function(es){ es.forEach(function(e){ if (e.isIntersecting && e.target.t0 == null && !mqDesk.matches) { e.target.t0 = performance.now(); io.unobserve(e.target) } }) }, { rootMargin: '0px 0px -15% 0px', threshold: .35 })
+  cards.forEach(function(c){ io.observe(c) })
+  btP.addEventListener('click', function(){ tocando = !tocando; btP.textContent = tocando ? 'Pausar' : 'Continuar' })
+  btR.addEventListener('click', function(){ tempo = 0; tocando = true; btP.textContent = 'Pausar' })
+  requestAnimationFrame(passo)
+})();
 // a história dos setores: cada setor "acende" quando chega na tela e o pacote desce pro próximo; a linha enche com a rolagem.
 // Sem "reduzir movimento" e com IntersectionObserver; senão fica tudo parado e visível.
 (function(){
