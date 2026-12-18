@@ -426,12 +426,16 @@ export async function atendeVenda(id: string) {
   const maia2027 = ehMaia2027(lead, textosCliente)
   const loterica = !maia2027 && !diag && ehLoterica(lead, textosCliente)
   // funil sempre com rastreio: na 1ª vez no #MAIA2027 grava no lead de qual anúncio ele veio (#MAIA2027-<utm_content> · visitante)
+  let leadMeta2027: Promise<any> | null = null
   if (maia2027 && lead?.id && lead?.qualificacao?.maia_funil !== 'maia2027') {
     try {
       const { origemMaia2027 } = await import('./origem-loterica')
       const orig = await origemMaia2027(lead, textosCliente, PROMO_MAIA2027.nome)
       if (orig) { await E.atualizaLead(lead.id, orig); Object.assign(lead, orig) }
     } catch { /* rastreio nunca trava a conversa */ }
+    // 18/12 (rastreio-2027.ts): o Lead vai pra Meta (CAPI, pixel da página /maia) enquanto a IA pensa; o fechaMaia2027 espera e mescla
+    // a hora gravada (maia_rastreio.lead_meta_em), pra a gravação da etapa não apagar o rastreio
+    leadMeta2027 = import('./rastreio-2027').then(R => R.enviaLeadMeta({ ...lead, whatsapp: lead.whatsapp || cv.telefone }, textosCliente)).catch(() => null)
   }
   // 08/12 (Guto: funil sempre com rastreio): grava no lead de qual anúncio ele veio (código #LOTERICA-V1 · visitante do site)
   if (loterica && lead?.id && !lead.utm_content) {
@@ -587,7 +591,7 @@ Responda a(s) última(s) mensagem(ns). Responda SÓ neste formato:
   for (const t of o.mensagens) await registraSaida(cv, 'ia', t, await enviaTexto(cv.telefone, t))
   // a etapa da Maia no lead (e o andamento quando muda)
   const q = lead.qualificacao || {}
-  if (maia2027) return fechaMaia2027({ E, cv, id, lead, q, o, ligacao })
+  if (maia2027) return fechaMaia2027({ E, cv, id, lead, q, o, ligacao, leadMeta: leadMeta2027, textos: textosCliente })
   if (loterica) return fechaLoterica({ E, cv, id, lead, q, o, ligacao })
   if (oferta === 'regional') return fechaRegional({ E, cv, id, lead, q, o, ligacao })
   const etapaAntes = q.maia_etapa || 'novo'
@@ -716,7 +720,7 @@ async function fechaLoterica(x: { E: Escola; cv: any; id: string; lead: any; q: 
 // ---------- 18/12: o fim do atendimento do funil #MAIA2027 ("Contrata a Maia") ----------
 // Igual à lotérica no essencial: ligação marcada vira "reuniao" e avisa o vendedor da vez (Rick até 22/12, Mateus de 23/12 a
 // 04/01) e o Guto; quer reservar já vira "proposta" (o vendedor manda o link da reserva). maia_funil 'maia2027', oferta regional.
-async function fechaMaia2027(x: { E: Escola; cv: any; id: string; lead: any; q: any; o: ReturnType<typeof leResposta>; ligacao: any }) {
+async function fechaMaia2027(x: { E: Escola; cv: any; id: string; lead: any; q: any; o: ReturnType<typeof leResposta>; ligacao: any; leadMeta?: Promise<any> | null; textos?: string[] }) {
   const { E, cv, id, lead, q, o, ligacao } = x
   const P = PROMO_MAIA2027
   const etapaAntes = q.maia_etapa || 'novo'
@@ -726,8 +730,39 @@ async function fechaMaia2027(x: { E: Escola; cv: any; id: string; lead: any; q: 
   await db.atualiza('wa_conversas', { id }, { ia_respostas: (cv.ia_respostas || 0) + 1, ...(humano ? { modo: 'humano' } : {}) })
   const qualif = { ...(q.maia_qualif || {}), ...o.qualif }
   const uf = /^[A-Z]{2}$/.test(String(qualif.uf || '').toUpperCase()) ? String(qualif.uf).toUpperCase() : (q.uf || null)
+  // 18/12 (rastreio-2027.ts): Lead/Schedule pra Meta e o link da reserva de R$ 500. O link vai SÓ no aviso do vendedor (ele manda na
+  // ligação); a Maia nunca manda link pro lead. Cada função grava a sua parte em maia_rastreio; aqui as partes entram em "novo" pra a
+  // gravação da etapa não apagar nada. Nada disso trava a conversa: as mensagens pro lead já saíram.
+  const rastreio: Record<string, any> = {}
+  let linkReserva: string | null = null
+  const querFechar = o.acao === 'comecar' || (humano && /fech|pag|reserv|contrat|assin|link|pix|boleto|cart[aã]o/i.test(o.motivo || ''))
+  try {
+    const R = await import('./rastreio-2027')
+    const leadR = { ...lead, nome: lead.nome || cv.nome || null, whatsapp: lead.whatsapp || cv.telefone, qualificacao: { ...q } }
+    const lm: any = x.leadMeta ? await Promise.race([x.leadMeta, new Promise(r => setTimeout(() => r(null), 8000))]).catch(() => null) : null
+    if (lm?.patch) Object.assign(rastreio, lm.patch)
+    if (ligacao) {
+      rastreio.ligacao_em = ligacao.horario.inicio
+      const s = await R.enviaLigacaoMeta(leadR, { ligacao_em: ligacao.horario.inicio, textos: x.textos || [] })
+      if (s.patch) Object.assign(rastreio, s.patch)
+    }
+    if (promoValendo() && (ligacao || querFechar)) {
+      const l = await R.criaLinkReserva(leadR)
+      if (l.url) linkReserva = l.url
+      if (l.patch) Object.assign(rastreio, l.patch)
+      if (!l.ok) console.error('maia2027: link da reserva falhou', l.erro)
+    }
+  } catch (e) { console.error('maia2027: rastreio', e) }
+  // qualificado: marcou a ligação ou respondeu as 5 perguntas; fora: nutrir/perdido pelo filtro (sem ligação marcada)
+  const cincoRespostas = ['decide', 'pessoas', 'volume', 'perde_cliente', 'anuncia'].every(k => !!qualif[k])
+  const temLigacao = !!(ligacao || q.maia_ligacao?.inicio)
+  const qualificado = temLigacao ? { maia_qualificado: true, maia_fora_motivo: null }
+    : ['nutrir', 'perdido'].includes(o.acao) ? { maia_qualificado: false, maia_fora_motivo: o.motivo || (o.acao === 'nutrir' ? 'não decide / sem volume' : 'sem motivo') }
+    : cincoRespostas ? { maia_qualificado: true, maia_fora_motivo: null } : {}
   const novo: any = {
     ...q, produto: q.produto || 'Maia', maia_funil: 'maia2027', maia_promo: P.nome, maia_oferta: 'regional', maia_etapa: etapa, maia_qualif: qualif,
+    ...qualificado,
+    ...(Object.keys(rastreio).length ? { maia_rastreio: { ...(q.maia_rastreio || {}), ...rastreio } } : {}),
     ...(o.nota ? { maia_nota: o.nota } : {}),
     ...(qualif.cidade && !q.cidade ? { cidade: qualif.cidade } : {}),
     ...(uf && !q.uf ? { uf } : {}),
@@ -750,12 +785,14 @@ async function fechaMaia2027(x: { E: Escola; cv: any; id: string; lead: any; q: 
       : o.acao === 'perdido' ? `${P.nome} · perdido: ${o.motivo || 'sem motivo'}.`
       : humano ? `${P.nome} · passou pro time (${o.motivo || 'pediu'}). A IA parou nessa conversa.`
       : `Veio pelo anúncio/site da promoção ${P.nome} (${CODIGO_MAIA2027}${lead.utm_content ? ', anúncio ' + lead.utm_content : ''}): a Maia começou a conversar no WhatsApp.`
-    await E.andamento(lead.id, `${nota} ${resumo}`.trim(), ETAPA_FUNIL[etapa] || null).catch(() => null)
+    await E.andamento(lead.id, `${nota} ${resumo}${linkReserva ? ' Link da reserva (o vendedor manda na ligação): ' + linkReserva : ''}`.trim(), ETAPA_FUNIL[etapa] || null).catch(() => null)
   }
   const antes = ligacao && q.maia_ligacao?.inicio && q.maia_ligacao.inicio !== ligacao.horario.inicio ? q.maia_ligacao.inicio : null
-  if (o.acao === 'ligacao' && ligacao) await avisaLigacaoMarcada(antes ? `ligação remarcada (${P.nome})` : `ligação marcada (${P.nome})`, `${ligacao.horario.rotulo}${antes ? ' (antes: ' + rotulo(antes) + ')' : ''}, quem liga: ${vendedor.nome}: ${quem}, fone ${fone}. ${cond} ${resumo}`, vendedor)
-  if (o.acao === 'comecar') await avisaVendedor(vendedor, `quer reservar a vaga (${P.nome}) 💰`, `${quem}, fone ${fone}. ${promoValendo() ? `Mandar o link da reserva (R$ ${P.reserva}) e combinar a implantação.` : 'Condição de dezembro acabou: montar a proposta.'} ${resumo}`)
-  if (humano) await avisaVendedor(vendedor, `passa pro time (${P.nome})`, `${quem}, fone ${fone}: ${o.motivo || 'pediu uma pessoa'}. ${resumo}`)
+  // o link vai logo depois do fone: com a janela de 24 h fechada o aviso vira o modelo maia_novidades, que leva só as 300 primeiras letras
+  const linhaLink = linkReserva ? `\nLink da reserva deste lead (mandar só na ligação): ${linkReserva}\n` : ' '
+  if (o.acao === 'ligacao' && ligacao) await avisaLigacaoMarcada(antes ? `ligação remarcada (${P.nome})` : `ligação marcada (${P.nome})`, `${ligacao.horario.rotulo}${antes ? ' (antes: ' + rotulo(antes) + ')' : ''}, quem liga: ${vendedor.nome}: ${quem}, fone ${fone}.${linhaLink}${cond} ${resumo}`, vendedor)
+  if (o.acao === 'comecar') await avisaVendedor(vendedor, `quer reservar a vaga (${P.nome}) 💰`, `${quem}, fone ${fone}.${linhaLink}${promoValendo() ? `Mandar o link da reserva (R$ ${P.reserva}) e combinar a implantação.` : 'Condição de dezembro acabou: montar a proposta.'} ${resumo}`)
+  if (humano) await avisaVendedor(vendedor, `passa pro time (${P.nome})`, `${quem}, fone ${fone}: ${o.motivo || 'pediu uma pessoa'}.${querFechar ? linhaLink : ' '}${resumo}`)
   if (o.acao === 'ligacao' && ligacao || o.acao === 'comecar' || humano) await avisaTime(o.acao === 'comecar' ? `${P.nome}: quer reservar 💰` : o.acao === 'ligacao' ? `${P.nome}: ligação marcada com o ${vendedor.nome}` : `${P.nome}: passa pro time`, `${quem}: ${resumo}`, false)
   return { ok: true, acao: o.acao, etapa, lead_id: lead.id, enviadas: o.mensagens.length, oferta: 'maia2027', ligacao: ligacao ? ligacao.horario.inicio : null, vendedor: ligacao ? vendedor.nome : null, simulado: ehSimulado(cv.telefone) }
 }

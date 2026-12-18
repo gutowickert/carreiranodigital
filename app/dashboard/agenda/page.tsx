@@ -1226,6 +1226,48 @@ function Combinar({ it, onPronto }: { it: Item; onPronto: () => void }) {
   )
 }
 
+// 18/12/2026: como foi a ligação marcada pela Maia. Os mesmos 4 resultados que o vendedor responde no WhatsApp da Maia
+// (app/api/maia/resultado-ligacao → lib/maia/ligacao-rick.ts): grava no lead, move a etapa e, se não atendeu, a Maia chama pra remarcar.
+const RES_LIGACAO: { k: 'fechou' | 'pensar' | 'nao_atendeu' | 'nao_quer'; rotulo: string }[] = [
+  { k: 'fechou', rotulo: 'Fechou a reserva' }, { k: 'pensar', rotulo: 'Vai pensar' }, { k: 'nao_atendeu', rotulo: 'Não atendeu' }, { k: 'nao_quer', rotulo: 'Não quer' },
+]
+function ResultadoLigacaoMaia({ it }: { it: Item }) {
+  const [atual, setAtual] = useState<any>(null)
+  const [retomar, setRetomar] = useState('')
+  const [pensando, setPensando] = useState(false)
+  const [salvando, setSalvando] = useState(false)
+  const [msg, setMsg] = useState('')
+  useEffect(() => {
+    fetchAuth(`/api/maia/resultado-ligacao?evento=${encodeURIComponent(it.id)}`).then(r => r.json()).then(j => setAtual(j?.resultado || null)).catch(() => null)
+  }, [it.id])
+  async function grava(k: string) {
+    if (k === 'pensar' && !pensando) { setPensando(true); return }
+    setSalvando(true); setMsg('')
+    const j = await fetchAuth('/api/maia/resultado-ligacao', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ evento: it.id, resultado: k, retomar_em: k === 'pensar' ? retomar : undefined }) }).then(r => r.json()).catch(() => ({ ok: false, error: 'falha' }))
+    setSalvando(false); setPensando(false)
+    if (!j.ok) { setMsg(j.error || 'não gravou'); return }
+    setAtual(j.resultado)
+    setMsg(k === 'nao_atendeu' ? (j.remarcar?.ok ? 'Gravado. A Maia chamou ele pra remarcar.' : `Gravado. A Maia não chamou pra remarcar (${j.remarcar?.motivo || 'erro'}).`) : 'Gravado.')
+  }
+  const rot = (k: string) => RES_LIGACAO.find(r => r.k === k)?.rotulo || k
+  return (
+    <div style={{ border: '1px solid var(--border)', borderRadius: 8, padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <div style={{ fontSize: 12.5, color: 'var(--text-2)', fontWeight: 600 }}>Como foi a ligação?</div>
+      {atual && <div style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>Registrado: {rot(atual.resultado)}{atual.por ? ` (${atual.por})` : ''}{atual.retomar_em ? `, retomar em ${new Date(atual.retomar_em).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })}` : ''}</div>}
+      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+        {RES_LIGACAO.map(r => <button key={r.k} disabled={salvando} onClick={() => grava(r.k)} style={{ ...btnSec, padding: '7px 10px', fontSize: 12.5, opacity: salvando ? 0.5 : 1 }}>{r.rotulo}</button>)}
+      </div>
+      {pensando && (
+        <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+          <input type="date" value={retomar} onChange={e => setRetomar(e.target.value)} style={{ ...inp, width: 'auto' }} />
+          <button disabled={salvando} onClick={() => grava('pensar')} style={{ ...btnPri, padding: '7px 10px', fontSize: 12.5 }}>{retomar ? 'Gravar com a data' : 'Gravar sem data'}</button>
+        </div>
+      )}
+      {msg && <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{msg}</div>}
+    </div>
+  )
+}
+
 function ModalDetalhe({ it, eu, ativos, nomeDe, ocupado, podeNaoLido, onNaoLido, podeEditar, onEditar, onFechar, onPegar, onConcluir, onPublico, onAjuda, onCombinado }: {
   it: Item; eu: Eu; ativos: Pessoa[]; nomeDe: (id: string | null) => string | null; ocupado: boolean
   podeNaoLido: boolean; onNaoLido: () => void
@@ -1302,6 +1344,7 @@ function ModalDetalhe({ it, eu, ativos, nomeDe, ocupado, podeNaoLido, onNaoLido,
       )}
 
       {it.fonte === 'agenda' && !it.concluido && <div><GravarEncontro contextoTipo="agenda" contextoId={it.id} titulo={it.titulo} onPronto={onCombinado} /></div>}
+      {it.fonte === 'agenda' && it.tipo === 'ligacao' && /^Ligação Maia/.test(it.titulo) && Date.parse(it.inicio) <= Date.now() && <ResultadoLigacaoMaia it={it} />}
       {pedindo ? (
         <>
           <p style={{ fontSize: 12.5, color: 'var(--text-muted)', lineHeight: 1.55 }}>

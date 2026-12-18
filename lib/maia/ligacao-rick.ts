@@ -44,7 +44,12 @@ type Agenda = {
   cria(ev: { inicio: string; fim: string; titulo: string; descricao: string; lead_id: string | null; usuario_id?: string }): Promise<{ id: string }>
   ligacoes(de: string, ate: string): Promise<{ id: string; inicio: string; titulo: string; descricao: string | null; lead_id: string | null; usuario_id?: string | null }[]>
   conf(): Promise<Partial<Conf>>
+  // 18/12 (resultado da ligação): as ligações da Maia que já aconteceram, concluídas ou não (o vendedor pode ter marcado como
+  // feita na agenda), e uma ligação pelo id (botões do painel). Opcionais: no teste, sem elas, usa ligacoes().
+  ligacoesPassadas?(de: string, ate: string): Promise<LigacaoAgenda[]>
+  evento?(id: string): Promise<LigacaoAgenda | null>
 }
+export type LigacaoAgenda = { id: string; inicio: string; fim?: string | null; titulo: string; descricao: string | null; lead_id: string | null; usuario_id?: string | null }
 
 async function agenda(): Promise<Agenda> {
   const fake = (globalThis as any).__maiaAgendaFake
@@ -89,6 +94,16 @@ async function agenda(): Promise<Agenda> {
       const { data } = await sb.from('agenda_eventos').select('id,inicio,titulo,descricao,lead_id,usuario_id').eq('org_id', ORG_CND)
         .in('usuario_id', [RICK.id, MATEUS.id]).eq('tipo', 'ligacao').is('criado_por', null).eq('concluido', false).gte('inicio', de).lte('inicio', ate).limit(50)
       return data || []
+    },
+    async ligacoesPassadas(de, ate) {
+      const { data } = await sb.from('agenda_eventos').select('id,inicio,fim,titulo,descricao,lead_id,usuario_id').eq('org_id', ORG_CND)
+        .in('usuario_id', [RICK.id, MATEUS.id]).eq('tipo', 'ligacao').is('criado_por', null).gte('inicio', de).lte('inicio', ate).limit(100)
+      return data || []
+    },
+    async evento(id) {
+      const { data } = await sb.from('agenda_eventos').select('id,inicio,fim,titulo,descricao,lead_id,usuario_id').eq('org_id', ORG_CND)
+        .eq('id', id).eq('tipo', 'ligacao').maybeSingle()
+      return data || null
     },
   }
 }
@@ -330,4 +345,347 @@ export async function lembraDono(l: { descricao: string | null }, quando: string
   const r = await enviaTexto(fone, texto)
   await registraSaida(cv, 'ia', texto, r).catch(() => null)
   return { ok: !!r?.ok }
+}
+
+// ======================================================================================================================
+// 18/12 (#MAIA2027, regional e lotérica): o RESULTADO DA LIGAÇÃO. Até aqui ninguém registrava se a ligação aconteceu.
+//   1) perguntaResultadoLigacoes (rotina de hora em hora, ao lado de lembraLigacoes): ligação da Maia que terminou há 15 min
+//      ou mais (e começou há menos de 24 h) → pergunta UMA vez pro vendedor que ligou (avisaVendedor): "Como foi a ligação com
+//      <nome> (<empresa>, <hora>)? 1 fechou a reserva · 2 vai pensar · 3 não atendeu · 4 não quer". A marca idempotente fica
+//      em oito_estado, chave 'resultado_ligacao_<id do evento>' (igual ao 'lembrete_ligacao_'), com o wamid da pergunta.
+//   2) respostaResultadoVendedor (webhook do número da Maia, conversa do time): reconhece a resposta do Rick, do Mateus ou do
+//      Guto (pela mensagem citada; sem citar, a última pergunta pendente pra quem respondeu, nas últimas 24 h) e grava.
+//   3) registraResultadoLigacao: o mesmo registro, usado pelo WhatsApp e pelos botões da agenda (app/api/maia/resultado-ligacao).
+// O contrato no lead: qualificacao.maia_rastreio.ligacao_resultado = { resultado, em, por, retomar_em? }, sempre MESCLADO
+// (outra frente grava maia_rastreio.lead_meta_em, ligacao_em, reserva). Andamento em lead_andamentos.
+//   fechou → maia_etapa 'proposta' (vira ganho quando o Pix cair, outra frente); pensar → pergunta "quando retomo?" e, com a
+//   data, lembra o vendedor da vez nesse dia; nao_atendeu → a Maia chama o lead pra remarcar com 2 horários livres (só com a
+//   janela de 24 h aberta); nao_quer → 'perdido', motivo 'não quis na ligação'.
+// Em teste: globalThis.__maiaAvisoVendedorFake(v, titulo, texto) → { ok, wamid } substitui o envio pro vendedor.
+// ======================================================================================================================
+export type ResultadoLigacao = 'fechou' | 'pensar' | 'nao_atendeu' | 'nao_quer'
+export const RESULTADO_TXT: Record<ResultadoLigacao, string> = { fechou: 'fechou a reserva', pensar: 'vai pensar', nao_atendeu: 'não atendeu', nao_quer: 'não quer' }
+const OPCOES_TXT = 'Responde com o número: 1 fechou a reserva · 2 vai pensar · 3 não atendeu · 4 não quer'
+const chaveResultado = (id: string) => 'resultado_ligacao_' + id
+const CHAVE_RETOMADAS = 'retomadas_ligacao'
+const fim8 = (x: any) => String(x || '').replace(/\D/g, '').slice(-8)
+const semAc = (s: any) => String(s ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim()
+const ehMaia2027Desc = (d: any) => /#MAIA2027|#CONTRATAMAIA/.test(String(d || ''))
+const ehLotericaDesc = (d: any) => /#LOTERICA/.test(String(d || ''))
+const foneDaLigacao = (d: any) => (String(d || '').match(/Ligar para (\d{10,16})/) || [])[1] || ''
+
+// quem fez a ligação (dono do evento na agenda) e pra qual WhatsApp o aviso dele vai de fato (o mesmo caminho de avisaVendedor)
+function quemLigou(l: { usuario_id?: string | null }, conf: Conf): Vendedor {
+  return l.usuario_id === MATEUS.id ? { ...MATEUS, whatsapp: conf.mateus_whatsapp ?? MATEUS.whatsapp } : RICK
+}
+function destinoDoAviso(v: Vendedor): string {
+  if (v.id === RICK.id) return RICK.whatsapp
+  const w = v.whatsapp || (v.id === MATEUS.id ? String(process.env.MAIA_MATEUS_WHATS || '').replace(/\D/g, '') : '')
+  return w || RICK.whatsapp   // sem WhatsApp do Mateus o aviso cai no Rick (avisaVendedor)
+}
+async function avisoProVendedor(v: Vendedor, titulo: string, texto: string): Promise<{ ok: boolean; wamid?: string | null }> {
+  const fake = (globalThis as any).__maiaAvisoVendedorFake
+  if (fake) return fake(v, titulo, texto)
+  return avisaVendedor(v, titulo, texto) as any
+}
+// "Nome · Contrata a Maia 2027 · Empresa (Cidade)" → nome e empresa
+function partesDoTitulo(titulo: string) {
+  const p = String(titulo || '').replace(/^Ligação Maia · /, '').split(' · ').map(x => x.trim()).filter(Boolean)
+  return { nome: p[0] || 'o cliente', empresa: p.slice(1).filter(x => !/^Contrata a Maia/i.test(x)).join(' · ') }
+}
+const horaDaLigacao = (inicio: string, agora: Date) => {
+  const t = Date.parse(inicio)
+  const h = hora(new Date(t + BR).toISOString().slice(11, 16))
+  return diaBR(t) === diaBR(agora.getTime()) ? h : `${diaBR(t).slice(8, 10)}/${diaBR(t).slice(5, 7)} às ${h}`
+}
+export function textoPerguntaResultado(l: { titulo: string; inicio: string }, agora = new Date()) {
+  const { nome, empresa } = partesDoTitulo(l.titulo)
+  return `Como foi a ligação com ${nome} (${empresa ? empresa + ', ' : ''}${horaDaLigacao(l.inicio, agora)})? ${OPCOES_TXT}`
+}
+
+// "1", "1.", "1 fechou", "fechou", "não atendeu"... (não confunde com data: "10/01" ou "1/2")
+export function leResultado(texto: string): ResultadoLigacao | null {
+  const s = semAc(texto)
+  const n = /^([1-4])(?![\d/:h])/.exec(s)?.[1]
+  if (n) return (['fechou', 'pensar', 'nao_atendeu', 'nao_quer'] as const)[Number(n) - 1]
+  if (/^(fechou|fechad[oa]|reservou|fechamos|pagou|vai pagar)\b/.test(s)) return 'fechou'
+  if (/^(vai pensar|pensar|pensando|ficou de pensar|vai ver|vai falar com)\b/.test(s)) return 'pensar'
+  if (/^(nao atendeu|n atendeu|nao atende|ninguem atendeu|caixa postal|nao consegui falar)\b/.test(s)) return 'nao_atendeu'
+  if (/^(nao quer|nao quis|sem interesse|nao tem interesse|desistiu)\b/.test(s)) return 'nao_quer'
+  return null
+}
+
+// a data da retomada: hoje, amanhã, depois de amanhã, dia da semana, dd/mm(/aaaa), "semana que vem", "daqui a N dias".
+// Devolve o dia às 9h (Brasília) em ISO; null se não entendeu; 'sem_data' se ele disse que não tem data.
+const DIAS_SEMANA: Record<string, number> = { domingo: 0, segunda: 1, terca: 2, quarta: 3, quinta: 4, sexta: 5, sabado: 6 }
+export function leDataRetomada(texto: string, agora = new Date()): string | 'sem_data' | null {
+  const s = semAc(texto)
+  if (/^(sem data|nao sei|nao tem data|ele (me )?(chama|liga|avisa)|ele vai (chamar|ligar|avisar))/.test(s)) return 'sem_data'
+  const hoje = diaBR(agora.getTime())
+  const somaDias = (n: number) => diaBR(Date.parse(hoje + 'T12:00:00Z') + n * 24 * H)
+  let dia: string | null = null
+  let m: RegExpMatchArray | null
+  if ((m = s.match(/(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?/))) {
+    const dd = m[1].padStart(2, '0'), mm = m[2].padStart(2, '0')
+    let aa = m[3] ? (m[3].length === 2 ? '20' + m[3] : m[3]) : hoje.slice(0, 4)
+    if (!m[3] && `${aa}-${mm}-${dd}` < hoje) aa = String(Number(aa) + 1)
+    const d = `${aa}-${mm}-${dd}`
+    if (!isNaN(Date.parse(d + 'T12:00:00Z')) && Number(mm) <= 12 && Number(dd) <= 31) dia = d
+  } else if (/depois de amanha/.test(s)) dia = somaDias(2)
+  else if (/amanha/.test(s)) dia = somaDias(1)
+  else if (/\bhoje\b/.test(s)) dia = hoje
+  else if ((m = s.match(/(?:daqui a|em|daqui)\s+(\d{1,2})\s+dias?/))) dia = somaDias(Number(m[1]))
+  else if (/(semana que vem|proxima semana)/.test(s)) { const w = semanaBR(hoje); dia = somaDias(((8 - w) % 7) || 7) }
+  else {
+    const k = Object.keys(DIAS_SEMANA).find(k => new RegExp(`\\b${k}`).test(s))
+    if (k) { const w = semanaBR(hoje); dia = somaDias(((DIAS_SEMANA[k] - w + 7) % 7) || 7) }
+  }
+  return dia ? new Date(`${dia}T09:00:00-03:00`).toISOString() : null
+}
+
+// ---------- 1) a pergunta, de hora em hora ----------
+export async function perguntaResultadoLigacoes(agora = new Date()) {
+  const A = await agenda()
+  const conf = await configuracao(A)
+  const de = new Date(agora.getTime() - 24 * H).toISOString()
+  const lista: LigacaoAgenda[] = await (A.ligacoesPassadas ? A.ligacoesPassadas(de, agora.toISOString()) : A.ligacoes(de, agora.toISOString()))
+  if (!lista.length) return 0
+  const { oitoDb: db } = await import('@/lib/oito/db')
+  const { escola } = await import('./vendedora')
+  const E = await escola()
+  let n = 0
+  for (const l of lista) {
+    if (!/^Ligação Maia/.test(String(l.titulo || ''))) continue
+    const ini = Date.parse(l.inicio)
+    const fim = l.fim ? Date.parse(l.fim) : ini + 20 * MIN
+    if (agora.getTime() - fim < 15 * MIN || agora.getTime() - ini > 24 * H) continue
+    const chave = chaveResultado(l.id)
+    if (await db.um('estado', { chave }).catch(() => null)) continue
+    const fone = foneDaLigacao(l.descricao)
+    const lead = fone ? await E.achaLead(fone.slice(-8)).catch(() => null) : null
+    const v = quemLigou(l, conf)
+    const base = { em: agora.toISOString(), evento_id: l.id, lead_id: lead?.id || l.lead_id || null, fone, vendedor: v.nome, vendedor_id: v.id, para8: fim8(destinoDoAviso(v)), wamids: [] as string[] }
+    // já registrado (pelos botões da agenda, antes da rotina passar): só marca, não pergunta
+    if (lead?.qualificacao?.maia_rastreio?.ligacao_resultado) { await db.insere('estado', { chave, valor: { ...base, etapa: 'feito', ja_tinha: true } }).catch(() => null); continue }
+    // a marca vai ANTES do envio: se a rotina rodar de novo no meio, não pergunta duas vezes
+    await db.insere('estado', { chave, valor: { ...base, etapa: 'perguntado' } }).catch(() => null)
+    const r: any = await avisoProVendedor(v, `ligação com ${partesDoTitulo(l.titulo).nome}`, textoPerguntaResultado(l, agora)).catch((e: any) => ({ ok: false, erro: String(e?.message || e) }))
+    await db.atualiza('estado', { chave }, { valor: { ...base, etapa: 'perguntado', wamids: r?.wamid ? [r.wamid] : [], envio_ok: !!r?.ok } }).catch(() => null)
+    n++
+  }
+  return n
+}
+
+// ---------- 2) a resposta do vendedor no WhatsApp da Maia ----------
+type Pendente = { chave: string; valor: any; ev: LigacaoAgenda }
+async function pendentes(agora: Date): Promise<Pendente[]> {
+  const A = await agenda()
+  const de = new Date(agora.getTime() - 48 * H).toISOString()
+  const lista: LigacaoAgenda[] = await (A.ligacoesPassadas ? A.ligacoesPassadas(de, agora.toISOString()) : A.ligacoes(de, agora.toISOString()))
+  const { oitoDb: db } = await import('@/lib/oito/db')
+  const out: Pendente[] = []
+  for (const ev of lista) {
+    const chave = chaveResultado(ev.id)
+    const row: any = await db.um('estado', { chave }).catch(() => null)
+    const v = row?.valor
+    if (!v || !['perguntado', 'aguarda_data'].includes(v.etapa)) continue
+    const desde = Date.parse(v.etapa === 'aguarda_data' ? v.aguarda_em || v.em : v.em)
+    if (agora.getTime() - desde > 24 * H) continue
+    out.push({ chave, valor: v, ev })
+  }
+  return out.sort((a, b) => String(b.valor.aguarda_em || b.valor.em).localeCompare(String(a.valor.aguarda_em || a.valor.em)))
+}
+
+// do webhook do número da Maia (conversa do time). Devolve true se a mensagem era pra cá.
+export async function respostaResultadoVendedor(m: { from?: string; context?: { id?: string } | null }, texto: string, opc: { agora?: Date } = {}) {
+  const t = String(texto || '').trim()
+  if (!t) return false
+  const agora = opc.agora || new Date()
+  const conf = await configuracao(await agenda())
+  const f = fim8(m.from)
+  if (f.length < 8) return false
+  const rick8 = fim8(RICK.whatsapp), mateus8 = fim8(destinoDoAviso({ ...MATEUS, whatsapp: conf.mateus_whatsapp }))
+  const guto8 = fim8(await whatsGuto().catch(() => null))
+  const quem = f === rick8 ? RICK.nome : f === mateus8 ? MATEUS.nome : f === guto8 ? 'Guto' : null
+  if (!quem) return false
+  const pend = await pendentes(agora)
+  if (!pend.length) return false
+  const ctx = m.context?.id || ''
+  let p = ctx ? pend.find(x => (x.valor.wamids || []).includes(ctx)) || null : null
+  if (ctx && !p) return false                      // citou outra mensagem: não é pra cá
+  // sem citar: a pendente mais recente que foi pra quem respondeu. O Guto não recebe a pergunta: só vale citando
+  // (senão um "1" dele pro prêmio da vez ou pra pauta seria lido como resultado de ligação)
+  if (!p) {
+    if (quem === 'Guto') return false
+    const meus = pend.filter(x => x.valor.para8 === f)
+    const aguarda = meus.find(x => x.valor.etapa === 'aguarda_data')
+    const perguntada = meus.find(x => x.valor.etapa === 'perguntado')
+    // esperando a data do "vai pensar": a próxima mensagem dele é a data; só se ela não for data e for um 1-4, e houver outra
+    // pergunta aberta pra ele, vale como resposta da outra
+    p = aguarda && (leDataRetomada(t, agora) || !leResultado(t) || !perguntada) ? aguarda : perguntada || aguarda || null
+  }
+  if (!p) return false
+  const v = await vendedorDaPendente(p, conf)
+  const { nome } = partesDoTitulo(p.ev.titulo)
+  const responde = (texto: string) => enviaPraQuemRespondeu(m.from || '', quem, v, `ligação com ${nome}`, texto, p!)
+
+  // depois do "2 vai pensar": a data da retomada
+  if (p.valor.etapa === 'aguarda_data') {
+    const d = leDataRetomada(t, agora)
+    if (!d) {
+      if (!ctx && t.length > 60) return false
+      await responde('Não entendi a data. Manda tipo: amanhã, sexta ou 05/01 (ou "sem data").')
+      return true
+    }
+    const retomar_em = d === 'sem_data' ? null : d
+    await registraResultadoLigacao(p.ev, 'pensar', p.valor.por || quem, { agora, retomar_em, via: 'whatsapp', so_data: true })
+    await responde(retomar_em ? `Anotado: retomo com ${nome} em ${rotuloDia(retomar_em)}. Nesse dia de manhã eu te lembro.` : 'Anotado, fica sem data. Se ele chamar no WhatsApp da Maia, eu sigo a conversa.')
+    return true
+  }
+
+  const res = leResultado(t)
+  if (!res) {
+    if (!ctx && t.length > 60) return false        // mensagem comprida sem citar: provavelmente é outra conversa
+    await responde(`Não entendi. Responde com 1, 2, 3 ou 4 sobre a ligação com ${nome}: 1 fechou a reserva · 2 vai pensar · 3 não atendeu · 4 não quer`)
+    return true
+  }
+  const r = await registraResultadoLigacao(p.ev, res, quem, { agora, via: 'whatsapp' })
+  if (!r.ok) { await responde(`Não consegui gravar (${r.erro || 'erro'}). Marca pelo painel, na agenda.`); return true }
+  if (res === 'fechou') await responde('Anotado. Quando o Pix cair eu marco como ganho.')
+  else if (res === 'pensar') await responde('Quando retomo com ele? (ex.: amanhã, sexta, 05/01)')
+  else if (res === 'nao_atendeu') await responde(r.remarcar?.ok ? 'Anotado, chamei ele pra remarcar.'
+    : r.remarcar?.motivo === 'janela fechada' ? 'Anotado. A janela de 24 h dele no WhatsApp da Maia está fechada, então não consegui chamar pra remarcar: tenta de novo ou manda mensagem do teu número.'
+    : `Anotado. Não consegui chamar ele pra remarcar (${r.remarcar?.motivo || 'erro'}): tenta de novo ou manda mensagem do teu número.`)
+  else await responde('Anotado.')
+  return true
+}
+async function vendedorDaPendente(p: Pendente, conf: Conf): Promise<Vendedor> {
+  return p.valor.vendedor_id === MATEUS.id ? { ...MATEUS, whatsapp: conf.mateus_whatsapp ?? MATEUS.whatsapp } : RICK
+}
+// a resposta da Maia vai pra quem respondeu (o Guto citando a pergunta recebe ele mesmo); guarda o wamid pra próxima citação
+async function enviaPraQuemRespondeu(from: string, quem: string, v: Vendedor, titulo: string, texto: string, p: Pendente) {
+  const alvo: Vendedor = quem === 'Guto' ? { id: 'guto', nome: 'Guto', whatsapp: null } : v
+  let r: any
+  if ((globalThis as any).__maiaAvisoVendedorFake) r = await avisoProVendedor(alvo, titulo, texto)
+  else if (quem === 'Guto') r = await avisaGutoMaia(titulo, texto).catch(() => null)
+  else r = await avisaVendedor(v, titulo, texto).catch(() => null)
+  if (r?.wamid) {
+    const { oitoDb: db } = await import('@/lib/oito/db')
+    const row: any = await db.um('estado', { chave: p.chave }).catch(() => null)
+    if (row) await db.atualiza('estado', { chave: p.chave }, { valor: { ...row.valor, wamids: [...(row.valor.wamids || []), r.wamid] } }).catch(() => null)
+  }
+  return r
+}
+const rotuloDia = (iso: string) => { const d = diaBR(Date.parse(iso)); return `${SEMANA[semanaBR(d)]}, ${d.slice(8, 10)}/${d.slice(5, 7)}` }
+
+// ---------- 3) o registro (WhatsApp e painel) ----------
+export async function registraResultadoLigacao(ev: LigacaoAgenda, resultado: ResultadoLigacao, por: string,
+  opc: { agora?: Date; retomar_em?: string | null; via?: 'whatsapp' | 'painel'; so_data?: boolean } = {}) {
+  const agora = opc.agora || new Date()
+  const { escola, ETAPA_FUNIL } = await import('./vendedora')
+  const E = await escola()
+  const fone = foneDaLigacao(ev.descricao)
+  const lead = fone ? await E.achaLead(fone.slice(-8)).catch(() => null) : null
+  if (!lead?.id) return { ok: false as const, erro: 'lead não encontrado' }
+  const conf = await configuracao(await agenda())
+  const vend = quemLigou(ev, conf)
+  const { nome } = partesDoTitulo(ev.titulo)
+  const q = lead.qualificacao || {}
+  const rast = q.maia_rastreio || {}
+  const antes = rast.ligacao_resultado || {}
+  const reg = opc.so_data
+    ? { ...antes, resultado: 'pensar', ...(opc.retomar_em ? { retomar_em: opc.retomar_em } : {}) }
+    : { resultado, em: agora.toISOString(), por, ...(resultado === 'pensar' && opc.retomar_em ? { retomar_em: opc.retomar_em } : {}) }
+  const etapaAntes = q.maia_etapa || 'novo'
+  const etapa = opc.so_data ? etapaAntes
+    : resultado === 'fechou' ? (etapaAntes === 'ganho' ? 'ganho' : 'proposta')
+    : resultado === 'nao_quer' ? 'perdido' : etapaAntes
+  const novo = {
+    ...q, maia_etapa: etapa,
+    ...(resultado === 'nao_quer' && !opc.so_data ? { maia_motivo_perda: 'não quis na ligação' } : {}),
+    maia_rastreio: { ...rast, ligacao_resultado: reg },
+  }
+  await E.atualizaLead(lead.id, { qualificacao: novo })
+  const via = opc.via === 'painel' ? 'pelo painel' : 'pelo WhatsApp da Maia'
+  const quando = horaDaLigacao(ev.inicio, agora)
+  const txt = opc.so_data
+    ? `Ligação com o ${vend.nome} (${quando}): vai pensar, ${opc.retomar_em ? 'retomar em ' + rotuloDia(opc.retomar_em) : 'sem data pra retomar'} (${por}, ${via}).`
+    : `Ligação com o ${vend.nome} (${quando}): ${RESULTADO_TXT[resultado]}${resultado === 'pensar' && opc.retomar_em ? ', retomar em ' + rotuloDia(opc.retomar_em) : ''}. Registrado por ${por} ${via}.${resultado === 'fechou' ? ' Vai pra Proposta; vira Ganho quando o pagamento da reserva cair.' : resultado === 'nao_quer' ? ' Perdido: não quis na ligação.' : ''}`
+  await E.andamento(lead.id, txt, etapa !== etapaAntes ? ETAPA_FUNIL[etapa] || null : null).catch(() => null)
+  // a marca da pergunta (pra rotina não perguntar mais e o webhook saber se espera a data)
+  const { oitoDb: db } = await import('@/lib/oito/db')
+  const chave = chaveResultado(ev.id)
+  const row: any = await db.um('estado', { chave }).catch(() => null)
+  const aguarda = resultado === 'pensar' && !opc.so_data && !opc.retomar_em && opc.via !== 'painel'
+  const valor = { ...(row?.valor || { em: agora.toISOString(), evento_id: ev.id, lead_id: lead.id, fone, vendedor: vend.nome, vendedor_id: vend.id, para8: fim8(destinoDoAviso(vend)), wamids: [] }),
+    etapa: aguarda ? 'aguarda_data' : 'feito', resultado, por, ...(aguarda ? { aguarda_em: agora.toISOString() } : {}) }
+  if (row) await db.atualiza('estado', { chave }, { valor }).catch(() => null)
+  else await db.insere('estado', { chave, valor }).catch(() => null)
+  if (resultado === 'pensar' && opc.retomar_em) await guardaRetomada({ evento_id: ev.id, lead_id: lead.id, fone, nome, titulo: ev.titulo, descricao: ev.descricao, retomar_em: opc.retomar_em, inicio: ev.inicio }).catch(() => null)
+  let remarcar: { ok: boolean; motivo?: string; texto?: string } | undefined
+  if (resultado === 'nao_atendeu' && !opc.so_data) {
+    remarcar = await chamaPraRemarcar(ev, lead, vend, agora).catch((e: any) => ({ ok: false, motivo: String(e?.message || e) }))
+    await E.andamento(lead.id, remarcar.ok ? `A Maia chamou no WhatsApp pra remarcar a ligação: "${remarcar.texto}"` : `A Maia não chamou pra remarcar (${remarcar.motivo}).`, null).catch(() => null)
+  }
+  return { ok: true as const, lead_id: lead.id, etapa, registro: reg, remarcar }
+}
+
+// não atendeu: a Maia chama o lead no número dela com 2 horários livres (do time, no #MAIA2027). Só com a janela de 24 h aberta
+// (texto livre; fora dela a Meta recusa): fechada, não manda e quem responde avisa o vendedor. Quando o lead responder, a
+// vendedora segue (no #MAIA2027 e na lotérica o pedido dela já diz "a ligação marcada já passou: ofereça outro horário").
+export async function chamaPraRemarcar(ev: LigacaoAgenda, lead: any, vend: Vendedor, agora = new Date()) {
+  const fone = foneDaLigacao(ev.descricao)
+  if (!fone) return { ok: false, motivo: 'sem telefone' }
+  const m27 = ehMaia2027Desc(ev.descricao), lot = ehLotericaDesc(ev.descricao)
+  const livres = await horariosLivres(agora, m27 ? { escala: true, duracao_min: 20 } : {})
+  if (!livres.length) return { ok: false, motivo: 'sem horário livre na agenda' }
+  const h1 = livres[0]
+  const h2 = livres.find(h => diaBR(Date.parse(h.inicio)) !== diaBR(Date.parse(h1.inicio)) || h.periodo !== h1.periodo) || livres[1]
+  const com = (h: Horario) => m27 && h.vendedor && h.vendedor.id !== vend.id ? ` com o ${h.vendedor.nome}` : ''
+  const primeiro = String(lead?.nome || partesDoTitulo(ev.titulo).nome || '').trim().split(/\s+/)[0]
+  const ops = `${h1.rotulo}${com(h1)}${h2 ? ' ou ' + h2.rotulo + com(h2) : ''}`
+  const texto = lot
+    ? `Oi${primeiro ? ', ' + primeiro : ''}! O ${vend.nome} tentou te ligar e não conseguiu falar com você. Vamos remarcar? Tenho ${ops} (horário de Brasília). Qual fica melhor?`
+    : `Oi${primeiro ? ', ' + primeiro : ''}! O ${vend.nome} tentou te ligar e não conseguiu falar contigo. Vamos remarcar? Tenho ${ops}. Qual fica melhor pra ti?`
+  const { enviaTexto, conversaDe, janelaAberta, registraSaida, ehSimulado } = await import('@/lib/oito/wa')
+  if (process.env.OITO_LOCAL === '1' && !ehSimulado(fone)) { console.log(`[remarcar ${fone}] ${texto}`); return { ok: true, simulado: true, texto } }
+  const cv: any = await conversaDe(fone).catch(() => null)
+  if (!cv || !janelaAberta(cv)) return { ok: false, motivo: 'janela fechada' }
+  const r = await enviaTexto(fone, texto)
+  await registraSaida(cv, 'ia', texto, r).catch(() => null)
+  return { ok: !!r?.ok, texto, ...(r?.ok ? {} : { motivo: String(r?.erro || 'a Meta recusou') }) }
+}
+
+// ---------- "vai pensar" com data: no dia, de manhã, lembra o vendedor da vez ----------
+// Não existe retomada por data marcada na vendedora (a retomaVenda é 20 h / 3 dias / 6 dias desde a última mensagem dele):
+// aqui a lista fica em oito_estado 'retomadas_ligacao' e a rotina de hora em hora avisa o vendedor (e o Guto) no dia.
+async function guardaRetomada(r: { evento_id: string; lead_id: string; fone: string; nome: string; titulo: string; descricao: string | null; retomar_em: string; inicio: string }) {
+  const { oitoDb: db } = await import('@/lib/oito/db')
+  const row: any = await db.um('estado', { chave: CHAVE_RETOMADAS }).catch(() => null)
+  const lista = (row?.valor?.lista || []).filter((x: any) => x.evento_id !== r.evento_id)
+  lista.push({ ...r, avisado_em: null })
+  if (row) await db.atualiza('estado', { chave: CHAVE_RETOMADAS }, { valor: { lista } })
+  else await db.insere('estado', { chave: CHAVE_RETOMADAS, valor: { lista } })
+}
+export async function lembraRetomadas(agora = new Date()) {
+  const { oitoDb: db } = await import('@/lib/oito/db')
+  const row: any = await db.um('estado', { chave: CHAVE_RETOMADAS }).catch(() => null)
+  const lista: any[] = row?.valor?.lista || []
+  if (!lista.length) return 0
+  const conf = await configuracao(await agenda())
+  let n = 0
+  for (const r of lista) {
+    if (r.avisado_em || Date.parse(r.retomar_em) > agora.getTime()) continue
+    const v = ehMaia2027Desc(r.descricao) ? vendedorDoDia(diaBR(agora.getTime()), conf) : RICK
+    const { empresa } = partesDoTitulo(r.titulo)
+    const texto = `Hoje é dia de retomar com ${r.nome}${empresa ? ' (' + empresa + ')' : ''}: na ligação de ${horaDaLigacao(r.inicio, agora)} ficou de pensar. Telefone: ${r.fone}.`
+    await avisoProVendedor(v, `retomar com ${r.nome}`, texto).catch(() => null)
+    if (!(globalThis as any).__maiaAvisoVendedorFake) await avisaGutoMaia(`retomar com ${r.nome}`, `${texto} (com o ${v.nome})`).catch(() => null)
+    r.avisado_em = agora.toISOString()
+    n++
+  }
+  // guarda só os dos últimos 30 dias
+  const corte = agora.getTime() - 30 * 24 * H
+  await db.atualiza('estado', { chave: CHAVE_RETOMADAS }, { valor: { lista: lista.filter(x => !x.avisado_em || Date.parse(x.avisado_em) > corte) } }).catch(() => null)
+  return n
 }

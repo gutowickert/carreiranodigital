@@ -228,6 +228,11 @@ export async function roda(opc: { forcarRelatorio?: boolean; relogio?: Date; for
   try { if (process.env.MAIA_VENDEDORA_LIGADA === '1') { const { chamaQuemNaoChamou, retomaVenda } = await import('./vendedora-rotina'); r.venda = { chamados: await chamaQuemNaoChamou(relogio), retomadas: await retomaVenda(relogio) } } } catch (e: any) { r.venda_erro = e.message }
   // 30/11: lembra o Rick das ligações marcadas pela Maia que começam na próxima 1 h e meia (lib/maia/ligacao-rick.ts)
   try { if (process.env.MAIA_VENDEDORA_LIGADA === '1') { const { lembraLigacoes } = await import('./ligacao-rick'); r.ligacoes_lembradas = await lembraLigacoes(relogio) } } catch (e: any) { r.ligacoes_erro = e.message }
+  // 18/12: pergunta pro vendedor como foi cada ligação que terminou (1 fechou · 2 pensar · 3 não atendeu · 4 não quer) e lembra,
+  // no dia marcado, as retomadas de quem ficou de pensar (lib/maia/ligacao-rick.ts)
+  try { if (process.env.MAIA_VENDEDORA_LIGADA === '1') { const { perguntaResultadoLigacoes, lembraRetomadas } = await import('./ligacao-rick'); r.ligacoes_perguntadas = await perguntaResultadoLigacoes(relogio); r.retomadas_lembradas = await lembraRetomadas(relogio) } } catch (e: any) { r.ligacoes_resultado_erro = e.message }
+  // 18/12: confere no Asaas as reservas de R$ 500 do Contrata a Maia 2027 (link por lead); pagou vira ganho, avisa e manda a compra pra Meta (lib/maia/rastreio-2027.ts)
+  try { if (process.env.MAIA_VENDEDORA_LIGADA === '1') { const { confereReservas } = await import('./rastreio-2027'); r.reservas_2027 = await confereReservas(relogio) } } catch (e: any) { r.reservas_2027_erro = e.message }
   // 15/11: o lançamento pra base (lib/maia/lancamento/rotina.ts): entregas na hora combinada, retomadas, modo teste parado
   try { if (process.env.MAIA_LANCAMENTO_LIGADO === '1') { const { rotinaLancamento } = await import('./lancamento/rotina'); r.lancamento = await rotinaLancamento(relogio) } } catch (e: any) { r.lancamento_erro = e.message }
   return r

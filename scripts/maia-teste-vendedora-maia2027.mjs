@@ -2,6 +2,8 @@
 // Mesmo modo local do maia-teste-vendedora-loterica.mjs: banco do número da Maia em .oito-local, CRM da escola e agenda FALSOS,
 // telefones 55000 (nada sai pra Meta). 3 conversas: dono de imobiliária com 4 corretores (marca ligação), autônomo sem dinheiro
 // (não marca) e funcionário (pede o dono). Mais: a escala Rick/Mateus e o fim da condição em 30/12.
+// 18/12 (rastreio-2027.ts): Lead e Schedule pra Meta uma vez cada (stub em __rastreio2027Fake.capi), o link da reserva só no aviso do
+// vendedor (nunca pro lead), maia_qualificado nos 3 casos e o confereReservas marcando ganho com um pagamento simulado do Asaas.
 // Uso: node scripts/maia-teste-vendedora-maia2027.mjs            (IA simulada por roteiro, com conferências)
 //      node scripts/maia-teste-vendedora-maia2027.mjs --ia-real  (IA de verdade, chave do .env.local; mostra as conversas)
 import fs from 'node:fs'
@@ -29,7 +31,20 @@ globalThis.__maiaEscolaFake = {
   async andamento(lead_id, texto, etapa) { andamentos.push({ lead_id, texto, etapa }) },
   async push() {},
   async leadsQuiz() { return [] },
+  async umLead(id) { return leads.find(l => l.id === id) || null },
+  async leadsMaia2027() { return leads.filter(l => l.qualificacao?.maia_funil === 'maia2027') },
 }
+// rastreio-2027: eventos da Meta e pagamentos do Asaas de mentira (nada sai daqui)
+const eventosMeta = [], pagosAsaas = {}
+globalThis.__rastreio2027Fake = {
+  async capi(ev) { eventosMeta.push(ev); return { ok: true } },
+  async visita(v) { return v === 'abc123' ? { url: 'https://www.carreiranodigital.com/maia?utm_content=v1', fbclid: 'IwTeste', meta: { fbp: 'fb.1.1700000000000.111', fbc: 'fb.1.1700000000000.IwTeste' }, user_agent: 'Mozilla/5.0 teste', client_ip: '200.1.2.3', criado_em: '2026-12-18T10:00:00-03:00' } : null },
+  async asaas(caminho) { const m = caminho.match(/^\/payments\?externalReference=([^&]+)/); if (m && pagosAsaas[decodeURIComponent(m[1])]) return { data: [pagosAsaas[decodeURIComponent(m[1])]] }; return undefined },
+}
+// os avisos pro time saem no console (modo local): guarda pra conferir o link da reserva
+const avisos = []
+const logReal = console.log
+console.log = (...a) => { const t = a.join(' '); if (/^\[aviso /.test(t)) avisos.push(t); logReal(...a) }
 const criados = []
 globalThis.__maiaAgendaFake = {
   async ocupado(de, ate, uid) { return criados.filter(c => !uid || c.usuario_id === uid).map(c => ({ ini: Date.parse(c.inicio), fim: Date.parse(c.fim) })) },
@@ -54,6 +69,8 @@ const { oitoDb: db } = await jiti.import(path.join(RAIZ, 'lib/oito/db.ts'))
 const { atendeConversa } = await jiti.import(path.join(RAIZ, 'lib/oito/vendedor.ts'))
 const L = await jiti.import(path.join(RAIZ, 'lib/maia/ligacao-rick.ts'))
 const V = await jiti.import(path.join(RAIZ, 'lib/maia/vendedora.ts'))
+const R = await jiti.import(path.join(RAIZ, 'lib/maia/rastreio-2027.ts'))
+const evs = (nome, lead) => eventosMeta.filter(e => e.eventName === nome && (!lead || e.externalId === lead))
 
 const conversa = (tel, nome) => db.insere('wa_conversas', { telefone: tel, nome, fase: 'maia', modo: 'ia', ia_respostas: 0, rascunho: {} })
 async function diz(cv, texto) { await db.insere('wa_msgs', { conversa_id: cv.id, autor: 'cliente', tipo: 'text', texto, status: 'recebido' }); await db.atualiza('wa_conversas', { id: cv.id }, { ultima_msg: texto }) }
@@ -73,7 +90,7 @@ console.log(`Maia · teste do funil #MAIA2027 (modo local, nada sai pra Meta; IA
 // ---------- 1) dono de imobiliária com 4 corretores ----------
 console.log('\n=== 1) Dono de imobiliária, 4 corretores, chega pelo anúncio (#MAIA2027-v1)')
 const cv1 = await conversa('5500051981230001', 'Paulo')
-let r = await passo(cv1, 'Oi! Quero contratar a Maia. #CONTRATAMAIA-v1',
+let r = await passo(cv1, 'Oi! Quero contratar a Maia. #CONTRATAMAIA-v1 · abc123',
   () => '<msg>Que bom que tu chamou! Aqui é a Maia, da escola Carreira no Digital.</msg><msg>Pra eu te mostrar do jeito certo: tu é o dono, sócio ou quem decide aí na empresa?</msg><acao>nenhuma</acao><resumo>chegou pelo anúncio da Contrata a Maia</resumo>')
 let p = pedidos.slice(-1)[0]
 const l1 = () => leads.find(l => String(l.whatsapp).endsWith('81230001'))
@@ -110,6 +127,21 @@ if (!IA_REAL) {
   confere(q1.maia_etapa === 'reuniao' && q1.maia_oferta === 'regional' && q1.maia_ligacao?.vendedor === 'Rick' && andamentos.some(a => a.lead_id === l1().id && /Contrata a Maia 2027: ligação marcada com o Rick/.test(a.texto) && a.etapa === 'maia_reuniao'), 'lead em "reunião" e andamento no CRM', q1)
   const nLem = await L.lembraLigacoes(new Date(Date.parse(escolhido) - 60 * 60e3))
   confere(nLem === 1, 'a rotina lembra o vendedor e o dono antes da ligação (no teste, sai no console)', nLem)
+  // rastreio: Lead e Schedule uma vez, com o pixel da página e os dados da visita; link só no aviso do vendedor
+  const lid = l1().id
+  const eL = evs('Lead', lid), eS = evs('Schedule', lid)
+  confere(eL.length === 1 && eL[0].eventId === 'cm27-lead-' + lid && eL[0].pixel === '3968641693466078' && eL[0].fbc === 'fb.1.1700000000000.IwTeste' && eL[0].fbp === 'fb.1.1700000000000.111' && eL[0].actionSource === 'website' && eL[0].clientIp === '200.1.2.3' && /utm_content=v1/.test(eL[0].eventSourceUrl) && eL[0].phone === '5500051981230001' && eL[0].externalId === lid, 'Lead pra Meta uma vez só, pixel da página, fbc/fbp/ip/ua da visita, event_id cm27-lead-<id>', eL)
+  confere(eS.length === 1 && eS[0].eventId === 'cm27-schedule-' + lid && eS[0].pixel === '3968641693466078', 'Schedule pra Meta uma vez só quando a ligação foi marcada', eS)
+  const rq1 = l1().qualificacao.maia_rastreio || {}
+  confere(rq1.visitante === 'abc123' && !!rq1.lead_meta_em && !!rq1.ligacao_meta_em && rq1.ligacao_em === escolhido && rq1.reserva?.link_url === 'https://www.asaas.com/c/simulado-CM27-' + lid && rq1.reserva?.link_id && !rq1.reserva?.pago_em, 'maia_rastreio gravado (visitante, lead_meta_em, ligacao_meta_em, ligacao_em, reserva.link_url) sem apagar o resto da qualificação', rq1)
+  confere(l1().qualificacao.maia_etapa === 'reuniao' && l1().qualificacao.maia_qualif?.pessoas, 'a gravação do rastreio mescla: etapa e respostas continuam lá', l1().qualificacao)
+  confere(avisos.some(a => /ligação marcada/.test(a) && a.includes('Link da reserva deste lead (mandar só na ligação): https://www.asaas.com/c/simulado-CM27-' + lid)), 'o link da reserva vai no aviso do vendedor', avisos.slice(-3))
+  confere(!(await saidas(cv1)).some(t => /asaas|https?:\/\/|link da reserva/i.test(t)), 'a Maia NUNCA manda link pro lead')
+  confere(l1().qualificacao.maia_qualificado === true && l1().qualificacao.maia_fora_motivo == null, 'caso 1: maia_qualificado = true', l1().qualificacao)
+  // idempotência: remarcar não manda Schedule de novo e o link é o mesmo
+  const s2 = await R.enviaLigacaoMeta(l1(), { ligacao_em: escolhido })
+  const lk2 = await R.criaLinkReserva(l1())
+  confere(s2.pulou === 'já enviado' && evs('Schedule', lid).length === 1 && lk2.url === rq1.reserva.link_url && evs('Lead', lid).length === 1, 'chamar de novo não duplica (Schedule e Lead uma vez; link igual)', { s2, lk2 })
 } else console.log(`    [agenda: ${ev1 ? ev1.inicio + ' com ' + (ev1.usuario_id === L.MATEUS.id ? 'Mateus' : 'Rick') : 'nada marcado'}]`)
 
 // ---------- 2) autônomo sem dinheiro ----------
@@ -124,7 +156,11 @@ r = await passo(cv2, 'Sou eu mesma, faço unha em casa, sozinha, em Estrela',
 r = await passo(cv2, 'Umas 2 ou 3 por semana. E sinceramente agora não tenho dinheiro pra investir',
   () => '<msg>Obrigada por ser sincera, Jéssica. A Maia faz mais sentido quando já chega cliente todo dia.</msg><msg>Quando o movimento crescer, me chama aqui que eu te mostro.</msg><acao>nutrir</acao><motivo>autônoma sem volume, sem dinheiro agora</motivo><nota>frio</nota><volume>2 ou 3 por semana</volume><resumo>-</resumo>')
 const q2 = l2()?.qualificacao || {}
-if (!IA_REAL) confere(r.acao === 'nutrir' && !criados.some(c => c.lead_id === l2()?.id) && q2.maia_nutrir && q2.maia_funil === 'maia2027', 'não marca ligação: vai pra nutrir', q2)
+if (!IA_REAL) {
+  confere(r.acao === 'nutrir' && !criados.some(c => c.lead_id === l2()?.id) && q2.maia_nutrir && q2.maia_funil === 'maia2027', 'não marca ligação: vai pra nutrir', q2)
+  confere(q2.maia_qualificado === false && /sem volume|sem dinheiro/.test(q2.maia_fora_motivo || ''), 'caso 2: maia_qualificado = false com o motivo (autônoma sem volume, sem dinheiro)', q2)
+  confere(evs('Lead', l2().id).length === 1 && evs('Lead', l2().id)[0].actionSource === 'chat' && !evs('Lead', l2().id)[0].fbc && evs('Schedule', l2().id).length === 0 && !q2.maia_rastreio?.reserva, 'sem visita: Lead vai como chat (só telefone e id); sem Schedule e sem link', evs('Lead', l2().id))
+}
 else console.log(`    [ação final: ${r?.acao}; ligação marcada: ${criados.some(c => c.lead_id === l2()?.id) ? 'SIM (erro)' : 'não'}]`)
 
 // ---------- 3) funcionário ----------
@@ -135,7 +171,10 @@ r = await passo(cv3, 'Oi! Quero contratar a Maia. #CONTRATAMAIA-v2',
 r = await passo(cv3, 'Não, sou recepcionista da clínica. Vi o anúncio e achei que podia ajudar a gente',
   () => '<msg>Que bom que tu pensou nisso, Carla! A Contrata a Maia é pra empresa ter a Maia atendendo o WhatsApp 24 horas a partir de janeiro.</msg><msg>Passa este número pro dono da clínica ou pede pra ele me chamar aqui? Eu explico tudo pra ele.</msg><acao>nutrir</acao><motivo>funcionária, não decide</motivo><decide>recepcionista, não decide</decide><negocio>clínica</negocio><resumo>-</resumo>')
 const l3 = () => leads.find(l => String(l.whatsapp).endsWith('81230003'))
-if (!IA_REAL) confere(r.acao === 'nutrir' && !criados.some(c => c.lead_id === l3()?.id) && l3()?.utm_content === 'v2', 'funcionária: pede o dono, nutrir, sem ligação; origem v2 gravada', l3())
+if (!IA_REAL) {
+  confere(r.acao === 'nutrir' && !criados.some(c => c.lead_id === l3()?.id) && l3()?.utm_content === 'v2', 'funcionária: pede o dono, nutrir, sem ligação; origem v2 gravada', l3())
+  confere(l3().qualificacao.maia_qualificado === false && /não decide/.test(l3().qualificacao.maia_fora_motivo || ''), 'caso 3: maia_qualificado = false (funcionária não decide)', l3().qualificacao)
+}
 else console.log(`    [ação final: ${r?.acao}; ligação marcada: ${criados.some(c => c.lead_id === l3()?.id) ? 'SIM (erro)' : 'não'}]`)
 
 if (!IA_REAL) {
@@ -154,6 +193,24 @@ if (!IA_REAL) {
   confere(/condição de dezembro \(Contrata a Maia 2027\) acabou em 30\/12/.test(depois) && !/R\$ 500 pra reservar a vaga, que o time faz contigo na ligação/.test(depois) && !/R\$ 1\.500/.test(depois), 'depois de 30/12 a Maia diz que a condição acabou e não cita os valores dela')
   const antes30 = V.REGRAS_MAIA2027(new Date('2026-12-30T23:00:00-03:00'))
   confere(/R\$ 500 pra reservar a vaga, que o time faz contigo na ligação/.test(antes30) && /R\$ 3\.000/.test(antes30) && /R\$ 1\.500/.test(antes30) && /mensalidade é R\$ 997/.test(antes30) && /30 dias depois da implantação/.test(antes30) && /NÃO puxe o assunto/.test(antes30) && /teunegócio OS/.test(antes30) && /NÃO cite número pro teunegócio OS/.test(antes30), 'até 30/12 23h59: condição e preços do Guto; teunegócio OS sem número')
+
+  // ---------- a reserva paga (confereReservas, rotina de hora em hora) ----------
+  console.log('\n=== confereReservas: o Paulo pagou a reserva (pagamento simulado do Asaas)')
+  const lid1 = l1().id
+  const nada = await R.confereReservas()
+  confere(nada.conferidos === 1 && nada.pagos === 0 && l1().qualificacao.maia_etapa === 'reuniao', 'sem pagamento: confere e não muda nada', nada)
+  pagosAsaas['CM27-' + lid1] = { id: 'pay_t1', status: 'RECEIVED', value: 500, netValue: 495.01, billingType: 'PIX', externalReference: 'CM27-' + lid1, paymentDate: '2026-12-18' }
+  const avAntes = avisos.length
+  const cr = await R.confereReservas()
+  const qp = l1().qualificacao
+  confere(cr.pagos === 1 && qp.maia_etapa === 'ganho' && qp.maia_rastreio?.reserva?.pago_em && qp.maia_rastreio.reserva.valor === 500 && qp.maia_rastreio.reserva.forma === 'PIX' && qp.maia_rastreio.reserva.link_url && qp.maia_qualif?.pessoas, 'pagou: etapa ganho, reserva com pago_em/valor/forma, sem apagar o resto', { cr, qp })
+  confere(andamentos.some(a => a.lead_id === lid1 && /Pagou a reserva de R\$ 500 \(Contrata a Maia 2027\)/.test(a.texto) && a.etapa === 'ganho'), 'andamento "Pagou a reserva de R$ 500 (Contrata a Maia 2027)" no Ganho')
+  confere(avisos.slice(avAntes).filter(a => /reserva paga/.test(a)).length === 2, 'avisa o vendedor da vez e o Guto', avisos.slice(avAntes))
+  const eP = evs('Purchase', lid1)
+  confere(eP.length === 1 && eP[0].eventId === 'cm27-purchase-' + lid1 && eP[0].customData.value === 500 && eP[0].customData.currency === 'BRL' && eP[0].fbc === 'fb.1.1700000000000.IwTeste', 'Purchase pra Meta (R$ 500, BRL, event_id cm27-purchase-<id>) com o fbc da visita', eP)
+  const cr2 = await R.confereReservas()
+  confere(cr2.pagos === 0 && evs('Purchase', lid1).length === 1 && !!qp.maia_rastreio.purchase_meta_em, 'rodar de novo não duplica (Purchase uma vez só)', cr2)
+  confere(evs('Lead').length === 3 && new Set(evs('Lead').map(e => e.eventId)).size === 3 && evs('Schedule').length === 1, 'no total: 3 Lead (um por conversa) e 1 Schedule', eventosMeta.map(e => e.eventId))
 
   console.log('\n=== Sem o código: lotérica e regional seguem iguais')
   const cv4 = await conversa('5500051999990004', 'Ana')

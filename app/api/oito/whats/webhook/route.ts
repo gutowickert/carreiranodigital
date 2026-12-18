@@ -77,6 +77,14 @@ export async function POST(req: Request) {
       const r = await recebe(m, nome)
       if (!r) continue
       marcaLida(m.id).catch(() => null)
+      // 18/12 (lib/maia/ligacao-rick.ts): o Rick, o Mateus (ou o Guto, citando) responde como foi a ligação (1 fechou · 2 pensar ·
+      // 3 não atendeu · 4 não quer, e a data da retomada). A função confere o número (só Rick, Mateus e Guto). Fica fora do "fase
+      // equipe" porque o número do Mateus (o da escola) não está em ehEquipe: a conversa dele pode ter virado 'maia' na entrada.
+      // Vem antes do prêmio e da pauta: sem citar a pergunta, só vale pro Rick e pro Mateus (o "1" do Guto segue pra lá)
+      if (process.env.MAIA_LIGADA === '1' && maiaPode) {
+        const { respostaResultadoVendedor } = await import('@/lib/maia/ligacao-rick')
+        if (await respostaResultadoVendedor(m, r.texto).catch(() => false)) continue
+      }
       // 11/12 (lib/maia/premio-video.ts): o Guto respondeu "1 / 2 / 3" a uma sugestão do prêmio da vez em vídeo (conversa do time)
       if (r.cv.fase === 'equipe' && process.env.MAIA_LIGADA === '1' && maiaPode) {
         const { respostaDoGuto } = await import('@/lib/maia/premio-video')

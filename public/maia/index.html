@@ -17,8 +17,12 @@
 <link rel="preload" href="/maia/fontes/bricolage-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/maia/img/maia-rosto.webp" as="image" type="image/webp">
 <meta name="theme-color" content="#f7f5fc">
-<script>!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');fbq('init','3968641693466078');fbq('track','PageView');
-document.addEventListener('click',function(ev){var a=ev.target.closest&&ev.target.closest('a[href*="wa.me"]');if(a&&window.fbq)fbq('track','Contact',{content_name:'maia',content_category:(a.textContent||'').trim().slice(0,60)})},true)</script>
+<script>!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');fbq('init','3968641693466078');
+// 18/12: visita do time fora da conta. ?interno=1 marca este aparelho (localStorage cnd_interno), ?interno=0 desmarca.
+// Marcado: o pixel não manda PageView, Contact nem InitiateCheckout, e os eventos do CRM vão com meta.interno=true.
+window.__cndInterno=(function(){try{var q=new URLSearchParams(location.search).get('interno');if(q==='1')localStorage.setItem('cnd_interno','1');else if(q==='0')localStorage.removeItem('cnd_interno');return localStorage.getItem('cnd_interno')==='1';}catch(e){return /[?&]interno=1(&|$)/.test(location.search);}})();
+if(!window.__cndInterno)fbq('track','PageView');
+document.addEventListener('click',function(ev){var a=ev.target.closest&&ev.target.closest('a[href*="wa.me"]');if(a&&window.fbq&&!window.__cndInterno)fbq('track','Contact',{content_name:'maia',content_category:(a.textContent||'').trim().slice(0,60)})},true)</script>
 </head>
 <body>
 <style>
@@ -664,6 +668,20 @@ document.getElementById('copiar').addEventListener('click',function(){
 // ---- 18/12: todos os botões vão pro WhatsApp da Maia (51 99376-7137) com o código #CONTRATAMAIA, que liga o funil do Contrata
 // a Maia na vendedora. Igual à página das lotéricas: com utm_content vira #CONTRATAMAIA-<UTM_CONTENT>, e vai junto o final
 // do visitante (a Maia grava no lead); o visitante e os cliques vão pro CRM (/api/track). O pixel de Contact fica no ouvinte do <head>.
+// O QUE É MEDIDO (18/12, painel /dashboard/funil-maia-2027), tudo em site_eventos com os utm do anúncio:
+//   page_view            chegou na página
+//   scroll_50, scroll_90 rolou metade / quase tudo
+//   viu_agencia          viu metade da seção "A agência" (#agencia)
+//   viu_atendimento      viu metade da animação do atendimento (#caminho)
+//   viu_oferta           viu metade da oferta "Contrata a Maia 2027" (#contrata)
+//   viu_perguntas        viu metade das perguntas (#perguntas)
+//   viu_final            viu metade do convite final (.fim)
+//     (uma vez cada; seção mais alta que a tela conta quando ocupa metade da tela)
+//   clique_wa            tocou num botão do WhatsApp: meta.botao, meta.oferta, meta.fbp e meta.fbc (cookies do pixel; sem _fbc,
+//                        monta fb.1.<ms>.<fbclid>), pra mandar o evento pela API de conversões depois
+//   saiu                 a aba ficou oculta ou a página fechou: meta.segundos (tempo com a aba visível, acumulado) e meta.max_scroll (%).
+//                        Vai um por ocultação, com o acumulado; o painel usa o maior por sessão
+// Visita do time (?interno=1, ver o <head>): tudo vai com meta.interno=true e o pixel não dispara.
 (function(){
   var WA_NUM='5551993767137', WA_MSG='Oi! Quero contratar a Maia. #CONTRATAMAIA';
   var CRM='https://carreiranodigital.vercel.app', TRACK=CRM+'/api/track', CAMP='contrata-a-maia';
@@ -675,12 +693,30 @@ document.getElementById('copiar').addEventListener('click',function(){
   var ver=String(utm.content||'').replace(/[^a-z0-9-]/gi,'').toUpperCase().slice(0,20), vfim=String(vid).replace(/[^a-z0-9]/gi,'').toLowerCase().slice(-6);
   WA_MSG=WA_MSG.replace('#CONTRATAMAIA','#CONTRATAMAIA'+(ver?'-'+ver:'')+' · '+vfim);
   var url='https://wa.me/'+WA_NUM+'?text='+encodeURIComponent(WA_MSG);
-  function track(evento,meta){try{var p=JSON.stringify({visitor_id:vid,sessao_id:sid,evento:evento,url:location.href,referrer:document.referrer,utm_source:utm.source,utm_medium:utm.medium,utm_campaign:utm.campaign,utm_content:utm.content,fbclid:fbclid,meta:meta||null});if(navigator.sendBeacon){navigator.sendBeacon(TRACK,new Blob([p],{type:'text/plain'}));}else{fetch(TRACK,{method:'POST',headers:{'Content-Type':'text/plain'},body:p,keepalive:true});}}catch(e){}}
+  var interno=!!window.__cndInterno;
+  function track(evento,meta){try{if(interno){meta=meta||{};meta.interno=true;}var p=JSON.stringify({visitor_id:vid,sessao_id:sid,evento:evento,url:location.href,referrer:document.referrer,utm_source:utm.source,utm_medium:utm.medium,utm_campaign:utm.campaign,utm_content:utm.content,fbclid:fbclid,meta:meta||null});if(navigator.sendBeacon){navigator.sendBeacon(TRACK,new Blob([p],{type:'text/plain'}));}else{fetch(TRACK,{method:'POST',headers:{'Content-Type':'text/plain'},body:p,keepalive:true});}}catch(e){}}
   track('page_view');
-  var hit={};window.addEventListener('scroll',function(){var h=document.documentElement,max=(h.scrollHeight-h.clientHeight)||1,pct=(h.scrollTop||document.body.scrollTop)/max*100;if(pct>=50&&!hit[50]){hit[50]=1;track('scroll_50');}if(pct>=90&&!hit[90]){hit[90]=1;track('scroll_90');}},{passive:true});
+  // rolagem: marcos de 50% e 90% e o máximo que chegou (vai no 'saiu')
+  var hit={},maxScroll=0;
+  function rolou(){var h=document.documentElement,max=(h.scrollHeight-h.clientHeight)||1,pct=Math.min(100,Math.round((h.scrollTop||document.body.scrollTop)/max*100));if(pct>maxScroll)maxScroll=pct;if(pct>=50&&!hit[50]){hit[50]=1;track('scroll_50');}if(pct>=90&&!hit[90]){hit[90]=1;track('scroll_90');}}
+  window.addEventListener('scroll',rolou,{passive:true});
+  // tempo na página: só conta com a aba visível; a cada ocultação manda o acumulado (uma vez por ocultação)
+  var visivelMs=0,desde=document.visibilityState==='hidden'?null:Date.now(),mandou=false;
+  function saiu(){if(desde!=null){visivelMs+=Date.now()-desde;desde=null;}if(mandou)return;mandou=true;track('saiu',{segundos:Math.round(visivelMs/1000),max_scroll:maxScroll});}
+  document.addEventListener('visibilitychange',function(){if(document.visibilityState==='hidden')saiu();else{desde=Date.now();mandou=false;}});
+  window.addEventListener('pagehide',saiu);
+  // partes vistas: uma vez cada, quando metade da seção aparece (ou ela ocupa metade da tela, se for mais alta que a tela)
+  var PARTES=[['#agencia','viu_agencia'],['#caminho','viu_atendimento'],['#contrata','viu_oferta'],['#perguntas','viu_perguntas'],['.fim','viu_final']];
+  if('IntersectionObserver' in window){
+    var ioP=new IntersectionObserver(function(es){es.forEach(function(e){var vh=window.innerHeight||1;if(e.isIntersecting&&(e.intersectionRatio>=0.5||e.intersectionRect.height>=vh*0.5)){track(e.target.getAttribute('data-parte'));ioP.unobserve(e.target);}});},{threshold:[0,0.1,0.25,0.5,0.75,1]});
+    PARTES.forEach(function(p){var el=document.querySelector(p[0]);if(el){el.setAttribute('data-parte',p[1]);ioP.observe(el);}});
+  }
+  // cookies do pixel pro clique (fbp/fbc), pra mandar o evento pelo servidor (API de conversões) depois
+  var fbcMontado=fbclid?'fb.1.'+Date.now()+'.'+fbclid:null;
+  function cookie(n){var m=document.cookie.match(new RegExp('(?:^|; )'+n+'=([^;]*)'));return m?decodeURIComponent(m[1]):null;}
   [].forEach.call(document.querySelectorAll('a[data-wa]'),function(a){
     a.setAttribute('href',url);a.setAttribute('target','_blank');a.setAttribute('rel','noopener');
-    a.addEventListener('click',function(){var o=a.getAttribute('data-wa');track('clique_wa',{botao:o,oferta:'Contrata a Maia 2027'});try{if(window.fbq)fbq('track','InitiateCheckout',{content_name:'Maia',content_category:'Contrata a Maia 2027',currency:'BRL',value:500});}catch(e){}});
+    a.addEventListener('click',function(){var o=a.getAttribute('data-wa');track('clique_wa',{botao:o,oferta:'Contrata a Maia 2027',fbp:cookie('_fbp'),fbc:cookie('_fbc')||fbcMontado});if(interno)return;try{if(window.fbq)fbq('track','InitiateCheckout',{content_name:'Maia',content_category:'Contrata a Maia 2027',currency:'BRL',value:500});}catch(e){}});
   });
 })();
 // 18/12: o caminho completo. Computador (> 1040px): uma linha do tempo só, em loop, que começa quando a seção aparece;
