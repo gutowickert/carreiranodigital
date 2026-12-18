@@ -106,7 +106,7 @@ if (!IA_REAL) {
   confere(ev1?.usuario_id === L.RICK.id && r.vendedor === 'Rick', 'hoje (18/12) quem liga é o Rick', ev1)
   confere(/^Ligar para 5500051981230001/.test(ev1?.descricao || '') && /#CONTRATAMAIA Empresa: Imobiliária Casa Certa/.test(ev1?.descricao || '') && /Pessoas que atendem\/vendem: dono \+ 4 corretores/.test(ev1.descricao) && /Contatos: 30/.test(ev1.descricao) && /Onde perde cliente/.test(ev1.descricao) && /Anúncio: agência/.test(ev1.descricao) && /Quem decide: dono/.test(ev1.descricao), 'o resumo pro vendedor começa com #MAIA2027 e traz as 5 respostas', ev1?.descricao)
   const q1 = l1().qualificacao
-  confere(q1.maia_etapa === 'reuniao' && q1.maia_oferta === 'regional' && q1.maia_ligacao?.vendedor === 'Rick' && andamentos.some(a => a.lead_id === l1().id && /Contrata a Maia: ligação marcada com o Rick/.test(a.texto) && a.etapa === 'maia_reuniao'), 'lead em "reunião" e andamento no CRM', q1)
+  confere(q1.maia_etapa === 'reuniao' && q1.maia_oferta === 'regional' && q1.maia_ligacao?.vendedor === 'Rick' && andamentos.some(a => a.lead_id === l1().id && /Contrata a Maia 2027: ligação marcada com o Rick/.test(a.texto) && a.etapa === 'maia_reuniao'), 'lead em "reunião" e andamento no CRM', q1)
   const nLem = await L.lembraLigacoes(new Date(Date.parse(escolhido) - 60 * 60e3))
   confere(nLem === 1, 'a rotina lembra o vendedor e o dono antes da ligação (no teste, sai no console)', nLem)
 } else console.log(`    [agenda: ${ev1 ? ev1.inicio + ' com ' + (ev1.usuario_id === L.MATEUS.id ? 'Mateus' : 'Rick') : 'nada marcado'}]`)
@@ -150,7 +150,7 @@ if (!IA_REAL) {
   const mM = await L.marcaLigacao({ inicio: hM.inicio, nome: 'Teste', telefone: '5500051981230009', resumo: '#MAIA2027 teste', lead_id: null }, new Date('2026-12-22T07:00:00-03:00'), { escala: true, duracao_min: 20 })
   confere(mM.ok && criados.slice(-1)[0].usuario_id === L.MATEUS.id, 'horário de 23/12 em diante vai pra agenda do Mateus', criados.slice(-1)[0])
   const depois = V.REGRAS_MAIA2027(new Date('2026-12-31T09:00:00-03:00'))
-  confere(/condição de dezembro \(Contrata a Maia\) acabou em 30\/12/.test(depois) && !/R\$ 500 agora/.test(depois) && !/R\$ 1\.500/.test(depois), 'depois de 30/12 a Maia diz que a condição acabou e não cita os valores dela')
+  confere(/condição de dezembro \(Contrata a Maia 2027\) acabou em 30\/12/.test(depois) && !/R\$ 500 agora/.test(depois) && !/R\$ 1\.500/.test(depois), 'depois de 30/12 a Maia diz que a condição acabou e não cita os valores dela')
   const antes30 = V.REGRAS_MAIA2027(new Date('2026-12-30T23:00:00-03:00'))
   confere(/R\$ 500 agora/.test(antes30) && /R\$ 3\.000/.test(antes30) && /R\$ 1\.500/.test(antes30) && /mensalidade é R\$ 997/.test(antes30) && /30 dias depois da implantação/.test(antes30) && /NÃO puxe o assunto/.test(antes30) && /teunegócio OS/.test(antes30) && /NÃO cite número pro teunegócio OS/.test(antes30), 'até 30/12 23h59: condição e preços do Guto; teunegócio OS sem número')
 
