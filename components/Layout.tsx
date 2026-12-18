@@ -79,6 +79,8 @@ const grupos: Grupo[] = [
         { nome: 'Escola', href: '/dashboard/whatsapp' },
         // o número da Maia (24/11/2026): as conversas da vendedora da Maia, separadas do número da escola
         { nome: 'Maia', href: '/dashboard/whatsapp/maia' },
+        // 18/12: o funil do anúncio do Contrata a Maia 2027 (do clique à reserva paga), ao lado das conversas da Maia
+        { nome: 'Funil da Maia', href: '/dashboard/funil-maia-2027' },
         { nome: 'Plantão da IA', href: '/dashboard/ia-plantao' },
       ] },
       { nome: 'Funil', href: '/dashboard/crm' },
@@ -264,6 +266,7 @@ function itemPermitido(href: string, p: Perfil): boolean {
   if (href === '/dashboard/bi') return p.papel === 'admin'
   // a caixa do número da Maia: quem atende WhatsApp (igual à caixa da escola)
   if (href === '/dashboard/whatsapp/maia') return p.papel === 'admin' || p.wa_caixa === true
+  if (href === '/dashboard/funil-maia-2027') return p.papel === 'admin' || p.wa_caixa === true
   if (p.papel === 'admin') return true
 
   // GESTOR — o degrau que faltava entre "vê tudo" e "vê quase nada".
