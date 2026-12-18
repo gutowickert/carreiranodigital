@@ -244,9 +244,80 @@ export async function pautaDaSemana(neg: any, opc: { semana?: 'esta' | 'proxima'
   if (ja) await db.atualiza('eventos', { id: ja.id }, { detalhe: { ...ja.detalhe, status: 'substituida' } })
   const token = novoToken()
   const ev = await db.evento('pauta_semana', neg.id, { semana: seg, extra, dias, itens, texto, token, montada_em: agora.toISOString(), status: 'aprovar_equipe', por: opc.por || 'rotina' })
-  const { avisaEquipe } = await import('./canal')
-  await avisaEquipe('pauta da semana pra aprovar', `${neg.nome}: a pauta de gravação ${extra ? 'extra desta semana' : `da semana de ${ddmm(dias[0])}`} está no painel (aba Pautas) esperando a aprovação. Prévia: ${await linkDaPauta(token)}`, neg.id).catch(() => null)
+  // 18/12 (Guto: "ela precisa enviar as pautas pra mim no WhatsApp, eu aprovo por ali ou não, e ela manda pros clientes"):
+  // a pauta vai pro WhatsApp do Guto pelo número da Maia; ele responde ali (respostaPautaGuto). O painel continua valendo.
+  await mandaPautaPraGuto(neg, ev).catch(() => null)
   return { ok: true, pauta: ev, texto, aprovar: true }
+}
+
+// ─────────────── 18/12: a aprovação pelo WhatsApp do Guto
+// A mensagem: o resumo de cada gravação (dia, formato, título) e o link da página que a loja vai receber. Ele responde EM CIMA
+// dela: "ok" (ou sim, aprovado, pode mandar, manda) → vai pra loja; "não" (ou descarta) → descartada; qualquer outro texto em cima
+// da mensagem → a IA refaz com o pedido e a versão nova volta pra ele. Sem responder em cima, "ok"/"não" só valem com UMA pauta
+// esperando (com mais de uma, a Maia pergunta qual). Janela de 24 h fechada: sai o modelo com o começo (o link vai junto).
+export function textoPautaPraGuto(neg: any, d: any, refeita = false) {
+  const itens: ItemPauta[] = d.itens || []
+  const linhas = itens.map(i => `${i.n}) ${nomeDia(i.dia)} ${ddmm(i.dia)} · ${FORMATO_TXT[i.formato]}: ${i.titulo}`).join('\n')
+  const sem = d.extra ? 'extra desta semana' : `da semana de ${ddmm(itens[0]?.dia || d.semana)}`
+  return `${neg.nome}: pauta de gravação ${sem}${refeita ? ' (refeita com o que pediste)' : ''}.\n\n${linhas}\n\nPágina que a loja vai receber: ${d._link}\n\nResponde em cima desta mensagem:\nOK = mando pra loja\nNÃO = descarto\nOu escreve o que mudar, que eu refaço e te mando de novo.`
+}
+export async function mandaPautaPraGuto(neg: any, ev: any, refeita = false) {
+  const d = { ...ev.detalhe, _link: await linkDaPauta(ev.detalhe.token) }
+  const { avisaGuto } = await import('@/lib/aviso-guto')
+  const r: any = await avisaGuto('pauta pra aprovar', textoPautaPraGuto(neg, d, refeita), { sem_prefixo: true, curto: `${neg.nome}: pauta da semana pra aprovar. Responde OK em cima desta mensagem ou escreve o que mudar. Página: ${d._link}` })
+  const wamids = [...(ev.detalhe.wamids_guto || []), r?.wamid].filter(Boolean)
+  await db.atualiza('eventos', { id: ev.id }, { detalhe: { ...ev.detalhe, wamids_guto: wamids, guto_avisado_em: new Date().toISOString(), guto_aviso_ok: !!r?.ok } })
+  return r
+}
+const semAcG = (s: any) => String(s ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim()
+export const ehOkPauta = (t: string) => { const s = semAcG(t).replace(/[.!,]+$/, ''); return s.length <= 40 && /^(ok|okay|okk+|sim|aprovad[oa]|aprovo|aprova|pode( mandar| enviar)?|manda( pra loja| pra eles)?|envia|beleza|blz|show|perfeito|top|👍)(\s|$|[.!,])/u.test(s + ' ') }
+export const ehNaoPauta = (t: string) => { const s = semAcG(t).replace(/[.!,]+$/, ''); return s.length <= 30 && /^(nao|n|descarta|descartar|cancela|nao manda|nao envia)(\s|$)/.test(s + ' ') }
+// do webhook do número da Maia (conversa do time). Devolve true se a mensagem era pra cá.
+export async function respostaPautaGuto(m: { from?: string; context?: { id?: string } | null }, texto: string, opc: { pula_fone?: boolean } = {}) {
+  const t = String(texto || '').trim()
+  if (!t) return false
+  if (!opc.pula_fone) {
+    const { whatsGuto } = await import('./ligacao-rick')
+    const g = await whatsGuto().catch(() => null)
+    const f8 = (x: any) => String(x || '').replace(/\D/g, '').slice(-8)
+    if (!g || f8(g) !== f8(m.from)) return false
+  }
+  const pend = (await db.lista('eventos', { tipo: 'pauta_semana' }, { ordem: 'criado_em', desc: true, limite: 60 })).filter((e: any) => e.detalhe?.status === 'aprovar_equipe')
+  if (!pend.length) return false
+  const ctx = m.context?.id || ''
+  const doCtx = ctx ? pend.find((e: any) => (e.detalhe?.wamids_guto || []).includes(ctx)) : null
+  if (ctx && !doCtx) return false   // respondeu em cima de outra mensagem: não é pra cá
+  const ok = ehOkPauta(t), nao = ehNaoPauta(t)
+  if (!doCtx && !ok && !nao) return false
+  const { avisaGuto } = await import('@/lib/aviso-guto')
+  let ev = doCtx
+  if (!ev) {
+    if (pend.length > 1) {
+      const negs = await Promise.all(pend.map((e: any) => db.um('negocios', { id: e.negocio_id })))
+      await avisaGuto('pauta pra aprovar', `Tem ${pend.length} pautas esperando (${negs.map((x: any) => x?.nome || '?').join(', ')}). Responde em cima da mensagem da pauta que tu queres.`, { sem_prefixo: true })
+      return true
+    }
+    ev = pend[0]
+  }
+  const neg = await db.um('negocios', { id: ev.negocio_id })
+  if (!neg) return false
+  try {
+    if (ok) {
+      const r: any = await equipeAprovaPauta(ev.id, 'Guto (WhatsApp)')
+      const foi = (r.envios || []).filter((x: any) => x.ok || x.na_fila).length
+      await avisaGuto('pauta aprovada', `Mandei a pauta pra ${neg.nome}${foi ? '' : ' (mas o envio não confirmou: confere no painel)'}.`, { sem_prefixo: true })
+    } else if (nao) {
+      await descartaPauta(ev.id, 'Guto (WhatsApp)')
+      await avisaGuto('pauta descartada', `Ok, descartei a pauta de ${neg.nome}. Nada foi pra loja.`, { sem_prefixo: true })
+    } else {
+      await refazPauta(ev.id, 'Guto (WhatsApp)', t.slice(0, 800))
+      const novo = await db.um('eventos', { id: ev.id })
+      await mandaPautaPraGuto(neg, novo, true)
+    }
+  } catch (e: any) {
+    await avisaGuto('pauta', `${neg.nome}: não consegui (${String(e?.message || e).slice(0, 160)}).`, { sem_prefixo: true })
+  }
+  return true
 }
 
 // ─────────────── 01/12: a equipe no painel (aprovar, editar, refazer, descartar)
@@ -421,7 +492,7 @@ export async function rotinaPauta(relogio = new Date()) {
       if (h.diaSemana === DIA_COBRA && h.x >= HORA_COBRA && h.x < 20) {
         const p = await daSemana(neg.id, segundaDe(neg, 'proxima', relogio), false)
         if (p && p.detalhe?.status === 'aprovar_equipe' && !p.detalhe?.avisou_atraso) {
-          await avisaEquipe('pauta da semana sem aprovação', `${neg.nome}: a pauta de gravação da semana que vem ainda não foi aprovada, e a loja só recebe depois da aprovação. Aprova no painel (aba Pautas): ${p.detalhe.token ? await linkDaPauta(p.detalhe.token) : ''}`, neg.id, true).catch(() => null)
+          await avisaEquipe('pauta da semana sem aprovação', `${neg.nome}: a pauta de gravação da semana que vem ainda não foi aprovada, e a loja só recebe depois da aprovação. Responde OK em cima da mensagem da pauta (ou aprova no painel): ${p.detalhe.token ? await linkDaPauta(p.detalhe.token) : ''}`, neg.id, true).catch(() => null)
           await db.atualiza('eventos', { id: p.id }, { detalhe: { ...p.detalhe, avisou_atraso: relogio.toISOString() } })
           feitos.push({ negocio: neg.id, cobrou_aprovacao: p.id })
         }

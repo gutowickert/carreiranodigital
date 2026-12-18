@@ -81,6 +81,9 @@ export async function POST(req: Request) {
       if (r.cv.fase === 'equipe' && process.env.MAIA_LIGADA === '1' && maiaPode) {
         const { respostaDoGuto } = await import('@/lib/maia/premio-video')
         if (await respostaDoGuto(m, r.texto).catch(() => false)) continue
+        // 18/12 (lib/maia/pauta-semana.ts): o Guto aprova ("ok"), descarta ("não") ou pede mudança na pauta da semana
+        const { respostaPautaGuto } = await import('@/lib/maia/pauta-semana')
+        if (await respostaPautaGuto(m, r.texto).catch(() => false)) continue
       }
       if (r.responder) responder.add(r.cv.id)
       else if (!r.sair && r.cv.fase !== 'equipe') avisaDono('WhatsApp: mensagem nova', `${r.cv.nome || r.cv.telefone}: ${r.texto.slice(0, 160)}`)
