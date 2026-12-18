@@ -383,6 +383,16 @@ type Modo = 'inicio' | 'mais' | 'denovo'
 // 14/12 (Guto, relatório da Amanda: "a gente quer que ela poste todos os bolões"): com meta.boloes.mostrar_todos = true (Zart) vão
 // TODAS as fotos de uma vez, do menor pro maior preço, sem o "Tenho mais opções". Sem a chave (Resolve), seguem as 3 mais baratas
 // e a pergunta diz quais são os maiores ("Tenho mais opções, de 12, 15, 16 e 20 números. Quer ver?")
+// 17/12 (Guto, Resolve: "só vende bolão de 17"): meta.boloes.barato_so_se_pedir = R$ X. Os bolões da Virada abaixo disso não vão
+// no catálogo nem na retomada; só quando o cliente pede mais barato / mais em conta (aí vão os baratos, do menor pro maior)
+export const PEDIU_BARATO = /mais em conta|mais barat|bem barat|menor(es)? (preco|valor)|economic|(algum|alguma|uns|umas|outro|outra) barat|tem barat|valor menor|preco menor|mais acessive/
+const pisoBarato = (neg: any) => Number(neg?.meta?.boloes?.barato_so_se_pedir) || 0
+export function viradaParaMostrar(neg: any, fotos: Foto[], pediuBarato = false) {
+  const piso = pisoBarato(neg)
+  if (!piso || pediuBarato) return fotos
+  const caros = fotos.filter(f => f.preco >= piso)
+  return caros.length ? caros : fotos
+}
 export const mostraTodos = (neg: any) => neg?.meta?.boloes?.mostrar_todos === true
 const numerosDe = (fs: Foto[]) => [...new Set(fs.map(f => Number((/(\d+)\s*n[uú]meros/i.exec(f.titulo) || [])[1])).filter(x => x > 0))].sort((a, b) => a - b)
 export function textoMaisOpcoes(sobra: Foto[] = []) {
@@ -417,7 +427,7 @@ export async function mandaViradaQueFaltou(neg: any, cv: any) {
   if (!vendeBolao(neg) || !mostraTodos(neg)) return 0
   const env = (await enviadasNaConversa(cv)).virada
   if (!env.size) return 0
-  const virada = await fotosViradaLista(neg).catch(() => [] as Foto[])
+  const virada = viradaParaMostrar(neg, await fotosViradaLista(neg).catch(() => [] as Foto[]))
   const x = await mandaGrupo(neg, cv, "virada", "Separei também as opções maiores da Virada, com mais números:", virada, { modo: "mais", max: 12 }).catch(() => ({ n: 0 }))
   return x.n
 }
@@ -464,7 +474,15 @@ export async function mandaFotosDosBoloes(neg: any, cv: any, resposta: string, t
   // 02/12 (teste da Virada): se a pessoa já escolheu (a resposta pede nome e CPF, ou fala do Pix), não manda o catálogo de novo
   if (!pediu && /nome completo|chave pix|\bcnpj\b|\bcpf\b/.test(r) && !/\b(quais|opcoes|mostra|manda as)\b/.test(c)) return 0   // só quando a pessoa não pede pra ver as opções
   const pediuVirada = /virada/.test(c) || (/virada/.test(r) && !/\bhoje\b/.test(c)) || (!!pediu && !INTERESSE_DIA.test(c))
-  const [dia, virada] = await Promise.all([fotosDoDiaLista(neg).catch(() => [] as Foto[]), fotosViradaLista(neg).catch(() => [] as Foto[])])
+  const [dia, viradaToda] = await Promise.all([fotosDoDiaLista(neg).catch(() => [] as Foto[]), fotosViradaLista(neg).catch(() => [] as Foto[])])
+  const pediuBarato = PEDIU_BARATO.test(c)
+  // 17/12 (Resolve): pediu mais barato e há bolões guardados abaixo do piso que ainda não foram nesta conversa: vão eles, do menor pro maior
+  if (pediuBarato && pisoBarato(neg)) {
+    const baratos = viradaToda.filter(f => f.preco < pisoBarato(neg)).sort((a, b) => a.preco - b.preco)
+    const x = baratos.length ? await mandaGrupo(neg, cv, 'virada', 'Da Mega da Virada, os mais em conta são estes:', baratos, { modo: 'mais', max: 12 }).catch(() => ({ n: 0 })) : { n: 0 }
+    if (x.n) { const { mandaTexto } = await import('./canal'); if (!/gostou de algum|separo a tua cota/.test(r)) await mandaTexto(cv, 'Gostou de algum? Me diz qual que eu já separo a tua cota.'); return x.n }
+  }
+  const virada = viradaParaMostrar(neg, viradaToda, pediuBarato)
   // o primeiro grupo abre sem "E" ("Da Mega da Virada tenho estes:"); o segundo continua ("E pra hoje tenho estes bolões:")
   // 07/12 (premio-codigo.ts): veio do anúncio do prêmio da vez (#PREMIO-...) e não pediu a Virada nem "mais opções": vão só as
   // fotos dos bolões DESSE jogo. Sem bolão desse jogo hoje, segue como antes (a resposta já disse que não tem e ofereceu os outros)
@@ -499,7 +517,7 @@ export async function mandaFotosDosBoloes(neg: any, cv: any, resposta: string, t
   if (!n && (pediu || /seguem (as )?(outras )?opcoes/.test(r))) {
     const env = await enviadasNaConversa(cv).catch(() => ({ dia: new Set<string>(), virada: new Set<string>() }))
     const ja = semAc([...env.virada, ...env.dia].join(' | '))
-    const lista: Bolao[] = [...(pediuVirada || !aberto ? await boloesVirada(neg).catch(() => [] as Bolao[]) : []),
+    const lista: Bolao[] = [...(pediuVirada || !aberto ? (await boloesVirada(neg).catch(() => [] as Bolao[])).filter(b => pediuBarato || !pisoBarato(neg) || Number(b.preco_cota) >= pisoBarato(neg)) : []),
       ...(aberto && !pediuVirada ? ((await boloesDeHoje(neg).catch(() => null))?.itens || []) : [])]
     const resto = lista.filter(b => !b.esgotado && b.preco_cota != null && !ja.includes(semAc(nomeCurto(b))))
       .sort((a, b) => Number(a.preco_cota) - Number(b.preco_cota))
@@ -516,7 +534,7 @@ export async function mandaFotosDosBoloes(neg: any, cv: any, resposta: string, t
     const env2 = await enviadasNaConversa(cv).catch(() => ({ dia: new Set<string>(), virada: new Set<string>() }))
     if (env2.virada.size) {
       const baratas = /mais em conta|mais barat|menor(es)? (preco|valor)|economic/.test(c + " " + r)
-      const x = await mandaGrupo(neg, cv, "virada", "Da Mega da Virada tenho estes:", baratas ? [...virada].sort((x, y) => x.preco - y.preco) : virada, { modo: "denovo", max: baratas ? 3 : (mostraTodos(neg) ? 12 : 3) }).catch(() => ({ n: 0 }))
+      const x = await mandaGrupo(neg, cv, "virada", "Da Mega da Virada tenho estes:", baratas ? [...viradaToda].sort((x, y) => x.preco - y.preco) : virada, { modo: "denovo", max: baratas ? 3 : (mostraTodos(neg) ? 12 : 3) }).catch(() => ({ n: 0 }))
       if (x.n) { const { mandaTexto } = await import("./canal"); if (!/gostou de algum|separo a tua cota/.test(r)) await mandaTexto(cv, "Gostou de algum? Me diz qual que eu já separo a tua cota."); return x.n }
     }
   }
