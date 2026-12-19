@@ -105,6 +105,8 @@ export async function POST(req: Request) {
     for (const e of v.message_echoes || []) await ecoDoDono(neg, { to: e.to, id: e.id || null, type: e.type || 'texto', texto: textoDe(e) }).catch(() => null)
 
     for (const m of v.messages || []) {
+      // 19/12 (Fachini, Angelita): mensagem apagada pelo cliente chegava como "(revoke)" e a Maia respondia "não consegui entender". Ignora
+      if (m.type === 'revoke') continue
       const nome = v.contacts?.find((x: any) => String(x.wa_id) === String(m.from))?.profile?.name || null
       // 06/11: o ctwa_clid (o id do clique no anúncio) vai junto: é com ele que a venda volta pra Meta (lib/maia/conversoes.ts)
       const referral = m.referral ? { source_id: m.referral.source_id, headline: m.referral.headline, ctwa_clid: m.referral.ctwa_clid || null, source_url: m.referral.source_url || null } : null

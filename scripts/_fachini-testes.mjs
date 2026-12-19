@@ -38,6 +38,12 @@ const CEN = {
   f21_vou_pensar: [RELATO, 'Vou falar com meu pai e amanhã te falo'],
   f22_datas_contradizem: [ANUNCIO, '1', 'faz mais de um ano', 'entrei em janeiro de 2023 e saí em julho de 2024'],
   f23_salario_atrasou: ['Meu salário atrasou 3 meses e eu saí em outubro, que absurdo. Trabalhava sem carteira numa oficina.'],
+  // 19/12: casos das conversas reais de 18-19/12 (abertura sem menu, "ok" que não encerra, link do vídeo, vaga de cuidadora)
+  f40_abertura: ['Olá! Posso ter mais informações sobre isso?'],
+  f41_ok: ['Olá! Posso ter mais informações sobre isso?', 'Ok'],
+  f42_link: ['https://www.facebook.com/share/r/1CbsqzyG1k/'],
+  f43_vaga_cuidadora: ['Olá! Posso ter mais informações sobre isso?', 'Boa tarde, preciso arrumar um serviço de cuidadora de idosa'],
+  f44_responde_aberto: ['Olá! Posso ter mais informações sobre isso?', 'já saí, faz uns 3 meses'],
   f24_previdenciario: ['Boa tarde, meu pedido do BPC/LOAS foi negado pelo INSS, vocês ajudam?'],
 }
 const args = process.argv.slice(2).filter(a => !a.startsWith('--'))
