@@ -10,7 +10,7 @@
 //   aparece (advocacia não tem Black Friday; lotérica não tem Dia das Mães).
 // Quem usa: estrategia.ts (o ciclo de 15 dias, SEMPRE antes de propor) e relatorios.ts (a análise de 2 dias, quando sugere mudar).
 
-export type Grupo = 'loterica' | 'advocacia' | 'oficina' | 'estetica' | 'saude' | 'alimentacao' | 'varejo' | 'educacao' | 'geral'
+export type Grupo = 'loterica' | 'advocacia' | 'oficina' | 'estetica' | 'tatuagem' | 'saude' | 'alimentacao' | 'varejo' | 'educacao' | 'geral'
 
 export type DataSazonal = {
   id: string
@@ -63,11 +63,11 @@ export const DATAS: DataSazonal[] = [
     porque: 'material, uniforme, mochila e lanche: a família compra nas 3 a 4 semanas antes',
     dica: { padrao: 'kit de volta às aulas', educacao: 'matrícula e turma nova', alimentacao: 'lanche da escola e encomendas pra semana' },
     confirmar: 'a data muda por rede de ensino (estadual do RS costuma ser no fim de fevereiro)' },
-  { id: 'carnaval', nome: 'Carnaval', grupos: ['estetica', 'oficina', 'varejo'], dia: (a) => somaDias(pascoa(a), -47), antecedencia: 21,
+  { id: 'carnaval', nome: 'Carnaval', grupos: ['estetica', 'oficina', 'varejo', 'tatuagem'], dia: (a) => somaDias(pascoa(a), -47), antecedencia: { tatuagem: 45, padrao: 21 },
     porque: 'feriadão: viagem e festa',
-    dica: { padrao: 'oferta de feriadão', oficina: 'revisão antes da viagem do feriadão', estetica: 'cabelo, unha e pele pra festa' } },
+    dica: { padrao: 'oferta de feriadão', oficina: 'revisão antes da viagem do feriadão', estetica: 'cabelo, unha e pele pra festa', tatuagem: '"faz agora e chega cicatrizado no Carnaval" (2 a 4 semanas longe do sol e do mar)' } },
   // ── março a maio
-  { id: 'dia_mulher', nome: 'Dia da Mulher', grupos: ['estetica', 'varejo', 'alimentacao'], dia: fixo(3, 8), antecedencia: 14,
+  { id: 'dia_mulher', nome: 'Dia da Mulher', grupos: ['estetica', 'varejo', 'alimentacao', 'tatuagem'], dia: fixo(3, 8), antecedencia: 14,
     porque: 'presente e homenagem de empresa pras funcionárias', dica: 'presente e homenagem (empresas compram em quantidade)' },
   { id: 'dia_consumidor', nome: 'Dia do Consumidor', grupos: ['varejo', 'alimentacao', 'estetica', 'oficina', 'geral'], dia: fixo(3, 15), antecedencia: 10,
     porque: 'a "Black Friday de março": o cliente espera condição especial', dica: 'condição especial de um dia (ou semana) no produto que entra primeiro' },
@@ -79,11 +79,11 @@ export const DATAS: DataSazonal[] = [
   { id: 'dupla_pascoa', nome: 'Dupla Sena de Páscoa', grupos: ['loterica'], dia: (a) => somaDias(pascoa(a), -1), antecedencia: 21,
     porque: 'concurso especial com prêmio grande: o pessoal procura bolão', dica: 'bolão da Dupla de Páscoa (recado pra base e anúncio chamando pro balcão)',
     confirmar: 'conferir no site da Caixa a data do sorteio e o prêmio estimado' },
-  { id: 'dia_maes', nome: 'Dia das Mães', grupos: ['varejo', 'alimentacao', 'estetica', 'geral'], dia: (a) => enesimo(a, 5, 0, 2), antecedencia: 21,
-    porque: 'a 2ª maior data do comércio: o filho compra nas 3 semanas antes', dica: 'presente pra mãe (gancho de prontidão: "presente pro Dia das Mães em <cidade>")' },
+  { id: 'dia_maes', nome: 'Dia das Mães', grupos: ['varejo', 'alimentacao', 'estetica', 'geral', 'tatuagem'], dia: (a) => enesimo(a, 5, 0, 2), antecedencia: 21,
+    porque: 'a 2ª maior data do comércio: o filho compra nas 3 semanas antes', dica: { padrao: 'presente pra mãe (gancho de prontidão: "presente pro Dia das Mães em <cidade>")', tatuagem: 'vale-tattoo de Dia das Mães (valor redondo, pago no Pix, entregue como arte no WhatsApp) e tattoo de mãe e filho' } },
   // ── junho a agosto
-  { id: 'dia_namorados', nome: 'Dia dos Namorados', grupos: ['varejo', 'alimentacao', 'estetica', 'geral'], dia: fixo(6, 12), antecedencia: 18,
-    porque: 'presente e jantar a dois', dica: 'presente pro namorado ou namorada' },
+  { id: 'dia_namorados', nome: 'Dia dos Namorados', grupos: ['varejo', 'alimentacao', 'estetica', 'geral', 'tatuagem'], dia: fixo(6, 12), antecedencia: 18,
+    porque: 'presente e jantar a dois', dica: { padrao: 'presente pro namorado ou namorada', tatuagem: 'tattoo de casal e vale-tattoo de presente' } },
   { id: 'festa_junina', nome: 'Festa junina (São João)', grupos: ['alimentacao'], dia: fixo(6, 24), antecedencia: 21,
     porque: 'festa de escola, de empresa e de família', dica: 'encomendas pra festa junina (doces e salgados típicos)' },
   { id: 'quina_sao_joao', nome: 'Quina de São João', grupos: ['loterica'], dia: fixo(6, 24), antecedencia: 30,
@@ -115,17 +115,17 @@ export const DATAS: DataSazonal[] = [
     porque: 'mês da prevenção do câncer de mama', dica: 'SÓ conteúdo informativo (prevenção, exame); nunca usar a doença pra vender' },
   { id: 'novembro_azul', nome: 'Novembro Azul', grupos: ['saude'], dia: fixo(11, 1), ate: fixo(11, 30), antecedencia: 7,
     porque: 'mês da saúde do homem', dica: 'SÓ conteúdo informativo (prevenção, cuidado); nunca usar a doença pra vender' },
-  { id: 'black_friday', nome: 'Black Friday', grupos: ['varejo', 'alimentacao', 'estetica', 'oficina', 'educacao', 'geral'], dia: blackFriday, antecedencia: 14,
+  { id: 'black_friday', nome: 'Black Friday', grupos: ['varejo', 'alimentacao', 'estetica', 'oficina', 'educacao', 'geral', 'tatuagem'], dia: blackFriday, antecedencia: 14,
     porque: 'o cliente segura a compra esperando a oferta: sem oferta, ele compra do concorrente', dica: { padrao: 'uma oferta de verdade no produto que entra primeiro (com prazo pra acabar)', oficina: 'pneu, bateria ou revisão com condição de Black Friday' } },
-  { id: 'decimo_terceiro', nome: '13º salário (1ª parcela)', grupos: ['varejo', 'oficina', 'estetica', 'educacao', 'geral'], dia: fixo(11, 30), antecedencia: 10,
+  { id: 'decimo_terceiro', nome: '13º salário (1ª parcela)', grupos: ['varejo', 'oficina', 'estetica', 'educacao', 'geral', 'tatuagem'], dia: fixo(11, 30), antecedencia: 10,
     porque: 'até 30/11 cai a 1ª parcela: dinheiro extra no bolso', dica: { padrao: 'chamada "usa o 13º em ..."', oficina: 'a revisão ou o pneu que estava esperando', educacao: 'investir o 13º num curso' } },
   { id: 'formaturas', nome: 'Formaturas e casamentos de fim de ano', grupos: ['estetica', 'saude'], dia: fixo(12, 12), antecedencia: 30,
     porque: 'dezembro é mês de formatura, casamento e festa de empresa', dica: { padrao: 'pacote de festa (cabelo, maquiagem, pele)', saude: 'clareamento e cuidado do sorriso antes das festas (sem antes e depois)' } },
-  { id: 'decimo_terceiro_2', nome: '13º salário (2ª parcela)', grupos: ['varejo', 'oficina', 'estetica', 'geral'], dia: fixo(12, 20), antecedencia: 10,
+  { id: 'decimo_terceiro_2', nome: '13º salário (2ª parcela)', grupos: ['varejo', 'oficina', 'estetica', 'geral', 'tatuagem'], dia: fixo(12, 20), antecedencia: 10,
     porque: 'até 20/12 cai a 2ª parcela, junto com as compras de Natal', dica: 'chamada "usa o 13º em ..."' },
-  { id: 'natal', nome: 'Natal', grupos: ['varejo', 'alimentacao', 'estetica', 'geral'], dia: fixo(12, 25), antecedencia: 28,
+  { id: 'natal', nome: 'Natal', grupos: ['varejo', 'alimentacao', 'estetica', 'geral', 'tatuagem'], dia: fixo(12, 25), antecedencia: 28,
     porque: 'a maior data do comércio: o anúncio começa 3 a 4 semanas antes, quando a pessoa começa a lista de presentes',
-    dica: { padrao: 'presente de Natal (gancho de prontidão: "presente de Natal em <cidade>")', alimentacao: 'encomendas de Natal e de fim de ano, com o último dia pra encomendar', estetica: 'vale-presente de Natal' } },
+    dica: { padrao: 'presente de Natal (gancho de prontidão: "presente de Natal em <cidade>")', alimentacao: 'encomendas de Natal e de fim de ano, com o último dia pra encomendar', estetica: 'vale-presente de Natal', tatuagem: 'vale-tattoo de Natal com valor redondo e prazo de 6 meses' } },
   { id: 'mega_virada', nome: 'Mega da Virada', grupos: ['loterica'], dia: fixo(12, 31), antecedencia: 45,
     // 11/12: o dia 31/12 é o ÚLTIMO DIA DE APOSTAS (até 22h); o sorteio é 1º/01 às 11h
     porque: 'o maior prêmio do ano: os bolões começam em meados de novembro e esgotam perto do dia (apostas até 31/12 às 22h; sorteio 1º/01 às 11h)',
@@ -141,9 +141,12 @@ export function gruposDoNicho(nicho: any): Grupo[] {
   const g: Grupo[] = []
   if (/loteri/.test(n)) g.push('loterica')
   if (/advoga|advocacia|juridic|direito|escritorio de advoc/.test(n)) g.push('advocacia')
+  // 19/12 (Peixe Tattoo): estúdio de tatuagem e piercing é ramo próprio (orçamento por referência, sinal, idade), não beleza
+  const tatu = /tatua|tattoo|tatoo|piercing/.test(n)
+  if (tatu) g.push('tatuagem')
   // "estética automotiva" é carro, não beleza
   if (/oficina|mecanic|auto ?pe|autopec|pneu|funilar|estetica automotiva|lava.?(car|jato|rapido)|martelinho|auto ?center|retifica/.test(n)) g.push('oficina')
-  else if (/estetica|beleza|salao|cabele|barbe|unha|manicure|depila|sobrancelha|cilio|spa|maquiag/.test(n)) g.push('estetica')
+  else if (!tatu && /estetica|beleza|salao|cabele|barbe|unha|manicure|depila|sobrancelha|cilio|spa|maquiag/.test(n)) g.push('estetica')
   if (/psic|odonto|dentist|nutri|fisio|medic|clinica|consultorio|saude|terapia|fono/.test(n) && !g.includes('estetica')) g.push('saude')
   if (/doce|cookie|confeit|padaria|restaurant|lanche|pizza|cafe|bolo|comida|aliment|hamburg|marmita|salgad|chocolate|acougue|mercado|sorvet/.test(n)) g.push('alimentacao')
   if (/escola|curso|educa|idioma|ingles|aula|treinamento|faculdade/.test(n)) g.push('educacao')
@@ -169,6 +172,14 @@ export const CUIDADOS: Partial<Record<Grupo, string[]>> = {
     'campanhas de saúde (Setembro Amarelo, Outubro Rosa, Novembro Azul) só com conteúdo informativo, nunca pra vender',
   ],
   estetica: ['sem promessa de resultado garantido e sem antes e depois de procedimento'],
+  // 19/12 (estudo do Peixe Tattoo: política de procedimento cosmético e de nudez da Meta, decisões do TJSC e TJMG)
+  tatuagem: [
+    'anúncio só pra maiores de 18 anos; nunca tatuar menor sem os pais (a Maia passa pro tatuador decidir)',
+    'nunca "sem dor", nunca prometer resultado de cobertura, nunca falar da aparência de quem vê ("tua tatuagem feia")',
+    'cobertura em vídeo do processo ou etapas, nunca tela dividida antes e depois; evitar "esconder", "consertar", "corrigir"',
+    'foto recortada na tatuagem, sem nudez nem pose sensual (costela, costas, coxa)',
+    'só trabalho real do tatuador, com autorização de quem aparece; foto cicatrizada vale mais que recém-feita',
+  ],
 }
 export function cuidadosDo(grupos: Grupo[]) { return grupos.flatMap(g => CUIDADOS[g] || []) }
 // ramos em que a Maia não sugere recado de venda pra base (só conteúdo)

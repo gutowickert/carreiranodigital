@@ -868,10 +868,12 @@ async function respondeClienteBase(conversa_id: string, dica?: string, opc: { ro
   let passouExtra: string | null = null
   // 13/11 (fechamento no time): o cliente quis fechar e a IA não passou: o sistema passa (tipo 'fechar', o dono combina e finaliza)
   if (!ctx.humano && (gatilho || disse || fechar || naoEntendeu)) {
-    const deFechar = !gatilho && !naoEntendeu && fechar
+    // 19/12 (ramo.ts, tatuagem): a IA escreveu "passei teu orçamento" e esqueceu a ferramenta: passa como orçamento pronto (fechar)
+    const passouOrc = !gatilho && !naoEntendeu && !fechar && disse && !!perfil.passouEhFechar && !!perfil.passouExtra?.test(semAc(enviadas.join(' ')))
+    const deFechar = !gatilho && !naoEntendeu && (fechar || passouOrc)
     // 12/12 (ramo.ts): quando quem fecha chama de outro celular (advocacia), o aviso leva o que a pessoa contou (senão chega sem o caso)
-    const contou = perfil.telefoneNoAviso ? ` O que a pessoa contou: ${msgs.filter(x => x.autor === 'cliente').map(x => String(x.texto || '')).join(' / ').slice(-700)}` : ''
-    await passaConversa(neg, cv, lead, ctx, naoEntendeu ? `a Maia não entendeu o que o cliente quer (pediu pra explicar 2 vezes): "${textoCliente.slice(0, 160)}"` : gatilho ? `${gatilho}: "${textoCliente.slice(0, 160)}"${contou}` : deFechar ? `quer fechar: "${textoCliente.slice(0, 160)}"` : `eu disse ao cliente que ia passar pra uma pessoa ("${enviadas.join(' ').slice(0, 120)}").${contou}`, 'sistema', deFechar ? 'fechar' : undefined)
+    const contou = perfil.telefoneNoAviso || passouOrc ? ` O que a pessoa contou: ${msgs.filter(x => x.autor === 'cliente').map(x => String(x.texto || '')).join(' / ').slice(-700)}` : ''
+    await passaConversa(neg, cv, lead, ctx, naoEntendeu ? `a Maia não entendeu o que o cliente quer (pediu pra explicar 2 vezes): "${textoCliente.slice(0, 160)}"` : gatilho ? `${gatilho}: "${textoCliente.slice(0, 160)}"${contou}` : passouOrc ? `quer fechar: ORÇAMENTO PRONTO (resumo automático).${contou}` : deFechar ? `quer fechar: "${textoCliente.slice(0, 160)}"` : `eu disse ao cliente que ia passar pra uma pessoa ("${enviadas.join(' ').slice(0, 120)}").${contou}`, 'sistema', deFechar ? 'fechar' : undefined)
     usadas.push('passar_para_o_dono (sistema)')
     const tua = tomDoNegocio(neg).pessoa === 'tu' ? 'tua' : 'sua'
     if (!disse && deFechar && perfil.textoPassou) { passouExtra = perfil.textoPassou(neg); await mandaTexto(cv, passouExtra) }
@@ -894,8 +896,8 @@ async function respondeClienteBase(conversa_id: string, dica?: string, opc: { ro
   // "Te volto com a resposta hoje até as 11h, tá?" (5 vezes). Já prometeu retorno nas últimas 12 h: não pergunta de novo nem repete
   const jaPrometeu = msgs.some(x => x.autor === 'maia' && Date.now() - Date.parse(x.criado_em) < 12 * 3600e3 && /\bte volto\b|vou ver isso direitinho com a equipe/i.test(String(x.texto || '')))
   // 07/11 (piloto): rede de segurança: prometeu confirmar e não perguntou pro dono? O sistema pergunta (o cliente não fica esperando à toa)
-  // 12/12 (ramo.ts): menos no ramo sem pergunta ao dono (advocacia: "preciso confirmar o ano" é qualificação, não dúvida pro dono)
-  if (perfil.perguntarAoDono && perfil.ramo !== 'advocacia' && !travouPerguntou && !ctx.humano && !ctx.comprovante && !perguntouIA && !jaPrometeu && !usadas.includes('passar_para_o_dono') && (prometeuConfirmar(enviadas.join(' ')) || naoSabe(enviadas.join(' '))) && !foraDoAssunto(textoCliente) && !foraDoAssunto(enviadas.join(' '))) {
+  // 12/12 (ramo.ts): menos no ramo sem pergunta ao dono (advocacia: "preciso confirmar o ano" é qualificação, não dúvida pro dono) e na tatuagem (19/12: "o Léo confirma o valor olhando a foto" é o caminho do orçamento pronto, não dúvida pro dono)
+  if (perfil.perguntarAoDono && perfil.ramo !== 'advocacia' && perfil.ramo !== 'tatuagem' && !travouPerguntou && !ctx.humano && !ctx.comprovante && !perguntouIA && !jaPrometeu && !usadas.includes('passar_para_o_dono') && (prometeuConfirmar(enviadas.join(' ')) || naoSabe(enviadas.join(' '))) && !foraDoAssunto(textoCliente) && !foraDoAssunto(enviadas.join(' '))) {
     const pergunta = novas.map(x => x.texto).join(' / ').slice(0, 300)
     if (pergunta) { const p = await ferrs.find(f => f.name === 'perguntar_ao_dono')!.roda({ pergunta }).catch(() => null); if (p?.ok) { sistemaPerguntou = true; usadas.push('perguntar_ao_dono (sistema)') } }
   }
@@ -930,7 +932,7 @@ async function respondeClienteBase(conversa_id: string, dica?: string, opc: { ro
     usadas.push('retomar_depois (sistema)')
   } else if (!ctx.humano && lead && ['novo', 'conversando', 'interessado', 'proposta'].includes(lead.etapa) && firme && !r.usadas.some(u => u.nome === 'venda_perdida')) {
     lead = await perdeu(lead, firme, 'maia'); usadas.push('venda_perdida (sistema)')
-  } else if (!ctx.humano && lead && ['novo', 'conversando', 'interessado'].includes(lead.etapa) && querComprar(textoCliente, neg) && !r.usadas.some(u => ['venda_fechada', 'venda_perdida'].includes(u.nome) || (u.nome === 'mudar_etapa' && u.entrada?.etapa === 'proposta'))) {
+  } else if (!ctx.humano && lead && ['novo', 'conversando', 'interessado'].includes(lead.etapa) && perfil.propostaPeloTexto !== false && querComprar(textoCliente, neg) && !r.usadas.some(u => ['venda_fechada', 'venda_perdida'].includes(u.nome) || (u.nome === 'mudar_etapa' && u.entrada?.etapa === 'proposta'))) {
     lead = await mudaEtapa(lead, 'proposta', 'maia', { resumo: textoCliente.slice(0, 160) }); usadas.push('mudar_etapa proposta (sistema)')
   }
   if (!ctx.humano && lead && !['ganho', 'perdido'].includes(lead.etapa) && !lead.proximo_followup_em) await agendaRetomada(lead)

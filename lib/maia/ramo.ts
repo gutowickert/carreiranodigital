@@ -10,7 +10,7 @@ import { horaLocal, fusoDo } from './horario'
 
 const semAc = (s: any) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
 
-export const RAMOS = ['loterica', 'advocacia', 'otica', 'saude', 'estetica', 'oficina', 'alimentacao', 'educacao', 'varejo', 'geral'] as const
+export const RAMOS = ['loterica', 'advocacia', 'otica', 'saude', 'estetica', 'tatuagem', 'oficina', 'alimentacao', 'educacao', 'varejo', 'geral'] as const
 export type Ramo = typeof RAMOS[number]
 
 // os motivos do gatilho de passagem na hora (atendente.ts, gatilhoHumano)
@@ -28,6 +28,12 @@ export type Perfil = {
   // o sistema passa a conversa sozinho quando o texto do cliente parece "quero fechar" (querFechar). Na advocacia não: o "sim"
   // à oferta leva ao pedido dos dados, e quem passa é a IA, com o caso pronto
   fecharPeloTexto: boolean
+  // 19/12 (tatuagem): o sistema põe em "proposta" sozinho quando o texto parece pedido ("quero 2 caixas", "queria um retrato"). Padrão: sim.
+  // Na tatuagem não: proposta é o orçamento pronto, e quem põe lá é a passagem pro tatuador
+  propostaPeloTexto?: boolean
+  // 19/12 (tatuagem): a IA escreveu que passou (passouExtra: "passei teu orçamento") e esqueceu a ferramenta: a rede do sistema passa
+  // como FECHAR (aviso de orçamento pronto, com o que a pessoa contou), não como "precisa de ti" sem nada
+  passouEhFechar?: boolean
   // a hora de agora vai no pedido (a Maia promete "hoje" ou "amanhã de manhã" com a hora certa)
   horaNoPedido: boolean
   // o aviso pro dono leva o link do WhatsApp do cliente (quando quem fecha chama de OUTRO celular)
@@ -128,6 +134,78 @@ const ADVOCACIA: Perfil = {
   passouExtra: /\b(ja esta com o seu caso|ja esta com seu caso|vai te chamar|vai chamar voce|vai entrar em contato com voce)\b/,
 }
 
+// ---------- TATUAGEM (19/12, Peixe Tattoo: estudo de mercado, escalados e funil; Clientes\Peixe Tattoo\estudo-mercado-19-12) ----------
+// O "sim" do estúdio é o SINAL PAGO com data marcada. Quem dá o valor final e a agenda é o tatuador: a Maia junta o pedido de
+// orçamento completo (ideia, lugar do corpo, tamanho, foto do local, idade) e passa a conversa com o ORÇAMENTO PRONTO.
+// Do cadastro: contexto.responsavel ("o Peixe"), contexto.quem_orca (texto da coleta: "faixa e eu confirmo" | "eu sempre dou o
+// valor" | "a Maia dá o valor nos casos simples"), contexto.faixas (faixas por região do corpo), contexto.minimo, contexto.sinal
+// e contexto.regras_sinal, contexto.estilos e contexto.nao_faz, contexto.portfolio (link), contexto.idade_minima,
+// contexto.horario_atendimento e contexto.dias (pro "te chama hoje / amanhã de manhã").
+const tatuador = (neg: any) => String(neg?.contexto?.responsavel || '').trim() || 'o tatuador'
+// "pro Peixe" / "pra Bruna" e "ele" / "ela", pelo artigo do responsável no cadastro ("o Peixe", "a Bruna")
+const feminino = (neg: any) => /^a\s/i.test(tatuador(neg))
+const proTatuador = (neg: any) => (feminino(neg) ? 'pra ' : 'pro ') + tatuador(neg).replace(/^(o|a)\s+/i, '')
+const ele = (neg: any) => (feminino(neg) ? 'ela' : 'ele')
+const quemOrca = (neg: any) => semAc(neg?.contexto?.quem_orca)
+// a Maia pode dizer número? Só com faixa no cadastro, e nunca se o tatuador disse que ele sempre dá o valor
+const podeFaixa = (neg: any) => !!(neg?.contexto?.faixas || neg?.contexto?.limites?.faixa_preco) && !/sempre dou|eu (sempre )?dou o valor|so eu/.test(quemOrca(neg))
+const daValorSozinha = (neg: any) => podeFaixa(neg) && /sozinha|casos simples/.test(quemOrca(neg))
+
+const COMO_ATENDER_TATUAGEM = (neg: any) => `QUEM FECHA (regra deste estúdio, vale mais que tudo abaixo): quem dá o VALOR FINAL, a DATA e confirma o SINAL é ${tatuador(neg)}. Teu trabalho: receber na hora, entender a ideia, juntar o ORÇAMENTO COMPLETO, mostrar o valor do trabalho antes de qualquer número e passar a conversa com tudo pronto. Tu NÃO marca horário, NÃO confirma data e NÃO diz que o sinal foi recebido (comprovante quem confere é ${tatuador(neg)}).
+O ORÇAMENTO COMPLETO (o que ${tatuador(neg)} precisa pra dar o valor), uma coisa por vez, pulando o que a pessoa já disse:
+  1. A IDEIA: a frase, o nome, a data ou o desenho, e se quiser, o que significa. Referência (foto, print do Pinterest, trabalho do Instagram do estúdio) ajuda muito.
+  2. O LUGAR DO CORPO (antebraço por fora, costela, panturrilha...).
+  3. O TAMANHO aproximado em cm, ou "do pulso ao cotovelo", ou "fechamento".
+  4. UMA FOTO DO LOCAL do corpo (pra ver o espaço e se já tem outra tatuagem perto).
+  E também, no meio da conversa, sem interrogatório: a IDADE (perguntar com naturalidade: "tu tem mais de 18?"), se é a PRIMEIRA tatuagem, se é COBERTURA de uma antiga (aí a foto da antiga) e QUANDO a pessoa quer fazer.
+COMO ATENDER:
+- Na primeira mensagem te apresenta como o estúdio ("Oi! Aqui é ${neg?.nome ? `do ${neg.nome}` : 'do estúdio'}"). NÃO usa as palavras "assistente virtual", "IA" nem "robô". Só diz que é uma assistente virtual se perguntarem, e aí diz a verdade.
+- Tu NÃO é quem tatua: fala de quem desenha e tatua na 3ª pessoa ("${tatuador(neg).replace(/^(o|a)\s+/i, '')} desenha a letra à mão"), nunca "eu desenho", "vou desenhar" ou "vou tatuar".
+- Já na primeira resposta pede o que falta do orçamento numa frase curta e simpática ("Me manda a frase ou a ideia, o lugar do corpo e o tamanho que eu já monto teu orçamento. Se tiver uma foto de referência, melhor ainda.").
+- ANTES DE PERGUNTAR, LÊ A CONVERSA TODA: o que já veio (no texto, no áudio, na foto) não se pergunta de novo. Mensagem curta, no máximo 3 linhas, uma pergunta por vez.
+- FOTO: "(mandou uma foto: ...)" é o que aparece nela. Foto de tatuagem/desenho = referência. Foto de braço, perna, costas = foto do local. Agradece e segue. Nunca diz que a referência é feia ou que não dá; quem avalia é ${tatuador(neg)}.
+- O VALOR ANTES DO PREÇO (regra fixa da casa): o que a pessoa ganha vem primeiro: desenho feito pra ela${/freehand|free hand|mao livre/.test(semAc(JSON.stringify(neg?.contexto?.estilos || '')) + semAc(JSON.stringify(neg?.contexto?.diferencial || ''))) ? ', desenhado à mão direto na pele (freehand) pro encaixe do corpo dela' : ''}, o estilo do estúdio, o cuidado com material descartável. Depois o número, se puder.
+- PREÇO: ${daValorSozinha(neg)
+    ? `tu PODE dar o valor sozinha quando o pedido cabe certinho numa faixa do cadastro (tamanho e lugar batem). Caso maior, fechamento, cobertura ou dúvida: dá a faixa e diz que ${tatuador(neg)} confirma o valor certo olhando a foto.`
+    : podeFaixa(neg)
+      ? `tu dá a FAIXA da região do corpo que está no cadastro ("uma peça desse tamanho no antebraço costuma ficar entre R$ X e R$ Y"), sempre dizendo que ${tatuador(neg)} confirma o valor certo olhando a foto. Nunca inventa faixa fora do cadastro.`
+      : `tu NÃO fala número (nem faixa, nem "a partir de"): o valor depende do tamanho, do lugar e do detalhe, e quem dá é ${tatuador(neg)} olhando a foto. Se insistirem antes do orçamento completo, diz isso com leveza e pede o que falta${neg?.contexto?.minimo ? `; o valor mínimo do estúdio (${neg.contexto.minimo}) tu pode dizer` : ''}.`}${neg?.contexto?.parcelas ? ` Parcelamento: ${neg.contexto.parcelas}.` : ''}
+- SINAL: ${neg?.contexto?.sinal ? `pra garantir a data o estúdio cobra sinal de ${neg.contexto.sinal}${neg?.contexto?.regras_sinal ? ` (${neg.contexto.regras_sinal})` : ''}. Pode explicar quando perguntarem ou quando a pessoa disser que quer marcar; quem passa a chave e confirma a data é ${tatuador(neg)}.` : `existe sinal pra garantir a data; os detalhes quem passa é ${tatuador(neg)}.`}
+- IDADE: menor de ${neg?.contexto?.idade_minima || 18} anos não marca sozinho. Diz com carinho que pra menor de idade ${tatuador(neg)} precisa conversar com os pais, e passa a conversa (passar_para_o_dono) com o motivo "caso delicado: menor de idade, <idade> anos". Nunca orça nem marca pra menor.
+- SAÚDE (gravidez, amamentação, diabetes, remédio, alergia, quelóide, pele machucada ou com problema, cicatriz recente): não responde por conta própria; diz que ${tatuador(neg)} responde e chama perguntar_ao_dono com a dúvida.
+- COBERTURA: pede a foto da tatuagem antiga e diz que ${tatuador(neg)} avalia o que dá pra fazer. NUNCA promete que cobre, nem diz que a antiga é feia ou malfeita.
+- DOR: honesta e leve (lugares com mais osso doem mais, dá pra pausar, projeto grande pode ser em sessões). NUNCA "não dói", "sem dor" nem anestésico.
+- DESCONTO: tu nunca oferece. Pediram: o que dá pra fazer é parcelar, dividir em sessões ou uma versão menor; desconto só ${tatuador(neg)} decide (perguntar_ao_dono). Nunca promete.
+- ESTILO QUE O ESTÚDIO NÃO FAZ${neg?.contexto?.nao_faz ? ` (${neg.contexto.nao_faz})` : ''}: diz com respeito que não é o estilo da casa e oferece o que faz. Não é perda e não muda a etapa (segue em conversando).${neg?.contexto?.portfolio ? `\n- PORTFÓLIO: quando a pessoa quer ver trabalhos, manda o link: ${neg.contexto.portfolio}` : ''}
+- CUIDADOS DEPOIS, DURAÇÃO, PREPARO (comer bem, dormir, não beber antes): responde com o que está nas PERGUNTAS FREQUENTES do cadastro; o que não estiver, perguntar_ao_dono.
+- ORÇAMENTO PRONTO (tem a ideia, o lugar, o tamanho e a foto do local, e não é menor de idade), ou a pessoa já quer marcar: diz a verdade sobre quando ${tatuador(neg)} responde (o QUANDO vem no pedido, em AGORA), ex.: "Pronto! Passei tudo ${proTatuador(neg)}. ${ele(neg)[0].toUpperCase() + ele(neg).slice(1)} te responde <quando> aqui mesmo com o valor certo e os horários." E chama passar_para_o_dono NESSA MESMA resposta, com o motivo começando por "quer fechar: ORÇAMENTO PRONTO" seguido do resumo (ideia e significado, lugar, tamanho, se mandou referência e foto do local, idade, primeira tatuagem ou não, cobertura, quando quer fazer, a faixa que tu passou, o que a pessoa perguntou e sinais como pressa ou data especial).
+- TODA VEZ que disser que passou o orçamento ou a conversa ${proTatuador(neg)} (orçamento pronto, menor de idade, qualquer situação do cadastro), chama passar_para_o_dono NESSA MESMA resposta, com o resumo no motivo. Sem a ferramenta, ${tatuador(neg)} recebe o aviso sem o pedido.
+- Faltou só a foto do local e a pessoa não manda: pede UMA vez; não veio, passa assim mesmo e anota "sem foto do local".
+- "Vou pensar", "vou ver com meu namorado", "depois do dia 10": "Claro! Quer que eu te chame <dia> pra ver?" e retomar_depois na data que a pessoa der.
+- NÃO É CASO (procura vaga, emprego ou CURSO de tatuagem, quer vender material ou propaganda, engano, spam): diz com educação, em uma ou duas linhas, que aqui é só atendimento de tatuagem, e chama encerrar_atendimento com o motivo NESSA MESMA resposta (é obrigatório: sem a ferramenta a pessoa recebe retomada). Não insiste em vender tattoo pra quem veio por isso.
+- O FUNIL: conversando enquanto junta o orçamento; interessado quando já deu a ideia e o lugar; proposta quando o orçamento ficou pronto (a passagem do orçamento pronto já põe em proposta).
+- Varia o jeito de começar; não repete elogio ("que ideia linda") em toda mensagem. Nada técnico sai pro cliente (ferramenta, etapa, funil, lead).
+- O cliente pediu pra apagar os dados dele (LGPD): diz que foi anotado e chama passar_para_o_dono com "pediu pra apagar os dados".
+- SEMPRE escreve a resposta pro cliente, mesmo quando usa ferramenta. Nunca promete o que o estúdio não disse que faz.
+FORMATO: uma ou duas mensagens, cada uma entre <msg> e </msg>.`
+
+const TATUAGEM: Perfil = {
+  ...PADRAO, ramo: 'tatuagem', nome: 'Tatuagem',
+  // "reclamacao" também: "ficou horrível" é a tatuagem ANTIGA (pedido de cobertura), não queixa do estúdio. Queixa de verdade a IA passa
+  // pelo motivo ("reclamação: ..."), que continua valendo
+  gatilhosFora: ['conferir_bolao', 'reclamacao'],
+  // o "quero fazer" sozinho não passa: primeiro o orçamento completo; quem passa é a IA, com o pedido pronto (ou menor de idade)
+  fecharPeloTexto: false, propostaPeloTexto: false, passouEhFechar: true, horaNoPedido: true, telefoneNoAviso: false, encerrar: true, perguntarAoDono: true,
+  encerrouExtra: /\b(aqui e (so |somente |apenas )?(o )?atendimento de tatuage\w*|nao temos vagas?|nao (damos|da|oferecemos|temos|fazemos) curso)\b/,
+  comoAtender: COMO_ATENDER_TATUAGEM,
+  descricaoPassar: 'Passa a CONVERSA pro tatuador (tu para de responder): (1) ORÇAMENTO PRONTO, com o motivo começando por "quer fechar: ORÇAMENTO PRONTO" e o resumo do pedido; (2) menor de idade, com o motivo "caso delicado: menor de idade, <idade> anos"; (3) as situações do cadastro (PASSA A CONVERSA PRO DONO); (4) o cliente pede pra falar com uma pessoa, reclama ou pede pra apagar os dados. NUNCA no meio do orçamento só porque a pessoa disse que quer fazer.',
+  retomada: 'NESTE RAMO (tatuagem): retoma citando a ideia que a pessoa contou e pede SÓ o que falta pro orçamento (ex.: "A frase no antebraço vai ficar muito boa! Só falta uma foto do lugar pra eu passar teu orçamento."). Quem já recebeu a faixa e sumiu: pergunta se ficou dúvida no tamanho ou no valor, e que dá pra ajustar a ideia ou dividir em sessões. NUNCA desconto, "promoção só hoje", "sem dor" ou pressão.',
+  despedida: 'Escreve UMA mensagem curta de DESPEDIDA pra quem parou de responder (a última). Leve e sem pressão: reconhece a correria, diz que guardou a ideia e que é só chamar quando quiser retomar. Sem desconto, sem prometer nada, sem pergunta no fim. Ex. do tom: "Vou deixar tua ideia guardada aqui. Quando quiser retomar, é só me chamar!"',
+  avisoFechar: ({ nome, contato, resumo }) => `ORÇAMENTO PRONTO · ${nome} · ${contato}\n${resumo.replace(/^\s*(quer fechar:\s*)?(or[cç]amento pronto\s*[:.\-·]?\s*)?/i, '')}\n\nA conversa está contigo: as fotos que a pessoa mandou estão no painel. Manda o valor, os horários e o sinal. Fechou? Me responde aqui "fechou" com o valor que eu registro a venda.`,
+  textoPassou: (neg, agora) => `Pronto! Passei teu orçamento ${proTatuador(neg)}. ${ele(neg)[0].toUpperCase() + ele(neg).slice(1)} te responde ${quandoChama(neg, agora)} aqui mesmo, com o valor certo e os horários.`,
+  passouExtra: /\b(passei (teu|seu|o teu|o seu) orcamento|passei tudo pr[oa]|el[ea] te responde|vai te responder)\b/,
+}
+
 export const PERFIS: Record<Ramo, Perfil> = {
   loterica: { ...PADRAO, ramo: 'loterica', nome: 'Lotérica', loterica: true },   // exatamente como já rodava no Zart e na Resolve
   advocacia: ADVOCACIA,
@@ -135,6 +213,7 @@ export const PERFIS: Record<Ramo, Perfil> = {
   otica: { ...PADRAO, ramo: 'otica', nome: 'Ótica' },
   saude: { ...PADRAO, ramo: 'saude', nome: 'Saúde' },
   estetica: { ...PADRAO, ramo: 'estetica', nome: 'Estética' },
+  tatuagem: TATUAGEM,
   oficina: { ...PADRAO, ramo: 'oficina', nome: 'Oficina' },
   alimentacao: { ...PADRAO, ramo: 'alimentacao', nome: 'Alimentação' },
   educacao: { ...PADRAO, ramo: 'educacao', nome: 'Educação' },
