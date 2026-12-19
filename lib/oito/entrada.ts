@@ -73,6 +73,13 @@ export async function recebe(m: any, nome: string | null, arquivo?: { buf: Buffe
     const r = cv.rascunho || {}, maia = { inicio: new Date().toISOString(), origem: m.referral ? 'anuncio' : 'site', anuncio: m.referral?.source_id || null, base: (r.midias || []).length }
     await db.atualiza('wa_conversas', { id: cv.id }, { fase: 'maia', modo: 'ia', optout: false, ia_respostas: 0, rascunho: { ...r, maia } }); cv.fase = 'maia'; cv.modo = 'ia'; cv.optout = false; cv.rascunho = { ...r, maia }
   }
+  // 19/12 (Contrata a Maia, carrossel de clique pro WhatsApp): guarda SEMPRE o último referral do anúncio (antes só na 1ª conversa),
+  // pra vendedora saber de qual anúncio veio mesmo quando a pessoa já tinha conversado ou apagou o texto pronto
+  if (m.referral?.source_id) {
+    const rf = m.referral, r0 = cv.rascunho || {}
+    const referral = { source_id: String(rf.source_id), source_type: rf.source_type || null, source_url: rf.source_url || null, headline: rf.headline ? String(rf.headline).slice(0, 200) : null, body: rf.body ? String(rf.body).slice(0, 300) : null, ctwa_clid: rf.ctwa_clid || null, em: new Date().toISOString() }
+    await db.atualiza('wa_conversas', { id: cv.id }, { rascunho: { ...r0, referral } }).catch(() => null); cv.rascunho = { ...r0, referral }
+  }
   const ehMaia = cv.fase === 'maia'
   // 06/11 (Maia): na demonstração o vídeo curto também é guardado (vira o anúncio em vídeo da amostra)
   if (ehMaia && m.type === 'video' && (m.video?.id || arquivo)) {

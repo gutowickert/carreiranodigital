@@ -11,7 +11,8 @@
 //   - Passa pra equipe (WhatsApp do time + push) quando: quer começar, quer o Rick, pediu desconto/condição, é do RS,
 //     reclamação/dúvida que ela não sabe, ou pediu uma pessoa. Nos três últimos ela fica quieta (modo humano).
 import { oitoDb as db } from '@/lib/oito/db'
-import { enviaTexto, registraSaida, ehSimulado } from '@/lib/oito/wa'
+import { enviaTexto, enviaImagem, registraSaida, ehSimulado } from '@/lib/oito/wa'
+import { temCodigoMaia2027, referralMaia2027, type Referral } from './origem-loterica'
 import { OFERTA_QUIZ, telefoneBR, TURMA_QUIZ, reaisQuiz as reais } from './quiz/quiz'
 import { RICK, MATEUS, horariosLivres, horariosNoPedido, marcaLigacao, avisaRick, avisaVendedor, avisaLigacaoMarcada, rotulo, vendedorDoDia, diaBR } from './ligacao-rick'
 
@@ -303,8 +304,15 @@ export const PROMO_MAIA2027 = {
   ate_rotulo: 'quarta, 30/12',
   duracao_ligacao: 20,
 }
-export const ehMaia2027 = (lead: any, textosDoCliente: string[]) =>
-  lead?.qualificacao?.maia_funil === 'maia2027' || textosDoCliente.some(t => /#\s*(MAIA\s*2027|CONTRATA\s*A?\s*MAIA)/i.test(t) || /\(\s*CM-[A-Za-z0-9_-]*[a-z0-9]{6}\s*\)/i.test(t))   // 19/12: + o código discreto (CM-V1L-abc123)
+// 19/12: + o código discreto da página (CM-V1L-abc123), o do carrossel (CM-CAR) e o referral do anúncio de clique pro WhatsApp
+export const ehMaia2027 = (lead: any, textosDoCliente: string[], ref?: Referral | null) =>
+  lead?.qualificacao?.maia_funil === 'maia2027' || textosDoCliente.some(t => temCodigoMaia2027(String(t || ''))) || referralMaia2027(ref)
+// 19/12 (Guto: "prepara a Maia pra atender bem completo, com visual direto nesse funil"): as duas imagens que a Maia manda na conversa
+// (arquivos em public/maia/wa/). Cada uma vai uma vez só por lead (qualificacao.maia_rastreio.visual); a IA escolhe o momento (<visual>)
+export const VISUAL_MAIA2027: Record<'o_que_faz' | 'condicao', { url: string; rotulo: string; marca: string }> = {
+  o_que_faz: { url: 'https://www.carreiranodigital.com/maia/wa/o-que-a-maia-faz.png', rotulo: 'o resumo do que a Maia faz', marca: 'o_que_faz_em' },
+  condicao: { url: 'https://www.carreiranodigital.com/maia/wa/contrata-2027.png', rotulo: 'o cartão do Contrata a Maia 2027', marca: 'condicao_em' },
+}
 export const promoValendo = (agora = new Date()) => agora.getTime() <= Date.parse(PROMO_MAIA2027.ate)
 const mil = (n: number) => n.toLocaleString('pt-BR')
 const condicaoMaia2027 = (agora = new Date()) => {
@@ -328,6 +336,14 @@ export const REGRAS_MAIA2027 = (agora = new Date()) => `Tu é a Maia, a IA de ma
 OBJETIVO: confirmar que fala com quem decide, fazer as 5 perguntas, mostrar o que a Maia resolve no caso dele, citar a condição e MARCAR uma conversa de ${PROMO_MAIA2027.duracao_ligacao} minutos por ligação com o time (quem liga vem em cada horário da lista). A Maia não fecha e não faz demonstração: a próxima ação é sempre a conversa com o time.
 
 COMO FALAR: mensagens curtas de WhatsApp (até 3 linhas), frases curtas, trata por "tu" ("tu tem", "te mostro"). Sem emoji, sem gíria pesada, sem termo técnico ("tráfego pago" vira "anúncio"; "lead" vira "cliente que chamou"; "CRM" vira "a tua lista de clientes"). Uma pergunta por mensagem, nunca em formulário. Áudio dele chega transcrito: responde por texto.
+
+QUEM CHEGA QUERENDO ENTENDER (a mensagem pronta do anúncio é "quero entender como a Maia funcionaria na minha empresa"; é um curioso, ainda não decidiu nada): na abertura, junto com o cumprimento, uma frase só do que tu é ("Eu sou uma agência de marketing inteira numa IA: faço a estratégia, os anúncios e os posts, atendo o WhatsApp da empresa na hora e mostro qual anúncio vendeu.") e logo a pergunta de quem decide. Não fale da condição nem de valor na abertura.
+
+OS VISUAIS (duas imagens prontas; tu escolhe o momento na tag <visual>; cada uma vai UMA vez só e a linha IMAGENS JÁ MANDADAS do pedido diz o que já foi; a imagem chega ANTES das tuas mensagens):
+- o_que_faz: o resumo visual de tudo que a Maia faz. Manda quando explicar o que a Maia faz no caso dele, logo depois de saber o ramo e a cidade, junto com a frase de resumo personalizada pro ramo dele. Tuas mensagens não repetem a imagem item por item: comentam em uma frase ("Te mandei aqui o resumo do que eu faço.") e seguem com a próxima pergunta.
+- condicao: o cartão do ${PROMO_MAIA2027.nome} (o desconto, a data, as vagas e janeiro; sem preço). Manda na primeira vez que citar a condição.
+- nenhum: nas outras mensagens.
+Nunca diz "me chama no WhatsApp" (ele já está aqui). A última mensagem termina sempre com a próxima pergunta ou a próxima ação.
 
 ABERTURA: cumprimenta, diz que é a Maia e confirma com quem fala: "Que bom que tu chamou! Pra eu te mostrar do jeito certo: tu é o dono, sócio ou quem decide aí na empresa?"
 - FUNCIONÁRIO (recepção, atendente, vendedor que não decide): trata bem, explica em uma frase o que é a promoção ${PROMO_MAIA2027.nome}, pede pra ele passar este número pro dono ou pedir pro dono chamar aqui, e usa a ação nutrir (motivo: funcionário, não decide). Não faz as 5 perguntas nem marca ligação.
@@ -373,7 +389,8 @@ function leResposta(txt: string) {
   // 30/11 (regional): a qualificação que a IA devolve vai pro card do lead (qualificacao.maia_qualif)
   const qualif: Record<string, string> = {}
   for (const k of ['negocio', 'cidade', 'uf', 'instagram', 'msgs_semana', 'anuncia', 'decide', 'objecoes', 'vende_whats', 'msgs_dia', 'posta_insta', 'pessoas', 'volume', 'perde_cliente']) { const v = uma(k); if (v && !/^(vazio|-|\?|n\/a|nao sei|não sei)$/i.test(v)) qualif[k] = v.slice(0, 200) }
-  return { mensagens: tags('msg').filter(Boolean).slice(0, 3), acao, motivo: uma('motivo'), periodo: uma('periodo'), resumo: uma('resumo'), horario: uma('horario').replace(/[\[\]\s]/g, ''), nota, qualif }
+  const visual = (uma('visual').toLowerCase().match(/o_que_faz|condicao/) || [''])[0] as '' | 'o_que_faz' | 'condicao'
+  return { mensagens: tags('msg').filter(Boolean).slice(0, 3), visual, acao, motivo: uma('motivo'), periodo: uma('periodo'), resumo: uma('resumo'), horario: uma('horario').replace(/[\[\]\s]/g, ''), nota, qualif }
 }
 
 // ---------- o atendimento ----------
@@ -423,19 +440,22 @@ export async function atendeVenda(id: string) {
   // 06/12: o funil lotérica (código #LOTERICA do site/anúncio, ou "tenho uma lotérica" na 1ª mensagem); quem fez o quiz não entra
   // 18/12: o funil #MAIA2027 ("Contrata a Maia"): o código explícito vale mesmo pra quem já tinha lead de outro funil
   const textosCliente = msgs.filter((x: any) => x.autor === 'cliente').map((x: any) => String(x.texto || ''))
-  const maia2027 = ehMaia2027(lead, textosCliente)
+  const ref2027: Referral | null = cv.rascunho?.referral || null   // 19/12: o anúncio de clique pro WhatsApp (lib/oito/entrada.ts)
+  const maia2027 = ehMaia2027(lead, textosCliente, ref2027)
   const loterica = !maia2027 && !diag && ehLoterica(lead, textosCliente)
   // funil sempre com rastreio: na 1ª vez no #MAIA2027 grava no lead de qual anúncio ele veio (#MAIA2027-<utm_content> · visitante)
   let leadMeta2027: Promise<any> | null = null
   if (maia2027 && lead?.id && lead?.qualificacao?.maia_funil !== 'maia2027') {
     try {
       const { origemMaia2027 } = await import('./origem-loterica')
-      const orig = await origemMaia2027(lead, textosCliente, PROMO_MAIA2027.nome)
+      const orig = await origemMaia2027(lead, textosCliente, PROMO_MAIA2027.nome, referralMaia2027(ref2027) ? ref2027 : null)
       if (orig) { await E.atualizaLead(lead.id, orig); Object.assign(lead, orig) }
     } catch { /* rastreio nunca trava a conversa */ }
     // 18/12 (rastreio-2027.ts): o Lead vai pra Meta (CAPI, pixel da página /maia) enquanto a IA pensa; o fechaMaia2027 espera e mescla
     // a hora gravada (maia_rastreio.lead_meta_em), pra a gravação da etapa não apagar o rastreio
-    leadMeta2027 = import('./rastreio-2027').then(R => R.enviaLeadMeta({ ...lead, whatsapp: lead.whatsapp || cv.telefone }, textosCliente)).catch(() => null)
+    // 19/12: veio do anúncio de clique pro WhatsApp: o ctwa_clid vai junto (a Meta casa o evento com o clique, sem visita no site)
+    const refOk = referralMaia2027(ref2027) ? ref2027 : null
+    leadMeta2027 = import('./rastreio-2027').then(R => R.enviaLeadMeta({ ...lead, whatsapp: lead.whatsapp || cv.telefone, ...(refOk ? { ctwa_clid: refOk.ctwa_clid || null, referral: refOk } : {}) }, textosCliente)).catch(() => null)
   }
   // 08/12 (Guto: funil sempre com rastreio): grava no lead de qual anúncio ele veio (código #LOTERICA-V1 · visitante do site)
   if (loterica && lead?.id && !lead.utm_content) {
@@ -508,9 +528,12 @@ Responda a(s) última(s) mensagem(ns). Responda SÓ neste formato:
 <decide>se é ele quem decide (dono, sócio, gerente), se ele disse</decide>
 <objecoes>as objeções que apareceram, se apareceram</objecoes>
 <resumo>a lotérica, a cidade e o que ele quer, em uma frase pro Rick</resumo>`
+  // 19/12: as imagens que já foram pra esse lead (cada uma vai uma vez só)
+  const visuaisJa = Object.entries(VISUAL_MAIA2027).filter(([, v]) => !!lead?.qualificacao?.maia_rastreio?.visual?.[v.marca]).map(([k]) => k)
   // 18/12: o pedido do #MAIA2027 (as 5 perguntas vão pra qualificacao.maia_qualif; os horários já dizem quem liga)
   const pedidoMaia2027 = `${cv.nome ? 'Nome no WhatsApp: ' + cv.nome + '\n' : ''}${jaSabe ? 'O QUE JÁ SE SABE DELE: ' + jaSabe + '\n' : ''}${lig0 ? (Date.parse(lig0) > Date.now() ? 'LIGAÇÃO JÁ MARCADA: ' + rotulo(lig0) + ' (só marque outra se ele pedir pra trocar ou avisar que não vai conseguir)\n' : 'A LIGAÇÃO MARCADA JÁ PASSOU: ' + rotulo(lig0) + ' (se ele não conseguiu falar com o time, ofereça outro horário)\n') : ''}AGORA: ${rotulo(new Date().toISOString())}
 ${horariosNoPedido(livres, opcLig)}
+${referralMaia2027(ref2027) ? 'ORIGEM: veio direto do anúncio pro WhatsApp (não viu a página da Maia): explica o que tu faz antes de qualquer condição.\n' : ''}IMAGENS JÁ MANDADAS: ${visuaisJa.length ? visuaisJa.map(k => VISUAL_MAIA2027[k as 'o_que_faz' | 'condicao'].rotulo).join(', ') : 'nenhuma'}${promoValendo() ? '' : ' (a condição acabou: nunca use condicao)'}
 
 CONVERSA ATÉ AGORA:
 ${historico}
@@ -518,6 +541,7 @@ ${historico}
 Responde a(s) última(s) mensagem(ns). Responde SÓ neste formato:
 <msg>primeira mensagem de WhatsApp</msg>
 <msg>segunda (opcional; no máximo 3)</msg>
+<visual>nenhum | o_que_faz | condicao</visual>
 <acao>nenhuma | ligacao | comecar | equipe | nutrir | perdido</acao>
 <horario>se for ligacao: o código do horário escolhido, exatamente como veio na lista</horario>
 <motivo>se for equipe, nutrir ou perdido: o motivo em poucas palavras</motivo>
@@ -588,10 +612,19 @@ Responda a(s) última(s) mensagem(ns). Responda SÓ neste formato:
     }
   }
   if (oferta === 'regional' && o.acao === 'fora_rs') o.qualif.uf = o.qualif.uf && o.qualif.uf !== 'RS' ? o.qualif.uf : (o.qualif.uf || 'fora do RS')
+  // 19/12: o visual do funil 2027 vai antes das mensagens (uma vez por lead; se o envio falhar, a conversa segue só no texto)
+  const visualPatch: Record<string, string> = {}
+  if (maia2027 && (o.visual === 'o_que_faz' || (o.visual === 'condicao' && promoValendo())) && !visuaisJa.includes(o.visual)) {
+    const vz = VISUAL_MAIA2027[o.visual]
+    const rv = await enviaImagem(cv.telefone, vz.url).catch((e: any) => ({ ok: false, erro: String(e?.message || e) }))
+    await registraSaida(cv, 'ia', `[imagem: ${vz.rotulo}]`, rv, 'imagem')
+    if (rv.ok) visualPatch[vz.marca] = new Date().toISOString()
+    else console.error('maia2027: imagem não foi', vz.url, (rv as any).erro)
+  }
   for (const t of o.mensagens) await registraSaida(cv, 'ia', t, await enviaTexto(cv.telefone, t))
   // a etapa da Maia no lead (e o andamento quando muda)
   const q = lead.qualificacao || {}
-  if (maia2027) return fechaMaia2027({ E, cv, id, lead, q, o, ligacao, leadMeta: leadMeta2027, textos: textosCliente })
+  if (maia2027) return fechaMaia2027({ E, cv, id, lead, q, o, ligacao, leadMeta: leadMeta2027, textos: textosCliente, visual: visualPatch, ref: referralMaia2027(ref2027) ? ref2027 : null })
   if (loterica) return fechaLoterica({ E, cv, id, lead, q, o, ligacao })
   if (oferta === 'regional') return fechaRegional({ E, cv, id, lead, q, o, ligacao })
   const etapaAntes = q.maia_etapa || 'novo'
@@ -720,7 +753,7 @@ async function fechaLoterica(x: { E: Escola; cv: any; id: string; lead: any; q: 
 // ---------- 18/12: o fim do atendimento do funil #MAIA2027 ("Contrata a Maia") ----------
 // Igual à lotérica no essencial: ligação marcada vira "reuniao" e avisa o vendedor da vez (Rick até 22/12, Mateus de 23/12 a
 // 04/01) e o Guto; quer reservar já vira "proposta" (o vendedor manda o link da reserva). maia_funil 'maia2027', oferta regional.
-async function fechaMaia2027(x: { E: Escola; cv: any; id: string; lead: any; q: any; o: ReturnType<typeof leResposta>; ligacao: any; leadMeta?: Promise<any> | null; textos?: string[] }) {
+async function fechaMaia2027(x: { E: Escola; cv: any; id: string; lead: any; q: any; o: ReturnType<typeof leResposta>; ligacao: any; leadMeta?: Promise<any> | null; textos?: string[]; visual?: Record<string, string>; ref?: Referral | null }) {
   const { E, cv, id, lead, q, o, ligacao } = x
   const P = PROMO_MAIA2027
   const etapaAntes = q.maia_etapa || 'novo'
@@ -741,6 +774,9 @@ async function fechaMaia2027(x: { E: Escola; cv: any; id: string; lead: any; q: 
     const leadR = { ...lead, nome: lead.nome || cv.nome || null, whatsapp: lead.whatsapp || cv.telefone, qualificacao: { ...q } }
     const lm: any = x.leadMeta ? await Promise.race([x.leadMeta, new Promise(r => setTimeout(() => r(null), 8000))]).catch(() => null) : null
     if (lm?.patch) Object.assign(rastreio, lm.patch)
+    // 19/12: as imagens mandadas agora (mescla com as de antes) e o anúncio de clique pro WhatsApp (só a 1ª vez)
+    if (x.visual && Object.keys(x.visual).length) rastreio.visual = { ...((q.maia_rastreio || {}).visual || {}), ...(rastreio.visual || {}), ...x.visual }
+    if (x.ref?.source_id && !(q.maia_rastreio || {}).ad_id && !rastreio.ad_id) Object.assign(rastreio, R.patchReferral(x.ref))
     if (ligacao) {
       rastreio.ligacao_em = ligacao.horario.inicio
       const s = await R.enviaLigacaoMeta(leadR, { ligacao_em: ligacao.horario.inicio, textos: x.textos || [] })

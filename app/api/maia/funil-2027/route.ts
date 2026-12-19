@@ -22,6 +22,9 @@ const TZ = 'America/Sao_Paulo'
 const INICIO = '2026-12-18'
 const CONTA = '1294787635603943'
 const CAMPANHA_ID = '120254819150690472'
+// 19/12: o carrossel que abre o WhatsApp direto (teste A/B contra a página) pode ficar em outra campanha: os ids extras vão em
+// MAIA2027_CAMPANHAS (separados por vírgula). O anúncio dele se chama "CAR · ..." e o lead ganha utm_content 'car' (origem-loterica.ts)
+const CAMPANHAS = () => [...new Set([CAMPANHA_ID, ...String(process.env.MAIA2027_CAMPANHAS || '').split(',').map(x => x.trim()).filter(x => /^\d+$/.test(x))])]
 const CAMP_PREFIXO = 'contrata-maia-2027'
 const GRAPH = 'https://graph.facebook.com/v25.0'
 const PARTES = ['viu_agencia', 'viu_atendimento', 'viu_oferta', 'viu_perguntas', 'viu_final'] as const
@@ -53,14 +56,14 @@ async function graph(caminho: string, params: Record<string, string>) {
   throw new Error(ultimo)
 }
 async function leMeta(de: string, ate: string): Promise<{ ok: true; porCodigo: Map<string, Meta> } | { ok: false; motivo: string }> {
-  const chave = `${de}|${ate}`
+  const chave = `${de}|${ate}|${CAMPANHAS().join(',')}`
   const c = CACHE.get(chave)
   if (c && Date.now() - c.em < 5 * 60e3) return c.dados
   try {
     const linhas: any[] = []
     let j: any = await graph(`act_${CONTA}/insights`, {
       level: 'ad', fields: 'ad_id,ad_name,spend,impressions,inline_link_clicks', limit: '500',
-      filtering: JSON.stringify([{ field: 'campaign.id', operator: 'EQUAL', value: CAMPANHA_ID }]),
+      filtering: JSON.stringify([{ field: 'campaign.id', operator: 'IN', value: CAMPANHAS() }]),
       time_range: JSON.stringify({ since: de, until: ate }),
     })
     for (let i = 0; i < 10; i++) {

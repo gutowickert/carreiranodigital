@@ -45,16 +45,37 @@ const RE_2027 = /#\s*(?:MAIA\s*2027|CONTRATA\s*A?\s*MAIA)(?:-([A-Za-z0-9_-]+?))?
 // 19/12 (Guto): a página passou a mandar "Oi! Vi o anúncio e quero entender como a Maia funcionaria na minha empresa. (CM-V1L-abc123)"
 // (código discreto: CM, a versão do anúncio se tiver, e o final do visitante). O formato antigo continua valendo.
 export const RE_2027_DISCRETO = /\(\s*CM-(?:([A-Za-z0-9_-]+?)-)?([a-z0-9]{6})\s*\)/i
+// 19/12: o carrossel abre o WhatsApp direto (sem a página): "(CM-CAR)", só a versão, sem visitante. Versão de 2 a 5 letras/números
+// (6 seria confundido com o final do visitante, que é o caso acima)
+export const RE_2027_SO_VERSAO = /\(\s*CM-([A-Za-z0-9]{2,5})\s*\)/i
+export const temCodigoMaia2027 = (t: string) => /#\s*(MAIA\s*2027|CONTRATA\s*A?\s*MAIA)/i.test(t) || RE_2027_DISCRETO.test(t) || RE_2027_SO_VERSAO.test(t)
+// o anúncio de clique pro WhatsApp manda o "referral" na 1ª mensagem (lib/oito/entrada.ts guarda em wa_conversas.rascunho.referral).
+// É do Contrata a Maia quando o id do anúncio está em MAIA2027_ADS (lista separada por vírgula) ou quando o título/texto do anúncio
+// fala da promoção. Assim quem apagou o texto pronto também entra no funil (com a origem do anúncio).
+export type Referral = { source_id?: string | null; ctwa_clid?: string | null; headline?: string | null; body?: string | null; source_url?: string | null; source_type?: string | null; em?: string | null }
+export function referralMaia2027(ref: Referral | null | undefined): boolean {
+  if (!ref?.source_id) return false
+  const lista = String(process.env.MAIA2027_ADS || '').split(',').map(x => x.trim()).filter(Boolean)
+  if (lista.includes(String(ref.source_id))) return true
+  return /contrata\s*a?\s*maia|maia\s*2027/i.test(`${ref.headline || ''} ${ref.body || ''}`)
+}
 export function codigoMaia2027(textos: string[]): { versao: string | null; visitante: string | null } | null {
   for (const t of textos) {
     const m = String(t || '').match(RE_2027) || String(t || '').match(RE_2027_DISCRETO)
     if (m) return { versao: m[1] ? m[1].toLowerCase() : null, visitante: m[2] ? m[2].toLowerCase() : null }
+    const v = String(t || '').match(RE_2027_SO_VERSAO)
+    if (v) return { versao: v[1].toLowerCase(), visitante: null }
   }
   return null
 }
-export async function origemMaia2027(lead: any, textos: string[], nomePromo = 'Contrata a Maia 2027'): Promise<Record<string, any> | null> {
+export async function origemMaia2027(lead: any, textos: string[], nomePromo = 'Contrata a Maia 2027', ref?: Referral | null): Promise<Record<string, any> | null> {
   if (!lead || lead.utm_content) return null
   const c = codigoMaia2027(textos)
+  // 19/12: veio do anúncio de clique pro WhatsApp (carrossel): a origem é o anúncio do referral, sem passar pelo site
+  if (ref?.source_id && (!c?.visitante)) {
+    const versao = c?.versao || 'car'
+    return { utm_source: 'meta', utm_medium: 'paid', utm_campaign: 'contrata-maia-2027-laj', utm_content: versao, campanha: `Maia ${nomePromo} · anúncio ${versao} (WhatsApp direto, anúncio ${ref.source_id})` }
+  }
   if (!c) return null
   let ev: any = null
   if (c.visitante && !(globalThis as any).__maiaAgendaFake) {

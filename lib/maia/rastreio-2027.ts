@@ -84,7 +84,8 @@ const sha = (v?: string | null) => { const s = String(v || '').trim().toLowerCas
 const shaFone = (v?: string | null) => { let d = String(v || '').replace(/\D/g, ''); if (!d) return undefined; if (!d.startsWith('55')) d = '55' + d; return createHash('sha256').update(d).digest('hex') }
 
 export type EventoMeta = {
-  eventName: 'Lead' | 'Schedule' | 'Purchase'; eventId: string; eventTime?: number; eventSourceUrl: string; actionSource: 'website' | 'chat'
+  eventName: 'Lead' | 'Schedule' | 'Purchase'; eventId: string; eventTime?: number; eventSourceUrl: string; actionSource: 'website' | 'chat' | 'business_messaging'
+  ctwaClid?: string | null
   phone: string | null; firstName: string | null; externalId: string; fbc: string | null; fbp: string | null; clientIp: string | null; userAgent: string | null
   customData: Record<string, any>; pixel: string
 }
@@ -93,9 +94,12 @@ export type EventoMeta = {
 // (a conversão aconteceu na conversa do WhatsApp, igual ao lib/maia/capi-site.ts).
 async function montaEvento(lead: any, nome: EventoMeta['eventName'], eventId: string, custom: Record<string, any>, textos: string[] = [], quando?: Date): Promise<EventoMeta> {
   const v = await metaDoVisitante(lead, textos).catch(() => null)
+  // 19/12: veio do anúncio de clique pro WhatsApp (carrossel) e não passou pelo site: o evento vai como conversa de WhatsApp, com o
+  // ctwa_clid (é o que liga o evento ao clique no anúncio). Se a Meta recusar, enviaEvento manda de novo como 'chat'.
+  const ctwa = lead?.ctwa_clid || lead?.qualificacao?.maia_rastreio?.ctwa_clid || null
   return {
     eventName: nome, eventId, eventTime: Math.floor((quando || new Date()).getTime() / 1000),
-    eventSourceUrl: v?.url || URL_MAIA, actionSource: v?.ua ? 'website' : 'chat',
+    eventSourceUrl: v?.url || URL_MAIA, actionSource: v?.ua ? 'website' : ctwa ? 'business_messaging' : 'chat', ctwaClid: v?.ua ? null : ctwa,
     phone: lead?.whatsapp || null, firstName: String(lead?.nome || '').split(' ')[0] || null, externalId: String(lead.id),
     fbc: v?.fbc || null, fbp: v?.fbp || null, clientIp: v?.ip || null, userAgent: v?.ua || null,
     customData: { content_name: NOME, content_category: 'maia2027', ...custom }, pixel: PIXEL_MAIA(),
@@ -106,6 +110,13 @@ async function enviaEvento(ev: EventoMeta): Promise<Res> {
   const f = fakeR()
   if (f?.capi) { const r = await f.capi(ev); return { ok: r?.ok !== false, simulado: true, ...(r?.erro ? { erro: r.erro } : {}) } }
   if (local()) { console.log(`[meta simulado] ${ev.eventName} ${ev.eventId} pixel ${ev.pixel} (${ev.actionSource}, fbc ${ev.fbc ? 'sim' : 'não'}, fbp ${ev.fbp ? 'sim' : 'não'})`); return { ok: true, simulado: true } }
+  // 19/12: WhatsApp direto (ctwa_clid): sempre pelo caminho 2 (a lib/capi.ts não manda messaging_channel nem ctwa_clid); recusou → 'chat'
+  if (ev.actionSource === 'business_messaging') {
+    const r = await enviaDireto(ev)
+    if (r.ok) return r
+    const r2 = await enviaDireto({ ...ev, actionSource: 'chat', ctwaClid: null })
+    return r2.ok ? { ...r2, erro: 'business_messaging recusado (' + (r.erro || '?') + '), foi como chat' } : r2
+  }
   // 1) o pixel do lib/capi.ts (FB_PIXEL_ID) é o da página: usa a lib (o mesmo log em webhook_logs 'capi-<evento>')
   if (String(process.env.FB_PIXEL_ID || '').trim() === ev.pixel) {
     const { sendCapiEvent } = await import('@/lib/capi')
@@ -114,7 +125,10 @@ async function enviaEvento(ev: EventoMeta): Promise<Res> {
       phone: ev.phone, firstName: ev.firstName, fbc: ev.fbc, fbp: ev.fbp, clientIp: ev.clientIp, userAgent: ev.userAgent, externalId: ev.externalId, customData: ev.customData,
     })
   }
-  // 2) o FB_PIXEL_ID é outro: manda direto pro pixel da página, com a mesma chave (FB_CAPI_TOKEN; a do usuário do sistema como reserva)
+  return enviaDireto(ev)
+}
+// 2) direto pro pixel da página, com a mesma chave (FB_CAPI_TOKEN; a do usuário do sistema como reserva)
+async function enviaDireto(ev: EventoMeta): Promise<Res> {
   const token = process.env.FB_CAPI_TOKEN || process.env.MAIA_ADS_TOKEN || process.env.FB_ADS_TOKEN || ''
   if (!token) return { ok: false, erro: 'sem chave da CAPI (FB_CAPI_TOKEN)' }
   const user_data: any = { external_id: [sha(ev.externalId)], country: [sha('br')] }
@@ -124,7 +138,9 @@ async function enviaEvento(ev: EventoMeta): Promise<Res> {
   if (ev.fbp) user_data.fbp = ev.fbp
   if (ev.clientIp) user_data.client_ip_address = ev.clientIp
   if (ev.userAgent) user_data.client_user_agent = ev.userAgent
-  const corpo: any = { data: [{ event_name: ev.eventName, event_time: ev.eventTime || Math.floor(Date.now() / 1000), event_id: ev.eventId, action_source: ev.actionSource, event_source_url: ev.eventSourceUrl, user_data, custom_data: ev.customData }] }
+  const bm = ev.actionSource === 'business_messaging' && !!ev.ctwaClid
+  if (bm) { user_data.ctwa_clid = ev.ctwaClid; if (process.env.OITO_WA_WABA_ID) user_data.whatsapp_business_account_id = process.env.OITO_WA_WABA_ID }
+  const corpo: any = { data: [{ event_name: ev.eventName, event_time: ev.eventTime || Math.floor(Date.now() / 1000), event_id: ev.eventId, action_source: bm ? 'business_messaging' : ev.actionSource === 'business_messaging' ? 'chat' : ev.actionSource, ...(bm ? { messaging_channel: 'whatsapp' } : { event_source_url: ev.eventSourceUrl }), user_data, custom_data: ev.customData }] }
   if (process.env.FB_TEST_EVENT_CODE) corpo.test_event_code = process.env.FB_TEST_EVENT_CODE
   let r: Res
   try {
@@ -135,10 +151,13 @@ async function enviaEvento(ev: EventoMeta): Promise<Res> {
   try {
     const { supabaseAdmin: sb } = await import('@/lib/supabase-admin')
     await sb.from('webhook_logs').insert({ origem: 'capi-' + ev.eventName.toLowerCase(), evento: 'maia2027', status: r.ok ? 'processado' : 'erro',
-      payload: { ok: r.ok, event_name: ev.eventName, event_id: ev.eventId, pixel: ev.pixel, value: ev.customData?.value ?? null, tem_fbc: !!ev.fbc, tem_fbp: !!ev.fbp, erro: r.erro || null } })
+      payload: { ok: r.ok, event_name: ev.eventName, event_id: ev.eventId, pixel: ev.pixel, action_source: ev.actionSource, value: ev.customData?.value ?? null, tem_fbc: !!ev.fbc, tem_fbp: !!ev.fbp, erro: r.erro || null } })
   } catch { /* log é best-effort */ }
   return r
 }
+
+// 19/12: o anúncio de clique pro WhatsApp que trouxe o lead (vai em qualificacao.maia_rastreio)
+export const patchReferral = (ref: any) => ref?.source_id ? { canal: 'whatsapp_direto', ad_id: String(ref.source_id), ...(ref.ctwa_clid ? { ctwa_clid: ref.ctwa_clid } : {}), ...(ref.headline ? { anuncio_titulo: String(ref.headline).slice(0, 200) } : {}) } : {}
 
 // Lead: o lead do #MAIA2027 nasceu (a vendedora chama logo depois de gravar a origem). Grava o visitante pra os próximos eventos.
 export async function enviaLeadMeta(lead: any, textos: string[] = []): Promise<Res> {
@@ -150,7 +169,7 @@ export async function enviaLeadMeta(lead: any, textos: string[] = []): Promise<R
     const ev = await montaEvento({ ...lead, ...atual }, 'Lead', `cm27-lead-${lead.id}`, { ...(atual?.utm_content || lead.utm_content ? { utm_content: atual?.utm_content || lead.utm_content } : {}) }, textos)
     const r = await enviaEvento(ev)
     const visitante = codigoMaia2027(textos)?.visitante || rq.visitante || null
-    const patch: Record<string, any> = { ...(visitante ? { visitante } : {}), ...(r.ok ? { lead_meta_em: new Date().toISOString() } : { lead_meta_erro: r.erro || 'falhou' }) }
+    const patch: Record<string, any> = { ...(visitante ? { visitante } : {}), ...patchReferral(lead.referral), ...(r.ok ? { lead_meta_em: new Date().toISOString() } : { lead_meta_erro: r.erro || 'falhou' }) }
     await gravaRastreio(lead, patch).catch(() => null)
     return { ...r, patch }
   } catch (e: any) { return { ok: false, erro: String(e?.message || e) } }

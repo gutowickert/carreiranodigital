@@ -102,7 +102,7 @@ if (!IA_REAL) {
   confere(!/R\$ 1\.500|R\$ 3\.000/.test((await saidas(cv1)).join(' ')), 'não fala preço sem perguntarem')
 }
 r = await passo(cv1, 'Sou o dono. Imobiliária Casa Certa, aqui em Lajeado',
-  () => '<msg>Boa, Paulo! Quantas pessoas atendem ou vendem aí hoje?</msg><acao>nenhuma</acao><decide>dono</decide><negocio>Imobiliária Casa Certa</negocio><cidade>Lajeado</cidade><uf>RS</uf><resumo>-</resumo>')
+  () => '<msg>Boa, Paulo! Imobiliária é onde eu mais ajudo: respondo na hora e mostro qual anúncio traz visita. Te mandei aqui o resumo do que eu faço.</msg><msg>Quantas pessoas atendem ou vendem aí hoje?</msg><visual>o_que_faz</visual><acao>nenhuma</acao><decide>dono</decide><negocio>Imobiliária Casa Certa</negocio><cidade>Lajeado</cidade><uf>RS</uf><resumo>-</resumo>')
 r = await passo(cv1, 'Eu e mais 4 corretores',
   () => '<msg>E mais ou menos quantos contatos chegam por dia?</msg><acao>nenhuma</acao><pessoas>dono + 4 corretores</pessoas><resumo>-</resumo>')
 r = await passo(cv1, 'Uns 30 por dia no WhatsApp, mais no fim de semana',
@@ -110,9 +110,21 @@ r = await passo(cv1, 'Uns 30 por dia no WhatsApp, mais no fim de semana',
 r = await passo(cv1, 'Demora pra responder no fim de semana, o pessoal some',
   () => '<msg>É exatamente aí que eu entro: respondo na hora, 24 horas, e chamo de volta quem sumiu.</msg><msg>Tu investe em anúncio ou tem agência? E sabe quanto cada anúncio vende?</msg><acao>nenhuma</acao><perde_cliente>demora no fim de semana, cliente some</perde_cliente><resumo>-</resumo>')
 r = await passo(cv1, 'Tenho agência, gasto uns 2 mil por mês e não faço ideia do que vende',
-  (ped) => `<msg>O digital não funciona quando ninguém te mostra o que vende. Eu ligo cada venda ao anúncio que trouxe o cliente.</msg><msg>Contrata a Maia: tu reserva a vaga com R$ 500 na ligação com o time e paga o restante no dia da implantação, a partir de 05/01. O 1º mês é por nossa conta. Vale até quarta, 30/12. Quer conversar 20 minutos com o time? Tenho ${(ped.match(/- ([^\[]+)\[/) || [])[1] || 'amanhã'}.</msg><acao>nenhuma</acao><anuncia>agência, R$ 2 mil/mês, não sabe o que vende</anuncia><nota>quente</nota><resumo>-</resumo>`)
+  (ped) => `<msg>O digital não funciona quando ninguém te mostra o que vende. Eu ligo cada venda ao anúncio que trouxe o cliente.</msg><msg>Contrata a Maia: tu reserva a vaga com R$ 500 na ligação com o time e paga o restante no dia da implantação, a partir de 05/01. O 1º mês é por nossa conta. Vale até quarta, 30/12. Quer conversar 20 minutos com o time? Tenho ${(ped.match(/- ([^\[]+)\[/) || [])[1] || 'amanhã'}.</msg><visual>condicao</visual><acao>nenhuma</acao><anuncia>agência, R$ 2 mil/mês, não sabe o que vende</anuncia><nota>quente</nota><resumo>-</resumo>`)
+if (!IA_REAL) {
+  const ims = (await db.lista('wa_msgs', { conversa_id: cv1.id }, { ordem: 'criado_em' })).filter(m => m.tipo === 'imagem')
+  const vz = l1().qualificacao.maia_rastreio?.visual || {}
+  confere(ims.length === 2 && /resumo do que a Maia faz/.test(ims[0].texto) && /Contrata a Maia 2027/.test(ims[1].texto) && ims.every(m => m.status === 'enviado') && vz.o_que_faz_em && vz.condicao_em, 'visual: o resumo do que a Maia faz e o cartão da condição foram, uma vez cada, e ficaram marcados em maia_rastreio.visual', { ims, vz })
+  const msgs1 = await db.lista('wa_msgs', { conversa_id: cv1.id }, { ordem: 'criado_em' })
+  const iIm = msgs1.findIndex(m => m.tipo === 'imagem'), iTxt = msgs1.findIndex((m, i) => i > iIm && m.autor === 'ia' && m.tipo !== 'imagem')
+  confere(iIm > 0 && iTxt > iIm && /Quantas pessoas/.test(msgs1.slice(iIm).filter(m => m.autor === 'ia' && m.tipo !== 'imagem').map(m => m.texto).slice(0, 2).join(' ')), 'a imagem vai antes do texto e a mensagem termina com a próxima pergunta')
+  confere(/OS VISUAIS/.test(p.system) && /QUEM CHEGA QUERENDO ENTENDER/.test(p.system) && /<visual>/.test(pedidos.slice(-1)[0].pedido) && /IMAGENS JÁ MANDADAS: o resumo do que a Maia faz, o cartão do Contrata a Maia 2027/.test(pedidos.slice(-1)[0].pedido) === false, 'o treinamento explica os visuais e o curioso; o pedido leva a tag <visual>')
+}
 r = await passo(cv1, 'Quanto custa?',
-  () => '<msg>A Maia atende, qualifica pros teus corretores, chama de volta quem sumiu e mostra qual anúncio vende.</msg><msg>A implantação é R$ 3.000. Na Contrata a Maia sai por R$ 1.500: R$ 500 agora e R$ 1.000 no dia da implantação. Depois, R$ 997 por mês, sem fidelidade, e o 1º mês é por nossa conta.</msg><acao>nenhuma</acao><resumo>-</resumo>')
+  () => '<visual>o_que_faz</visual><msg>A Maia atende, qualifica pros teus corretores, chama de volta quem sumiu e mostra qual anúncio vende.</msg><msg>A implantação é R$ 3.000. Na Contrata a Maia sai por R$ 1.500: R$ 500 agora e R$ 1.000 no dia da implantação. Depois, R$ 997 por mês, sem fidelidade, e o 1º mês é por nossa conta.</msg><acao>nenhuma</acao><resumo>-</resumo>')
+if (!IA_REAL) {
+  confere(/IMAGENS JÁ MANDADAS: o resumo do que a Maia faz, o cartão do Contrata a Maia 2027/.test(pedidos.slice(-1)[0].pedido) && (await db.lista('wa_msgs', { conversa_id: cv1.id })).filter(m => m.tipo === 'imagem').length === 2, 'a IA pediu o resumo de novo: não repete (o pedido avisa o que já foi)')
+}
 let escolhido = ''
 r = await passo(cv1, 'Pode ser o primeiro horário que tu falou', (ped) => {
   escolhido = primeiroHorario(ped)
@@ -219,6 +231,35 @@ if (!IA_REAL) {
   const cv5 = await conversa('5500011987650005', 'Sérgio')
   r = await passo(cv5, 'Oi! Tenho uma lotérica e quero ver a Maia. #LOTERICA', () => '<msg>Oi! Qual é a lotérica e de que cidade?</msg><acao>nenhuma</acao><resumo>-</resumo>')
   confere(r.oferta === 'loterica' && /DONOS DE LOTÉRICA/.test(pedidos.slice(-1)[0].system), '#LOTERICA continua no funil lotérica')
+  // ---------- 19/12: o carrossel que abre o WhatsApp direto (teste A/B contra a página) ----------
+  console.log('\n=== Carrossel: WhatsApp direto, sem a página')
+  const cv6 = await conversa('5500051981230006', 'Rafael')
+  r = await passo(cv6, 'Oi! Vi o anúncio e quero entender como a Maia funcionaria na minha empresa. (CM-CAR)', () => '<msg>Que bom que tu chamou! Eu sou a Maia, uma agência de marketing inteira numa IA.</msg><msg>Tu é o dono, sócio ou quem decide aí na empresa?</msg><visual>nenhum</visual><acao>nenhuma</acao><resumo>-</resumo>')
+  const l6 = () => leads.find(l => String(l.whatsapp).endsWith('81230006'))
+  confere(r.oferta === 'maia2027' && l6()?.qualificacao?.maia_funil === 'maia2027' && l6().utm_content === 'car' && l6().utm_source === 'meta', 'código (CM-CAR): funil maia2027 com origem car', l6())
+  confere(evs('Lead', l6().id).length === 1 && evs('Lead', l6().id)[0].actionSource === 'chat', 'sem visita e sem clique do anúncio: Lead como chat', evs('Lead', l6().id))
+  // apagou o texto pronto, mas o anúncio de clique pro WhatsApp mandou o referral (lib/oito/entrada.ts guarda na conversa)
+  const { recebe } = await jiti.import(path.join(RAIZ, 'lib/oito/entrada.ts'))
+  const ent = await recebe({ id: 'wamid.teste7', from: '5500051981230007', type: 'text', text: { body: 'Oi, quero saber mais' }, referral: { source_id: '120999000', source_type: 'ad', ctwa_clid: 'ARclidTeste7', headline: 'Contrata a Maia 2027' } }, 'Marta')
+  const cv7 = await db.um('wa_conversas', { id: ent.cv.id })
+  confere(cv7.rascunho?.referral?.source_id === '120999000' && cv7.rascunho.referral.ctwa_clid === 'ARclidTeste7', 'a entrada guarda o referral do anúncio na conversa', cv7.rascunho)
+  roteiroIA = () => '<msg>Oi, Marta! Eu sou a Maia, uma agência de marketing inteira numa IA.</msg><msg>Tu é a dona, sócia ou quem decide aí na empresa?</msg><acao>nenhuma</acao><resumo>-</resumo>'
+  r = await atendeConversa(cv7.id)
+  const l7 = () => leads.find(l => String(l.whatsapp).endsWith('81230007'))
+  const e7 = evs('Lead', l7()?.id)
+  confere(r.oferta === 'maia2027' && l7()?.utm_content === 'car' && /120999000/.test(l7().campanha || ''), 'referral do Contrata a Maia sem o texto: entra no funil com a origem do anúncio', l7())
+  confere(/ORIGEM: veio direto do anúncio pro WhatsApp/.test(pedidos.slice(-1)[0].pedido), 'o pedido avisa a IA que ele não viu a página')
+  confere(e7.length === 1 && e7[0].actionSource === 'business_messaging' && e7[0].ctwaClid === 'ARclidTeste7', 'Lead pra Meta como conversa de WhatsApp com o ctwa_clid', e7)
+  const rq7 = l7().qualificacao.maia_rastreio || {}
+  confere(rq7.ad_id === '120999000' && rq7.ctwa_clid === 'ARclidTeste7' && rq7.canal === 'whatsapp_direto' && rq7.anuncio_titulo === 'Contrata a Maia 2027', 'maia_rastreio guarda o anúncio (ad_id, ctwa_clid, título)', rq7)
+  const ent8 = await recebe({ id: 'wamid.teste8', from: '5500051981230008', type: 'text', text: { body: 'Oi' }, referral: { source_id: '120111222', source_type: 'ad', ctwa_clid: 'ARoutro', headline: 'Bolão da Virada' } }, 'Beto')
+  roteiroIA = () => '<msg>Oi! Qual é a tua empresa e de que cidade?</msg><acao>nenhuma</acao><resumo>-</resumo>'
+  r = await atendeConversa(ent8.cv.id)
+  confere(r.oferta !== 'maia2027', 'referral de outro anúncio não entra no Contrata a Maia', r)
+  process.env.MAIA2027_ADS = '120111222'
+  const V2 = await jiti.import(path.join(RAIZ, 'lib/maia/vendedora.ts'))
+  confere(V2.ehMaia2027({}, ['Oi'], { source_id: '120111222' }) === true && V2.ehMaia2027({}, ['Oi'], { source_id: '1' }) === false && V2.ehMaia2027({}, ['(CM-V1L-2k2g7s)']) === true && V2.ehMaia2027({}, ['oi (CM-CAR)']) === true, 'MAIA2027_ADS: o id do anúncio na lista também vale; códigos da página e do carrossel valem')
+  delete process.env.MAIA2027_ADS
   console.log(`\n${ok} de ${n} conferências ok`)
   process.exit(ok === n ? 0 : 1)
 }
