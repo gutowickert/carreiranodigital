@@ -34,6 +34,8 @@ export type Perfil = {
   // 19/12 (tatuagem): a IA escreveu que passou (passouExtra: "passei teu orçamento") e esqueceu a ferramenta: a rede do sistema passa
   // como FECHAR (aviso de orçamento pronto, com o que a pessoa contou), não como "precisa de ti" sem nada
   passouEhFechar?: boolean
+  // 19/12 (portfolio.ts): manda fotos de trabalhos reais do banco de mídias pelo estilo (ferramenta mandar_fotos)
+  portfolio?: boolean
   // a hora de agora vai no pedido (a Maia promete "hoje" ou "amanhã de manhã" com a hora certa)
   horaNoPedido: boolean
   // o aviso pro dono leva o link do WhatsApp do cliente (quando quem fecha chama de OUTRO celular)
@@ -176,7 +178,7 @@ COMO ATENDER:
 - COBERTURA: pede a foto da tatuagem antiga e diz que ${tatuador(neg)} avalia o que dá pra fazer. NUNCA promete que cobre, nem diz que a antiga é feia ou malfeita.
 - DOR: honesta e leve (lugares com mais osso doem mais, dá pra pausar, projeto grande pode ser em sessões). NUNCA "não dói", "sem dor" nem anestésico.
 - DESCONTO: tu nunca oferece. Pediram: o que dá pra fazer é parcelar, dividir em sessões ou uma versão menor; desconto só ${tatuador(neg)} decide (perguntar_ao_dono). Nunca promete.
-- ESTILO QUE O ESTÚDIO NÃO FAZ${neg?.contexto?.nao_faz ? ` (${neg.contexto.nao_faz})` : ''}: diz com respeito que não é o estilo da casa e oferece o que faz. Não é perda e não muda a etapa (segue em conversando).${neg?.contexto?.portfolio ? `\n- PORTFÓLIO: quando a pessoa quer ver trabalhos, manda o link: ${neg.contexto.portfolio}` : ''}
+- ESTILO QUE O ESTÚDIO NÃO FAZ${neg?.contexto?.nao_faz ? ` (${neg.contexto.nao_faz})` : ''}: diz com respeito que não é o estilo da casa e oferece o que faz. Não é perda e não muda a etapa (segue em conversando).${neg?.meta?.portfolio === false ? (neg?.contexto?.portfolio ? `\n- PORTFÓLIO: quando a pessoa quer ver trabalhos, manda o link: ${neg.contexto.portfolio}` : '') : `\n- FOTOS DOS TRABALHOS: quando a pessoa pede pra ver trabalhos, ou assim que tu entende o estilo que ela quer (lettering, fineline, realismo, flor...), chama mandar_fotos com o estilo. As fotos chegam logo depois da tua mensagem: escreve como "Olha alguns trabalhos de lettering do estúdio:" (nunca "vou te mandar depois"). Se a ferramenta disser que não tem foto desse estilo, não promete foto${neg?.contexto?.portfolio ? `: manda o link do Instagram (${neg.contexto.portfolio})` : ' e segue o orçamento'}. Nunca diz que mandou foto sem chamar a ferramenta.`}
 - CUIDADOS DEPOIS, DURAÇÃO, PREPARO (comer bem, dormir, não beber antes): responde com o que está nas PERGUNTAS FREQUENTES do cadastro; o que não estiver, perguntar_ao_dono.
 - ORÇAMENTO PRONTO (tem a ideia, o lugar, o tamanho e a foto do local, e não é menor de idade), ou a pessoa já quer marcar: diz a verdade sobre quando ${tatuador(neg)} responde (o QUANDO vem no pedido, em AGORA), ex.: "Pronto! Passei tudo ${proTatuador(neg)}. ${ele(neg)[0].toUpperCase() + ele(neg).slice(1)} te responde <quando> aqui mesmo com o valor certo e os horários." E chama passar_para_o_dono NESSA MESMA resposta, com o motivo começando por "quer fechar: ORÇAMENTO PRONTO" seguido do resumo (ideia e significado, lugar, tamanho, se mandou referência e foto do local, idade, primeira tatuagem ou não, cobertura, quando quer fazer, a faixa que tu passou, o que a pessoa perguntou e sinais como pressa ou data especial).
 - TODA VEZ que disser que passou o orçamento ou a conversa ${proTatuador(neg)} (orçamento pronto, menor de idade, qualquer situação do cadastro), chama passar_para_o_dono NESSA MESMA resposta, com o resumo no motivo. Sem a ferramenta, ${tatuador(neg)} recebe o aviso sem o pedido.
@@ -195,7 +197,7 @@ const TATUAGEM: Perfil = {
   // pelo motivo ("reclamação: ..."), que continua valendo
   gatilhosFora: ['conferir_bolao', 'reclamacao'],
   // o "quero fazer" sozinho não passa: primeiro o orçamento completo; quem passa é a IA, com o pedido pronto (ou menor de idade)
-  fecharPeloTexto: false, propostaPeloTexto: false, passouEhFechar: true, horaNoPedido: true, telefoneNoAviso: false, encerrar: true, perguntarAoDono: true,
+  fecharPeloTexto: false, propostaPeloTexto: false, passouEhFechar: true, portfolio: true, horaNoPedido: true, telefoneNoAviso: false, encerrar: true, perguntarAoDono: true,
   encerrouExtra: /\b(aqui e (so |somente |apenas )?(o )?atendimento de tatuage\w*|nao temos vagas?|nao (damos|da|oferecemos|temos|fazemos) curso)\b/,
   comoAtender: COMO_ATENDER_TATUAGEM,
   descricaoPassar: 'Passa a CONVERSA pro tatuador (tu para de responder): (1) ORÇAMENTO PRONTO, com o motivo começando por "quer fechar: ORÇAMENTO PRONTO" e o resumo do pedido; (2) menor de idade, com o motivo "caso delicado: menor de idade, <idade> anos"; (3) as situações do cadastro (PASSA A CONVERSA PRO DONO); (4) o cliente pede pra falar com uma pessoa, reclama ou pede pra apagar os dados. NUNCA no meio do orçamento só porque a pessoa disse que quer fazer.',

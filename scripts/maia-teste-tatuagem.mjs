@@ -46,6 +46,11 @@ const CEN = {
   t10_vou_pensar: [ANUNCIO, 'Fechamento lateral do antebraço com uma frase grande', 'vou pensar e te falo depois do dia 10'],
   t11_robo: [ANUNCIO, 'Isso é robô?'],
   t12_colorido: ['Vocês fazem realismo colorido? Queria um retrato do meu cachorro'],
+  // 19/12 (portfolio.ts): fotos dos trabalhos pelo estilo
+  t13_ver_lettering: ['Oi! Queria ver uns trabalhos de lettering de vocês'],
+  t14_ver_geral: [ANUNCIO, 'tem fotos de tattoos que vocês já fizeram?'],
+  t15_mais_fotos: ['Quero ver trabalhos de fineline', 'tem mais?'],
+  t16_estilo_sem_foto: ['Tem foto de algum old school que vocês fizeram?'],
 }
 const args = process.argv.slice(2).filter(a => !a.startsWith('--'))
 const [saida, lista] = args
@@ -54,6 +59,9 @@ const nums = Object.fromEntries(Object.keys(CEN).map((k, i) => [k, '55000003' + 
 
 const neg = await db.insere('negocios', { nome: 'TESTE · Estúdio de tatuagem', nicho: 'estúdio de tatuagem', cidade: 'Lajeado', regiao: 'Lajeado e região', dono_nome: 'Léo', dono_whatsapp: '5500000000001', plano: 'completa', status: 'implantacao', contexto: CONTEXTO, meta: { atendimento: { tom: { pessoa: 'tu', gaucho: true } } } })
 console.log('negócio de teste', neg.id, '· ramo', ramoDo(neg))
+// o banco de fotos de teste (a última tem nudez: nunca pode ir)
+const FOTOS_BANCO = ['tatuagem lettering freehand no antebraço, frase em preto, foto nítida', 'tatuagem lettering nas costelas, frase grande em preto e cinza, nítida', 'tatuagem fineline delicada de flor no pulso, traço fino, nítida', 'tatuagem fineline de ramo no tornozelo, nítida', 'fechamento de braço com lettering, sombreado, nítida', 'tatuagem lettering nas costas, mostra nudez']
+for (const [i, d] of FOTOS_BANCO.entries()) { const c = neg.id + '/midias/teste' + i + '.jpg'; await db.sobe(c, Buffer.from('foto de teste ' + i), 'image/jpeg'); await db.insere('midias', { negocio_id: neg.id, tipo: 'foto', path: c, mime: 'image/jpeg', descricao: d }) }
 const res = { _ramo: ramoDo(neg) }
 try {
   for (const k of quais) {
@@ -81,7 +89,8 @@ try {
     for (const cv of cvs) await db.apaga('msgs', { conversa_id: cv.id }).catch(() => null)
     const lds = await db.lista('leads', { negocio_id: neg.id }, { limite: 500 }).catch(() => [])
     for (const ld of lds) await db.apaga('lead_eventos', { lead_id: ld.id }).catch(() => null)
-    for (const t of ['lead_eventos', 'leads', 'conversas', 'maia_eventos', 'pendencias']) await db.apaga(t, { negocio_id: neg.id }).catch(() => null)
+    for (const t of ['lead_eventos', 'leads', 'conversas', 'maia_eventos', 'pendencias', 'midias']) await db.apaga(t, { negocio_id: neg.id }).catch(() => null)
+    await db.apagaPasta(neg.id + '/').catch(() => null)
     await db.apaga('negocios', { id: neg.id }).catch(e => console.log('não apagou o negócio de teste:', e.message))
     console.log('\nnegócio de teste apagado')
   }

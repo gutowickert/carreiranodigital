@@ -37,7 +37,7 @@ const pedePainel = (t: string) => /\b(meu painel|o painel|painel|dashboard|link 
 export async function descreveFoto(buf: Buffer, mime: string, neg: any) {
   try {
     const r = await emJson<{ descricao: string }>('Tu descreves fotos de pequenos negócios pra uma redatora de anúncios. Objetivo, em português, até 25 palavras: o que aparece, a qualidade da foto (nítida, escura, tremida) e se serve pra anúncio.',
-      `Foto do negócio ${neg.nome} (${neg.nicho || ''}). Devolve {"descricao":"..."}`, [{ b64: buf.toString('base64'), mime: /png/.test(mime) ? 'image/png' : 'image/jpeg' }], { uso: { tipo: 'peca_foto', negocio_id: neg?.id || null } })   // 13/11: custo por peça (custo.ts)
+      `Foto do negócio ${neg.nome} (${neg.nicho || ''}).${/tatua|tattoo|tatoo/.test(String(neg.nicho || '').toLowerCase()) ? ' Se for uma tatuagem, começa pelo ESTILO (lettering, fineline, realismo, sombreado, blackwork, colorida, old school, fechamento, cobertura), o tema (flor, nome, frase, animal...) e o lugar do corpo. Se aparecer nudez, escreve "mostra nudez".' : ''} Devolve {"descricao":"..."}`, [{ b64: buf.toString('base64'), mime: /png/.test(mime) ? 'image/png' : 'image/jpeg' }], { uso: { tipo: 'peca_foto', negocio_id: neg?.id || null } })   // 13/11: custo por peça (custo.ts)
     return r.descricao
   } catch { return null }
 }

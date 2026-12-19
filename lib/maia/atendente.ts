@@ -23,7 +23,8 @@ import { menuLigado, lojaAberta, quandoVolta, escolhaDoMenu, jaPedeBolao, textoM
 import { codigoPremio } from './premio-codigo'   // 07/12: o código do anúncio do prêmio da vez (#PREMIO-<JOGO>-<CONCURSO>)
 import { textoDaMidia, midiaFalhou, ehComprovante, valorDoComprovante, pagadorDoComprovante, reais, COMPROVANTE, NAO_OUVIU, NAO_VIU, type MidiaCliente } from './midia-cliente'
 import { textoRegrasAprendidas } from './aprendizado'   // 13/11 (aprendizado): as regras que a equipe aprovou
-import { perfilDo, lotericaDo, horaDoPedido, type MotivoGatilho } from './ramo'   // 12/12: o perfil de cada ramo (advocacia, lotérica, ...)
+import { perfilDo, lotericaDo, horaDoPedido, type MotivoGatilho } from './ramo'
+import { usaPortfolio } from './portfolio'   // 19/12: fotos dos trabalhos (tatuagem) pelo estilo   // 12/12: o perfil de cada ramo (advocacia, lotérica, ...)
 import { regrasDoCadastro, regrasDaRetomada, fichaParaAtender, motivoDoCadastro, descontoAcima, semFrasesDeDesconto, limitesDoCadastro, fechamentoDo, regraDoFechamento, precoPersonalizadoDo } from './cadastro'
 
 const semAc = (s: any) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
@@ -175,7 +176,7 @@ export async function recebeDoCliente(neg: any, d: { telefone: string; nome?: st
   return { cv: { ...cv, lead_id: lead.id, modo } as any, lead, responder: modo === 'ia' && !entregues, entregues }
 }
 
-type Ctx = { humano: boolean; comprovante?: boolean; textoCliente?: string }
+type Ctx = { humano: boolean; comprovante?: boolean; textoCliente?: string; fotos?: string[] }
 
 // 08/11 (teste completo, etapa): recusa FIRME ("tá caro, não quero.", "desisti", "vou comprar na internet"), sem pergunta.
 // Se a IA não marcou perdido, o sistema marca (com o motivo que dá pra tirar da frase). "Não quero glúten" não é recusa.
@@ -421,6 +422,16 @@ function ferramentas(neg: any, cv: any, lead: any, ctx: Ctx): Ferramenta[] {
         if (!motivoClaro(m) || !(gatilhoHumano(ctx.textoCliente || '', neg) || motivoDePassagem(m, neg) || motivoDoCadastro(neg, m) || fechar)) return { erro: 'não passou: passar_para_o_dono é só com motivo claro (o cliente pediu uma pessoa, reclamou, pediu devolução, pediu pra apagar os dados, ou é um caso delicado). Tu segue atendendo normalmente.' }
         await passaConversa(neg, cv, lead, ctx, m, 'maia', fechar ? 'fechar' : undefined); return { ok: true } } },
   ]
+  // 19/12 (portfolio.ts, Peixe Tattoo): fotos de trabalhos reais do banco de mídias, pelo estilo. Vão DEPOIS da mensagem
+  if (usaPortfolio(neg)) todas.push({ name: 'mandar_fotos', description: 'Manda na conversa até 3 fotos de TRABALHOS REAIS do negócio, do estilo que o cliente quer (vêm do banco de fotos; tu não escolhe arquivo). Chama quando ele pede pra ver trabalhos, ou quando tu já sabe o estilo que ele quer. As fotos chegam logo depois da tua mensagem. Se devolver que não tem foto, NÃO diz que mandou.',
+    input_schema: { type: 'object', properties: { estilo: { type: 'string', description: 'o estilo ou tema que o cliente quer, com as palavras dele (ex.: "lettering", "fineline flor", "realismo", "nome no antebraço"); "geral" se ele só quer ver trabalhos' }, quantas: { type: 'number', description: '1 a 3 (padrão 3)' } }, required: ['estilo'] },
+    roda: async ({ estilo, quantas }) => {
+      const { separaFotos } = await import('./portfolio')
+      const r = await separaFotos(neg, cv, String(estilo || 'geral'), Number(quantas) || 3)
+      if (!r.total) return { ok: false, erro: 'o negócio ainda não tem fotos de trabalhos no banco. Não diz que mandou foto.' }
+      if (!r.ids.length) return { ok: false, erro: r.doEstilo ? 'as fotos desse estilo já foram todas nessa conversa.' : 'não tem foto desse estilo no banco. Não diz que mandou foto desse estilo; se quiser mostrar outros trabalhos do estúdio, chama de novo com estilo "geral" e diz que são outros estilos.' }
+      ctx.fotos = [...new Set([...(ctx.fotos || []), ...r.ids])].slice(0, 3)
+      return { ok: true, fotos: ctx.fotos.length, aviso: 'as fotos vão logo depois da tua mensagem' } } })
   // 12/12 (ramo.ts): ramo sem pergunta ao dono no meio da conversa (advocacia): a ferramenta sai
   if (!perfil.perguntarAoDono) todas.splice(todas.findIndex(f => f.name === 'perguntar_ao_dono'), 1)
   // 12/12 (ramo.ts): não é caso (fora do prazo, outra área, engano, vaga): encerra sem esperar o "não quero" (e sem retomada)
@@ -860,6 +871,12 @@ async function respondeClienteBase(conversa_id: string, dica?: string, opc: { ro
   }
   // 02/12 (Zart, Amanda): mostrou os bolões? As fotos de hoje vão junto (o cliente quer ver a numeração)
   if (!ctx.humano && !gatilho) await import('./boloes').then(x => x.mandaFotosDosBoloes(neg, cv, enviadas.join(' '), textoCliente)).catch(() => 0)
+  // 19/12 (portfolio.ts): as fotos que a mandar_fotos separou vão agora, depois do texto. A Maia disse que mandou/vai mandar e não
+  // chamou a ferramenta (o erro do "seguem as opções" sem foto, Resolve 17/12): o sistema separa pelo que o cliente pediu
+  if (!ctx.humano && !gatilho && usaPortfolio(neg)) await import('./portfolio').then(async x => {
+    if (!ctx.fotos?.length && enviadas.length && x.prometeuFotos(enviadas.join(' '))) { ctx.fotos = (await x.separaFotos(neg, cv, [textoCliente, lead?.produto || ''].join(' '))).ids; if (!ctx.fotos.length) ctx.fotos = (await x.separaFotos(neg, cv, 'geral')).ids }
+    if (ctx.fotos?.length) await x.mandaFotos(neg, cv, ctx.fotos)
+  }).catch(() => 0)
   const usadas = r.usadas.map(u => u.nome)
   // 08/11 (teste completo, #14): o cliente pediu gente (ou reclamou, ou pediu devolução) ou a resposta disse que passou pra uma
   // pessoa, e a IA não chamou a ferramenta: o SISTEMA passa. Se a resposta não falou da passagem, vai uma frase curta dizendo
