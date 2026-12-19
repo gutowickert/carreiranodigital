@@ -246,7 +246,7 @@ export async function pautaDaSemana(neg: any, opc: { semana?: 'esta' | 'proxima'
   const ev = await db.evento('pauta_semana', neg.id, { semana: seg, extra, dias, itens, texto, token, montada_em: agora.toISOString(), status: 'aprovar_equipe', por: opc.por || 'rotina' })
   // 18/12 (Guto: "ela precisa enviar as pautas pra mim no WhatsApp, eu aprovo por ali ou não, e ela manda pros clientes"):
   // a pauta vai pro WhatsApp do Guto pelo número da Maia; ele responde ali (respostaPautaGuto). O painel continua valendo.
-  await mandaPautaPraGuto(neg, ev).catch(() => null)
+  // 19/12 (resumo-guto.ts): a pauta nova entra no resumo das 8h (com tudo que depende do Guto), em vez de sair sozinha na hora
   return { ok: true, pauta: ev, texto, aprovar: true }
 }
 

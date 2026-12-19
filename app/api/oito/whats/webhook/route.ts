@@ -90,6 +90,9 @@ export async function POST(req: Request) {
         const { respostaDoGuto } = await import('@/lib/maia/premio-video')
         if (await respostaDoGuto(m, r.texto).catch(() => false)) continue
         // 18/12 (lib/maia/pauta-semana.ts): o Guto aprova ("ok"), descarta ("não") ou pede mudança na pauta da semana
+        // 19/12 (lib/maia/resumo-guto.ts): a resposta do Guto ao resumo das 8h ("1 ok, 2 não, 3 sobe pra 39")
+        const { respostaResumo } = await import('@/lib/maia/resumo-guto')
+        if (await respostaResumo(m, r.texto).catch(() => false)) continue
         const { respostaPautaGuto } = await import('@/lib/maia/pauta-semana')
         if (await respostaPautaGuto(m, r.texto).catch(() => false)) continue
       }

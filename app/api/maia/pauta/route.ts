@@ -17,6 +17,10 @@ export async function GET(req: Request) {
   // 18/12: antes da pauta, continua os lotes de stories de hoje que pararam no meio (corte de tempo do servidor)
   const { continuaLotesParados } = await import('@/lib/maia/stories')
   const stories = await continuaLotesParados().catch((e: any) => [{ erro: String(e?.message || e).slice(0, 200) }])
-  try { return Response.json({ stories, feitos: await rotinaPauta(new Date()) }) }
-  catch (e: any) { return Response.json({ erro: String(e?.message || e).slice(0, 300) }, { status: 500 }) }
+  let feitos: any = null, erro: string | null = null
+  try { feitos = await rotinaPauta(new Date()) } catch (e: any) { erro = String(e?.message || e).slice(0, 300) }
+  // 19/12 (lib/maia/resumo-guto.ts): o resumo das 8h pro Guto (uma vez por dia, na 1ª rodada depois das 8h, já com a pauta nova)
+  const { mandaResumo } = await import('@/lib/maia/resumo-guto')
+  const resumo = await mandaResumo().catch((e: any) => ({ erro: String(e?.message || e).slice(0, 200) }))
+  return Response.json({ stories, feitos, resumo, ...(erro ? { erro } : {}) }, { status: erro ? 500 : 200 })
 }

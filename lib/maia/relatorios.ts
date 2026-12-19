@@ -81,6 +81,8 @@ function anunciosDoPeriodo(o: { leads: any[]; porLead: Map<string, any[]>; info:
   // algum contato já veio do site com o id do anúncio? Sem isso, o anúncio de site não tem como ser julgado um a um
   const siteRastreia = [...origem.values()].some(a => a.pelo_site)
   const desde7 = new Date(agora - C.DIAS_VENDA_PROTEGE * DIA).toISOString()
+  // 19/12: "no ar" = gastou nos últimos 2 dias (pela Meta). Sem leitura da Meta, vale a campanha ativa
+  const dia2 = new Date(agora - 2 * DIA).toISOString().slice(0, 10)
   const out: C.AnuncioNum[] = []
   for (const id of ids) {
     const ls = leads.filter(l => origem.get(l.id)?.id === id)
@@ -99,6 +101,8 @@ function anunciosDoPeriodo(o: { leads: any[]; porLead: Map<string, any[]>; info:
     const receita = r2(ganhos.reduce((s, v) => s + v.valor, 0))
     out.push({ id, nome: x?.nome || nomeMeta || (id === 'simulado' ? 'anúncio de teste' : `anúncio ${id}`), campanha_id: x?.campanha_id || null, campanha: x?.campanha || lm[0]?.campaign_name || null,
       verba_dia: x?.verba_dia ?? null, campanha_ativa: x ? x.ativa : true, inicio: x?.inicio || primeiroDia,
+      // anúncio que não é de campanha da Maia (id solto, prêmio da vez) e não gastou nos 2 dias: não está no ar
+      no_ar: (x ? x.ativa : true) && (!temMeta || (site && !!x) || linhas.some(l => String(l.ad_id) === id && l.data >= dia2 && (+l.gasto || 0) > 0)),
       gasto, conversas, contatos, secundaria, vendas: ganhos.length, receita, arquivo: x?.arquivo || null,
       site, sem_atribuicao: site && (!!x?.premio || (!siteRastreia && !ls.length)), vendas_7d: vendasAd.filter(v => v.em >= desde7 && v.em <= new Date(agora).toISOString()).length,
       custo_conversa: gasto != null && conversas ? r2(gasto / conversas) : null, custo_venda: gasto != null && ganhos.length ? r2(gasto / ganhos.length) : null })

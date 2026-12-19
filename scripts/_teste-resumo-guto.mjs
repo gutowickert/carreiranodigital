@@ -1,0 +1,53 @@
+// teste do resumo das 8h (lib/maia/resumo-guto.ts): leitura da resposta, o que vai pro resumo e o resumo real (seco, sem enviar)
+import fs from 'node:fs'; import path from 'node:path'; import { createJiti } from 'jiti'
+const RAIZ = path.resolve(import.meta.dirname, '..'); process.chdir(RAIZ)
+for (const l of fs.readFileSync('.env.local', 'utf8').split(/\r?\n/)) { const m = /^([A-Z_0-9]+)=(.*)$/.exec(l); if (m && !process.env[m[1]]) process.env[m[1]] = m[2].replace(/^"|"$/g, '') }
+process.env.MAIA_SEM_AVISO = '1'
+const jiti = createJiti(import.meta.url, { alias: { '@': RAIZ }, interopDefault: true })
+const R = await jiti.import(path.join(RAIZ, 'lib/maia/resumo-guto.ts'))
+let ok = 0, falhou = 0
+const confere = (nome, cond, extra = '') => { if (cond) ok++; else { falhou++; console.log('FALHOU:', nome, extra) } }
+const L = (t, max) => JSON.stringify(R.leResposta(t, max))
+const eq = (t, max, esperado) => confere(`"${t}"`, L(t, max) === JSON.stringify(esperado), L(t, max))
+eq('1 ok, 2 não, 3 sobe pra 39', 3, [{ n: 1, acao: 'ok', texto: 'ok' }, { n: 2, acao: 'nao', texto: 'não' }, { n: 3, acao: 'texto', texto: 'sobe pra 39' }])
+eq('1 ok 2 não', 2, [{ n: 1, acao: 'ok', texto: 'ok' }, { n: 2, acao: 'nao', texto: 'não' }])
+eq('1- ok\n2- descarta\n3) troca a foto da Amanda por uma do Rodrigo', 3, [{ n: 1, acao: 'ok', texto: 'ok' }, { n: 2, acao: 'nao', texto: 'descarta' }, { n: 3, acao: 'texto', texto: 'troca a foto da Amanda por uma do Rodrigo' }])
+eq('tudo ok', 4, [1, 2, 3, 4].map(n => ({ n, acao: 'ok', texto: 'ok' })))
+eq('ok', 1, [{ n: 1, acao: 'ok', texto: 'ok' }])
+confere('ok solto com 3 itens não vale', R.leResposta('ok', 3) === null)
+confere('texto sem número não vale', R.leResposta('bom dia, tudo bem?', 3) === null)
+confere('número fora da lista não vale', R.leResposta('9 ok', 3) === null)
+eq('2 sobe a verba de 30, 39 por dia', 3, [{ n: 2, acao: 'texto', texto: 'sobe a verba de 30, 39 por dia' }])
+// o que vai pro resumo
+confere('pra aprovar vai', R.vaiProResumo('post pra aprovar'))
+confere('estratégia pra aprovar vai', R.vaiProResumo('estratégia da quinzena pra aprovar'))
+confere('campanha no ar vai', R.vaiProResumo('campanha no ar'))
+confere('dono chamou não vai', !R.vaiProResumo('o dono chamou', true))
+confere('story não postou não vai', !R.vaiProResumo('story não postou'))
+confere('cliente esperando não vai', !R.vaiProResumo('cliente esperando resposta'))
+confere('pauta não saiu não vai', !R.vaiProResumo('pauta da semana não saiu'))
+confere('urgente nunca vai', !R.vaiProResumo('post pra aprovar', true))
+// 19/12: a análise só sugere pausar anúncio que está no ar
+const C = await jiti.import(path.join(RAIZ, 'lib/maia/relatorios-conta.ts'))
+const velho = Date.now() - 20 * 864e5
+const an = (id, no_ar) => ({ id, nome: 'anúncio ' + id, gasto: 50, conversas: 5, contatos: 5, secundaria: 0, vendas: 0, receita: 0, inicio: new Date(velho).toISOString(), campanha_ativa: true, verba_dia: 30, campanha_id: 'c1', no_ar })
+const dec = C.decide({ anuncios: [an('a', true), an('b', false), an('c', undefined)], vendas_historico: 20, ciclo: 3, teto: 100, agora: Date.now(), secundaria: { etapa: null, nome: 'x' }, negocio: 'Teste' })
+const pausar = dec.sugestoes.filter(s => s.tipo === 'pausar').map(s => s.anuncio).sort().join(',')
+confere('pausar só o que está no ar', pausar === 'a,c', pausar)
+// o resumo real, seco (lê o banco, não envia nem grava)
+const r = await R.mandaResumo({ forcar: true, seco: true })
+console.log(`\nRESUMO DE HOJE (seco): ${r.itens?.length ?? 0} itens, ${r.msgs?.length ?? 0} mensagens`)
+for (const m of r.msgs || []) console.log('\n──────── mensagem (' + m.length + ' letras)\n' + m)
+// a resposta de ponta a ponta, com um lembrete de teste (criado e apagado aqui; nada sai pro WhatsApp com MAIA_SEM_AVISO)
+const { maiaDb: db } = await jiti.import(path.join(RAIZ, 'lib/maia/db.ts'))
+const lem = await R.criaLembrete('2000-01-01', 'TESTE do resumo (apagar)')
+const itensT = [{ n: 1, tipo: 'lembrete', id: String(lem.id), negocio_id: null, negocio: 'Lembrete', titulo: 'teste', corpo: 'x' }]
+const evT = await db.evento('resumo_guto', null, { dia: '2000-01-01', avulso: true, itens: itensT, msgs: ['x'], wamids: ['wamid.TESTE'], enviado: true })
+const foi = await R.respostaResumo({ from: '0', context: { id: 'wamid.TESTE' } }, 'ok', { pula_fone: true })
+const depois = await db.um('eventos', { id: lem.id })
+confere('resposta em cima do resumo fecha o lembrete', foi === true && depois?.detalhe?.status === 'feito', JSON.stringify(depois?.detalhe))
+confere('em cima de outra mensagem não é do resumo', (await R.respostaResumo({ from: '0', context: { id: 'wamid.OUTRA' } }, 'ok', { pula_fone: true })) === false)
+await db.apaga('eventos', { id: lem.id }); await db.apaga('eventos', { id: evT.id })
+confere('mensagens cabem no WhatsApp', (r.msgs || []).every(m => m.length <= 4000))
+console.log(`\n${ok} ok, ${falhou} falharam`)
+process.exit(falhou ? 1 : 0)

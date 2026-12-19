@@ -321,7 +321,12 @@ export async function negocioDoTelefone(telefone: string) {
 
 // avisa a equipe da escola (o Guto, no celular). No modo local só anota.
 export async function avisaEquipe(titulo: string, texto: string, negocio_id: string | null = null, urgente = false) {
-  await db.evento('aviso_equipe', negocio_id, { titulo, texto })
+  // 19/12 (Guto: "a Maia tá o tempo inteiro me mandando coisas"): o que não é urgente (pra aprovar, informativo) não sai na hora;
+  // fica anotado e vai no resumo das 8h (lib/maia/resumo-guto.ts). Urgente (o dono chamou, falhou, não postou...) sai na hora
+  const { vaiProResumo } = await import('./resumo-guto')
+  const resumo = vaiProResumo(titulo, urgente)
+  await db.evento('aviso_equipe', negocio_id, { titulo, texto, ...(resumo ? { resumo: true } : {}) })
+  if (resumo) return
   if (maiaLocal() || process.env.MAIA_SEM_AVISO === '1') { console.log(`[aviso equipe] ${titulo}: ${texto}`); return }
   // 03/12 (vitrine.ts): o negócio de demonstração nunca chama a equipe (fica só o evento)
   if (negocio_id && await import('./vitrine').then(v => v.vitrinePorId(negocio_id)).catch(() => false)) return

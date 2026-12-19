@@ -101,6 +101,8 @@ export type AnuncioNum = {
   // 08/12: o anúncio leva pro SITE (aí `conversas` são as que a Maia viu chegar dele, nunca as da Meta), sem como saber quem
   // veio dele (link sem o id do anúncio), as vendas dos últimos 7 dias (protegem da pausa) e os custos por conversa e por venda
   site?: boolean; sem_atribuicao?: boolean; vendas_7d?: number
+  // 19/12 (Guto: "o zart nem tem 20 anúncios"): false = não gastou nos últimos 2 dias ou a campanha está parada (nunca se sugere pausar)
+  no_ar?: boolean
   custo_conversa?: number | null; custo_venda?: number | null
 }
 export type Sugestao = { tipo: 'pausar' | 'estimular' | 'testar'; anuncio: string; nome: string; texto: string; motivo: string; verba_de?: number | null; verba_para?: number | null; campanha_id?: string | null }
@@ -152,6 +154,8 @@ export function decide(o: { anuncios: AnuncioNum[]; vendas_historico: number; ci
 
   const sugestoes: Sugestao[] = [], em_teste: Decisao['em_teste'] = []
   for (const a of anuncios) {
+    // 19/12: anúncio que já não roda (pausado, campanha parada ou sem gasto nos últimos 2 dias) não entra na conta de pausar
+    if (a.no_ar === false || a.campanha_ativa === false) continue
     // 08/12: vendeu nos últimos 7 dias: nada de pausar (nem pelo ROI)
     const vendeuAgora = (a.vendas_7d || 0) > 0
     if (a.vendas > 0) {
@@ -207,7 +211,7 @@ export function decide(o: { anuncios: AnuncioNum[]; vendas_historico: number; ci
     return a.vendas > 0 || ((a.secundaria || 0) >= 2 && mediaSec != null && taxa >= mediaSec)
   }
   const pausados = new Set(sugestoes.map(s => s.anuncio))
-  const candidatos = anuncios.filter(a => !pausados.has(a.id) && bom(a))
+  const candidatos = anuncios.filter(a => !pausados.has(a.id) && a.no_ar !== false && a.campanha_ativa !== false && bom(a))
     .sort((x, y) => (y.vendas - x.vendas) || ((y.secundaria || 0) - (x.secundaria || 0)) || ((custoConversa(x) ?? 1e9) - (custoConversa(y) ?? 1e9)))
   const melhor = candidatos[0]
   if (melhor) {
