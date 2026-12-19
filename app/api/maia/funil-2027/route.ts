@@ -115,11 +115,11 @@ async function leadsDoFunil(org: string, deISO: string, ateISO: string) {
   return out
 }
 // as mensagens com o código da página: o final do visitante → os horários em que chegou mensagem com ele
-const RE_FIM = /#\s*(?:MAIA\s*2027|CONTRATA\s*A?\s*MAIA)(?:-[A-Za-z0-9_-]+?)?\s*[·.]\s*([a-z0-9]{6})/i
+const RE_FIM = /#\s*(?:MAIA\s*2027|CONTRATA\s*A?\s*MAIA)(?:-[A-Za-z0-9_-]+?)?\s*[·.]\s*([a-z0-9]{6})|\(\s*CM-(?:[A-Za-z0-9_-]+?-)?([a-z0-9]{6})\s*\)/i   // 19/12: + o código discreto (CM-V1L-abc123)
 async function mensagensComCodigo(deISO: string, ateISO: string): Promise<Map<string, number[]>> {
   const fim = new Date(Date.parse(ateISO) + MIN30).toISOString()
   const mapa = new Map<string, number[]>()
-  for (const padrao of ['%#CONTRATA%', '%MAIA2027%', '%MAIA 2027%']) {
+  for (const padrao of ['%#CONTRATA%', '%MAIA2027%', '%MAIA 2027%', '%(CM-%']) {
     for (let from = 0; from < 20000; from += 1000) {
       const { data, error } = await sb.from('oito_wa_msgs').select('texto, criado_em').eq('autor', 'cliente')
         .ilike('texto', padrao).gte('criado_em', deISO).lt('criado_em', fim)
@@ -128,7 +128,7 @@ async function mensagensComCodigo(deISO: string, ateISO: string): Promise<Map<st
       for (const m of data || []) {
         const x = String(m.texto || '').match(RE_FIM)
         if (!x) continue
-        const k = x[1].toLowerCase(), t = Date.parse(m.criado_em)
+        const k = (x[1] || x[2]).toLowerCase(), t = Date.parse(m.criado_em)
         const l = mapa.get(k) || []; if (!l.includes(t)) l.push(t); mapa.set(k, l)
       }
       if (!data || data.length < 1000) break

@@ -683,7 +683,7 @@ document.getElementById('copiar').addEventListener('click',function(){
 //                        Vai um por ocultação, com o acumulado; o painel usa o maior por sessão
 // Visita do time (?interno=1, ver o <head>): tudo vai com meta.interno=true e o pixel não dispara.
 (function(){
-  var WA_NUM='5551993767137', WA_MSG='Oi! Quero contratar a Maia. #CONTRATAMAIA';
+  var WA_NUM='5551993767137', WA_MSG='Oi! Vi o anúncio e quero entender como a Maia funcionaria na minha empresa. #CM';   // 19/12 (Guto): mensagem menos robótica, código discreto no fim
   var CRM='https://carreiranodigital.vercel.app', TRACK=CRM+'/api/track', CAMP='contrata-a-maia';
   function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,10);}
   var vid,sid;try{vid=localStorage.getItem('cnd_vid');if(!vid){vid=uid();localStorage.setItem('cnd_vid',vid);}}catch(e){vid=uid();}
@@ -691,7 +691,7 @@ document.getElementById('copiar').addEventListener('click',function(){
   var qs=new URLSearchParams(location.search),fbclid=qs.get('fbclid');
   var utm={source:qs.get('utm_source')||'',medium:qs.get('utm_medium')||'',campaign:qs.get('utm_campaign')||CAMP,content:qs.get('utm_content')||''};
   var ver=String(utm.content||'').replace(/[^a-z0-9-]/gi,'').toUpperCase().slice(0,20), vfim=String(vid).replace(/[^a-z0-9]/gi,'').toLowerCase().slice(-6);
-  WA_MSG=WA_MSG.replace('#CONTRATAMAIA','#CONTRATAMAIA'+(ver?'-'+ver:'')+' · '+vfim);
+  WA_MSG=WA_MSG.replace('#CM','(CM-'+(ver?ver+'-':'')+vfim+')');
   var url='https://wa.me/'+WA_NUM+'?text='+encodeURIComponent(WA_MSG);
   var interno=!!window.__cndInterno;
   function track(evento,meta){try{if(interno){meta=meta||{};meta.interno=true;}var p=JSON.stringify({visitor_id:vid,sessao_id:sid,evento:evento,url:location.href,referrer:document.referrer,utm_source:utm.source,utm_medium:utm.medium,utm_campaign:utm.campaign,utm_content:utm.content,fbclid:fbclid,meta:meta||null});if(navigator.sendBeacon){navigator.sendBeacon(TRACK,new Blob([p],{type:'text/plain'}));}else{fetch(TRACK,{method:'POST',headers:{'Content-Type':'text/plain'},body:p,keepalive:true});}}catch(e){}}

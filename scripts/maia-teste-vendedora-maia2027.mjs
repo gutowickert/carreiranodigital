@@ -90,7 +90,7 @@ console.log(`Maia · teste do funil #MAIA2027 (modo local, nada sai pra Meta; IA
 // ---------- 1) dono de imobiliária com 4 corretores ----------
 console.log('\n=== 1) Dono de imobiliária, 4 corretores, chega pelo anúncio (#MAIA2027-v1)')
 const cv1 = await conversa('5500051981230001', 'Paulo')
-let r = await passo(cv1, 'Oi! Quero contratar a Maia. #CONTRATAMAIA-v1 · abc123',
+let r = await passo(cv1, 'Oi! Vi o anúncio e quero entender como a Maia funcionaria na minha empresa. (CM-V1-abc123)',
   () => '<msg>Que bom que tu chamou! Aqui é a Maia, da escola Carreira no Digital.</msg><msg>Pra eu te mostrar do jeito certo: tu é o dono, sócio ou quem decide aí na empresa?</msg><acao>nenhuma</acao><resumo>chegou pelo anúncio da Contrata a Maia</resumo>')
 let p = pedidos.slice(-1)[0]
 const l1 = () => leads.find(l => String(l.whatsapp).endsWith('81230001'))

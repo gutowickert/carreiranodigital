@@ -304,7 +304,7 @@ export const PROMO_MAIA2027 = {
   duracao_ligacao: 20,
 }
 export const ehMaia2027 = (lead: any, textosDoCliente: string[]) =>
-  lead?.qualificacao?.maia_funil === 'maia2027' || textosDoCliente.some(t => /#\s*(MAIA\s*2027|CONTRATA\s*A?\s*MAIA)/i.test(t))
+  lead?.qualificacao?.maia_funil === 'maia2027' || textosDoCliente.some(t => /#\s*(MAIA\s*2027|CONTRATA\s*A?\s*MAIA)/i.test(t) || /\(\s*CM-[A-Za-z0-9_-]*[a-z0-9]{6}\s*\)/i.test(t))   // 19/12: + o código discreto (CM-V1L-abc123)
 export const promoValendo = (agora = new Date()) => agora.getTime() <= Date.parse(PROMO_MAIA2027.ate)
 const mil = (n: number) => n.toLocaleString('pt-BR')
 const condicaoMaia2027 = (agora = new Date()) => {

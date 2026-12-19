@@ -42,9 +42,12 @@ export async function origemDoLead(lead: any, textos: string[]): Promise<Record<
 // também "· abc123", o final do visitante, como na lotérica). Com o visitante, busca o clique no site_eventos (utm completo e
 // fbclid). Só "#MAIA2027" sem versão: grava que veio do site sem anúncio identificado (o funil nunca fica sem origem no CRM).
 const RE_2027 = /#\s*(?:MAIA\s*2027|CONTRATA\s*A?\s*MAIA)(?:-([A-Za-z0-9_-]+?))?(?:\s*[·.]\s*([a-z0-9]{6}))?(?=$|[\s.,!?])/i
+// 19/12 (Guto): a página passou a mandar "Oi! Vi o anúncio e quero entender como a Maia funcionaria na minha empresa. (CM-V1L-abc123)"
+// (código discreto: CM, a versão do anúncio se tiver, e o final do visitante). O formato antigo continua valendo.
+export const RE_2027_DISCRETO = /\(\s*CM-(?:([A-Za-z0-9_-]+?)-)?([a-z0-9]{6})\s*\)/i
 export function codigoMaia2027(textos: string[]): { versao: string | null; visitante: string | null } | null {
   for (const t of textos) {
-    const m = String(t || '').match(RE_2027)
+    const m = String(t || '').match(RE_2027) || String(t || '').match(RE_2027_DISCRETO)
     if (m) return { versao: m[1] ? m[1].toLowerCase() : null, visitante: m[2] ? m[2].toLowerCase() : null }
   }
   return null
