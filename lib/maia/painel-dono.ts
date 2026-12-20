@@ -315,7 +315,13 @@ export async function dadosDoPainel(neg: any) {
   const { perfilDo } = await import('./ramo')
   const mostraQualif = perfilDo(neg).ramo === 'advocacia'
   const doCliente = new Set(convs.map(c => c.id))
-  const passados = mostraQualif ? (await talvez('eventos', { negocio_id: id, tipo: 'modo_humano' })).filter((e: any) => e.detalhe?.tipo === 'fechar' && doCliente.has(e.detalhe?.conversa_id)) : []
+  // 20/12 (Guto: "apareceu 4 no relatório, não tá marcando certo"): só o tipo 'fechar' deixava de fora os casos que a Maia passou
+  // com "precisa de ti" (Cacau, Jailda, Rose). Agora conta toda passagem da Maia/sistema pra Dra., MENOS a que é pedido de ajuda
+  // (conversa confusa, cliente que não responde, só manda link) ou freio do sistema (teto de IA, enxurrada). Olha só o começo do
+  // motivo: no meio de um caso bom aparece "situação confusa, a confirmar" (Cacau, 19/12) e ele tem que contar
+  const naoEhCaso = (m: string) => /confus|nao respond|so envi|repet|links?\b|ia_do_dia|enxurrada|comprovante/.test(String(m || '').slice(0, 60).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase())
+  const passados = mostraQualif ? (await talvez('eventos', { negocio_id: id, tipo: 'modo_humano' })).filter((e: any) => doCliente.has(e.detalhe?.conversa_id)
+    && (e.detalhe?.tipo === 'fechar' || (['maia', 'sistema'].includes(e.detalhe?.por) && !naoEhCaso(e.detalhe?.motivo)))) : []
   const qualif = (de: string, ate: string, gasto: number) => {
     const conv = new Set(passados.filter((e: any) => e.criado_em >= de && e.criado_em <= ate).map((e: any) => e.detalhe.conversa_id))
     const naoCaso = leads.filter(l => l.perdido_em && l.perdido_em >= de && l.perdido_em <= ate && /^não é caso/i.test(String(l.motivo_perda || ''))).length
