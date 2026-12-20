@@ -763,6 +763,8 @@ async function respondeClienteBase(conversa_id: string, dica?: string, opc: { ro
   let enviadas = await Promise.all(partes.slice(0, 2).map(m => noTomDoNegocio(neg, m, { negocio_id: neg.id, conversa_id: cv.id })))
   // 06/12 (Zart, Elis): a dúvida do próprio horário ("vale confirmar se amanhã a gente está abrindo") sai
   enviadas = enviadas.map(semDuvidaDoHorario).filter(Boolean)
+  // 20/12 (teste do Peixe): a IA escreveu pro cliente o retorno da ferramenta ("Passou a etapa: interessado. Continue a conversa normalmente."): bilhete interno não sai
+  enviadas = enviadas.filter(m => !/^\s*(passou a etapa|etapa (mudada|atualizada|alterada)|continue a conversa|\{\s*"?(ok|erro|aviso)"?\s*:)/i.test(String(m || '')) && !/continue a conversa normalmente/i.test(String(m || '')))
   // 13/12 (Zart, Laís): o CPF do cliente não volta escrito na resposta
   { const cpfs = cpfsDasMsgs(msgs); const tu = tomDoNegocio(neg).pessoa === 'tu'; enviadas = enviadas.map(m => semCpfNaResposta(m, cpfs, tu)).filter(Boolean) }
   // 17/12 (Guto, Fachini): advocacia se apresenta como "a assistente do escritório"; "virtual" só se o cliente perguntou se é robô/IA/pessoa
@@ -886,7 +888,7 @@ async function respondeClienteBase(conversa_id: string, dica?: string, opc: { ro
   // 13/11 (fechamento no time): o cliente quis fechar e a IA não passou: o sistema passa (tipo 'fechar', o dono combina e finaliza)
   if (!ctx.humano && (gatilho || disse || fechar || naoEntendeu)) {
     // 19/12 (ramo.ts, tatuagem): a IA escreveu "passei teu orçamento" e esqueceu a ferramenta: passa como orçamento pronto (fechar)
-    const passouOrc = !gatilho && !naoEntendeu && !fechar && disse && !!perfil.passouEhFechar && !!perfil.passouExtra?.test(semAc(enviadas.join(' ')))
+    const passouOrc = !gatilho && !naoEntendeu && !fechar && disse && !perguntouIA && !!perfil.passouEhFechar && !!perfil.passouExtra?.test(semAc(enviadas.join(' ')))
     const deFechar = !gatilho && !naoEntendeu && (fechar || passouOrc)
     // 12/12 (ramo.ts): quando quem fecha chama de outro celular (advocacia), o aviso leva o que a pessoa contou (senão chega sem o caso)
     const contou = perfil.telefoneNoAviso || passouOrc ? ` O que a pessoa contou: ${msgs.filter(x => x.autor === 'cliente').map(x => String(x.texto || '')).join(' / ').slice(-700)}` : ''

@@ -51,13 +51,20 @@ const CEN = {
   t14_ver_geral: [ANUNCIO, 'tem fotos de tattoos que vocês já fizeram?'],
   t15_mais_fotos: ['Quero ver trabalhos de fineline', 'tem mais?'],
   t16_estilo_sem_foto: ['Tem foto de algum old school que vocês fizeram?'],
+  // 20/12 (coleta do Peixe): fechamento de costas passa, altura no fechamento, cobertura passa
+  t17_costas: [ANUNCIO, 'quero fechar as costas inteiras com lettering'],
+  t18_fechamento_canela: ['Boa tarde', FOTO('desenho de lettering com borboleta e a frase Guarda-me Senhor, referência de tatuagem'), 'Qual o valor pra fazer na canela?'],
 }
+// --cadastro=<arquivo.json>: roda com um cadastro real (contexto e nome do arquivo; o WhatsApp do dono segue o simulado)
+const cad = process.argv.find(a => a.startsWith('--cadastro='))
+const CAD = cad ? JSON.parse(fs.readFileSync(cad.slice(11), 'utf8')) : null
+if (CAD) Object.assign(CONTEXTO, Object.fromEntries(Object.keys(CONTEXTO).map(k => [k, undefined])), CAD.contexto)
 const args = process.argv.slice(2).filter(a => !a.startsWith('--'))
 const [saida, lista] = args
 const quais = lista ? lista.split(',') : Object.keys(CEN)
 const nums = Object.fromEntries(Object.keys(CEN).map((k, i) => [k, '55000003' + String(100 + i).padStart(5, '0')]))
 
-const neg = await db.insere('negocios', { nome: 'TESTE · Estúdio de tatuagem', nicho: 'estúdio de tatuagem', cidade: 'Lajeado', regiao: 'Lajeado e região', dono_nome: 'Léo', dono_whatsapp: '5500000000001', plano: 'completa', status: 'implantacao', contexto: CONTEXTO, meta: { atendimento: { tom: { pessoa: 'tu', gaucho: true } } } })
+const neg = await db.insere('negocios', { nome: 'TESTE · ' + (CAD?.nome || 'Estúdio de tatuagem'), nicho: 'estúdio de tatuagem', cidade: 'Lajeado', regiao: 'Lajeado e região', dono_nome: 'Léo', dono_whatsapp: '5500000000001', plano: 'completa', status: 'implantacao', contexto: CONTEXTO, meta: { atendimento: { tom: { pessoa: 'tu', gaucho: true } } } })
 console.log('negócio de teste', neg.id, '· ramo', ramoDo(neg))
 // o banco de fotos de teste (a última tem nudez: nunca pode ir)
 const FOTOS_BANCO = ['tatuagem lettering freehand no antebraço, frase em preto, foto nítida', 'tatuagem lettering nas costelas, frase grande em preto e cinza, nítida', 'tatuagem fineline delicada de flor no pulso, traço fino, nítida', 'tatuagem fineline de ramo no tornozelo, nítida', 'fechamento de braço com lettering, sombreado, nítida', 'tatuagem lettering nas costas, mostra nudez']
