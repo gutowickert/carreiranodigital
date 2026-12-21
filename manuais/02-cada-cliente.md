@@ -12,6 +12,7 @@ Desde 27–28/09/2026 o núcleo também traz: o **checklist dos 11 pré-requisit
 
 ## A escola (carreiranodigital)
 
+- **Modelo pelo número da Maia no card (21/12, `cc15399e`):** com a conversa no número da Maia, o botão de modelo do card abre "Modelo pelo número da Maia" (Retomada e Despedida, os mesmos da vendedora, só os aprovados pela Meta, com nome e negócio do lead); passou de 24 h e tentou texto, a lista abre sozinha. Envia por `/api/maia-caixa` (acao `modelo`), grava como do time e a IA para na conversa.
 O sistema original, de onde o núcleo saiu. Tem tudo que é de escola e não foi pros clientes: turmas, chamada, alunos, professores, salas, módulos, NPS, orçamentos (propostas do Deu Venda e do ANL com aceite pelo link), agenda por turno, Entregas com os roteiros dos produtos (Deu Venda, Sistema, combos) e o monitor das entregas. A Máquina CND aqui é só pra admin e comercial (professor tem login), em modo geral.
 
 O que entrou em 27–28/09/2026:
