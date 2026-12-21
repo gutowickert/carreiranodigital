@@ -281,7 +281,24 @@ export async function whatsGuto(): Promise<string | null> {
   gutoCache = { em: Date.now(), w }
   return w
 }
-export async function avisaGutoMaia(titulo: string, texto: string, opc: OpcAviso = {}) {
+// 21/12 (Guto: "desliga todas notificações da Maia no meu WhatsApp e vamos reorganizar isso com os agentes"): a chave
+// 'avisos_guto' na tabela estado do Oito manda. { ligado: false } = nada sai pro WhatsApp dele; o aviso fica guardado nos
+// eventos da Maia (tipo aviso_guto_guardado) e o agente Maestro lê de lá. Volta ligando a chave, sem mexer no código.
+// A única que passa é 'feito': resposta ao que ele mesmo mandou. Se a chave não puder ser lida, vale desligado.
+export async function avisosGutoLigados(): Promise<boolean> {
+  try {
+    const { oitoDb: db } = await import('@/lib/oito/db')
+    const e: any = await db.um('estado', { chave: 'avisos_guto' })
+    return e ? e.valor?.ligado !== false : true
+  } catch { return false }
+}
+export async function guardaAvisoGuto(titulo: string, texto: string) {
+  const { maiaDb } = await import('./db')
+  await maiaDb.evento('aviso_guto_guardado', null, { titulo: String(titulo).slice(0, 200), texto: String(texto).slice(0, 3500) })
+  return { ok: true, guardado: true, janela: null as boolean | null, wamid: null as string | null }
+}
+export async function avisaGutoMaia(titulo: string, texto: string, opc: OpcAviso = {}): Promise<any> {
+  if (titulo !== 'feito' && process.env.MAIA_SEM_AVISO !== '1' && process.env.OITO_LOCAL !== '1' && !(await avisosGutoLigados())) return guardaAvisoGuto(titulo, texto)
   if (process.env.MAIA_SEM_AVISO === '1' || process.env.OITO_LOCAL === '1') return avisaPessoa({ whatsapp: '0', nome: 'Guto', rotulo: 'Guto' }, titulo, texto, opc)
   const w = await whatsGuto()
   if (!w) return { ok: false, erro: 'sem WhatsApp do Guto no perfil' }

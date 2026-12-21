@@ -19,7 +19,8 @@ export async function POST(req: NextRequest) {
     const { avisaGuto } = await import('@/lib/aviso-guto')
     return NextResponse.json(await avisaGuto(titulo, texto, { sem_prefixo: true, curto: `${titulo}: ${texto}` }))
   }
-  const { whatsGuto } = await import('@/lib/maia/ligacao-rick')
+  const { whatsGuto, avisosGutoLigados, guardaAvisoGuto } = await import('@/lib/maia/ligacao-rick')
+  if (!(await avisosGutoLigados())) return NextResponse.json(await guardaAvisoGuto(titulo, texto || '(cartão de imagem)'))
   const { conversaDe, janelaAberta, sobeMidia, enviaImagemId } = await import('@/lib/oito/wa')
   const w = await whatsGuto()
   if (!w) return NextResponse.json({ ok: false, erro: 'sem WhatsApp do Guto no perfil' })
