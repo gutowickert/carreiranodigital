@@ -91,7 +91,7 @@ export async function numeroDoAnuncio(neg: any): Promise<string> {
 }
 // "não está ligado" vira uma frase que diz o que fazer
 export const explicaNumero = (e: any, numero: string) => /not linked|não está vinculado|nao esta vinculado/i.test(String(e?.message || ''))
-  ? new Error(`a Meta não aceitou o WhatsApp ${numero} no anúncio: o número precisa estar ligado à página do negócio e a conta do WhatsApp atribuída ao usuário do sistema no BM da escola (Configurações do negócio → Contas do WhatsApp → Atribuir usuários)`)
+  ? new Error(`a Meta não aceitou o WhatsApp ${numero} no anúncio: o número precisa estar ligado à página do negócio e a conta do WhatsApp atribuída ao usuário do sistema no BM da escola (Configurações do negócio → Contas do WhatsApp → Atribuir usuários). Meta: ${String(e?.message || "").slice(0, 400)}`)
   : e
 // a Meta às vezes guarda sem o 9 do celular: 55 51 9xxxx-xxxx e 55 51 xxxx-xxxx são o mesmo número
 export const mesmoNumero = (a: string, b: string) => {
