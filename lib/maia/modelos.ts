@@ -172,6 +172,18 @@ export const MODELOS_VENDA: Modelo[] = [
     ],
   },
 ]
+// 21/12 (pedido do Rick pelo Guto): retomada depois de uma ligação que não foi atendida, no número da Maia.
+export const MODELO_RETOMADA_LIGACAO: Modelo = {
+  name: 'maia_retomada_ligacao', category: 'MARKETING', language: 'pt_BR',
+  components: [
+    { type: 'BODY', text: 'Olá, {{1}}! Aqui é da Escola Carreira no Digital. Tentei te ligar para darmos sequência à nossa conversa. Qual o melhor horário para a gente falar? Se preferir, seguimos por aqui mesmo!', example: { body_text: [['Carlos']] } },
+  ],
+}
+export async function criaModeloRetomadaLigacao() {
+  const token = process.env.OITO_WA_TOKEN || process.env.WA_OFICIAL_TOKEN || '', waba = process.env.OITO_WA_WABA_ID || ''
+  if (!token || !waba) return { ok: false, erro: 'faltam OITO_WA_TOKEN/OITO_WA_WABA_ID no servidor' }
+  return await cria(token, waba, MODELO_RETOMADA_LIGACAO)
+}
 export async function criaModelosVenda() {
   const token = process.env.OITO_WA_TOKEN || process.env.WA_OFICIAL_TOKEN || '', waba = process.env.OITO_WA_WABA_ID || ''
   if (!token || !waba) return { ok: false, erro: 'faltam OITO_WA_TOKEN/OITO_WA_WABA_ID no servidor' }
