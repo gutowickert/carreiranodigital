@@ -13,7 +13,24 @@ import { NextResponse } from 'next/server'
 import { supabaseAdmin as sb } from '@/lib/supabase-admin'
 import { usuarioLogado } from '@/lib/exigir-login'
 import { oitoDb as db } from '@/lib/oito/db'
-import { enviaTexto, registraSaida, janelaAberta, waLigado } from '@/lib/oito/wa'
+import { enviaTexto, enviaModelo, registraSaida, janelaAberta, waLigado } from '@/lib/oito/wa'
+import { statusModelos, textoDoModelo } from '@/lib/maia/modelos'
+
+// MODELO PELO NÚMERO DA MAIA (21/12/2026, Nando: no card, com a conversa na Maia e passadas as 24 h, não tinha como mandar
+// modelo). Só os modelos da venda da Maia que levam nome + negócio, os mesmos que a vendedora manda sozinha
+// (lib/maia/vendedora-rotina.ts, 3 e 6 dias). Só aparecem os que a Meta aprovou (consulta guardada 10 min).
+const MODELOS_TIME: Record<string, string> = { maia_venda_retomada: 'Retomada', maia_venda_despedida: 'Despedida' }
+let aprovadosCache: { em: number; nomes: string[] } | null = null
+async function modelosAprovados(): Promise<string[]> {
+  if (aprovadosCache && Date.now() - aprovadosCache.em < 10 * 60e3) return aprovadosCache.nomes
+  const s: any = await statusModelos().catch(() => null)
+  if (!s?.ok) return aprovadosCache?.nomes || []
+  const nomes = (s.modelos || []).filter((m: any) => m.status === 'APPROVED' && MODELOS_TIME[m.name]).map((m: any) => m.name)
+  aprovadosCache = { em: Date.now(), nomes }
+  return nomes
+}
+const primeiroNome = (n: any) => String(n || '').trim().split(/\s+/)[0] || 'tudo bem'
+const negocioDo = (lead: any) => String(lead?.negocio || lead?.qualificacao?.negocio || '').trim() || 'o seu negócio'
 
 export const maxDuration = 60
 
@@ -32,6 +49,11 @@ export async function GET(req: Request) {
   const id = u.searchParams.get('conversa')
   const doLead = u.searchParams.get('lead')
   try {
+    // ?modelos=1: os modelos que o time pode mandar pelo número da Maia (aprovados), com o texto de exemplo
+    if (u.searchParams.get('modelos')) {
+      const nomes = await modelosAprovados()
+      return NextResponse.json({ ok: true, modelos: nomes.map(n => ({ nome: n, titulo: MODELOS_TIME[n], texto: textoDoModelo(n, ['{nome}', '{negócio}']) })) })
+    }
     // ?lead=<id> (30/11/2026, pedido do Nando): o card do lead mostra a conversa do número da Maia. Acha pelo lead ligado na
     // conversa (rascunho.maia.lead_id) ou pelos 8 últimos dígitos do telefone. Escala de dezenas: filtra aqui mesmo.
     if (doLead) {
@@ -95,12 +117,27 @@ export async function POST(req: Request) {
       }
       return NextResponse.json({ ok: true, modo: 'ia', respondeu })
     }
+    if (b.acao === 'modelo') {
+      const nome = String(b.modelo || '')
+      if (!MODELOS_TIME[nome]) return NextResponse.json({ ok: false, erro: 'modelo desconhecido' })
+      if (!waLigado()) return NextResponse.json({ ok: false, erro: 'O WhatsApp da Maia não está configurado neste sistema.' })
+      if (!(await modelosAprovados()).includes(nome)) return NextResponse.json({ ok: false, erro: 'Esse modelo não está aprovado pela Meta agora.' })
+      const leadId = cv.rascunho?.maia?.lead_id || String(b.leadId || '')
+      const { data: lead } = leadId ? await sb.from('leads').select(CAMPOS_LEAD).eq('id', leadId).maybeSingle() : { data: null }
+      const corpo = [primeiroNome(lead?.nome || cv.nome), negocioDo(lead)]
+      const r: any = await enviaModelo(cv.telefone, nome, 'pt_BR', corpo)
+      await registraSaida(cv, 'dono', textoDoModelo(nome, corpo), r, 'modelo')
+      if (!r?.ok) return NextResponse.json({ ok: false, erro: 'A Meta recusou: ' + (r?.erro || 'sem detalhe') })
+      // o time falou: a vendedora fica quieta nessa conversa até alguém devolver
+      await db.atualiza('wa_conversas', { id }, { modo: 'humano', nao_lidas: 0 })
+      return NextResponse.json({ ok: true, modo: 'humano' })
+    }
     if (b.acao === 'responder') {
       const texto = String(b.texto || '').trim()
       if (!texto) return NextResponse.json({ ok: false, erro: 'mensagem vazia' })
       if (!waLigado()) return NextResponse.json({ ok: false, erro: 'O WhatsApp da Maia não está configurado neste sistema.' })
       // fora das 24 h da última mensagem do cliente a Meta só aceita modelo aprovado
-      if (!janelaAberta(cv)) return NextResponse.json({ ok: false, erro: 'Passou de 24 horas da última mensagem do cliente: a Meta só deixa mandar modelo aprovado. Espera ele responder ou chama pelo número da escola.' })
+      if (!janelaAberta(cv)) return NextResponse.json({ ok: false, erro: 'Passou de 24 horas da última mensagem do cliente: a Meta só deixa mandar modelo aprovado. Manda um modelo aprovado (botão de modelo no card do lead) ou chama pelo número da escola.', foraJanela: true })
       const r = await enviaTexto(cv.telefone, texto)
       await registraSaida(cv, 'dono', texto, r)
       if (!r.ok) return NextResponse.json({ ok: false, erro: 'A Meta recusou: ' + (r.erro || 'sem detalhe') })

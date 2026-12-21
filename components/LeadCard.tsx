@@ -1118,6 +1118,28 @@ function ChatLead({ lead }: { lead: Lead }) {
     }).catch(() => { })
   }, [])
 
+  // modelos do NÚMERO DA MAIA (21/12/2026): com a conversa lá e passadas as 24 h, o card só deixava texto (e a Meta recusava).
+  // Lista os aprovados da Maia (/api/maia-caixa?modelos=1) e manda pelo número dela; os modelos da escola não servem lá.
+  const [modelosMaia, setModelosMaia] = useState<any[] | null>(null)
+  async function abrirModelosMaia() {
+    setMostrarTpl(true); setErro('')
+    if (modelosMaia) return
+    const j = await fetchAuth('/api/maia-caixa?modelos=1').then(r => r.json()).catch(() => null)
+    setModelosMaia(j?.ok ? j.modelos || [] : [])
+  }
+  async function enviarModeloMaia(nome: string) {
+    if (!maia?.conversas?.[0]) return
+    setTplEnviando(nome); setErro('')
+    try {
+      const j = await fetchAuth('/api/maia-caixa', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: maia.conversas[0].id, acao: 'modelo', modelo: nome, leadId: lead.id }),
+      }).then(r => r.json())
+      if (j.ok) { setMostrarTpl(false); await carregarExtras() } else setErro(j.erro || 'falha ao enviar o modelo pelo número da Maia')
+    } catch { setErro('erro de rede ao enviar o modelo') }
+    finally { setTplEnviando('') }
+  }
+
   async function enviarTemplateSel(templateId: string) {
     setTplEnviando(templateId); setErro('')
     try {
@@ -1231,7 +1253,7 @@ function ChatLead({ lead }: { lead: Lead }) {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ id: maia.conversas[0].id, acao: 'responder', texto }),
         }).then(r => r.json())
-        if (j.ok) { setTexto(''); await carregarExtras() } else setErro(j.erro || 'falha ao enviar pelo número da Maia')
+        if (j.ok) { setTexto(''); await carregarExtras() } else { setErro(j.erro || 'falha ao enviar pelo número da Maia'); if (j.foraJanela) abrirModelosMaia() }
         return
       }
       const res = await fetchAuth('/api/wa/enviar', {
@@ -1387,7 +1409,32 @@ function ChatLead({ lead }: { lead: Lead }) {
         </div>
       )}
 
-      {mostrarTpl && (
+      {mostrarTpl && pelaMaia && (
+        <div style={{ marginTop: 10, padding: 10, borderRadius: 'var(--r)', background: 'var(--bg)', border: '1px solid var(--border)' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+            <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '.1em' }}><FileText size={12} /> Modelo pelo número da Maia</div>
+            <button onClick={() => setMostrarTpl(false)} style={{ background: 'none', border: 'none', color: 'var(--text-faint)', cursor: 'pointer', fontSize: 14 }}>✕</button>
+          </div>
+          <div style={{ fontSize: 10.5, color: 'var(--text-faint)', marginBottom: 8 }}>Aprovados pela Meta: reabrem a conversa mesmo depois de 24h. O nome e o negócio entram sozinhos. Depois de mandar, a IA para nessa conversa.</div>
+          {modelosMaia === null ? (
+            <div style={{ fontSize: 11, color: 'var(--text-faint)' }}>Carregando…</div>
+          ) : modelosMaia.length === 0 ? (
+            <div style={{ fontSize: 11, color: 'var(--text-faint)' }}>Nenhum modelo da Maia aprovado agora. Dá pra chamar pelo número da escola.</div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              {modelosMaia.map(m => (
+                <button key={m.nome} onClick={() => enviarModeloMaia(m.nome)} disabled={!!tplEnviando}
+                  style={{ textAlign: 'left', background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--r)', padding: '8px 10px', cursor: tplEnviando ? 'default' : 'pointer', opacity: tplEnviando && tplEnviando !== m.nome ? 0.5 : 1 }}>
+                  <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text)' }}>{m.titulo}{tplEnviando === m.nome && <span style={{ color: 'var(--text-faint)', fontWeight: 400 }}> · enviando…</span>}</div>
+                  <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2, whiteSpace: 'pre-wrap', display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{m.texto}</div>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {mostrarTpl && !pelaMaia && (
         <div style={{ marginTop: 10, padding: 10, borderRadius: 'var(--r)', background: 'var(--bg)', border: '1px solid var(--border)' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
             <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '.1em' }}><FileText size={12} /> Enviar template</div>
@@ -1420,7 +1467,7 @@ function ChatLead({ lead }: { lead: Lead }) {
           style={{ ...btnPrimary, background: 'var(--surface-2)', color: 'var(--text-2)', minWidth: 44, padding: '8px' }}><Paperclip size={15} /></button>}
         <button onClick={sugerirResposta} disabled={sugerindo || gravando} title="Sugerir resposta (Copiloto IA)"
           style={{ ...btnPrimary, background: 'var(--surface-2)', color: 'var(--text-2)', minWidth: 44, padding: '8px' }}>{sugerindo ? '…' : <Sparkles size={15} />}</button>
-        {!pelaMaia && <button onClick={() => { setMostrarTpl(v => !v); setErro('') }} disabled={gravando} title="Enviar template aprovado (reabre fora das 24h)"
+        {<button onClick={() => { if (pelaMaia && !mostrarTpl) abrirModelosMaia(); else { setMostrarTpl(v => !v); setErro('') } }} disabled={gravando} title={pelaMaia ? 'Modelo pelo número da Maia (reabre depois de 24h)' : 'Enviar template aprovado (reabre fora das 24h)'}
           style={{ ...btnPrimary, background: mostrarTpl ? 'var(--accent)' : 'var(--surface-2)', color: mostrarTpl ? 'var(--on-accent)' : 'var(--text-2)', minWidth: 44, padding: '8px' }}><FileText size={15} /></button>}
         <textarea ref={txtRef} rows={3} style={{ ...inp, flex: 1, resize: 'none', minHeight: 76, maxHeight: 160, lineHeight: 1.4, fontFamily: 'inherit' }}
           placeholder="Mensagem... (Shift+Enter pula linha)" value={texto} disabled={gravando}
@@ -1445,7 +1492,7 @@ function ChatLead({ lead }: { lead: Lead }) {
           </button>
         )}
       </div>
-      {pelaMaia && <div style={{ fontSize: 11, color: 'var(--text-faint)', marginTop: 6 }}>Vai pelo número da Maia, só texto. Quando tu manda, a IA para nessa conversa (pra devolver: caixa da Maia, no WhatsApp).</div>}
+      {pelaMaia && <div style={{ fontSize: 11, color: 'var(--text-faint)', marginTop: 6 }}>Vai pelo número da Maia (texto ou modelo). Quando tu manda, a IA para nessa conversa (pra devolver: caixa da Maia, no WhatsApp).</div>}
       {gravando && <div style={{ fontSize: 11, color: 'var(--red)', marginTop: 6 }}>● Gravando... clica em Parar pra enviar</div>}
       {erro && <div style={{ fontSize: 11, color: 'var(--red)', marginTop: 6 }}>{erro}</div>}
     </div>
