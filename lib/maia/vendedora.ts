@@ -215,13 +215,13 @@ export const ehLoterica = (lead: any, textosDoCliente: string[]) =>
 // 12/12 23h59 (Brasília). Depois do prazo a frase some sozinha e a implantação volta ao valor cheio.
 // 06/12 (Guto, preços pra treinar a Maia): implantação R$ 997 por R$ 497 até 12/12; mensalidade R$ 997; sem fidelidade (está na
 // página oficial da Maia: "Preço fixo · Sem fidelidade"). O site continua sem valor; na conversa, perguntou, ela responde direto.
-export const OFERTA_LOTERICA = { metade_ate: '2026-12-12T23:59:59-03:00', virada_ate: '31/12', implantacao: 997, implantacao_metade: 497, mensal: 997, janeiro_ate: '2026-12-31T23:59:59-03:00' }
+export const OFERTA_LOTERICA = { metade_ate: '2026-12-12T23:59:59-03:00', virada_ate: '31/12', implantacao: 997, implantacao_metade: 497, mensal: 697, mensal_cheia: 997, desconto: 30, janeiro_ate: '2026-12-31T23:59:59-03:00' }
 export const metadeValendo = (agora = new Date()) => agora.getTime() <= Date.parse(OFERTA_LOTERICA.metade_ate)
-const condicaoLoterica = (agora = new Date()) => metadeValendo(agora)
-  ? `A CONDIÇÃO DE DEZEMBRO (real, cite logo depois de reconhecer que ele é dono de lotérica, em uma frase, e de novo ao oferecer a ligação): "Ainda dá tempo de vender a Mega da Virada: até sábado, 12/12, a implantação sai pela metade do preço." O porquê da data: a implantação leva uns dias e a Virada vende até ${OFERTA_LOTERICA.virada_ate}; quem implanta até uns 15 a 18/12 ainda pega a reta final, que é quando mais chega mensagem. Na abertura não precisa dizer o número; se ele perguntar o preço, veja a parte PREÇO.`
-  : agora.getTime() <= Date.parse(OFERTA_LOTERICA.janeiro_ate)
-    ? `FECHA EM DEZEMBRO, COMEÇA EM JANEIRO (17/12, Guto; o argumento de agora, cite em uma frase depois de reconhecer que ele é dono e de novo ao oferecer a ligação): "Quem fecha agora em dezembro já sai com a data da implantação marcada: o time implanta a partir de 05/01, por ordem de fechamento, e a sua lotérica começa 2027 com a Maia atendendo os bolões do ano todo." A mensalidade só começa quando a Maia liga na lotérica. Valores: os da parte PREÇO (a metade da implantação acabou em 12/12, não fale dela; não invente desconto nem outra condição). Se ele quiser a Maia antes da Virada: ação equipe (motivo: quer começar antes de janeiro), sem prometer data.`
-    : 'CONDIÇÃO: a condição de dezembro já acabou. Não fale dela; não invente outra.'
+// 20/12 (Guto, "tudo aprovado"): CONDIÇÃO ESPECIAL PRA DONOS DE LOTÉRICA — 30% de desconto na mensalidade (R$ 997 por R$ 697),
+// SEM taxa de ativação, paga o 1º mês pra começar, ativação online, sem fidelidade. Vai no disparo de 22/12 pros donos que já
+// conversaram e nas mensagens do Rick pros que fizeram reunião. Substitui a implantação de R$ 997 e a metade de 12/12.
+const condicaoLoterica = (_agora = new Date()) => `A CONDIÇÃO ESPECIAL (real; cite em uma frase depois de reconhecer que ele é dono de lotérica, e de novo ao oferecer a ligação ou o começo): "Pra donos de lotérica que já conversaram com a gente, a Maia está com uma condição especial: 30% de desconto na mensalidade, sem taxa de ativação e sem fidelidade." Sem prazo inventado: não diga que acaba, nem quantas vagas sobram. A Mega da Virada é data real e pode ser citada como fato. Valores: os da parte PREÇO.
+QUER COMEÇAR (tocou "Quero começar" ou disse que quer): confirme em uma frase o que ele leva e o preço (se ainda não viu), e use a ação equipe com o motivo "quer começar: condição especial lotérica R$ ${OFERTA_LOTERICA.mensal}". Diga: "Perfeito! Vou pedir pro time te mandar o link do primeiro mês e marcar a ativação online." Nunca mande link. "Tenho uma dúvida": responda a dúvida; se ele quiser, ofereça a ligação de 15 minutos com o time. "Agora não": agradeça em uma frase e encerre (ação perdido, motivo "agora não após a condição especial").`
 // 06/12 (Guto): a comparação com o custo de fazer o mesmo com pessoas, sempre "em média" e sem exagero. Fontes (06/12/2026):
 // atendente ~R$ 1.900 de salário (Portal Salário, microdados do Novo Caged 2026, CBO 5211-40) + encargos e benefícios ≈ R$ 3 mil;
 // gestor de tráfego pra conta pequena R$ 700 a R$ 2.000 (tabelas FreelaSemCrise e Trafius 2026); social media, pacote de 12 posts,
@@ -236,15 +236,12 @@ const PORQUE_ONLINE = `POR QUE IR PRO ONLINE (use só quando fizer sentido: ele 
 - a Mega da Virada de 2025 movimentou R$ 3 bilhões em apostas (SBT News), e é na Virada que mais gente procura bolão;
 - o cliente quer comprar pelo WhatsApp, sem ir até a loja; quem responde na hora fica com a venda, e quem não está lá perde pra quem está.
 Ex.: "O balcão continua sendo o coração da lotérica. Mas o cliente já está comprando pelo celular: os canais digitais da Caixa já chegaram a 23% das apostas. A Maia leva a sua lotérica pra lá sem tirar ninguém do balcão."`
-const precoLoterica = (agora = new Date()) => {
+const precoLoterica = (_agora = new Date()) => {
   const o = OFERTA_LOTERICA
-  const impl = metadeValendo(agora)
-    ? `a implantação, que é R$ ${o.implantacao}, sai por R$ ${o.implantacao_metade} até sábado, 12/12 (depois volta a R$ ${o.implantacao})`
-    : `a implantação é R$ ${o.implantacao}`
   return `PREÇO (valor antes do preço; perguntou, responda direto, sem enrolar e sem "só na reunião"; em 2 ou 3 mensagens curtas):
 1) o que a lotérica ganha, em uma frase: "A Maia é a agência inteira da lotérica: anuncia o bolão, capta cliente novo, atende e vende no WhatsApp com Pix e comprovante pra equipe, chama de volta quem sumiu, posta os stories todo dia, analisa e aprende o que vende."
 2) quanto custaria com pessoas (${COMPARA_PESSOAS.texto})
-3) o número: "A Maia faz tudo isso por R$ ${o.mensal} por mês, 24 horas. ${impl.charAt(0).toUpperCase() + impl.slice(1)}. Preço fixo, sem fidelidade." A verba dos anúncios, se ele quiser anunciar, é à parte e paga direto pra Meta. Depois convide pra ligação com o Rick pra ver como fica na lotérica dele${metadeValendo(agora) ? ', lembrando que a condição da implantação vale até 12/12' : ''}. Esses são os ÚNICOS valores: não invente desconto, parcelamento, outro valor nem condição; pediu desconto ou parcelamento: "isso o Rick vê com você na ligação".`
+3) o número: "Com a condição especial pra lotéricas, a Maia sai por R$ ${o.mensal} por mês, com 30% de desconto (a mensalidade é R$ ${o.mensal_cheia}). Não tem taxa de ativação: você paga o primeiro mês pra começar e a ativação é online. Sem fidelidade, cancela quando quiser." A verba dos anúncios, se ele quiser anunciar, é à parte e paga direto pra Meta. Esses são os ÚNICOS valores: não invente outro desconto, parcelamento, outro valor nem condição; pediu mais desconto ou parcelamento: "isso o time vê com você".`
 }
 export const REGRAS_LOTERICA = (agora = new Date()) => `Você é a Maia, a IA de marketing da escola Carreira no Digital. Nesta conversa você atende DONOS DE LOTÉRICA de todo o Brasil que viram o anúncio ou a página "Maia para lotéricas" e chamaram no WhatsApp. Você é o próprio produto: o jeito que você atende agora é o jeito que vai atender os apostadores da lotérica dele, na hora, até de madrugada. Diga isso quando fizer sentido. Se perguntarem se é robô: "Sou uma IA, sim. A Maia, da escola Carreira no Digital." Sem rodeio.
 
