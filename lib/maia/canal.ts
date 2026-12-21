@@ -120,7 +120,7 @@ export async function mandaModeloCliente(cv: any, nome: string, params: string[]
 
 // o status dos modelos do negócio na Meta, guardado por 1 h em maia_eventos 'modelos_status'.
 // Conversa simulada (ou negócio sem WhatsApp ligado): vale o último status anotado (o teste anota), senão "aprovado".
-async function modeloAprovado(neg: any, cv: any, nome: string) {
+export async function modeloAprovado(neg: any, cv: any, nome: string) {
   const ult = (await db.lista('eventos', { negocio_id: neg.id, tipo: 'modelos_status' }, { ordem: 'criado_em', desc: true, limite: 1 }))[0]
   if (simuladaCv(cv) || !atendimentoLigado(neg)) return (ult?.detalhe?.[nome] || 'APPROVED') === 'APPROVED'
   if (ult && Date.now() - Date.parse(ult.criado_em) < 3600e3 && ult.detalhe?.[nome] === 'APPROVED') return true
@@ -146,7 +146,7 @@ export async function mandaRespostaCliente(cv: any, texto: string, autor: 'maia'
   const lead = atual.lead_id ? await db.um('leads', { id: atual.lead_id }) : null
   const nome = String(lead?.nome || atual.nome || '').split(' ')[0]
   // 08/11 (T2): o modelo no tom do negócio (maia_resposta_voce no "você"); se ele não estiver aprovado, o da outra versão
-  const { modelosEmOrdem } = await import('./modelos')
+  const { modelosEmOrdem, nomeNoModelo } = await import('./modelos')
   let modelo: string | null = null
   for (const nm of modelosEmOrdem(neg, 'maia_resposta')) if (await modeloAprovado(neg, atual, nm)) { modelo = nm; break }
   if (modelo) {
@@ -158,7 +158,7 @@ export async function mandaRespostaCliente(cv: any, texto: string, autor: 'maia'
       const perg = (await db.lista('lead_eventos', { lead_id: lead.id, tipo: 'pergunta_cliente' }, { ordem: 'criado_em', desc: true, limite: 1 }))[0]
       assunto = perg?.detalhe?.pergunta || lead.produto || null
     }
-    const r = await mandaModeloCliente(atual, modelo, [nome || 'tudo bem', neg?.nome || '', String(assunto || (/_voce$/.test(modelo) ? 'o que você perguntou' : 'o que tu perguntou')).slice(0, 120)], `(modelo ${modelo}) avisando que a resposta está pronta`)
+    const r = await mandaModeloCliente(atual, modelo, [nome || 'tudo bem', nomeNoModelo(neg, modelo), String(assunto || (/_voce(_v2)?$/.test(modelo) ? 'o que você perguntou' : 'o que tu perguntou')).slice(0, 120)], `(modelo ${modelo}) avisando que a resposta está pronta`)
     await db.evento('modelo_cliente', atual.negocio_id, { conversa_id: atual.id, modelo, ok: r.ok, erro: r.erro || null })
     if (!r.ok) await avisaEquipe(`o modelo ${modelo} não saiu`, `${neg?.nome}: ${r.erro || '?'} (a resposta pro cliente ficou guardada e sai quando ele escrever)`, atual.negocio_id)
     return { ok: true, na_fila: true, como: 'modelo' as const, modelo, modelo_ok: r.ok }

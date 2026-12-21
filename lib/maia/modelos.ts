@@ -8,6 +8,7 @@
 // maia_resposta_voce). Na conexão (e na ação pedir_modelos_negocio do painel) pede as 4; no envio, vale o tom do negócio (nomeDoModelo).
 // No modo local nada vai pra Meta: o pedido é só anotado (modelos_pedidos) e volta "simulado".
 import { tomDoNegocio } from './tom'
+import { doNeg } from './artigo'
 import { maiaLocal } from './db'
 const GRAPH = 'https://graph.facebook.com/v25.0'
 
@@ -15,7 +16,11 @@ const GRAPH = 'https://graph.facebook.com/v25.0'
 export type ModeloCliente = 'maia_retomada' | 'maia_resposta'
 export const nomeDoModelo = (neg: any, base: ModeloCliente) => tomDoNegocio(neg).pessoa === 'voce' ? `${base}_voce` : base
 // a ordem de preferência no envio: o do tom do negócio e, se ele não estiver aprovado, o outro (a mensagem chega, mesmo no outro tom)
-export const modelosEmOrdem = (neg: any, base: ModeloCliente) => { const n = nomeDoModelo(neg, base); return n === base ? [base, `${base}_voce`] : [n, base] }
+// 21/12 (Zart: "se identifica como assistente do Lotérica do Zart"): as versões _v2 não têm o "do" fixo nem "assistente virtual":
+// "Aqui é {{2}}" com o {{2}} já com o artigo (doNeg: "da Lotérica do Zart"). A v2 vem primeiro; sem ela aprovada, vale a antiga.
+export const modelosEmOrdem = (neg: any, base: ModeloCliente) => { const n = nomeDoModelo(neg, base); const o = n === base ? [base, `${base}_voce`] : [n, base]; return [`${o[0]}_v2`, o[0], `${o[1]}_v2`, o[1]] }
+// o {{2}} do modelo: na v2 vai com o artigo ("da Lotérica do Zart"), na antiga só o nome
+export const nomeNoModelo = (neg: any, modelo: string) => /_v2$/.test(modelo) ? doNeg(neg) : String(neg?.nome || '')
 
 type Modelo = { name: string; category: 'UTILITY' | 'MARKETING'; language: string; components: any[] }
 
@@ -64,6 +69,35 @@ const modelosDoNegocio = (neg: any): Modelo[] => [
     name: 'maia_resposta_voce', category: 'UTILITY', language: 'pt_BR',
     components: [
       { type: 'BODY', text: 'Oi, {{1}}! Aqui é a assistente virtual do {{2}}. Já tenho a resposta da sua pergunta sobre {{3}}. Posso mandar?', example: { body_text: [['Ana', neg?.nome || 'Ótica Tempo de Visão', 'o prazo de entrega']] } },
+      { type: 'BUTTONS', buttons: [{ type: 'QUICK_REPLY', text: 'Pode mandar' }] },
+    ],
+  },
+  // 21/12: as versões sem o "do" fixo nem "assistente virtual" (ver modelosEmOrdem)
+  {
+    name: 'maia_retomada_v2', category: 'MARKETING', language: 'pt_BR',
+    components: [
+      { type: 'BODY', text: 'Oi, {{1}}! Aqui é {{2}}. Tu tinha falado com a gente sobre {{3}}. Ainda posso te ajudar?', example: { body_text: [['Ana', neg ? doNeg(neg) : 'da Ótica Tempo de Visão', 'óculos de grau']] } },
+      { type: 'BUTTONS', buttons: [{ type: 'QUICK_REPLY', text: 'Sim, quero' }, { type: 'QUICK_REPLY', text: 'Agora não' }] },
+    ],
+  },
+  {
+    name: 'maia_resposta_v2', category: 'UTILITY', language: 'pt_BR',
+    components: [
+      { type: 'BODY', text: 'Oi, {{1}}! Aqui é {{2}}. Já tenho a resposta da tua pergunta sobre {{3}}. Posso te mandar?', example: { body_text: [['Ana', neg ? doNeg(neg) : 'da Ótica Tempo de Visão', 'o prazo de entrega']] } },
+      { type: 'BUTTONS', buttons: [{ type: 'QUICK_REPLY', text: 'Pode mandar' }] },
+    ],
+  },
+  {
+    name: 'maia_retomada_voce_v2', category: 'MARKETING', language: 'pt_BR',
+    components: [
+      { type: 'BODY', text: 'Oi, {{1}}! Aqui é {{2}}. Você tinha falado com a gente sobre {{3}}. Ainda posso ajudar você?', example: { body_text: [['Ana', neg ? doNeg(neg) : 'da Ótica Tempo de Visão', 'óculos de grau']] } },
+      { type: 'BUTTONS', buttons: [{ type: 'QUICK_REPLY', text: 'Sim, quero' }, { type: 'QUICK_REPLY', text: 'Agora não' }] },
+    ],
+  },
+  {
+    name: 'maia_resposta_voce_v2', category: 'UTILITY', language: 'pt_BR',
+    components: [
+      { type: 'BODY', text: 'Oi, {{1}}! Aqui é {{2}}. Já tenho a resposta da sua pergunta sobre {{3}}. Posso mandar?', example: { body_text: [['Ana', neg ? doNeg(neg) : 'da Ótica Tempo de Visão', 'o prazo de entrega']] } },
       { type: 'BUTTONS', buttons: [{ type: 'QUICK_REPLY', text: 'Pode mandar' }] },
     ],
   },
