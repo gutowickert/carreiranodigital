@@ -129,7 +129,7 @@ export async function capaDoVideo(caminho: string, video_id: string): Promise<st
 // monta a campanha inteira, PAUSADA: campanha → conjunto (cidade + raio, verba do dia, conversa no WhatsApp) → um anúncio por peça aprovada
 // 03/12 (Guto, Zart): objetivo VENDAS por escolha (opc.objetivo ou meta.anuncio.objetivo = 'vendas'). Sem isso segue engajamento.
 export const objetivoVendas = (neg: any, opc?: { objetivo?: string | null }) => (opc?.objetivo || neg?.meta?.anuncio?.objetivo) === 'vendas'
-export async function criaCampanhaPausada(negocio_id: string, opc: { peca_ids?: string[]; verba_dia?: number; raio_km?: number; idade_min?: number; idade_max?: number; objetivo?: 'vendas' | 'engajamento' | null; por: string }) {
+export async function criaCampanhaPausada(negocio_id: string, opc: { peca_ids?: string[]; verba_dia?: number; raio_km?: number; idade_min?: number; idade_max?: number; objetivo?: 'vendas' | 'engajamento' | 'leads' | null; destino?: 'whatsapp' | null; por: string }) {
   const neg = await db.um('negocios', { id: negocio_id })
   if (!neg) throw new Error('negócio não existe')
   const conta = neg.meta?.ad_account_id, pagina = neg.meta?.page_id
@@ -137,7 +137,7 @@ export async function criaCampanhaPausada(negocio_id: string, opc: { peca_ids?: 
   const todas = [...await db.lista('pecas', { negocio_id, status: 'aprovada' }), ...await db.lista('pecas', { negocio_id, status: 'no_ar' })]   // no_ar: peça de campanha pausada que volta numa nova
   // 01/12: peça cuja campanha foi PAUSADA pode subir de novo numa campanha nova (troca de otimização sem refazer os anúncios)
   const pausadas = new Set((await db.lista('campanhas', { negocio_id })).filter((c: any) => c.status === 'pausada' || c.status === 'criada_pausada').map((c: any) => c.id))
-  const pecas = todas.filter(p => (p.tipo === 'anuncio_imagem' || p.tipo === 'anuncio_video') && (!opc.peca_ids?.length || opc.peca_ids.includes(p.id)) && (!p.campanha_id || pausadas.has(p.campanha_id)))
+  const pecas = todas.filter(p => (p.tipo === 'anuncio_imagem' || p.tipo === 'anuncio_video') && (!opc.peca_ids?.length || opc.peca_ids.includes(p.id)) && (!p.campanha_id || pausadas.has(p.campanha_id) || (opc.destino === 'whatsapp' && !!opc.peca_ids?.includes(p.id))))
   if (!pecas.length) throw new Error('nenhum anúncio aprovado pelo dono pra subir')
   const verba = Number(opc.verba_dia || neg.verba_dia || 20)
   // 12/11 (limites.ts): verba diária acima do teto do negócio não vira campanha (nem pausada): sobe o teto antes, com o ok do Guto
@@ -147,7 +147,8 @@ export async function criaCampanhaPausada(negocio_id: string, opc: { peca_ids?: 
   // o número do WhatsApp vem depois do teto: verba acima do teto é recusada antes de qualquer outra conferência
   // 01/12 (Lotérica do Zart): negócio com meta.anuncio.site (página-ponte com o pixel) anuncia pro SITE, e o site leva pro
   // WhatsApp. A Meta derruba anúncio de lotérica que abre direto no WhatsApp. Sem o site, segue a campanha de conversa no WhatsApp.
-  const site = siteDoAnuncio(neg)
+  // 21/12 (Guto, Zart: "otimizar pra lead e jogar direto no WhatsApp"): destino 'whatsapp' ignora o site e abre direto no WhatsApp
+  const site = opc.destino === 'whatsapp' ? '' : siteDoAnuncio(neg)
   const numero = site ? '' : await numeroDoAnuncio(neg)
   const cidade = await chaveCidade(neg.cidade || 'Lajeado', neg.meta?.uf || neg.uf)
   const nome = `MAIA · ${neg.nome} · ${new Date().toISOString().slice(0, 10)}`
@@ -187,12 +188,24 @@ export async function criaCampanhaPausada(negocio_id: string, opc: { peca_ids?: 
     otimizacaoSite = { objetivo: r.objetivo, otimiza: r.otimiza, ...(enviado.recusas.length ? { recusas: enviado.recusas.map((x: string) => x.slice(0, 220)) } : {}) }   // 01/12: guarda por que a Meta recusou a otimização melhor
     camp = r.c; conj = r.a
   } else {
-    camp = await post(`${act(conta)}/campaigns`, (enviado.campanha = { name: nome, objective: objetivoVendas(neg, opc) ? 'OUTCOME_SALES' : 'OUTCOME_ENGAGEMENT', status: 'PAUSED', special_ad_categories: [], is_adset_budget_sharing_enabled: false }))
-    conj = await post(`${act(conta)}/adsets`, (enviado.conjunto = {
-      name: nome + ' · conversas', campaign_id: camp.id, status: 'PAUSED',
-      daily_budget: Math.round(verba * 100), billing_event: 'IMPRESSIONS', optimization_goal: 'CONVERSATIONS', destination_type: 'WHATSAPP',
-      bid_strategy: 'LOWEST_COST_WITHOUT_CAP', promoted_object: { page_id: pagina, whatsapp_phone_number: numero }, targeting,
-    })).catch(e => { throw explicaNumero(e, numero) })
+    // 21/12: objetivo 'leads' tenta CADASTROS (OUTCOME_LEADS) com conversa no WhatsApp; se a Meta recusar, cai no de sempre
+    const objetivos = opc.objetivo === 'leads' ? ['OUTCOME_LEADS', 'OUTCOME_ENGAGEMENT'] : [objetivoVendas(neg, opc) ? 'OUTCOME_SALES' : 'OUTCOME_ENGAGEMENT']
+    enviado.recusas = []
+    for (const objective of objetivos) {
+      const c = await post(`${act(conta)}/campaigns`, (enviado.campanha = { name: nome, objective, status: 'PAUSED', special_ad_categories: [], is_adset_budget_sharing_enabled: false }))
+      try {
+        conj = await post(`${act(conta)}/adsets`, (enviado.conjunto = {
+          name: nome + ' · conversas', campaign_id: c.id, status: 'PAUSED',
+          daily_budget: Math.round(verba * 100), billing_event: 'IMPRESSIONS', optimization_goal: 'CONVERSATIONS', destination_type: 'WHATSAPP',
+          bid_strategy: 'LOWEST_COST_WITHOUT_CAP', promoted_object: { page_id: pagina, whatsapp_phone_number: numero }, targeting,
+        }))
+        camp = c; break
+      } catch (e: any) {
+        await post(c.id, { status: 'DELETED' }).catch(() => null)
+        enviado.recusas.push(`${objective}: ${String(e?.message || e).slice(0, 200)}`)
+        if (/not linked|não está vinculado|nao esta vinculado/i.test(String(e?.message || '')) || objective === objetivos[objetivos.length - 1]) throw explicaNumero(e, numero)
+      }
+    }
     // confere na hora: se a Meta não guardou o número, para aqui (a campanha fica pausada e sem anúncio)
     await confereNumero(conj.id, numero)
   }
@@ -218,7 +231,7 @@ export async function criaCampanhaPausada(negocio_id: string, opc: { peca_ids?: 
     adIds.push(ad.id)
   }
   const c = await db.insere('campanhas', {
-    negocio_id, nome, status: 'criada_pausada', verba_dia: verba, publico: { cidade: cidade.name, raio_km: soCidade ? 0 : (opc.raio_km || 25), ...(soCidade ? { so_cidade: true } : {}), ...(site ? { site, ...(otimizacaoSite ? { otimizacao: otimizacaoSite } : {}) } : { whatsapp: numero }) },
+    negocio_id, nome, status: 'criada_pausada', verba_dia: verba, publico: { cidade: cidade.name, raio_km: soCidade ? 0 : (opc.raio_km || 25), ...(soCidade ? { so_cidade: true } : {}), ...(site ? { site, ...(otimizacaoSite ? { otimizacao: otimizacaoSite } : {}) } : { whatsapp: numero, ...(enviado.recusas?.length ? { recusas: enviado.recusas } : {}) }) },
     peca_ids: pecas.map(p => p.id), meta_campaign_id: camp.id, meta_adset_id: conj.id, meta_ad_ids: adIds, simulada: !metaReal(),
   })
   for (const p of pecas) await db.atualiza('pecas', { id: p.id }, { campanha_id: c.id })
