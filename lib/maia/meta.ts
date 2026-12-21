@@ -158,7 +158,7 @@ export async function criaCampanhaPausada(negocio_id: string, opc: { peca_ids?: 
   const targeting = { geo_locations: { cities: [soCidade ? { key: cidade.key } : { key: cidade.key, radius: Math.min(80, Math.max(17, Number(opc.raio_km) || 25)), distance_unit: 'kilometer' }] }, age_min: opc.idade_min || 18, age_max: opc.idade_max || 65, targeting_automation: { advantage_audience: 1 },
       // 01/12 (regra do Guto desde 17/11): só Facebook e Instagram (nada de Audience Network, Messenger, Threads)
       publisher_platforms: ['facebook', 'instagram'] }
-  let camp: any, conj: any, otimizacaoSite: any = null
+  let camp: any, conj: any, otimizacaoSite: any = null, numeroUsado = ''
   if (site) {
     // 01/12 (Guto): com o pixel do site (meta.pixel_site), a campanha otimiza pra quem CHEGA NO WHATSAPP: o clique no botão do
     // WhatsApp do site dispara o evento Contact do pixel. Tenta engajamento e depois cadastros (leads) com esse evento; sem pixel
@@ -191,23 +191,31 @@ export async function criaCampanhaPausada(negocio_id: string, opc: { peca_ids?: 
     // 21/12: objetivo 'leads' tenta CADASTROS (OUTCOME_LEADS) com conversa no WhatsApp; se a Meta recusar, cai no de sempre
     const objetivos = opc.objetivo === 'leads' ? ['OUTCOME_LEADS', 'OUTCOME_ENGAGEMENT'] : [objetivoVendas(neg, opc) ? 'OUTCOME_SALES' : 'OUTCOME_ENGAGEMENT']
     enviado.recusas = []
-    for (const objective of objetivos) {
+    // 21/12 (Zart): a Meta guardou o número da conta SEM o 9 (+55 51 9983-1949); "not linked" com o 9 tenta sem ele
+    const sem9 = numero.length === 13 && numero[4] === '9' ? numero.slice(0, 4) + numero.slice(5) : ''
+    const numeros = sem9 ? [numero, sem9] : [numero]
+    for (const objective of objetivos) for (const num of numeros) {
+      if (camp) break
       const c = await post(`${act(conta)}/campaigns`, (enviado.campanha = { name: nome, objective, status: 'PAUSED', special_ad_categories: [], is_adset_budget_sharing_enabled: false }))
       try {
         conj = await post(`${act(conta)}/adsets`, (enviado.conjunto = {
           name: nome + ' · conversas', campaign_id: c.id, status: 'PAUSED',
           daily_budget: Math.round(verba * 100), billing_event: 'IMPRESSIONS', optimization_goal: 'CONVERSATIONS', destination_type: 'WHATSAPP',
-          bid_strategy: 'LOWEST_COST_WITHOUT_CAP', promoted_object: { page_id: pagina, whatsapp_phone_number: numero }, targeting,
+          bid_strategy: 'LOWEST_COST_WITHOUT_CAP', promoted_object: { page_id: pagina, whatsapp_phone_number: num }, targeting,
         }))
-        camp = c; break
+        camp = c; numeroUsado = num; break
       } catch (e: any) {
         await post(c.id, { status: 'DELETED' }).catch(() => null)
-        enviado.recusas.push(`${objective}: ${String(e?.message || e).slice(0, 200)}`)
-        if (/not linked|não está vinculado|nao esta vinculado/i.test(String(e?.message || '')) || objective === objetivos[objetivos.length - 1]) throw explicaNumero(e, numero)
+        enviado.recusas.push(`${objective} ${num}: ${String(e?.message || e).slice(0, 200)}`)
+        const naoLigado = /not linked|não está vinculado|nao esta vinculado/i.test(String(e?.message || ''))
+        if (naoLigado && num !== numeros[numeros.length - 1]) continue
+        if (naoLigado || objective === objetivos[objetivos.length - 1]) throw explicaNumero(e, numero)
+        break
       }
     }
+    if (!camp) throw new Error('a Meta recusou a campanha de WhatsApp: ' + enviado.recusas.join(' | '))
     // confere na hora: se a Meta não guardou o número, para aqui (a campanha fica pausada e sem anúncio)
-    await confereNumero(conj.id, numero)
+    await confereNumero(conj.id, numeroUsado || numero)
   }
   const adIds: string[] = []
   for (const p of pecas) {
