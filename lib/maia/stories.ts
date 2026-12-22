@@ -782,20 +782,39 @@ export async function storiesAguardando(neg: any) {
   const evs = await db.lista('eventos', { negocio_id: neg.id, tipo: 'story_lote' }, { ordem: 'criado_em', desc: true, limite: 40 })
   return evs.filter((e: any) => e.detalhe?.data === hojeBR() && e.detalhe?.status === 'aguardando')
 }
+// 22/12 (Resolve): a Nilza escreveu "Pode" e "Já pode postar", a Maia só entendia "pode postar" no começo da frase e 11 stories
+// ficaram parados o dia todo. true = aprovou, false = não quer, null = não é sobre isso. O "pode"/"sim" sozinho só vale quando a
+// última mensagem da Maia foi o pedido do story (senão podia ser resposta de outra pergunta)
+export function respostaEscritaDoStory(texto: string, ultimaDaMaia = ''): boolean | null {
+  const t = String(texto || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[.,!;]+/g, ' ').replace(/\s+/g, ' ').trim()
+  if (!t || t.length > 40 || t.includes('?')) return null
+  if (/^(agora nao|nao posta|nao pode postar|nao precisa postar|ainda nao)\b/.test(t)) return false
+  if (/\bnao\b/.test(t)) return null
+  if (/^((oi|sim|ja|ok|claro|entao|bom dia|boa tarde|os outros|o resto|os demais|maia)\s+)*(podes?\s+|podem\s+)?(ja\s+)?(postar|posta|poste|posto|publica|publicar|publique)\b/.test(t)) return true
+  if (/^((sim|ja|claro)\s+)*(pode|podes|podem|sim|pode sim|pode ser|claro|aprovado|liberado|pode mandar)$/.test(t) && /(\[postar|posso postar|posto (todos )?no instagram|esperando o postar|tocar? em postar|botao postar|quando posso postar)/.test(String(ultimaDaMaia || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''))) return true
+  return null
+}
+
 // "pode postar" / "os outros pode postar" escrito: posta (ou descarta) todos os que esperam, com uma resposta só
 export async function respostaTodos(neg: any, cv: any, sim: boolean) {
   const { mandaTexto, avisaEquipe } = await import('./canal')
   const evs = await storiesAguardando(neg)
   if (!evs.length) return null
-  let ok = 0; const erros: string[] = []
+  let ok = 0, faltam = 0; const erros: string[] = [], inicio = Date.now()
   for (const ev of evs) {
     if (!sim) { await db.atualiza('eventos', { id: ev.id }, { detalhe: { ...ev.detalhe, status: 'descartado' } }); continue }
     // 08/12: um lote agora leva vários stories: conta os stories, não os lotes
-    try { const r: any = await publicaLote(neg, ev.id, 'dono_whatsapp'); if (r?.postado) ok += Number(r.postado) || 1 } catch (e: any) { erros.push(String(e?.message || e).slice(0, 120)) }
+    // 22/12: dois lotes juntos passam do limite de 2 min do servidor: o que não couber fica marcado e a rotina de hora em hora continua
+    if (Date.now() - inicio > 20e3) {
+      faltam += (ev.detalhe.imgs || []).length
+      await db.atualiza('eventos', { id: ev.id }, { detalhe: { ...ev.detalhe, status: 'postando', continuar: true, por_original: 'dono_whatsapp', postando_em: new Date(Date.now() - 10 * 60e3).toISOString() } })
+      continue
+    }
+    try { const r: any = await publicaLote(neg, ev.id, 'dono_whatsapp'); faltam += Number(r?.faltam) || 0; if (r?.postado) ok += Number(r.postado) || 1 } catch (e: any) { erros.push(String(e?.message || e).slice(0, 120)) }
   }
   if (!sim) await mandaTexto(cv, evs.length > 1 ? `Tá bem, não postei esses ${evs.length}.` : 'Tá bem, não postei esse.')
   else {
-    await mandaTexto(cv, erros.length ? `Postei ${ok} de ${evs.length}. Os outros não foram: a equipe já foi avisada.` : `Postado nos stories do Instagram: ${ok} ${ok === 1 ? 'story' : 'stories'}.`)
+    await mandaTexto(cv, erros.length ? `Postei ${ok} de ${evs.length}. Os outros não foram: a equipe já foi avisada.` : `Postado nos stories do Instagram: ${ok} ${ok === 1 ? 'story' : 'stories'}.${faltam ? (faltam === 1 ? ' O outro sai' : ` Os outros ${faltam} saem`) + ' na próxima hora, e eu aviso quando forem.' : ''}`)
     if (erros.length) await avisaEquipe('story não postou', `${neg.nome}: ${erros[0]}`, neg.id).catch(() => null)
   }
   return { postados: ok, total: evs.length }

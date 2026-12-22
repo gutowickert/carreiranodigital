@@ -263,14 +263,13 @@ export async function recebeDoDono(neg: any, m: any, nome: string | null, midia?
     if (soOk || soJoinha) return { cv, texto, responder: false, confirmacao: true }
   }
   if (m.type === 'text') {
-    const { storiesAguardando, respostaTodos } = await import('./stories')
-    const evs = await storiesAguardando(neg).catch(() => [] as any[])
-    const ev = evs.length ? evs[0] : null
-    const t = String(texto || '').trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
-    if (ev && t.length <= 40) {
-      const sim = /^((os outros|o resto|os demais)\s+)?(pode\s+)?(postar|posta|posto|publica|publicar)\b/.test(t)
-      const nao = /^(agora nao|nao posta|nao precisa postar)\b/.test(t)
-      if (sim || nao) { const r = await respostaTodos(neg, cv, sim); if (r) return { cv, texto, responder: false, story: r } }
+    const { storiesAguardando, respostaTodos, respostaEscritaDoStory } = await import('./stories')
+    if (String(texto || '').trim().length <= 60) {
+      const ult = (await db.lista('msgs', { conversa_id: cv.id, autor: 'maia' }, { ordem: 'criado_em', desc: true, limite: 1 }).catch(() => [] as any[]))[0]
+      const quer = respostaEscritaDoStory(texto, ult?.texto || '')
+      if (quer !== null && (await storiesAguardando(neg).catch(() => [] as any[])).length) {
+        const r = await respostaTodos(neg, cv, quer); if (r) return { cv, texto, responder: false, story: r }
+      }
     }
   }
   return { cv, texto, responder: cv.modo === 'ia' }
@@ -633,7 +632,7 @@ FORMATO DA RESPOSTA FINAL: uma a três mensagens, cada uma entre <msg> e </msg>.
 const REGRAS_LOTERICA = `
 REGRAS DA LOTÉRICA (este negócio é lotérica):
 - Arte ou foto de bolão do dia vira STORY, não anúncio.
-- STORIES: falou de story ("faltou story", "faltou o da Timemania", "posta o story", "cadê os stories") → é sobre os stories do dia. Faltou algum → refazer_stories (monta de novo com TODOS os bolões de hoje e manda pra aprovar). Nunca responde story com anúncio.
+- STORIES: falou de story ("faltou story", "faltou o da Timemania", "posta o story", "cadê os stories") → é sobre os stories do dia. Faltou algum → refazer_stories (monta de novo com TODOS os bolões de hoje e manda pra aprovar). Nunca responde story com anúncio. Pra aprovar story vale o botão Postar OU escrever "pode postar": nunca diz que só o botão funciona.
 - BOLÕES À VENDA (10/12): a equipe disse que um bolão esgotou ou pediu pra parar de oferecer → bolao_esgotado (é ele que tira da venda; sem ele, nada muda). A equipe corrigiu um dado de um bolão (números, jogos, valor, cotas) → corrigir_bolao (14/12; é ele que corrige; tu consegues corrigir, não diz que "passou pra equipe"). Perguntaram se tu mandou ou ofereceu algo pra um cliente → conferir_envios ANTES de responder; NUNCA diz "não mandei", "parei desde tal dia" ou "não tenho registro" sem conferir (14/12: a Maia negou ter mandado o de R$ 29 pra Rose e tinha mandado). Perguntou se tu ainda está oferecendo um bolão → responde pelo que está em "BOLÕES QUE ESTOU OFERECENDO AGORA", nunca de memória; se ele está lá e ela já tinha dito que esgotou, chama bolao_esgotado. Arte nova de bolão chega sozinha pelo sistema (não é contigo).
 - FOTO DO BILHETE/RECIBO DO BOLÃO (16/12, Resolve: a Maia disse ao Vitor que "não corta o QR nem apaga o código" e que os 4 bolões altos iam só em texto; estava errado): toda foto de bolão que a equipe manda (do dia OU da Mega da Virada) o SISTEMA já transforma sozinho na arte da lotérica: apaga o código da cota, corta o QR code e põe na moldura com o jogo e o valor. É essa arte que vai pro cliente, nunca o recibo cru. Então NUNCA diz que não consegue tirar o código/QR, que é "do sistema", que vai mandar em texto ou que precisa chamar o Guto pra isso: diz que a foto foi recebida e que vai pro cliente já na moldura, sem código e sem QR.`
 const regrasDono = (neg: any) => ehLoterica(neg) ? REGRAS.replace('\nFORMATO DA RESPOSTA FINAL', REGRAS_LOTERICA + '\nFORMATO DA RESPOSTA FINAL') : REGRAS
