@@ -181,7 +181,7 @@ export async function blocoParaAtender(neg: any) {
   const foraHorario = aberto ? '' : `\nAGORA É FORA DO HORÁRIO COMERCIAL DA LOTÉRICA (${String(neg?.contexto?.horario || '').replace(/^Atendimento pelo WhatsApp:\s*/i, '')}). Regra da lotérica (VALE MAIS que as outras): a MEGA DA VIRADA vende normalmente, 24 horas: mostra, tira as dúvidas e, se a pessoa quiser, pede o nome completo e o CPF pra cota e, depois que ela mandar, passa o Pix. Depois do Pix, deixa BEM CLARO: a cota fica garantida e a confirmação dela (a foto ou o vídeo da cota, do jeito que está no que tu sabe do negócio) chega assim que a equipe retomar o atendimento, quando a lotérica abrir (é quando a equipe confere o comprovante). Diz isso com naturalidade, sem parecer problema. Os BOLÕES DO DIA não oferece agora: se a pessoa perguntar deles (ou de outro jogo, como Mega-Sena, Lotofácil ou Quina, ou "pra amanhã"), NUNCA ignora o pedido: diz com jeito que os bolões do dia ficam prontos de manhã, quando a lotérica abrir, e que de manhã ela recebe aqui; enquanto isso, se quiser, tem a Mega da Virada. (O sistema manda os do dia de manhã pra quem perguntou.)`
   // 02/12 (vídeo da Amanda): com foto pra mandar, a Maia não escreve a lista: abre em 1 linha e o sistema manda as fotos e pergunta
   const comoMostrar = (tf.dia || tf.virada ? `
-COMO MOSTRAR OS BOLÕES (02/12, igual a equipe faz; VALE MAIS que as instruções de listar acima): quando for mostrar os bolões (cliente chegou, pediu os bolões, perguntou da Virada ou do jogo de hoje), NÃO escreve a lista em texto e NÃO pergunta qual ele quer. Escreve só UMA linha curta de abertura, ex.: "Oi! ${apresentacaoDo(neg)}. Vou te enviar nossas opções de bolões." O sistema manda logo depois as fotos${tf.dia ? " dos bolões de hoje" : ""}${tf.dia && tf.virada ? " e" : ""}${tf.virada ? " da Mega da Virada" : ""}${mostraTodos(neg) ? (Array.isArray(neg?.meta?.boloes?.ordem_virada) ? ': TODAS, em preços misturados (NUNCA diz "do menor pro maior preço")' : ': TODAS, do menor pro maior preço') + ', sem repetir (não fala em "mais opções": ele já recebe todas)' : ': no MÁXIMO 3 (as 3 mais baratas), sem repetir, e fecha com "Tenho mais opções, quer ver?"'}. Se o cliente pedir pra ver mais opções (ou disser sim pro "quer ver?"), ou pedir pra ver de novo, escreve só UMA linha curta ("Claro, seguem as outras opções:") e o sistema manda as fotos. Se o cliente perguntar de um bolão específico, de preço, de cotas ou de como funciona, aí responde em texto normal e curto. Se as fotos já foram mandadas nesta conversa, não oferece mandar de novo.
+COMO MOSTRAR OS BOLÕES (02/12, igual a equipe faz; VALE MAIS que as instruções de listar acima): quando for mostrar os bolões (cliente chegou, pediu os bolões, perguntou da Virada ou do jogo de hoje), NÃO escreve a lista em texto e NÃO pergunta qual ele quer. Escreve só UMA linha curta de abertura, ex.: "Oi! ${apresentacaoDo(neg)}. Vou te enviar nossas opções de bolões." O sistema manda logo depois as fotos${tf.dia ? " dos bolões de hoje" : ""}${tf.dia && tf.virada ? " e" : ""}${tf.virada ? " da Mega da Virada" : ""}${tf.virada && viradaPrimeiros(neg) ? `: da Virada, primeiro só ${viradaPrimeiros(neg)}, os que a lotérica escolheu (NUNCA diz que são os mais baratos, nem que são todos), e fecha perguntando se quer ver as outras` : mostraTodos(neg) ? (Array.isArray(neg?.meta?.boloes?.ordem_virada) ? ': TODAS, em preços misturados (NUNCA diz "do menor pro maior preço")' : ': TODAS, do menor pro maior preço') + ', sem repetir (não fala em "mais opções": ele já recebe todas)' : ': no MÁXIMO 3 (as 3 mais baratas), sem repetir, e fecha com "Tenho mais opções, quer ver?"'}. Se o cliente pedir pra ver mais opções, disser que não gostou de nenhum (ou disser sim pro "quer ver?"), ou pedir pra ver de novo, escreve só UMA linha curta ("Claro, seguem as outras opções:") e o sistema manda as fotos. Se o cliente perguntar de um bolão específico, de preço, de cotas ou de como funciona, aí responde em texto normal e curto. Se as fotos já foram mandadas nesta conversa, não oferece mandar de novo.
 O ANÚNCIO (13/12): quem chega pelo anúncio veio pelos bolões da Mega da Virada. NUNCA diz que não consegue ver o anúncio, que não sabe qual é ou pede pro cliente descrever. Se ele pedir "as do anúncio", "mais dezenas" ou "com mais números", são os bolões da Virada com mais números: escreve só UMA linha curta ("Claro, seguem as outras opções:") e o sistema manda.` : "") + foraHorario + `
 NUNCA PROMETE MANDAR MENSAGEM DEPOIS (02/12): tu não escreves pro cliente sozinha. Nada de "amanhã te mando os bolões", "te chamo amanhã", "te aviso quando chegar". Se a pessoa vai pensar ou voltar depois, diz que é só chamar aqui quando quiser. Única exceção: os bolões do dia de manhã (o sistema manda), e só se ELA perguntou dos bolões do dia ou de outro jogo: quem veio pela Mega da Virada e só falou da Virada não ouve nada sobre os bolões do dia.`
   // 03/12 (venda do Samuel): ele respondeu "Essa" em cima da foto e a Maia perguntou qual era; e ela pediu o CPF e mandou o Pix
@@ -406,6 +406,10 @@ export function viradaParaMostrar(neg: any, fotos: Foto[], pediuBarato = false) 
   const caros = fotos.filter(f => f.preco >= piso)
   return caros.length ? caros : fotos
 }
+// 22/12 (Zart, áudio da Amanda: "oferecer primeiro o de 40, o de 12 números e o de 15; depois as outras opções"):
+// meta.boloes.virada_primeiros = N. Da Virada vão só os N primeiros (na ordem_virada) e a Maia diz quais são os outros; eles vão
+// quando a pessoa pedir ou não gostar de nenhum. Vale mais que o mostrar_todos, só na Virada (os bolões do dia seguem iguais)
+export const viradaPrimeiros = (neg: any) => Math.max(0, Math.floor(Number(neg?.meta?.boloes?.virada_primeiros) || 0))
 export const mostraTodos = (neg: any) => neg?.meta?.boloes?.mostrar_todos === true
 const numerosDe = (fs: Foto[]) => [...new Set(fs.map(f => Number((/(\d+)\s*n[uú]meros/i.exec(f.titulo) || [])[1])).filter(x => x > 0))].sort((a, b) => a - b)
 export function textoMaisOpcoes(sobra: Foto[] = []) {
@@ -419,7 +423,8 @@ async function mandaGrupo(neg: any, cv: any, grupo: 'dia' | 'virada', titulo: st
   const faltam = o.modo === 'denovo' ? todas : todas.filter(f => !env.has('(imagem) ' + registroDe(grupo, f)))
   if (o.modo === 'inicio' && env.size) return { n: 0, sobrou: 0, sobra: [] }   // esse grupo já foi: não manda outra leva sem a pessoa pedir
   if (!faltam.length || o.max <= 0) return { n: 0, sobrou: faltam.length, sobra: faltam }
-  const fotos = o.modo === 'mais' || mostraTodos(neg) ? faltam.slice(0, o.max) : tresOpcoes(faltam, Math.min(3, o.max))
+  const primeiros = grupo === 'virada' && o.modo !== 'mais' ? viradaPrimeiros(neg) : 0
+  const fotos = primeiros ? faltam.slice(0, Math.min(primeiros, o.max)) : o.modo === 'mais' || mostraTodos(neg) ? faltam.slice(0, o.max) : tresOpcoes(faltam, Math.min(3, o.max))
   const { mandaImagem, mandaTexto } = await import('./canal')
   await mandaTexto(cv, titulo)
   let n = 0
@@ -437,7 +442,7 @@ async function mandaGrupo(neg: any, cv: any, grupo: 'dia' | 'virada', titulo: st
 // 16/12 (Guto, Resolve): quem chegou antes do mostrar_todos viu só as 3 mais baratas da Virada. Na retomada escrita (janela
 // aberta), vão junto as fotos da Virada que faltaram nessa conversa. Só pra quem já recebeu alguma da Virada e com mostrar_todos ligado
 export async function mandaViradaQueFaltou(neg: any, cv: any) {
-  if (!vendeBolao(neg) || !mostraTodos(neg)) return 0
+  if (!vendeBolao(neg) || !mostraTodos(neg) || viradaPrimeiros(neg)) return 0   // 22/12: com virada_primeiros, os outros só se a pessoa pedir
   const env = (await enviadasNaConversa(cv)).virada
   if (!env.size) return 0
   const virada = viradaParaMostrar(neg, await fotosViradaLista(neg).catch(() => [] as Foto[]))
@@ -454,7 +459,9 @@ export function pedidoDeVer(textoCliente: string, nossaAntes = '') {
   const escolheu = /\(respondendo a:\s*\(imagem\)/i.test(String(textoCliente || "")) || /\b(quero|vou querer|fico com|pode ser|vou de|manda)\s+(est[ae]|ess[ae]|aquel[ae]|o de|a de|o do|a do|uma cota|1 cota|uma|um)\b/.test(c)
   // 13/12 (Zart): "Essas do anúncio" / "Demais dezenas" e a Maia respondeu que não via o anúncio: é pedido de mais opções (maiores)
   if (!escolheu && /\b(demais|mais|outras) (dezenas|numeros)\b|\b(com|de) mais (dezenas|numeros)\b|\b(essas?|esses?|as|os|aquel[ae]s?) do anuncio\b/.test(c)) return "mais"
-  const mais = /\b(mais opcoes|outras opcoes|outros bol\w*|ver mais|ver as outras|ver os outros|ver todas|ver todos|mostra (as |os )?(outr|demais|resto|todas|todos)|manda (as |os )?(outr|demais|resto|todas|todos)|todas as opcoes|todos os bol\w*|tem mais (algum|alguma|opc|bol)|tem (uns |algum |alguma )?(maior|maiores|mais caros?|mais altos?|mais grandes?)|(os|uns|algum) (maiores|mais caros|mais altos)|bol\w* (maiores|mais caros|mais altos))\b/.test(c)
+  // 22/12 (Zart): não gostou de nenhum dos que viu = quer ver os outros
+  const naoGostou = /\bnao (gostei|curti|me interess\w+|me agrad\w+)( de| por| em)? nenh?um|\bnenh?um(a)? (dess|dest|del)[ea]s\b/.test(c)
+  const mais = naoGostou || /\b(mais opcoes|outras opcoes|outros bol\w*|ver mais|ver as outras|ver os outros|ver todas|ver todos|mostra (as |os )?(outr|demais|resto|todas|todos)|manda (as |os )?(outr|demais|resto|todas|todos)|todas as opcoes|todos os bol\w*|tem mais (algum|alguma|opc|bol)|tem (uns |algum |alguma )?(maior|maiores|mais caros?|mais altos?|mais grandes?)|(os|uns|algum) (maiores|mais caros|mais altos)|bol\w* (maiores|mais caros|mais altos))\b/.test(c)
     || (/mais opcoes\b[^?]{0,60}quer ver/.test(a) && SIM.test(c) && !escolheu)
   const denovo = (/\b(de novo|novamente|outra vez)\b/.test(c) && /\b(opco\w*|bol\w*|mostra|manda|ver|fotos?)\b/.test(c))
     || (/(mostre|mostrar|mande|mandar) de novo/.test(a) && SIM.test(c))
@@ -523,7 +530,7 @@ export async function mandaFotosDosBoloes(neg: any, cv: any, resposta: string, t
   }
   if (!n && soVirada && virada.length && modo === 'inicio') {
     const x = await mandaGrupo(neg, cv, 'virada', 'Da Mega da Virada tenho estes:', virada, { modo: 'denovo', max: mostraTodos(neg) ? 12 : 3 }).catch(() => ({ n: 0, sobrou: 0, sobra: [] as Foto[] }))
-    n += x.n; sobrou += Math.max(0, virada.length - x.n)
+    n += x.n; sobrou += Math.max(0, virada.length - x.n); sobra.push(...x.sobra)
   }
   // 11/12 (Resolve: "tem maiores?" → "Claro, seguem as outras opções:" e não veio nada): a equipe mandou foto de só alguns
   // bolões. Pediu mais (ou a Maia anunciou as outras) e não sobrou foto: manda em TEXTO os bolões que não foram em foto
