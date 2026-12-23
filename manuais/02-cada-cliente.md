@@ -273,3 +273,5 @@ Conferido em 02/10/2026. O mapa completo, com riscos e e-mails, fica em `Sistema
 - **Publicação da escola (desde 02/10/2026):** a Vercel do Guto é do plano grátis e, com o repositório privado, bloqueia a publicação automática do que o Nando e o Rick enviam. Por isso o Guto ligou um gatilho de publicação (Deploy Hook da Vercel, chamado por um webhook do GitHub a cada envio pra `main`). Se um envio não entrar no ar, conferir esse webhook em GitHub → Settings → Webhooks.
 
 - 21/12: modelo maia_retomada_ligacao no número da Maia (pedido do Rick): retomada depois de uma ligação não atendida, com o nome da pessoa. Criado pela ação criar_modelo_retomada_ligacao da operação; categoria marketing.
+
+- 23/12: a vendedora da Maia (chamada do quiz e retomada 20 h/3 d/6 d) pula quem já é dono, equipe ou operação de um negócio da Maia (ehClienteDaMaia em lib/maia/vendedora-rotina.ts). Motivo: a Nati (Fachini) recebeu as 3 retomadas de venda.
