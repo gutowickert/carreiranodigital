@@ -2,7 +2,7 @@
 // "Conversions API for Business Messaging": cada negócio tem um conjunto de dados (dataset) LIGADO à conta do WhatsApp
 // dele (WABA). O clique no anúncio chega na 1ª mensagem (referral.ctwa_clid); a gente guarda em maia_lead_eventos
 // ('ctwa', detalhe.ctwa_clid) e manda: o lead que nasceu do anúncio → LeadSubmitted; a venda marcada → Purchase (BRL).
-// Travas: só com MAIA_CAPI_LIGADO=1; sem MAIA_META_REAL=1 é simulado (anota o que iria). Cada envio fica em
+// Travas: só com MAIA_CAPI_LIGADO=1 (todos) ou meta.capi_whatsapp.ligado (só aquele negócio); sem MAIA_META_REAL=1 é simulado (anota o que iria). Cada envio fica em
 // maia_eventos 'capi' (ok/erro). A Meta NÃO tira duplicado nessa API: quem garante é o event_id + a consulta antes.
 // Falha aqui nunca derruba o atendimento: tudo devolve {ok:false, erro} em vez de jogar erro.
 // Chave: a do negócio, do cadastro incorporado (meta.wa.token), que a doc recomenda; ou MAIA_CAPI_TOKEN.
@@ -14,10 +14,12 @@ import { tokenWa } from './segredo'
 
 const GRAPH = 'https://graph.facebook.com/v25.0'
 // 13/11: MAIA_CAPI=1 também liga (o nome curto do plano de lançamento); as duas desligadas por padrão
-export const capiLigado = () => process.env.MAIA_CAPI_LIGADO === '1' || process.env.MAIA_CAPI === '1'
+// 23/12 (Fachini): liga também POR NEGÓCIO, com meta.capi_whatsapp = { ligado: true } e o atendimento ligado, sem mexer nos outros
+export const capiLigado = (neg?: any) => process.env.MAIA_CAPI_LIGADO === '1' || process.env.MAIA_CAPI === '1' || (neg?.meta?.capi_whatsapp?.ligado === true && neg?.meta?.wa?.atende === true)
 // 13/11: o conjunto de dados só é CRIADO na Meta com MAIA_CAPI_CRIAR_DATASET=1. Sem ela, vale o que já existe na WABA do negócio
 // (lido por GET) ou o meta.wa.dataset_id guardado: sem dataset configurado, nada é enviado (fica anotado o motivo)
-const podeCriarDataset = () => process.env.MAIA_CAPI_CRIAR_DATASET === '1'
+// 23/12: o negócio com meta.capi_whatsapp.ligado também pode criar o dele
+const podeCriarDataset = (neg?: any) => process.env.MAIA_CAPI_CRIAR_DATASET === '1' || neg?.meta?.capi_whatsapp?.ligado === true
 const sha = (v: string) => createHash('sha256').update(v).digest('hex')
 type Res = { ok: boolean; erro?: string; pulou?: string; simulado?: boolean; dataset_id?: string }
 
@@ -48,7 +50,7 @@ export async function garanteDataset(negocio_id: string): Promise<Res> {
     if (!token) return { ok: false, erro: 'falta a chave do negócio (meta.wa.token) ou MAIA_CAPI_TOKEN' }
     try {
       id = idDoDataset(await graph('GET', `${waba}/dataset`, token).catch(() => null))
-      if (!id && !podeCriarDataset()) return { ok: false, erro: 'o negócio ainda não tem conjunto de dados na Meta (cria no Gerenciador de Eventos, ou liga MAIA_CAPI_CRIAR_DATASET=1)' }
+      if (!id && !podeCriarDataset(neg)) return { ok: false, erro: 'o negócio ainda não tem conjunto de dados na Meta (cria no Gerenciador de Eventos, ou liga MAIA_CAPI_CRIAR_DATASET=1)' }
       if (!id) id = idDoDataset(await graph('POST', `${waba}/dataset`, token))
     } catch (e: any) { await db.evento('capi', negocio_id, { evento: 'dataset', ok: false, erro: e.message }); return { ok: false, erro: e.message } }
     if (!id) return { ok: false, erro: 'a Meta não devolveu o id do conjunto de dados' }
@@ -66,8 +68,8 @@ async function jaFoi(negocio_id: string, event_id: string) {
 }
 
 export async function enviaEvento(negocio_id: string, ev: { nome: 'LeadSubmitted' | 'Purchase' | 'QualifiedLead'; event_id: string; ctwa_clid: string; lead_id?: string; valor?: number | null; quando?: Date }): Promise<Res> {
-  if (!capiLigado()) return { ok: false, pulou: 'MAIA_CAPI_LIGADO desligado' }
   try {
+    if (!capiLigado() && !capiLigado(await db.um('negocios', { id: negocio_id }))) return { ok: false, pulou: 'desligado pra este negócio' }
     if (await jaFoi(negocio_id, ev.event_id)) return { ok: true, pulou: 'já enviado' }
     const ds = await garanteDataset(negocio_id)
     if (!ds.ok) { await db.evento('capi', negocio_id, { evento: ev.nome, event_id: ev.event_id, lead_id: ev.lead_id || null, ok: false, erro: ds.erro }); return ds }
@@ -114,7 +116,8 @@ export async function ultimoClique(lead_id: string): Promise<string | null> {
 // a venda foi marcada (funil.ganhou): Purchase com o valor, se o lead veio de um clique no anúncio
 export async function vendaNaMeta(lead: any, valor: number | null | undefined) {
   try {
-    if (!capiLigado() || !lead?.id) return { ok: false, pulou: 'desligado' }
+    if (!lead?.id) return { ok: false, pulou: 'sem lead' }
+    if (!capiLigado() && !capiLigado(await db.um('negocios', { id: lead.negocio_id }))) return { ok: false, pulou: 'desligado' }
     const clid = await ultimoClique(lead.id)
     if (!clid) return { ok: false, pulou: 'o lead não veio de anúncio de WhatsApp' }
     const quando = new Date(lead.ganho_em || Date.now())

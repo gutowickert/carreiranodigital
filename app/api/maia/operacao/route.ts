@@ -141,7 +141,7 @@ export async function GET(req: Request) {
       return ok(await Promise.all(negs.filter(n => !ehDemo(n) && n.status !== 'cancelado').map(n => faltaLigar(n, { pecas }))))
     }
     // 13/11: o placar das conversões devolvidas pra Meta (LeadSubmitted e Purchase) de um negócio, e se a chave está ligada
-    if (acao === 'capi') { const c = await import('@/lib/maia/conversoes'); return ok({ ligado: c.capiLigado(), ...(await c.placarCapi(q('negocio'))) }) }
+    if (acao === 'capi') { const c = await import('@/lib/maia/conversoes'); return ok({ ligado: c.capiLigado(await db.um('negocios', { id: q('negocio') })), ...(await c.placarCapi(q('negocio'))) }) }
     // 05/11: situação dos modelos de mensagem (do número da Maia, ou de um negócio com ?negocio=) e o placar das 500 chamadas
     if (acao === 'modelos') {
       const { statusModelos } = await import('@/lib/maia/modelos')
@@ -621,6 +621,28 @@ export async function POST(req: Request) {
         const { enviaSite } = await import('@/lib/maia/capi-site')
         const r = await enviaSite(n, { id: 'teste-' + Date.now(), telefone: '' }, { nome: 'Lead', event_id: 'teste-' + Date.now(), teste: codigo })
         return r.ok ? ok(r) : Response.json(r, { status: 400 })
+      }
+      // 23/12 (Zart e Fachini): manda pra Meta as vendas marcadas nos últimos 7 dias que ainda não foram (a Meta recusa mais antigas).
+      // Só quem veio de anúncio; quem já foi não vai de novo (event_id). Sem confirmar: true só lista, não manda nada.
+      case 'capi_vendas_recentes': {
+        const n = await db.um('negocios', { id: String(b.negocio_id || '') })
+        if (!n) return erro('negócio não existe', 404)
+        const { vendaNaMeta, ultimoClique } = await import('@/lib/maia/conversoes')
+        const { vendaNoPixel } = await import('@/lib/maia/capi-site')
+        const limite = Date.now() - 7 * 864e5 + 36e5
+        const vendas = (await db.lista('lead_eventos', { negocio_id: n.id, tipo: 'ganho' }, { ordem: 'criado_em' })).filter(e => Date.parse(e.criado_em) > limite && Number(e.valor) > 0)
+        const saida: any[] = []
+        for (const e of vendas) {
+          const lead = await db.um('leads', { id: e.lead_id })
+          if (!lead || lead.etapa !== 'ganho') { saida.push({ lead_id: e.lead_id, valor: e.valor, pulou: 'não está mais como venda' }); continue }
+          if (!b.confirmar) { saida.push({ lead_id: e.lead_id, valor: e.valor, em: e.criado_em, whatsapp: !!(await ultimoClique(lead.id)) }); continue }
+          // a última venda do cliente usa o ganho_em do lead: o mesmo event_id do envio automático
+          const quando = Math.abs(Date.parse(lead.ganho_em) - Date.parse(e.criado_em)) < 60e3 ? lead.ganho_em : e.criado_em
+          const l = { ...lead, ganho_em: quando }
+          saida.push({ lead_id: e.lead_id, valor: e.valor, em: quando, whatsapp: await vendaNaMeta(l, e.valor), site: await vendaNoPixel(l, e.valor) })
+        }
+        if (b.confirmar) await db.evento('capi_vendas_recentes', n.id, { por: b.por || null, vendas: saida.length })
+        return ok({ ok: true, vendas: saida })
       }
       // 05/11 (Tech Provider): o link que o dono abre pra conectar o WhatsApp do negócio
       case 'link_conectar': {
