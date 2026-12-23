@@ -24,6 +24,17 @@ const sha = (v: string) => createHash('sha256').update(v).digest('hex')
 type Res = { ok: boolean; erro?: string; pulou?: string; simulado?: boolean; dataset_id?: string }
 
 const tokenDe = (neg: any) => String(tokenWa(neg) || process.env.MAIA_CAPI_TOKEN || '')
+// 23/12 (Fachini): o app da conexão do WhatsApp está em acesso de desenvolvimento e a Meta recusa o evento (#270). Aí vai pela chave
+// do usuário do sistema (a mesma do capi-site), que precisa enxergar o conjunto de dados do negócio
+const tokenAds = () => process.env.MAIA_ADS_TOKEN || process.env.FB_ADS_TOKEN || ''
+const semPermissao = (m: string) => /#(10|200|270)\)|permission|access level|access token/i.test(m)
+async function mandaEvento(dataset: string, neg: any, corpo: any) {
+  const principal = tokenDe(neg), reserva = tokenAds()
+  if (!principal && !reserva) throw new Error('falta a chave do negócio e a do usuário do sistema')
+  if (!principal) return graph('POST', `${dataset}/events`, reserva, corpo)
+  try { return await graph('POST', `${dataset}/events`, principal, corpo) }
+  catch (e: any) { if (!reserva || reserva === principal || !semPermissao(String(e?.message))) throw e; return graph('POST', `${dataset}/events`, reserva, corpo) }
+}
 const wabaDe = (neg: any) => String(neg?.meta?.wa?.waba_id || '')
 
 async function graph(metodo: 'GET' | 'POST', caminho: string, token: string, corpo?: any) {
@@ -84,7 +95,7 @@ export async function enviaEvento(negocio_id: string, ev: { nome: 'LeadSubmitted
     let r: Res
     if (!metaReal()) r = { ok: true, simulado: true }
     else {
-      try { const j = await graph('POST', `${ds.dataset_id}/events`, tokenDe(neg), corpo); r = { ok: (j.events_received ?? 1) > 0 } ; if (!r.ok) r.erro = 'a Meta não recebeu: ' + JSON.stringify(j).slice(0, 200) }
+      try { const j = await mandaEvento(ds.dataset_id!, neg, corpo); r = { ok: (j.events_received ?? 1) > 0 } ; if (!r.ok) r.erro = 'a Meta não recebeu: ' + JSON.stringify(j).slice(0, 200) }
       catch (e: any) { r = { ok: false, erro: e.message } }
     }
     await db.evento('capi', negocio_id, { evento: ev.nome, event_id: ev.event_id, lead_id: ev.lead_id || null, valor: ev.valor ?? null, ok: r.ok, erro: r.erro || null, simulado: !metaReal(), enviado: metaReal() ? undefined : corpo })
