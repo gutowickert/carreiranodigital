@@ -113,7 +113,7 @@ export async function POST(req: Request) {
       // 17/12 (Resolve, Pedro): comprovante do Pix em PDF chegava como "(mandou um arquivo)" e a venda saía sem valor: PDF e
       // imagem mandada como arquivo agora são baixados e lidos como a foto
       if ((m.type === 'audio' || m.type === 'image' || (m.type === 'document' && /pdf|image/.test(String(m.document?.mime_type || '')))) && !(m.id && (await db.um('msgs', { wamid: m.id }).catch(() => null)))) { comMidia.push({ neg, m, nome, referral }); continue }
-      const r = await recebeDoCliente(neg, { telefone: m.from, nome, texto: await textoComCitacao(m), wamid: m.id, referral }).catch(async (e: any) => { await avisaEquipe('erro na entrada de cliente', String(e?.message || e).slice(0, 160), neg.id); return null })
+      const r = await recebeDoCliente(neg, { telefone: m.from, nome, texto: await textoComCitacao(m), wamid: m.id, referral, campos: [...Object.keys(m), ...Object.keys(m.referral || {}).map(k => 'referral.' + k)] }).catch(async (e: any) => { await avisaEquipe('erro na entrada de cliente', String(e?.message || e).slice(0, 160), neg.id); return null })
       if (!r) continue
       if (atendimentoLigado(neg)) { marcaLidaNeg(waDoNegocio(neg)!, m.id).catch(() => null); if (r.responder) responder.set(r.cv.id, neg.id) }
     }

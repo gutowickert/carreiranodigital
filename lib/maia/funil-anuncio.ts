@@ -118,6 +118,16 @@ export function anuncioDoLead(lead: any, evs: any[] = []): { id: string; em: str
   return s ? { id: String(s.detalhe.utm_content), em: String(s.criado_em || lead.criado_em || ''), pelo_site: true } : null
 }
 
+// 23/12 (Zart; Guto: "por que não marcou o anúncio?"): de vez em quando (7 de 150 desde 16/12) a mensagem pronta
+// do anúncio direto no WhatsApp chega SEM a etiqueta da Meta (referral) e o contato nascia 'organico'. Com a frase pronta da Meta na
+// 1ª mensagem e o negócio recebendo clique de anúncio nos últimos 3 dias, a origem é 'anuncio' (sem dizer qual: não dá pra saber)
+export const fraseDoAnuncio = (t: string) => /^\s*(ola! posso (ter|saber) mais informacoes sobre (isso|isto)\?|¡?hola! (quiero mas informacion|me gustaria conseguir mas informacion sobre esto))/.test(String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''))
+export async function anuncioSemEtiqueta(neg: any, texto: string, agora = Date.now()) {
+  if (!fraseDoAnuncio(texto)) return false
+  const ult = (await db.lista('lead_eventos', { negocio_id: neg.id, tipo: 'ctwa' }, { ordem: 'criado_em', desc: true, limite: 1 }))[0]
+  return !!ult && agora - Date.parse(ult.criado_em) < 3 * 86400e3
+}
+
 // ---------- a Meta: cliques no link das campanhas de site ----------
 const n = (v: any) => (v == null || v === '' || isNaN(Number(v)) ? 0 : Number(v))
 const acao = (lista: any[] | undefined, tipos: string[]) => { for (const t of tipos) { const a = (lista || []).find((x: any) => x?.action_type === t); if (a) return n(a.value) } return 0 }

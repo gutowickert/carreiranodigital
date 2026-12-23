@@ -96,7 +96,7 @@ const linkWa = (t: string) => { const d = String(t || '').replace(/\D/g, ''); re
 const finalFone = (t?: string | null) => { const d = String(t || '').replace(/\D/g, ''); return d.length >= 4 ? `final ${d.slice(-4)}` : 'sem número' }
 const semCpf = (t: string) => String(t || '').replace(/\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b/g, '(CPF anotado)')
 
-export async function recebeDoCliente(neg: any, d: { telefone: string; nome?: string | null; texto: string; wamid?: string | null; referral?: { source_id?: string; headline?: string; ctwa_clid?: string | null; source_url?: string | null } | null; tipo?: string | null; midia?: MidiaCliente | null; legenda?: string | null }) {
+export async function recebeDoCliente(neg: any, d: { telefone: string; nome?: string | null; texto: string; wamid?: string | null; referral?: { source_id?: string; headline?: string; ctwa_clid?: string | null; source_url?: string | null } | null; tipo?: string | null; midia?: MidiaCliente | null; legenda?: string | null; campos?: string[] | null }) {
   if (d.wamid && (await db.um('msgs', { wamid: d.wamid }))) return null
   // 01/12 (Lotérica do Zart): a Amanda mandou fotos de bilhete do celular PESSOAL pro número da loja e virou "cliente" (com
   // comprovante cobrado depois). Número do dono, da equipe, de quem cuida da operação ou da lista meta.numeros_da_equipe não é
@@ -122,7 +122,11 @@ export async function recebeDoCliente(neg: any, d: { telefone: string; nome?: st
   // 07/12 (premio-codigo.ts): a mensagem do site traz #PREMIO-<JOGO>-<CONCURSO> quando a pessoa veio do anúncio do prêmio da vez:
   // o lead novo nasce com origem 'anuncio', anuncio_ref 'premio-da-vez:<jogo>-<concurso>' e o jogo no produto; o evento fica no lead
   const premio = rb ? null : codigoPremio(d.texto)
-  let lead = await novoLead(neg.id, { telefone: d.telefone, nome: d.nome, origem: rb ? 'base' : d.referral?.source_id ? 'anuncio' : doSite?.anuncio || premio ? 'anuncio' : origemDoTexto(d.texto) || 'organico', anuncio_ref: rb ? null : d.referral?.source_id || premio?.ref || null, produto: rb?.recado?.titulo || (premio ? `${premio.nome} ${premio.concurso}` : null) })
+  // 23/12: veio do anúncio mas a Meta não mandou qual (sem etiqueta, ou etiqueta sem o id): conta como anúncio e fica anotado
+  const semEtiqueta = !rb && !d.referral?.source_id && !doSite && !premio && (!!d.referral?.ctwa_clid || await import('./funil-anuncio').then(m => m.anuncioSemEtiqueta(neg, d.texto)).catch(() => false))
+  let lead = await novoLead(neg.id, { telefone: d.telefone, nome: d.nome, origem: rb ? 'base' : d.referral?.source_id ? 'anuncio' : doSite?.anuncio || premio || semEtiqueta ? 'anuncio' : origemDoTexto(d.texto) || 'organico', anuncio_ref: rb ? null : d.referral?.source_id || premio?.ref || null, produto: rb?.recado?.titulo || (premio ? `${premio.nome} ${premio.concurso}` : null) })
+  if (semEtiqueta && lead?.origem === 'anuncio' && !lead.anuncio_ref && !(await db.um('lead_eventos', { lead_id: lead.id, tipo: 'anuncio_sem_etiqueta' }).catch(() => null)))
+    await db.insere('lead_eventos', { negocio_id: neg.id, lead_id: lead.id, tipo: 'anuncio_sem_etiqueta', autor: 'maia', detalhe: { wamid: d.wamid || null, recebido: d.referral || null, campos: d.campos || null } }).catch(() => null)
   if (doSite) await import('./funil-anuncio').then(m => m.marcaSite(neg, lead, doSite)).catch(() => null)
   // 10/12 (capi-site.ts): veio do anúncio pelo site e o negócio liga meta.capi_site: o pixel recebe o Lead. Nunca derruba o atendimento.
   if (doSite?.anuncio) await import('./capi-site').then(m => m.leadDoSite(neg, lead)).catch(() => null)
