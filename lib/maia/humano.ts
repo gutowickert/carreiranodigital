@@ -150,8 +150,10 @@ export async function cobraPerguntas(relogio = new Date()) {
     if (!neg || neg.status === 'cancelado') continue
     const idade = agora - Date.parse(e.criado_em)
     const ja = (nivel: string) => evs.some(x => x.tipo === 'pergunta_lembrete' && x.detalhe?.pergunta_id === e.id && x.detalhe?.nivel === nivel)
-    if (idade >= 3 * H && !ja('equipe')) {
-      await avisaEquipe('pergunta sem resposta do dono', `${neg.nome}: ${lead.nome || 'um cliente'} perguntou "${String(e.detalhe?.pergunta || '').slice(0, 120)}" há ${Math.floor(idade / H)} h e o dono não respondeu. Cobra ele ou responde pelo painel.`, neg.id)
+    // 23/12 (Deck 645): a equipe é avisada quando vence o PRAZO prometido ao cliente (prazoResposta); sem prazo, em 2 h (antes: 3 h fixas)
+    const vence = Date.parse(e.detalhe?.prazo || '') || (Date.parse(e.criado_em) + 2 * H)
+    if (agora >= vence && !ja('equipe')) {
+      await avisaEquipe('pergunta sem resposta do dono', `${neg.nome}: ${lead.nome || 'um cliente'} perguntou "${String(e.detalhe?.pergunta || '').slice(0, 120)}" há ${Math.floor(idade / H)} h, a resposta foi prometida e o dono não respondeu. Cobra ele ou responde pelo painel.`, neg.id)
       await db.insere('lead_eventos', { negocio_id: neg.id, lead_id: lead.id, tipo: 'pergunta_lembrete', autor: 'maia', detalhe: { pergunta_id: e.id, nivel: 'equipe' } })
       feitos.push({ pergunta: e.id, lembrou: 'equipe' })
     }

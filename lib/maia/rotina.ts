@@ -4,7 +4,8 @@
 //   - números da Meta: sincroniza o gasto e as conversas do dia
 //   - 06/11: social media (lib/maia/social.ts), atrás de MAIA_SOCIAL_LIGADO=1
 import { maiaDb as db } from './db'
-import { conversa, conversaDaOperacao, mandaTexto, mandaModeloCliente, mandaBotoes, janelaAbertaCv } from './canal'
+import { conversa, conversaDaOperacao, mandaTexto, mandaModeloCliente, mandaBotoes, janelaAbertaCv, avisaEquipe } from './canal'
+import { decideRetomada, contradizRespondida, cobraPromessas } from './promessas'
 import { atendimentoLigado, emConfiguracao } from './wa-negocio'
 import { contaChamadas } from './chamadas'
 import { followupsVencidos, registraFollowup, encerraSemResposta, FOLLOWUP_DIAS } from './funil'
@@ -36,8 +37,8 @@ export async function retomadas(relogio = new Date()) {
     // 03/12 (Zart, Joel): a equipe assumiu a conversa (mandou áudio e fotos dos bolões) e no outro dia a retomada da Maia leu as
     // fotos da equipe como se fossem do cliente ("recebi tuas fotos"). Se a equipe falou depois da última mensagem do cliente,
     // a conversa é dela: a Maia não retoma e a retomada é cancelada (volta só se o cliente escrever de novo)
+    const ms = cv ? await db.lista('msgs', { conversa_id: cv.id }, { ordem: 'criado_em' }) : []
     if (cv) {
-      const ms = await db.lista('msgs', { conversa_id: cv.id }, { ordem: 'criado_em' })
       const ultCliente = [...ms].reverse().find((m: any) => m.autor === 'cliente')?.criado_em || ''
       if (ms.some((m: any) => m.autor === 'dono' && m.criado_em > ultCliente)) {
         await db.atualiza('leads', { id: lead.id }, { proximo_followup_em: null })
@@ -45,12 +46,43 @@ export async function retomadas(relogio = new Date()) {
         continue
       }
     }
+    // 23/12 (Deck 646, Guto): antes de mandar, a conversa. Pendência nossa (pergunta sem resposta, comprovante, promessa) → não
+    // manda e avisa a equipe uma vez (a retomada espera a pendência fechar); já comprou ou disse não → cancela (promessas.ts)
+    const evsLead = await db.lista('lead_eventos', { lead_id: lead.id }, { ordem: 'criado_em' })
+    const dec = decideRetomada({ msgs: ms, evs: evsLead, lead, conversa: cv })
+    if (!dec.manda) {
+      if (dec.acao === 'cancelar') {
+        await db.atualiza('leads', { id: lead.id }, { proximo_followup_em: null })
+        await db.insere('lead_eventos', { negocio_id: neg.id, lead_id: lead.id, tipo: 'nota', autor: 'maia', detalhe: { motivo: 'retomada cancelada: ' + dec.motivo } })
+      } else if (dec.aviso && dec.chave) {
+        const ja = (await db.lista('eventos', { negocio_id: neg.id, tipo: 'retomada_segurada' })).some(e => e.detalhe?.chave === dec.chave)
+        if (!ja) {
+          await avisaEquipe('retomada segurada', `${neg.nome}: ${lead.nome || lead.telefone || 'um cliente'} ${dec.aviso}`, neg.id)
+          await db.evento('retomada_segurada', neg.id, { chave: dec.chave, lead_id: lead.id, motivo: dec.motivo })
+        }
+      }
+      feitos.push({ lead: lead.id, pulada: dec.motivo })
+      continue
+    }
     const tipo = numero >= FOLLOWUP_DIAS.length && como === 'texto' ? 'despedida' : 'retomada'
     // 14/11 (ensaio geral): o texto sai ANTES de contar a tentativa. Com a IA fora do ar, a retomada não conta e sai na próxima
     // rodada (antes contava sem mandar nada e parava as outras da hora; com 3 horas de IA fora o contato era encerrado sem receber nenhuma)
     let texto = ''
     if (cv && como === 'texto') {
-      try { texto = await textoRetomada(neg, lead, numero) } catch (e: any) { feitos.push({ lead: lead.id, erro: 'texto da retomada: ' + String(e?.message || e).slice(0, 120) }); continue }
+      try {
+        texto = await textoRetomada(neg, lead, numero, { palavraFinal: dec.palavraFinal })
+        // 23/12 (Deck 646, Resolve/Ueliton): a equipe disse "dá sim" e a retomada escreveu "esse eu ainda confirmo com a equipe".
+        // Com resposta da equipe na conversa, o texto que diz que ainda vai confirmar é refeito uma vez; se insistir, não sai
+        if (dec.palavraFinal && contradizRespondida(texto)) {
+          texto = await textoRetomada(neg, lead, numero, { palavraFinal: dec.palavraFinal, reforco: true })
+          if (contradizRespondida(texto)) {
+            await avisaEquipe('retomada segurada', `${neg.nome}: ${lead.nome || lead.telefone || 'um cliente'}: a retomada dizia que ainda ia confirmar com a equipe, mas a equipe já respondeu ("${dec.palavraFinal.slice(0, 120)}"). Não mandei: segue com ele por aí.`, neg.id)
+            await db.atualiza('leads', { id: lead.id }, { proximo_followup_em: null })
+            feitos.push({ lead: lead.id, pulada: 'texto contradizia a resposta da equipe' })
+            continue
+          }
+        }
+      } catch (e: any) { feitos.push({ lead: lead.id, erro: 'texto da retomada: ' + String(e?.message || e).slice(0, 120) }); continue }
     }
     const { ultimo } = await registraFollowup(lead, { tipo, como })
     if (cv) {
@@ -178,6 +210,8 @@ export async function roda(opc: { forcarRelatorio?: boolean; relogio?: Date; for
   try { r.conferencia = await conferenciaDoDia(false, relogio) } catch (e: any) { r.conferencia_erro = e.message }
   // 07/11 (piloto): conversa com gente volta pra Maia depois de 24 h; pergunta sem resposta do dono: lembra em 1 h, equipe em 3 h
   try { const { devolveSozinha, cobraPerguntas } = await import('./humano'); r.devolvidas = await devolveSozinha(relogio); r.perguntas = await cobraPerguntas(relogio) } catch (e: any) { r.devolvidas_erro = e.message }
+  // 23/12 (Deck 645): promessa sem retorno vira aviso (promessas.ts)
+  try { r.promessas = await cobraPromessas(relogio) } catch (e: any) { r.promessas_erro = e.message }
   // 08/12 (pendencias.ts): pedido do dono passado pra equipe da agência e sem resposta em 24 h: avisa a equipe de novo (uma vez)
   try { const { reavisaPedidosEquipe } = await import('./pendencias'); r.pedidos_parados = await reavisaPedidosEquipe(relogio) } catch (e: any) { r.pedidos_parados_erro = e.message }
   try { r.relatorios = await relatoriosDaSemana(opc.forcarRelatorio) } catch (e: any) { r.relatorios_erro = e.message }

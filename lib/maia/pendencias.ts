@@ -116,7 +116,8 @@ export async function cobraDono(relogio = new Date()) {
     const vezes = (chave: string) => cobs.filter(e => (e.detalhe?.chaves || []).includes(chave))
     const vence = altas.filter(p => {
       const v = vezes(p.chave)
-      if (!v.length) return agora - Date.parse(p.desde) >= 1 * H
+      // 23/12 (Deck 645, Guto): cliente que quer fechar (pedido completo sem vendedor) cobra aos 30 min; o resto, em 1 h
+      if (!v.length) return agora - Date.parse(p.desde) >= (p.tipo === 'fechar' ? 0.5 : 1) * H
       if (v.length === 1) return diaBR(agora) > diaBR(Date.parse(v[0].criado_em))
       return false
     })
