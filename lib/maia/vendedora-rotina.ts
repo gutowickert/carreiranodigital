@@ -67,6 +67,7 @@ export async function chamaQuemNaoChamou(agora = new Date(), opc: { soLead?: str
     if (q.maia_chamado_em || !lead.whatsapp || ['ganho', 'perdido', 'proposta', 'reuniao'].includes(q.maia_etapa)) continue
     if (ehRS(lead)) continue
     const tel = tel55(lead.whatsapp)
+    if (await ehClienteDaMaia(tel)) { await E.atualizaLead(lead.id, { qualificacao: { ...q, maia_chamado_em: 'já é cliente da Maia' } }).catch(() => null); continue }
     let cv: any = await conversaDoTel(tel)
     if (cv) {
       const dele = (await db.lista('wa_msgs', { conversa_id: cv.id })).some((m: any) => m.autor === 'cliente')
@@ -83,6 +84,19 @@ export async function chamaQuemNaoChamou(agora = new Date(), opc: { soLead?: str
     feitos.push({ lead: lead.id, chamado: true })
   }
   return feitos
+}
+
+// 23/12 (Guto: "a Maia tentando vender pra Nati que já é cliente da Maia"): dono, equipe ou operação de um negócio da Maia
+// nunca recebe chamada do quiz nem retomada da venda (a conversa dela no número da Maia ainda era a de quando era lead)
+export async function ehClienteDaMaia(tel: string) {
+  const { negocioDoTelefone, foneDaOperacao } = await import('./canal')
+  if (await negocioDoTelefone(String(tel)).catch(() => null)) return true
+  const fim = String(tel || '').replace(/\D/g, '').slice(-8)
+  if (fim.length < 8) return false
+  const { maiaDb } = await import('./db')
+  const negs = await maiaDb.lista('negocios').catch(() => [] as any[])
+  return negs.some((n: any) => n.status !== 'cancelado' && [n.dono_whatsapp, foneDaOperacao(n), ...(Array.isArray(n.equipe_whatsapp) ? n.equipe_whatsapp : [])]
+    .some((x: any) => { const d = String(x || '').replace(/\D/g, ''); return d.length >= 8 && d.slice(-8) === fim }))
 }
 
 const RETOMA_20H = 'Oi! Ficou alguma dúvida sobre o que eu te mostrei? Se quiser, eu te explico em poucas mensagens ou marco 20 minutos com o Rick, da nossa equipe, pra te mostrar o sistema por vídeo.'
@@ -105,6 +119,7 @@ export async function retomaVenda(agora = new Date()) {
     const janela = !!ultDele && agora.getTime() - Date.parse(ultDele.criado_em) < 23.5 * H
     const qual = !st.d6 && st.d3 && desdeMs >= 6 * DIA ? '6d' : !st.d3 && desdeMs >= 3 * DIA ? '3d' : !st.h20 && !st.d3 && ultMs >= 20 * H && janela ? '20h' : ''
     if (!qual) continue
+    if (await ehClienteDaMaia(cv.telefone)) continue
     const lead = await E.achaLead(String(cv.telefone).replace(/\D/g, '').slice(-8)).catch(() => null)
     const q = lead?.qualificacao || {}
     if (['ganho', 'perdido'].includes(q.maia_etapa)) continue
