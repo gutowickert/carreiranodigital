@@ -525,6 +525,19 @@ function servicoDaLoterica(neg: any, texto: string): string | null {
   return null
 }
 
+// 24/12 (Zart): o cliente comprou em 11/12, a EQUIPE atendeu e a Maia não falou mais. Em 23/12 ele voltou pelo anúncio e o comprovante
+// velho ainda contava como mensagem nova: ela respondeu "recebi o teu comprovante". O que veio antes da última fala da equipe já foi
+// atendido: novo é só o que chegou depois dela (se não chegou nada depois, vale o de antes, como na conversa devolvida pra Maia)
+export function aindaSemResposta(msgs: any[], ultNossa: number) {
+  // e o que ficou pra trás de um silêncio de mais de 3 dias também não é novo
+  let novas = msgs.slice(ultNossa + 1)
+  const iVolta = novas.findLastIndex((x, i) => i > 0 && Date.parse(x.criado_em) - Date.parse(novas[i - 1].criado_em) > 72 * 3600e3)
+  if (iVolta > 0 && novas.slice(iVolta).some(x => x.autor === 'cliente')) novas = novas.slice(iVolta)
+  const iEquipe = novas.map(x => x.autor === 'dono' || x.autor === 'equipe').lastIndexOf(true)
+  const depois = novas.slice(iEquipe + 1).filter(x => x.autor === 'cliente')
+  return depois.length ? depois : novas.filter(x => x.autor === 'cliente')
+}
+
 // 09/12 (Zart: "quer oferecer pras pessoas atendimento humano de primeiro"): com meta.atendimento.menu_inicial ligado, a 1ª
 // mensagem sem pedido claro recebe o menu (1 bolões, 2 atendente); o "2" passa pra equipe e o "3" volta pra compra (menu-inicial.ts)
 export async function respondeCliente(conversa_id: string, opc: { desde?: string } = {}) {
@@ -537,7 +550,7 @@ export async function respondeCliente(conversa_id: string, opc: { desde?: string
   const msgs = await db.lista('msgs', { conversa_id }, { ordem: 'criado_em' })
   const primeira = !msgs.some(x => x.autor === 'maia' || x.autor === 'dono' || x.autor === 'equipe')
   const ultNossa = msgs.map(x => x.autor).lastIndexOf('maia')
-  const novas = msgs.slice(ultNossa + 1).filter(x => x.autor === 'cliente')
+  const novas = aindaSemResposta(msgs, ultNossa)
   if (!novas.length) return respondeClienteBase(conversa_id)
   const texto = novas.map(x => String(x.texto || '')).join(' ')
   const lead = cv.lead_id ? await db.um('leads', { id: cv.lead_id }) : null
@@ -581,14 +594,18 @@ async function respondeClienteBase(conversa_id: string, dica?: string, opc: { ro
   let lead = cv.lead_id ? await db.um('leads', { id: cv.lead_id }) : null
   if (!neg || !lead) return null
   const msgs = await db.lista('msgs', { conversa_id }, { ordem: 'criado_em' })
-  const hist = msgs.slice(-30).map(x => `${x.autor === 'cliente' ? 'CLIENTE' : x.autor === 'dono' || x.autor === 'equipe' ? 'DONO' : 'TU'}: ${x.texto}`).join('\n')
+  // 24/12 (Zart): o histórico ia sem data nenhuma. Quem volta depois de 3 dias ou mais ganha a marca do tempo, e o comprovante de
+  // antes disso vai como assunto encerrado (a Maia agradecia de novo um comprovante de 12 dias atrás)
+  const ultimas = msgs.slice(-30), iVolta = ultimas.findLastIndex((x, i) => i > 0 && Date.parse(x.criado_em) - Date.parse(ultimas[i - 1].criado_em) > 72 * 3600e3)
+  const hist = ultimas.map((x, i) => (i === iVolta ? `(PASSARAM ${Math.round((Date.parse(x.criado_em) - Date.parse(ultimas[i - 1].criado_em)) / 864e5)} DIAS. O que está acima é assunto antigo, já encerrado: não agradece, não confere e não cobra nada dali. Responde só o que vem abaixo)\n` : '')
+    + `${x.autor === 'cliente' ? 'CLIENTE' : x.autor === 'dono' || x.autor === 'equipe' ? 'DONO' : 'TU'}: ${i < iVolta && x.autor === 'cliente' && ehComprovante(x.texto) ? '(mandou o comprovante de uma compra antiga, já atendida)' : x.texto}`).join('\n')
   // 07/11 (piloto): o que o cliente mandou desde a nossa última resposta. Se é só áudio/foto que não deu pra abrir, a resposta
   // é fixa (sem IA: nenhuma chance de fingir que ouviu ou viu)
   // 07/11 (piloto, LGPD): 1ª resposta pra esse cliente (ninguém do negócio falou com ele ainda) leva o aviso de privacidade no fim
   const primeira = !msgs.some(x => x.autor === 'maia' || x.autor === 'dono' || x.autor === 'equipe')
   let aviso = primeira ? avisoPrivacidade(neg) : null
   const ultNossa = msgs.map(x => x.autor).lastIndexOf('maia')
-  const novas = opc.desde ? msgs.filter(x => x.autor === 'cliente' && String(x.criado_em) >= String(opc.desde)) : msgs.slice(ultNossa + 1).filter(x => x.autor === 'cliente')
+  const novas = opc.desde ? msgs.filter(x => x.autor === 'cliente' && String(x.criado_em) >= String(opc.desde)) : aindaSemResposta(msgs, ultNossa)
   // 01/12 (Lotérica do Zart): duas chamadas seguidas respondiam a mesma pergunta (a 2ª pedia "desculpa a demora"). Se a Maia já
   // respondeu depois da última mensagem do cliente, não tem nada novo: não responde de novo
   if (!primeira && !novas.length) return null
@@ -693,8 +710,24 @@ async function respondeClienteBase(conversa_id: string, dica?: string, opc: { ro
     if (lead && !['ganho', 'perdido'].includes(lead.etapa) && !lead.proximo_followup_em) await agendaRetomada(lead)
     return { mensagens: [t], ferramentas: ['voltou_do_anuncio'], etapa: lead?.etapa }
   }
+  // 24/12 (Zart): cliente antigo que volta pela frase pronta do anúncio, depois de 72 h: recebe os bolões da Virada direto (a IA
+  // devolvia "me conta o que tu queres saber")
+  const { fraseDoAnuncio } = await import('./funil-anuncio')
+  if (!primeira && ultNossa >= 0 && Date.now() - Date.parse(msgs[ultNossa].criado_em) >= 72 * 3600e3 && novas.length && novas.some(x => fraseDoAnuncio(x.texto)) && novas.every(x => fraseDoAnuncio(x.texto) || soOi(x.texto))) {
+    const B = await import('./boloes')
+    if (B.vendeBolao(neg) && (await B.temFotos(neg)).virada) {
+      const nome1 = String(lead?.nome || '').trim().split(/\s+/)[0]
+      const t = `Oi de novo${nome1 ? ', ' + nome1 : ''}! Vou te enviar nossas opções de bolões da Mega da Virada.`
+      await mandaTexto(cv, t)
+      await B.mandaFotosDosBoloes(neg, cv, t, novas.map(x => x.texto).join(' / ')).catch(() => 0)
+      await db.atualiza('conversas', { id: cv.id }, { ia_respostas: (cv.ia_respostas || 0) + 1, nao_lidas: 0 })
+      lead = await db.um('leads', { id: lead.id })
+      if (lead && !['ganho', 'perdido'].includes(lead.etapa) && !lead.proximo_followup_em) await agendaRetomada(lead)
+      return { mensagens: [t], ferramentas: ['voltou_do_anuncio_boloes'], etapa: lead?.etapa }
+    }
+  }
   const textoCliente = (novas.length ? novas : msgs.filter(x => x.autor === 'cliente').slice(-1)).map(x => x.texto).join(' / ')
-  const ctx: Ctx ={ humano: false, comprovante: msgs.slice(-12).some(x => x.autor === 'cliente' && ehComprovante(x.texto)), textoCliente }
+  const ctx: Ctx ={ humano: false, comprovante: msgs.slice(-12).some(x => x.autor === 'cliente' && ehComprovante(x.texto) && Date.now() - Date.parse(x.criado_em) < 72 * 3600e3), textoCliente }
   const ferrs = ferramentas(neg, cv, lead, ctx)
   // 08/11 (teste completo): pedido de pessoa, reclamação, devolução ou apagar dados: a IA já sabe que é passagem (e o sistema garante)
   const perfil = perfilDo(neg)   // 12/12 (ramo.ts)

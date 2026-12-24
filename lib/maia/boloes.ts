@@ -117,7 +117,11 @@ export async function registraBoloes(neg: any, d: { texto: string; imagem?: { b6
 const reais = (v: any) => (v == null ? '' : 'R$ ' + Number(v).toFixed(2).replace('.', ',').replace(',00', ''))
 export const nomeCurto = (b: Bolao) => [b.jogo, b.numeros_por_jogo ? `${b.jogos && b.jogos > 1 ? b.jogos + ' jogos de ' : ''}${b.numeros_por_jogo} números` : '', b.preco_cota != null ? reais(b.preco_cota) : ''].filter(Boolean).join(' ')
 // 06/12: a mesma linha (4 bilhetes iguais da Virada) aparece 1 vez só pra IA
-export const semLinhasRepetidas = (bs: Bolao[]) => [...new Set(bs.map(b => linha(b)))]
+// 24/12 (Zart): são 4 bolões de 20 números, cada um com os seus números, e a Maia dizia "é um só". A linha diz quantos são
+export const semLinhasRepetidas = (bs: Bolao[]) => [...new Set(bs.map(b => linha(b)))].map(l => {
+  const n = new Set(bs.filter(b => linha(b) === l && b.foto).map(b => b.foto)).size
+  return n > 1 ? `${l} · SÃO ${n} BOLÕES DIFERENTES assim, cada um com os seus números (se perguntarem quantos tem, são ${n})` : l
+})
 export const linha = (b: Bolao) => [b.jogo, b.concurso ? 'concurso ' + b.concurso : '', b.sorteio ? 'sorteio ' + b.sorteio : '', b.premio_estimado ? 'prêmio estimado ' + b.premio_estimado : '',
   b.numeros_por_jogo ? `${b.jogos || 1} jogo(s) de ${b.numeros_por_jogo} números` : '', b.cotas ? b.cotas + ' cotas' : '', b.preco_cota != null ? reais(b.preco_cota) + ' a cota' : '', b.obs || '', b.esgotado ? 'ESGOTADO' : ''].filter(Boolean).join(' · ')
 
@@ -351,7 +355,8 @@ async function fotosDoDiaLista(neg: any): Promise<Foto[]> {
   return semRepetidas(fotos.sort((a, b) => a.preco - b.preco))
 }
 // as fotos da Virada (bilhete com o código nunca vai cru: ou é arte, ou passa pelo fotoSemCodigo)
-async function fotosViradaLista(neg: any): Promise<Foto[]> {
+// iguais = true: os bilhetes diferentes do mesmo tamanho e preço vão todos (só quando o cliente pediu aquele tamanho)
+async function fotosViradaLista(neg: any, iguais = false): Promise<Foto[]> {
   const v = (await boloesVirada(neg)).filter(b => !b.esgotado && b.foto)
   if (!v.length) return []
   const { fotoComMoldura } = await import('./stories')
@@ -362,7 +367,7 @@ async function fotosViradaLista(neg: any): Promise<Foto[]> {
     vistos.add(f)
     // 06/12: o mesmo bolão (jogo + preço) em outro bilhete não vira outra foto (nem gasta a limpeza do código)
     const titulo = v.filter(x => x.foto === f).map(nomeCurto).join(' e '), preco = b.preco_cota ?? 1e9
-    if (vistos.has(chaveFoto(titulo, preco))) continue
+    if (!iguais && vistos.has(chaveFoto(titulo, preco))) continue
     const md: any = await db.um('midias', { path: f }).catch(() => null)
     const arte = descArte(semAc(String(md?.descricao || '')))
     // 15/12 (Guto): o bilhete da Virada vai na moldura da lotérica (título "Mega da Virada"), sem código, igual aos do dia
@@ -371,7 +376,7 @@ async function fotosViradaLista(neg: any): Promise<Foto[]> {
     vistos.add(chaveFoto(titulo, preco))
     fotos.push({ caminho, titulo, preco, arte, moldura: !arte })
   }
-  return semRepetidas(ordemVirada(neg, fotos))
+  return iguais ? ordemVirada(neg, fotos) : semRepetidas(ordemVirada(neg, fotos))
 }
 // 17/12 (Zart: "os 3 primeiros: R$ 40 de 8 jogos de 8 números, R$ 1.600 de 12 números, R$ 405 de 15 números; depois o restante"):
 // meta.boloes.ordem_virada = [{ numeros, preco }] vai na frente, na ordem dada (preço com folga de 3%, mín. R$ 2); o resto do menor pro maior.
@@ -471,6 +476,12 @@ export function pedidoDeVer(textoCliente: string, nossaAntes = '') {
 // Quem perguntou da Virada vê a Virada primeiro.
 // 06/12 (Zart): no máximo 3 opções no total (a mais barata, uma do meio e a maior), sem repetir a mesma, e "Tenho mais opções,
 // quer ver?". A lista completa só quando a pessoa pede. "Os bolões do dia eu te mostro de manhã" só pra quem perguntou dos do dia
+// 24/12 (Zart, Amanda: "chamam pra saber do bolão de 20 dezenas e a Maia não manda a foto"): os tamanhos que o cliente citou
+// ("20 dezenas não tem mais?", "esse jogo de 20 número"). Só com a palavra número/dezena, ou "bolão de 20": "de 40" pode ser preço
+export function numerosPedidos(textoCliente: string): number[] {
+  const c = semAc(semCitacao(textoCliente))
+  return [...new Set([...c.matchAll(/\b(\d{1,2})\s*(?:numeros?|dezenas?|nros?)\b|\bbol(?:ao|oes) (?:de|com|dos?) (\d{1,2})\b(?!\s*(?:reais|real|conto|pila|,|cotas?|jogos?))/g)].map(m => Number(m[1] || m[2])))]
+}
 export async function mandaFotosDosBoloes(neg: any, cv: any, resposta: string, textoCliente = '') {
   if (!vendeBolao(neg)) return 0
   const r = semAc(resposta), c = semAc(semCitacao(textoCliente))
@@ -478,7 +489,8 @@ export async function mandaFotosDosBoloes(neg: any, cv: any, resposta: string, t
   const ms = await db.lista('msgs', { conversa_id: cv.id }, { ordem: 'criado_em' }).catch(() => [] as any[])
   const iCli = ms.map((m: any) => m.autor).lastIndexOf('cliente')
   const nossaAntes = ms.slice(0, Math.max(0, iCli)).filter((m: any) => m.autor === 'maia' && !/^\(imagem\)/.test(String(m.texto || ''))).slice(-2).map((m: any) => m.texto).join(' ')
-  const pediu = pedidoDeVer(textoCliente, nossaAntes)
+  // 24/12 (Zart): a Maia disse "seguem as outras opções" sem o cliente usar as palavras de sempre: as fotos vão (antes saía uma lista em texto)
+  const pediu = pedidoDeVer(textoCliente, nossaAntes) || (/seguem (as )?outras opcoes/.test(r) ? 'mais' as const : null)
   // 02/12 (bateria de testes): o catálogo só vai quando a Maia anuncia ("vou te enviar as opções") ou quando o CLIENTE pergunta de
   // bolão de forma aberta. Não vai: depois de pergunta de endereço/resultado/prêmio, pra quem já citou um bolão específico
   // (preço), quando a Maia recusou (menor de idade) ou quando a pessoa já está no nome/CPF/Pix.
@@ -486,8 +498,20 @@ export async function mandaFotosDosBoloes(neg: any, cv: any, resposta: string, t
   const perguntouBolao = /\bbol(ao|oes)\b|\bopco|\bcotas?\b|\bvirada\b|\bmega\b|\bquina\b|lotofacil|milionaria|dupla sena|timemania/.test(c)
   const especifico = /r\$\s*\d|\b\d{2,4}(,\d{2})?\s*(reais|real|conto|pila)\b|\bde \d{2,4}\b|\b\d+\s*mil\b|\bquarenta|\btrinta|\bsessenta|\bcinquenta/.test(c)
   const naoTem = /\bnao tem(os)?\b|infelizmente/.test(r)
-  if (!pediu && !anunciou && !(perguntouBolao && (!especifico || naoTem))) return 0
   if (/maiores? de 18|menor de idade|nao posso (te )?vender/.test(r)) return 0
+  // 24/12 (Zart): citou o tamanho ("o de 20 dezenas") e a foto desse bolão ainda não foi nesta conversa: vai ela, só ela
+  const tamanhos = pediu ? [] : numerosPedidos(textoCliente)
+  if (tamanhos.length) {
+    const doDia = INTERESSE_DIA.test(c) && !/virada/.test(c)
+    const fs = doDia ? (lotericaAberta(neg) ? await fotosDoDiaLista(neg).catch(() => [] as Foto[]) : []) : await fotosViradaLista(neg, true).catch(() => [] as Foto[])
+    const ns = tamanhos.filter(x => fs.some(f => numerosDe([f])[0] === x)), dele = fs.filter(f => ns.includes(numerosDe([f])[0]))
+    // já conversou (viu a abertura) ou a Maia não vai abrir o catálogo nesta resposta
+    if (dele.length && (!anunciou || (await enviadasNaConversa(cv))[doDia ? 'dia' : 'virada'].size)) {
+      const x = await mandaGrupo(neg, cv, doDia ? 'dia' : 'virada', `${dele.length > 1 ? 'Os' : 'O'} de ${ns.join(' e ')} números ${dele.length > 1 ? 'são estes' : 'é este'}:`, dele, { modo: 'mais', max: 4 }).catch(() => ({ n: 0 }))
+      if (x.n) return x.n
+    }
+  }
+  if (!pediu && !anunciou && !(perguntouBolao && (!especifico || naoTem))) return 0
   // a Maia ofereceu ("quer que eu te envie as opções?"): espera o sim. Pergunta de resultado também não puxa o catálogo
   if (!pediu && /quer(es)? que eu te (envie|mande|mostre)|se quiser(es)? ver (as )?(fotos|opcoes)|quer(es)? ver (as )?(fotos|opcoes)/.test(r)) return 0
   if (!anunciou && !pediu && /resultado|sorteou|saiu o|numeros sorteados|dezenas sorteadas/.test(c)) return 0
@@ -543,7 +567,7 @@ export async function mandaFotosDosBoloes(neg: any, cv: any, resposta: string, t
       .sort((a, b) => Number(a.preco_cota) - Number(b.preco_cota))
     if (resto.length) {
       const { mandaTexto } = await import('./canal')
-      await mandaTexto(cv, resto.map(b => '• ' + nomeCurto(b) + (b.cotas ? ` (${b.cotas} cotas)` : '')).join('\n'))
+      await mandaTexto(cv, [...new Set(resto.map(b => '• ' + nomeCurto(b) + (b.cotas ? ` (${b.cotas} cotas)` : '')))].join('\n'))   // 24/12: a mesma linha saía 4 vezes
       await mandaTexto(cv, 'Gostou de algum? Me diz qual que eu já separo a tua cota.')
       await db.evento('boloes_texto_cliente', neg.id, { conversa_id: cv.id, data: hojeBR(), itens: resto.length })
       return resto.length
