@@ -20,6 +20,14 @@ export async function GET(req: Request) {
     try { const r = await (await import('@/lib/wood/agenda')).conectaWood(code); return pagina(`Pronto! O Instagram <b>@${r.usuario}</b> está ligado ao agendador da Wood. Os posts vão sair sozinhos nos dias marcados.`) }
     catch (e: any) { return pagina('Não deu pra conectar: ' + String(e?.message || e).replace(/</g, '&lt;').slice(0, 200)) }
   }
+  // 25/12: o Instagram do Valezão (lib/valezao/agenda.ts) também volta por aqui
+  if (st && (st.m as string) === 'valezao') {
+    const pagina = (t: string) => new NextResponse(`<!doctype html><html lang=pt-BR><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Valezão</title><body style="font:18px system-ui;padding:40px 20px;max-width:520px;margin:auto;color:#16181c;background:#fff"><h2>Valezão · Instagram</h2><p>${t}</p></body></html>`, { headers: { 'Content-Type': 'text/html; charset=utf-8' } })
+    const code = u.searchParams.get('code')
+    if (!code) return pagina('A conexão foi cancelada. Pra tentar de novo, abra o link outra vez.')
+    try { const r = await (await import('@/lib/valezao/agenda')).conectaValezao(code); return pagina(`Pronto! O Instagram <b>@${r.usuario}</b> está ligado. Só sai o que tu aprovar.`) }
+    catch (e: any) { return pagina('Não deu pra conectar: ' + String(e?.message || e).replace(/</g, '&lt;').slice(0, 220)) }
+  }
   if (!st || !ehMarca(st.m)) return NextResponse.json({ erro: 'Link vencido. Volte pra sua área e toque em Conectar de novo.' }, { status: 400 })
   const volta = (ig: string) => NextResponse.redirect(cfg.url(st.m, `conta.html?c=${st.c}&ig=${ig}`))
   const c = await db.um('clientes', { codigo: st.c })

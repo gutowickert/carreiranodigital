@@ -69,6 +69,10 @@
       "schedule": "*/15 * * * *"
     },
     {
+      "path": "/api/valezao/agenda",
+      "schedule": "*/15 * * * *"
+    },
+    {
       "path": "/api/estrelas/varre",
       "schedule": "*/15 * * * *"
     },
