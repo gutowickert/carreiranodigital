@@ -1,6 +1,6 @@
 // Gasto diário do jogo Valezão na Vercel, pro Guto, pelo número da Maia (25/12: ele pediu e liberou SÓ este aviso; os outros seguem desligados).
 // Quem mede é o computador dele (Clientes\Jogo de Lajeado\_trabalho\gasto\gasto.mjs, 9h). Aqui só entram números: o texto é montado aqui.
-// POST { dia, mes, limite, ensaio? } em dólar, com Authorization: Bearer <SUPABASE_SERVICE_ROLE_KEY>.
+// POST { dia, mes, limite, jogo?: { jogadores, minutos, fazem: [[nome, %]] }, ensaio? } em dólar, com Authorization: Bearer <SUPABASE_SERVICE_ROLE_KEY>.
 import { NextRequest, NextResponse } from 'next/server'
 import { timingSafeEqual } from 'node:crypto'
 
@@ -14,7 +14,11 @@ export async function POST(req: NextRequest) {
   if (dia === null || mes === null || !limite) return NextResponse.json({ ok: false, erro: 'números inválidos' }, { status: 400 })
   const us = (v: number) => 'US$ ' + v.toFixed(2).replace('.', ',')
   const alerta = mes >= limite * 0.75 ? 'ATENÇÃO, perto do limite: ' : ''
-  const texto = `${alerta}gasto do jogo nas últimas 24 horas ${us(dia)}, no mês ${us(mes)} de ${us(limite)}, faltam ${us(Math.max(0, limite - mes))}`
+  // 25/12: ele pediu junto os jogadores de ontem, o tempo médio de cada um e o que mais fazem
+  const FAZEM = ['passear', 'trabalhos', 'corridas', 'lojas', 'história', 'escola'], g = c.jogo, jog = n(g?.jogadores), min = n(g?.minutos)
+  const faz = (Array.isArray(g?.fazem) ? g.fazem : []).filter((x: any) => FAZEM.includes(x?.[0]) && n(x?.[1]) !== null).slice(0, 3).map((x: any) => `${x[0]} ${Math.round(x[1])}%`).join(', ')
+  const jogo = jog === null || min === null ? 'não consegui ler os jogadores de ontem' : !jog ? 'ontem ninguém jogou' : `ontem ${jog} ${jog === 1 ? 'pessoa jogou' : 'pessoas jogaram'}, cerca de ${Math.round(min)} min cada${faz ? `, mais em: ${faz}` : ''}`
+  const texto = `${alerta}${jogo}. Gasto: ${us(dia)} em 24 h, no mês ${us(mes)} de ${us(limite)}, faltam ${us(Math.max(0, limite - mes))}`
   if (c.ensaio) return NextResponse.json({ ok: true, ensaio: true, texto })
 
   const { whatsGuto } = await import('@/lib/maia/ligacao-rick')
