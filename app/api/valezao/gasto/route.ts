@@ -24,6 +24,7 @@ export async function POST(req: NextRequest) {
   if (!w) return NextResponse.json({ ok: false, erro: 'sem WhatsApp do Guto' })
   const agora = new Date().toISOString()
   const aberta = (await maiaDb.lista('conversas', { canal: 'dono', telefone: w }).catch(() => [] as any[])).some((x: any) => !!x.janela_ate && x.janela_ate > agora)
-  const r: any = aberta ? await enviaTexto(w, `Valezão: ${texto}.`) : await enviaModelo(w, 'maia_novidades_v2', 'pt_BR', ['Guto', 'do Valezão', texto])
+  // fora da janela de 24 h só sai modelo aprovado: 'A Maia tem novidades do {{2}} pra ti: {{3}}' (o v2 não existe na conta do número)
+  const r: any = aberta ? await enviaTexto(w, `Valezão: ${texto}.`) : await enviaModelo(w, 'maia_novidades', 'pt_BR', ['Guto', 'Valezão', texto])
   return NextResponse.json({ ok: !!r?.ok, erro: r?.erro, por: aberta ? 'texto' : 'modelo' })
 }
