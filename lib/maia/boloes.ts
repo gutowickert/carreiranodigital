@@ -634,12 +634,14 @@ export async function cumprePromessaDoDia(neg: any, agora = new Date()) {
 // ── 02/12 (Zart): os bolões da MEGA DA VIRADA, numa lista própria que vale até o fim das apostas (31/12 às 22h; 11/12: o sorteio é 1º/01/2027 às 11h, não 31/12). A equipe manda as fotos uma vez
 // (com "Virada" na mensagem, ou a IA reconhece o concurso especial); "esgotou a Virada de R$ X" tira da venda.
 export const ehVirada = (b: Bolao) => /virada/.test(semAc(`${b.jogo} ${b.obs || ''} ${b.concurso || ''}`)) || /^(31\/12|0?1\/0?1)/.test(String(b.sorteio || ''))
+// 25/12 (Resolve, ok do Guto): a lotérica pode parar de vender antes das 22h: meta.boloes.virada_ate = 'HH:MM' (horário de Brasília)
+export const viradaAte = (neg: any) => (/^([01]\d|2[0-3]):[0-5]\d$/.test(neg?.meta?.boloes?.virada_ate || '') ? neg.meta.boloes.virada_ate as string : '22:00')
 export async function boloesVirada(neg: any): Promise<Bolao[]> {
   const e = (await db.lista('eventos', { negocio_id: neg.id, tipo: 'boloes_virada' }, { ordem: 'criado_em', desc: true, limite: 1 }))[0]
   if (!e) return []
   const ano = String(e.criado_em || '').slice(0, 4)
   // 11/12: as apostas da Virada fecham 31/12 às 22h (o sorteio é 1º/01 às 11h): dali em diante não oferece mais
-  if (ano && Date.now() >= Date.parse(`${ano}-12-31T22:00:00-03:00`)) return []
+  if (ano && Date.now() >= Date.parse(`${ano}-12-31T${viradaAte(neg)}:00-03:00`)) return []
   return e.detalhe?.itens || []
 }
 // cada foto é um bolão (a Virada tem vários bolões de 20 números com o mesmo preço, cada um com o seu bilhete): junta pela
