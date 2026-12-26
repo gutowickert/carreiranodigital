@@ -18,7 +18,8 @@ export async function POST(req: NextRequest) {
   const FAZEM = ['passear', 'trabalhos', 'corridas', 'lojas', 'história', 'escola'], g = c.jogo, jog = n(g?.jogadores), min = n(g?.minutos)
   const faz = (Array.isArray(g?.fazem) ? g.fazem : []).filter((x: any) => FAZEM.includes(x?.[0]) && n(x?.[1]) !== null).slice(0, 3).map((x: any) => `${x[0]} ${Math.round(x[1])}%`).join(', ')
   const jogo = jog === null || min === null ? 'não consegui ler os jogadores de ontem' : !jog ? 'ontem ninguém jogou' : `ontem ${jog} ${jog === 1 ? 'pessoa jogou' : 'pessoas jogaram'}, cerca de ${Math.round(min)} min cada${faz ? `, mais em: ${faz}` : ''}`
-  const texto = `${alerta}${jogo}. Gasto: ${us(dia)} em 24 h, no mês ${us(mes)} de ${us(limite)}, faltam ${us(Math.max(0, limite - mes))}`
+  const nov = n(g?.novas), recados = nov ? ` ${nov} ${nov === 1 ? 'mensagem nova' : 'mensagens novas'} no painel.` : ''
+  const texto = `${alerta}${jogo}.${recados} Gasto: ${us(dia)} em 24 h, no mês ${us(mes)} de ${us(limite)}, faltam ${us(Math.max(0, limite - mes))}`
   if (c.ensaio) return NextResponse.json({ ok: true, ensaio: true, texto })
 
   const { whatsGuto } = await import('@/lib/maia/ligacao-rick')
