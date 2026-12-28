@@ -494,7 +494,10 @@ export async function mandaFotosDosBoloes(neg: any, cv: any, resposta: string, t
   // 02/12 (bateria de testes): o catálogo só vai quando a Maia anuncia ("vou te enviar as opções") ou quando o CLIENTE pergunta de
   // bolão de forma aberta. Não vai: depois de pergunta de endereço/resultado/prêmio, pra quem já citou um bolão específico
   // (preço), quando a Maia recusou (menor de idade) ou quando a pessoa já está no nome/CPF/Pix.
-  const anunciou = /vou te (enviar|mandar|mostrar) (as |nossas )?(opcoes|bol)|te envio (as |nossas )?opcoes|seguem (as )?(outras )?opcoes/.test(r)
+  // 28/12 (Zart, Amanda: "a Maia não está enviando foto"): quem digitava 1 no menu ouvia "vou te enviar AS NOSSAS opções" e a regra só
+  // aceitava "as opções" ou "nossas opções": nenhuma foto saía. Agora aceita as duas juntas, e escolher 1 ou 3 no menu já basta
+  const escolheuMenu = textoCliente.split(' / ').some(t => { const n = t.trim(); return (n === '1' || n === '3') && new RegExp(`digite \\*?${n}\\*? para (comprar|avancar)`).test(semAc(nossaAntes)) })
+  const anunciou = escolheuMenu || /vou te (enviar|mandar|mostrar) ((as|os|nossas|nossos) )*(opcoes|bol)|te (envio|mando|mostro) ((as|os|nossas|nossos) )*(opcoes|bol)|seguem ((as|os|nossas|nossos) )*(outras )?opcoes/.test(r)
   const perguntouBolao = /\bbol(ao|oes)\b|\bopco|\bcotas?\b|\bvirada\b|\bmega\b|\bquina\b|lotofacil|milionaria|dupla sena|timemania/.test(c)
   const especifico = /r\$\s*\d|\b\d{2,4}(,\d{2})?\s*(reais|real|conto|pila)\b|\bde \d{2,4}\b|\b\d+\s*mil\b|\bquarenta|\btrinta|\bsessenta|\bcinquenta/.test(c)
   const naoTem = /\bnao tem(os)?\b|infelizmente/.test(r)
@@ -516,7 +519,7 @@ export async function mandaFotosDosBoloes(neg: any, cv: any, resposta: string, t
   if (!pediu && /quer(es)? que eu te (envie|mande|mostre)|se quiser(es)? ver (as )?(fotos|opcoes)|quer(es)? ver (as )?(fotos|opcoes)/.test(r)) return 0
   if (!anunciou && !pediu && /resultado|sorteou|saiu o|numeros sorteados|dezenas sorteadas/.test(c)) return 0
   // 02/12 (teste da Virada): se a pessoa já escolheu (a resposta pede nome e CPF, ou fala do Pix), não manda o catálogo de novo
-  if (!pediu && /nome completo|chave pix|\bcnpj\b|\bcpf\b/.test(r) && !/\b(quais|opcoes|mostra|manda as)\b/.test(c)) return 0   // só quando a pessoa não pede pra ver as opções
+  if (!pediu && !escolheuMenu && /nome completo|chave pix|\bcnpj\b|\bcpf\b/.test(r) && !/\b(quais|opcoes|mostra|manda as)\b/.test(c)) return 0   // só quando a pessoa não pede pra ver as opções
   const pediuVirada = /virada/.test(c) || (/virada/.test(r) && !/\bhoje\b/.test(c)) || (!!pediu && !INTERESSE_DIA.test(c))
   const [dia, viradaToda] = await Promise.all([fotosDoDiaLista(neg).catch(() => [] as Foto[]), fotosViradaLista(neg).catch(() => [] as Foto[])])
   const pediuBarato = PEDIU_BARATO.test(c)
