@@ -70,7 +70,7 @@ export async function atendeValezao(id: string) {
   try {
     const r = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST', headers: { 'x-api-key': process.env.ANTHROPIC_API_KEY as string, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-      body: JSON.stringify({ model: MODELO(), max_tokens: 1200, system: REGRAS_VALEZAO, messages: [{ role: 'user', content: [...imagens, { type: 'text', text: pedido }] }] }), signal: AbortSignal.timeout(60000),
+      body: JSON.stringify({ model: MODELO(), max_tokens: 5000, system: REGRAS_VALEZAO, messages: [{ role: 'user', content: [...imagens, { type: 'text', text: pedido }] }] }), signal: AbortSignal.timeout(60000),
     })
     const j: any = await r.json()
     if (!r.ok) throw new Error('IA ' + r.status + ' ' + JSON.stringify(j).slice(0, 200))
