@@ -66,6 +66,8 @@ export async function sobeMidia(buf: Buffer, mime: string, nome: string): Promis
   const j: any = await r.json().catch(() => ({}))
   return r.ok && j.id ? { ok: true, id: j.id } : { ok: false, erro: String(j?.error?.message || r.status) }
 }
+// 28/12 (Valezão): PDF por link (a proposta da marca)
+export const enviaPdf = (para: string, link: string, nome: string) => manda({ to: fone(para), type: 'document', document: { link, filename: nome } })
 export const enviaAudio = (para: string, mediaId: string) => manda({ to: fone(para), type: 'audio', audio: { id: mediaId } })
 
 // baixa uma mídia recebida (foto, logo): a Meta dá um endereço temporário, que só abre com o token
