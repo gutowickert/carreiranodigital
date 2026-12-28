@@ -562,8 +562,8 @@ const loteDoDia = async (negocio_id: string, lote: Lote, data = hojeBR()) =>
   (await db.lista('eventos', { negocio_id, tipo: 'story_lote' }, { ordem: 'criado_em', desc: true, limite: 20 })).find(e => e.detalhe?.data === data && e.detalhe?.lote === lote) || null
 
 export async function pedeAprovacao(neg: any, ev: any) {
-  if (neg?.meta?.stories?.direto === true) return publicaLote(neg, ev.id, 'direto')
-  if (ev.detalhe?.lote === 'manha' && manhaDireto(neg)) return postaManhaDireto(neg, ev)
+  // 28/12 (Guto, Resolve: "tira a aprovação"): com direto = true, tudo sai sem botão e a operação recebe o aviso do que saiu
+  if (neg?.meta?.stories?.direto === true || (ev.detalhe?.lote === 'manha' && manhaDireto(neg))) return postaDireto(neg, ev)
   const { conversaDaOperacao, mandaImagem, mandaBotoes } = await import('./canal')
   const cv = await conversaDaOperacao(neg)
   // 08/12: a imagem que já foi no pedido anterior (trocado por este) não vai de novo: só as novas
@@ -580,20 +580,21 @@ export async function pedeAprovacao(neg: any, ev: any) {
 
 // 08/12: o lote da manhã sem botão (meta.stories.manha_direto). Posta e avisa a operação curto. Deu erro: o lote fica 'erro', a
 // equipe é avisada e, quando o bolão do dia chegar, a Maia tenta de novo esse mesmo lote (bolaoDoDiaChegou)
-async function postaManhaDireto(neg: any, ev: any) {
+async function postaDireto(neg: any, ev: any) {
+  const manha = ev.detalhe?.lote === 'manha'
   const { conversaDaOperacao, mandaTexto, avisaEquipe } = await import('./canal')
   try {
-    const r: any = await publicaLote(neg, ev.id, 'direto_manha')
+    const r: any = await publicaLote(neg, ev.id, manha ? 'direto_manha' : 'direto')
     if (r?.postado) {
       const cv = await conversaDaOperacao(neg)
-      await mandaTexto(cv, `Postei os stories da manhã: ${r.postado} ${r.postado === 1 ? 'imagem' : 'imagens'}.`).catch(() => null)
+      await mandaTexto(cv, `Postei os stories ${manha ? 'da manhã' : 'do bolão'}: ${r.postado} ${r.postado === 1 ? 'imagem' : 'imagens'}.`).catch(() => null)
     }
     return { ...r, direto: true }
   } catch (e: any) {
     const erro = String(e?.message || e).slice(0, 300)
     const atual = await db.um('eventos', { id: ev.id }).catch(() => null)
     await db.atualiza('eventos', { id: ev.id }, { detalhe: { ...(atual?.detalhe || ev.detalhe), status: 'erro', erro } }).catch(() => null)
-    await avisaEquipe('story da manhã não postou', `${neg.nome}: ${erro}`, neg.id).catch(() => null)
+    await avisaEquipe(manha ? 'story da manhã não postou' : 'story do bolão não postou', `${neg.nome}: ${erro}`, neg.id).catch(() => null)
     return { erro, direto: true }
   }
 }
@@ -824,6 +825,7 @@ export async function respostaTodos(neg: any, cv: any, sim: boolean) {
 export async function refazStoriesBolao(neg: any) {
   if (!storiesLigado(neg)) return null
   const r = await bolaoDoDiaChegou(neg, { forcar: true })   // 08/12: refaz mesmo sem bolão novo
+  if (r && neg?.meta?.stories?.direto === true) return r.erro ? { erro: 'não consegui postar o story agora; a equipe já foi avisada' } : { ok: true, postei_direto_sem_pedir_aprovacao: true }
   return r ? { ok: true, mandei_pra_aprovar: true } : null
 }
 
