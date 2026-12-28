@@ -196,7 +196,10 @@ export async function respondeVenda(cv: any) {
 // depois que o cliente escreve (o webhook espera uns segundos pra juntar mensagens seguidas)
 export async function atendeConversa(id: string) {
   // 02/11: a conversa do teste grátis da Maia é atendida pela Maia (lib/maia/demo.ts), não pelo agente do Oito
-  const fase = (await db.um('wa_conversas', { id }))?.fase
+  const atual = await db.um('wa_conversas', { id })
+  const fase = atual?.fase
+  // 28/12: empresa que pediu pra entrar no jogo Valezão e recebeu o convite (lib/valezao/atende.ts); as outras conversas não mudam
+  if (fase === 'maia' && atual?.rascunho?.valezao) { const { atendeValezao } = await import('@/lib/valezao/atende'); return atendeValezao(id) }
   // 24/11 (doc do Guto "Maia vende a Maia"): com MAIA_VENDEDORA_LIGADA=1 quem atende é a vendedora (lib/maia/vendedora.ts), que vende a
   // Maia a partir do quiz; sem a chave segue a demonstração com amostra grátis (lib/maia/demo.ts)
   if (fase === 'maia') {
