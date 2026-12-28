@@ -65,6 +65,13 @@ export async function atendeValezao(id: string) {
     if (!m || !/^image\/(jpeg|png|webp)$/.test(m.mime)) continue
     try { const b = await db.baixa(m.path); if (b.length < 4.5e6) imagens.push({ type: 'text', text: `Imagem #${n}:` }, { type: 'image', source: { type: 'base64', media_type: m.mime, data: b.toString('base64') } }) } catch { /* segue sem ver a imagem */ }
   }
+  // 28/12: o PDF novo (comprovante do banco) também vai pra IA ler
+  const pdfs = msgs.slice(ultNossa + 1).flatMap(x => [...String(x.texto || '').matchAll(/arquivo PDF #(\d+)/g)].map(m => +m[1])).slice(-2)
+  for (const n of pdfs) {
+    const m = cv.rascunho?.arquivos?.[n - 1]
+    if (!m) continue
+    try { const b = await db.baixa(m.path); if (b.length < 4.5e6) imagens.push({ type: 'text', text: `Arquivo PDF #${n}:` }, { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: b.toString('base64') } }) } catch { /* segue sem ler o PDF */ }
+  }
   const pedido = `EMPRESA: ${v.empresa}${v.cidade ? ' · ' + v.cidade : ''}\nO QUE ELA ESCREVEU NO PEDIDO: ${v.pedido || '(sem texto)'}\nCHAVE PIX JÁ MANDADA: ${v.pix_em ? 'sim' : 'não'}\nCOMPROVANTE JÁ RECEBIDO: ${v.comprovante_em ? 'sim, com a equipe' : 'não'}\n\nCONVERSA ATÉ AGORA:\n${historico}\n\nResponde a(s) última(s) mensagem(ns). SÓ neste formato:\n<msg>mensagem de WhatsApp</msg>\n<msg>segunda (opcional, no máximo 3)</msg>\n<acao>nenhuma, pix, comprovante, equipe, pessoa ou encerrar</acao>\n<resumo>uma frase pra equipe: o que a empresa quer agora</resumo>`
   let o: ReturnType<typeof leValezao>
   try {

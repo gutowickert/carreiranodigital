@@ -61,6 +61,16 @@ export async function recebe(m: any, nome: string | null, arquivo?: { buf: Buffe
       texto = texto.replace('(mandou uma imagem)', `(mandou a imagem #${midias.length})`).replace(/\(mandou um arquivo de imagem\)/, `(mandou a imagem #${midias.length})`)
     } catch (e: any) { texto += ' [a imagem não pôde ser baixada]' }
   }
+  // 28/12 (Guto): PDF (quase sempre comprovante de Pix) também fica guardado, numa lista só dele pra não mudar o número das imagens
+  if (m.type === 'document' && m.document?.id && /pdf/i.test(m.document.mime_type || m.document.filename || '')) {
+    try {
+      const { buf } = await baixaMidia(m.document.id)
+      const path = await db.sobe(`whats/${cv.telefone}/${crypto.randomUUID().slice(0, 8)}.pdf`, buf, 'application/pdf')
+      const r = cv.rascunho || {}, arquivos = [...(r.arquivos || []), { path, mime: 'application/pdf', nome: String(m.document.filename || '').slice(0, 120), em: new Date().toISOString() }]
+      await db.atualiza('wa_conversas', { id: cv.id }, { rascunho: { ...r, arquivos } }); cv.rascunho = { ...r, arquivos }
+      texto = texto.replace('(mandou um arquivo)', `(mandou o arquivo PDF #${arquivos.length})`)
+    } catch { texto += ' [o PDF não pôde ser baixado]' }
+  }
   // 02/11 (Maia): quem chega pelo site da Maia entra no teste grátis dela; nessa fase o áudio é transcrito
   const { pedeMaia, transcreve } = await import('@/lib/maia/demo')
   // 08/11 (Guto): o Oito acabou; o número agora é só da Maia: TODO mundo que escreve cai na demonstração dela
