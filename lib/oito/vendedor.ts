@@ -200,6 +200,8 @@ export async function atendeConversa(id: string) {
   const fase = atual?.fase
   // 28/12: empresa que pediu pra entrar no jogo Valezão e recebeu o convite (lib/valezao/atende.ts); as outras conversas não mudam
   if (fase === 'maia' && atual?.rascunho?.valezao) { const { atendeValezao } = await import('@/lib/valezao/atende'); return atendeValezao(id) }
+  // 29/12: empresa ou pessoa que chama por conta própria falando do Valezão sai da vendedora e vai pra equipe do jogo (lib/valezao/entrada.ts)
+  if (await (await import('@/lib/valezao/entrada')).entradaValezao(id)) return
   // 24/11 (doc do Guto "Maia vende a Maia"): com MAIA_VENDEDORA_LIGADA=1 quem atende é a vendedora (lib/maia/vendedora.ts), que vende a
   // Maia a partir do quiz; sem a chave segue a demonstração com amostra grátis (lib/maia/demo.ts)
   if (fase === 'maia') {
