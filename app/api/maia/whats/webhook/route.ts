@@ -14,6 +14,7 @@ import { avisaEquipe } from '@/lib/maia/canal'
 import { recebeDoCliente, respondeCliente } from '@/lib/maia/atendente'
 import { atendimentoLigado, emConfiguracao, waDoNegocio, marcaLidaNeg, baixaMidiaNeg } from '@/lib/maia/wa-negocio'
 import { ecoDoDono } from '@/lib/maia/humano'
+import { recadoFixo, respondeRecadoFixo } from '@/lib/maia/recado-fixo'
 import { CAMPOS_GUARDADOS, guardaDaCoexistencia } from '@/lib/maia/historico'
 
 export const maxDuration = 120
@@ -72,6 +73,7 @@ export async function POST(req: Request) {
   const comMidia: { neg: any; m: any; nome: string | null; referral: any }[] = []
   // 27/11: o que é da coexistência (histórico, contatos, eco) é guardado depois do 200 (responde rápido pra Meta)
   const guardar: { neg: any; campo: string; ch: any; waba: string | null }[] = []
+  const fixos: { neg: any; v: any }[] = []   // 31/12 (recado-fixo.ts): atendimento desligado com um recado fixo ligado
   for (const entry of b.entry || []) for (const ch of entry.changes || []) {
     const v = ch.value || {}
     const phoneId = v.metadata?.phone_number_id
@@ -96,6 +98,7 @@ export async function POST(req: Request) {
     // guardado pra leitura. Nada vira contato, conversa, aviso pro dono, pergunta de venda nem retomada (a Maia chamou o dono
     // da Lotérica por um comprovante de cliente antes de estar pronta)
     if (emConfiguracao(neg)) {
+      if (recadoFixo(neg)) fixos.push({ neg, v })
       if (campo === 'messages' && (v.messages || []).length) guardar.push({ neg, campo, ch, waba: entry.id ? String(entry.id) : null })
       continue
     }
@@ -118,6 +121,8 @@ export async function POST(req: Request) {
       if (atendimentoLigado(neg)) { marcaLidaNeg(waDoNegocio(neg)!, m.id).catch(() => null); if (r.responder) responder.set(r.cv.id, neg.id) }
     }
   }
+
+  if (fixos.length) after(async () => { for (const f of fixos) await respondeRecadoFixo(f.neg, f.v).catch((e: any) => console.error('[recado fixo]', e?.message)) })
 
   if (guardar.length) after(async () => {
     for (const g of guardar) await guardaDaCoexistencia(g.neg, g.campo, g.ch, g.waba).catch(async (e: any) => { await avisaEquipe('erro ao guardar o histórico do WhatsApp', String(e?.message || e).slice(0, 160), g.neg.id) })
