@@ -502,6 +502,12 @@ export async function POST(req: Request) {
         const { continuaLotesParados } = await import('@/lib/maia/stories')
         return ok(await continuaLotesParados(b.negocio_id ? String(b.negocio_id) : undefined))
       }
+      // 01/01: apaga um story que já saiu (lote + título da imagem)
+      case 'apagar_story': {
+        if (!b.negocio_id || !b.lote || !b.titulo) return erro('falta o negócio, o lote ou o título')
+        const { apagaStory } = await import('@/lib/maia/social')
+        return ok(await apagaStory(String(b.negocio_id), b.lote, String(b.titulo), por))
+      }
       case 'mandar_ao_dono': {
         const neg = await db.um('negocios', { id: b.negocio_id }); const cv = await conversaDoDono(neg)
         return ok(await mandaTexto(cv, String(b.texto || ''), 'equipe'))

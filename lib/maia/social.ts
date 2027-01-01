@@ -304,6 +304,27 @@ export async function publicaStoryFB(neg: any, url: string) {
   return String(s.post_id || s.id || f.id)
 }
 
+// 01/01 (Guto, Resolve: "elimina os stories que não se aplicam mais pelas datas"): apaga UM story que a Maia postou (lote + título).
+// Só apaga id que está gravado no lote desse negócio. Cada rede responde por si: erro numa não esconde a outra
+export async function apagaStory(negocio_id: string, lote_id: string | number, titulo: string, por: string) {
+  const neg = await db.um('negocios', { id: negocio_id }), ev = await db.um('eventos', { id: lote_id, tipo: 'story_lote' })
+  if (!neg || !ev || ev.negocio_id !== neg.id) throw new Error('lote de stories não existe')
+  const im = (ev.detalhe?.imgs || []).find((i: any) => i.titulo === titulo)
+  if (!im) throw new Error('story não está nesse lote')
+  if (!metaReal()) return { simulado: true }
+  const token = await tokenPagina(neg), r: any = {}
+  for (const [rede, mid] of [['instagram', im.ig_id], ['facebook', im.fb_id]] as const) {
+    if (!/^[\d_]+$/.test(String(mid || ''))) { r[rede] = 'sem id'; continue }
+    try {
+      const x = await fetch(`${GRAPH}/${mid}`, { method: 'DELETE', headers: { Authorization: 'Bearer ' + token }, signal: AbortSignal.timeout(30000) })
+      const j: any = await x.json().catch(() => ({}))
+      r[rede] = x.ok && !j.error ? 'apagado' : 'erro: ' + String(j?.error?.message || x.status).slice(0, 250)
+    } catch (e: any) { r[rede] = 'erro: ' + String(e?.message || e).slice(0, 250) }
+  }
+  await db.evento('story_apagado', neg.id, { lote: ev.id, titulo, ...r, por })
+  return r
+}
+
 // Facebook (página)
 async function publicaFacebook(neg: any, post: any, legenda: string) {
   const fb = { ...(post.detalhe.fb || {}) }
